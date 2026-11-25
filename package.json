@@ -23,7 +23,7 @@
     "test": "node --test test/*.test.ts"
   },
   "devDependencies": {
-    "@paperboatlab/ui": "github:paperboatlab/paperboat-ui#e56b84b9ce6dc84e220c2dac5f618684c61b8060",
+    "@paperboatlab/ui": "github:paperboatlab/paperboat-ui#f9d563339ff47bd571b06835cf6191c4701b4798",
     "@types/node": "^22.19.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
