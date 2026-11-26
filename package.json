@@ -23,6 +23,7 @@
     "test": "node --test test/*.test.ts"
   },
   "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
     "@codemirror/view": "^6.43.15",
     "@paperboatlab/ui": "github:paperboatlab/paperboat-ui#43ba97aef0e8576ffeeaa697f27083a967619552",
     "@types/node": "^22.19.0",
