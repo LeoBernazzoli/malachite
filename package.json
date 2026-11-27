@@ -25,7 +25,7 @@
   "devDependencies": {
     "@codemirror/commands": "^6.11.2",
     "@codemirror/view": "^6.43.15",
-    "@paperboatlab/ui": "github:paperboatlab/paperboat-ui#19ec82209711e1f949d91d08b74bd10ed11340ef",
+    "@paperboatlab/ui": "github:paperboatlab/paperboat-ui#4f521fb843278b7c87d3a68d799779fbdb7bd87b",
     "@types/node": "^22.19.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
