@@ -54,7 +54,10 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
     const choose = async (page: Page, keys: string) => {   // Settings › Editor › Keys
       await page.keyboard.press("Control+Comma");
       await page.getByRole("dialog").getByText("Editor", { exact: true }).click();
-      await page.getByLabel("Keys").selectOption(keys);
+      // the kit's dropdown: a well with the choice and a chevron, opening a menu (a bare <select> read as a text field)
+      await page.getByRole("dialog").getByRole("button", { name: "Keys", exact: true }).click();
+      await page.getByRole("menuitemcheckbox", { name: new RegExp(`^${keys}`, "i") }).click();
+      assert.equal((await page.getByRole("dialog").getByRole("button", { name: "Keys", exact: true }).innerText()).toLowerCase(), keys);
       await page.keyboard.press("Escape");
       await page.getByRole("dialog").waitFor({ state: "detached" });
       await waitFor(() => fs.existsSync(file) && new RegExp(`^keymap = "${keys}"`, "m").test(fs.readFileSync(file, "utf8")));
@@ -66,6 +69,11 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
     assert.equal(await one.locator(".cm-vim-panel").count(), 0);
     await choose(one, "vim");
     assert.match(await status(one), /NORMAL/);
+    if (process.env.PB_SHOTS) await one.screenshot({ path: path.join(process.env.PB_SHOTS, "malachite-vim.png") });
+    // the Edit menu has it too (and so Ctrl K): Editor keys, Vim checked
+    await one.getByRole("menubar").getByRole("menuitem", { name: "Edit", exact: true }).click();
+    assert.equal(await one.getByRole("menuitemcheckbox", { name: "Editor keys: Vim" }).getAttribute("aria-checked"), "true");
+    await one.keyboard.press("Escape");
 
     // another window (another port's page has none of this one's storage) reads it from the file
     const two = await open();
