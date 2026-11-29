@@ -159,6 +159,9 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .livecol { max-width: 760px; margin: 0 auto; padding: 22px 40px 60px; }
 .livecol > .pb-editor, .livecol > .pb-editor > .cm-editor { height: auto; }
 .note .edit.live .cm-lp-cell .cell { margin: 4px 0 8px; }
+/* the note's mode line (Vim, Helix): at the bottom of the pane while a note longer than it scrolls, where the kit's line
+   (in the editor's flow) would sit at the note's end, out of sight. The note's own editor only, not a cell's */
+.note .edit > .pb-editor > .cm-editor > .cm-panels-bottom, .livecol > .pb-editor > .cm-editor > .cm-panels-bottom { position: sticky; bottom: 0; z-index: 2; }
 .fedit { flex: 1; min-height: 320px; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
 .fedit .pb-editor { flex: 1; }
 .fileview { flex: 1; min-height: 0; }
