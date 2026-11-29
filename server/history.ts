@@ -85,7 +85,7 @@ export class History {
 
   /** A file or folder (or the whole hub) as it was in a version; the current one stays a version too. */
   restore(id: string, rel = ""): string | null {
-    this.hub.writable();
+    this.hub.writable(...(rel ? [rel] : []));
     if (!this.ok) throw new Error("this hub keeps no versions");
     if (!/^[0-9a-f]{7,40}$/.test(id)) throw new Error(`no version ${id}`);
     this.save("Before a restore");

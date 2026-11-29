@@ -7,6 +7,8 @@ import { Index } from "../server/index.ts";
 import { split } from "../server/note.ts";
 import { execFileSync } from "node:child_process";
 import { Hub, ignoreTest, machine } from "../server/hub.ts";
+import { Control } from "../server/control.ts";
+import { serve } from "../server/main.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "malachite-"));
 // a Paperboat home of their own: serving a hub records it in hubs.toml and keeps its history there
@@ -330,4 +332,58 @@ test("each machine logs to its own file; the log reads them as one, by time", ()
   v.log("now");
   assert.deepEqual(v.events().map((e: any) => e.action), ["future", "now", "hub.created", "old"]);
   assert.ok(!fs.existsSync(path.join(v.root, "log")));
+});
+
+test(".malachite/ is the hub's own: no write, move, trash or new file there (403), so its id stays", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "a.md"), "# A\n");
+  const id = new Hub(dir).conf.id, v = new Hub(dir);
+  const refused = (f: () => unknown) => assert.throws(f, (e: Error & { status?: number }) => e.status === 403 && /\.malachite\/: its id and settings/.test(e.message));
+  refused(() => v.trash(".malachite/hub.toml"));
+  refused(() => v.trash(".malachite"));
+  refused(() => v.rename(".malachite", "settings"));
+  refused(() => v.rename(".malachite/hub.toml", "hub.toml"));
+  refused(() => v.rename("a.md", ".malachite/a.md"));
+  refused(() => v.rename("a.md", "notes/../.malachite/a.md"));
+  refused(() => v.write(".malachite/hub.toml", "id = \"h_x\"\n"));
+  refused(() => v.mkdir(".malachite/x"));
+  refused(() => v.create(".malachite", "x"));
+  assert.equal(new Hub(dir).conf.id, id);
+  v.rename("a.md", "b.md");   // the hub's other files as before
+  assert.ok(fs.existsSync(path.join(dir, "b.md")));
+});
+
+test("a symlink into .malachite/ (link -> .malachite, self -> ., notes/up -> ..) is no way round it: the API refuses (403)", async () => {
+  const dir = fs.realpathSync(tmp());
+  fs.mkdirSync(path.join(dir, "notes"));
+  fs.writeFileSync(path.join(dir, "a.md"), "# A\n");
+  const id = new Hub(dir).conf.id, conf = fs.readFileSync(path.join(dir, ".malachite", "hub.toml"), "utf8");
+  fs.symlinkSync(".malachite", path.join(dir, "link"));
+  fs.symlinkSync(".", path.join(dir, "self"));
+  fs.symlinkSync("..", path.join(dir, "notes", "up"));
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  const call = (method: string, p: string, body: object) => fetch(`${base}${p}`, { method, headers: { "content-type": "application/json", origin: base }, body: JSON.stringify(body) })
+    .then(async (r) => ({ status: r.status, json: await r.json() }));
+  try {
+    for (const via of ["link/hub.toml", "self/.malachite/hub.toml", "notes/up/.malachite/hub.toml"]) {
+      for (const [m, p, b] of [
+        ["POST", "/api/move", { from: via, to: "moved.toml" }],
+        ["POST", "/api/trash", { path: via }],
+        ["PUT", `/api/note?path=${encodeURIComponent(via)}`, { text: 'id = "h_other"\n' }],
+        ["POST", "/api/move", { from: "a.md", to: via.replace(/hub\.toml$/, "a.md") }],
+        ["POST", "/api/folder", { path: via.replace(/hub\.toml$/, "new/deeper") }],
+      ] as const) {
+        const r = await call(m, p, b);
+        assert.equal(r.status, 403, `${m} ${p} ${JSON.stringify(b)}: ${JSON.stringify(r.json)}`);
+        assert.match(r.json.error, /the hub's own/);
+      }
+    }
+    assert.equal(fs.readFileSync(path.join(dir, ".malachite", "hub.toml"), "utf8"), conf);
+    assert.ok(fs.existsSync(path.join(dir, "a.md")) && !fs.existsSync(path.join(dir, ".malachite", "new")));
+    assert.equal(new Hub(dir).conf.id, id);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
 });

@@ -76,4 +76,12 @@ saves the note (in an example it says the example is read-only), and Malachite's
 mode: :kbd:`Ctrl S` saves, :kbd:`Ctrl Enter` runs the cell the cursor is in (in Edit) and
 :kbd:`Ctrl Shift Enter` runs all the note's cells.
 
+**Important files and All files.** The Files panel shows your own files: notes, scripts, data, figures
+and models. Its filter key (or View › Show all files, or Ctrl K) shows the rest too: the hub's settings
+(``.malachite/hub.toml``, read-only there: change it in Settings › Hub), a Julia environment (``Project.toml``,
+``Manifest.toml``), a station's settings (``station.toml``, ``descriptor.toml``), the views' files, an example's
+manifest and goldens, and what a build or an app makes (a ``build/`` or ``out/`` folder at any depth, caches, lock
+files). Search follows the same choice; a file you open stays in the tree, marked *hidden*. The hub's ``ignore`` hides what it names either way.
+The choice is kept in ``malachite.toml`` (``[files] show = "important"`` or ``"all"``).
+
 .. note:: Not written yet: a first note with a cell, a link and a property, with a screenshot.

@@ -9,9 +9,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      # a real hub layout for test/important.test.ts (and example.test.ts): pinned, so a new example never breaks CI
+      - uses: actions/checkout@v4
+        with: { repository: paperboatlab/paperboat-examples, ref: 0da040fe077b1fab952e1a7c6b64c2c8c97dc9a5, path: .examples }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test
+        env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples" }

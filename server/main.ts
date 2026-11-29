@@ -252,7 +252,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           const s = await paperboat(["app", "open", app, folder, "--no-open"]);
           return send(res, 200, { url: `${s.url.replace(/\/?$/, "/")}?open=${encodeURIComponent(open)}`, folder: tilde(folder), file: open });
         }
-        case "GET /api/tree": return send(res, 200, hub.tree());
+        case "GET /api/tree": return send(res, 200, hub.shown());
         case "GET /api/index": return send(res, 200, index.list());
         case "GET /api/note": {
           const p = q("path"), text = hub.read(p), n = parse(text, path.basename(p, ".md"));

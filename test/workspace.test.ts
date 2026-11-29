@@ -39,7 +39,7 @@ test("the hub switches at runtime; a plain folder asks; the store follows", asyn
     fs.writeFileSync(path.join(b, "notes", "step.md"), "# Step\n");
     const opened = await call("POST", "/api/workspace", { path: path.join(b, "notes", "step.md") });
     assert.deepEqual([opened.json.workspace.name, opened.json.open], ["bee", "notes/step.md"]);
-    assert.equal((await call("GET", "/api/tree")).json[0].name, "notes");
+    assert.deepEqual((await call("GET", "/api/tree")).json.map((e: { name: string }) => e.name), [".malachite", "notes"]);   // its settings: All files only
 
     // by id, from the hubs this machine knows
     const known = (await call("GET", "/api/hubs")).json as { id: string; path: string; notes: number }[];

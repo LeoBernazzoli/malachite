@@ -28,6 +28,7 @@ import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
 import { ViewsPage } from "./Views.tsx";
 import { TrashList } from "./Trash.tsx";
+import { useFilesShown } from "./filesShown.ts";
 import { NOTE_SIZES, useNoteSize } from "./noteSize.ts";
 
 declare const __VERSION__: string, __COMMIT__: string;   // scripts/build.ts
@@ -92,6 +93,8 @@ const opened = exampleFromUrl(location.search);
 // the window's sketch for the Panels key's previews (64 × 44)
 const LAYOUT = { l: [4, 4, 14, 36], m: [20, 4, 26, 36], r: [48, 4, 12, 36] } as const satisfies Record<string, [number, number, number, number]>;
 
+const OWN = "the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub";
+
 export function App() {
   const [theme, setTheme] = useState<Theme>(() => readStored("paperboat.theme", isTheme) ?? "system");
   const shown = useTheme(theme);
@@ -102,6 +105,8 @@ export function App() {
   // copy (malachite.editor) paints the first frame and seeds a first file, which is how an older choice carries over
   const [editor, setEditor, editorFile] = useEditorSettings(config, "malachite.editor");
   const look: CodeLook = useMemo(() => ({ settings: editor, appTheme: shown }), [editor, shown]);
+  const [shownFiles, setShownFiles] = useFilesShown(config);   // Important files (the default) or All files
+  const allFiles = shownFiles === "all";
   const noteSize = useNoteSize();   // the note text's size (the status bar's − 100 % +, Ctrl = and Ctrl -)
   // a note's text always wraps, at the note text's size
   const prose = useMemo(() => ({ ...editor, wrap: true, fontSize: editor.fontSize * noteSize.size, lineHeight: Math.round(editor.lineHeight * noteSize.size) }), [editor, noteSize.size]);
@@ -365,14 +370,17 @@ export function App() {
     run: (title) => api.create(dir, title).then((r) => { reload(); open(r.path, false, "live"); }, fail),
   }), [current, open, reload, fail]);
 
+  // .malachite/ (All files shows hub.toml): opened to read only; the server refuses a change there too
+  const own = (p?: string | null) => !!p && (p === ".malachite" || p.startsWith(".malachite/"));
+  const refuse = (p: string) => { fail(new Error(`${p}: ${OWN}`)); return true; };
   const actions: FileActions = {
     open, newNote,
     newFolder: (dir) => setAsk({ title: "New folder", label: "Name", ok: "Create", run: (n) => api.folder(dir ? `${dir}/${n}` : n).then(reload, fail) }),
-    rename: (p) => setAsk({
+    rename: (p) => own(p) ? refuse(p) : setAsk({
       title: "Rename", label: "Path in the hub", value: p, ok: "Rename",
       run: (to) => to !== p && api.move(p, to).then(() => { reload(); setTabs((t) => t.map((x) => (x === p ? to : x))); setPinned((s) => new Set([...s].map((x) => (x === p ? to : x)))); if (current === p) setCurrent(to); }, fail),
     }),
-    trash: (p) => setAsk({ title: `Move ${p} to the trash?`, danger: true, ok: "Move to trash", run: () => api.trash(p).then(() => { reload(); closeTabs([p]); setTrashVersion((n) => n + 1); }, fail) }),
+    trash: (p) => own(p) ? refuse(p) : setAsk({ title: `Move ${p} to the trash?`, danger: true, ok: "Move to trash", run: () => api.trash(p).then(() => { reload(); closeTabs([p]); setTrashVersion((n) => n + 1); }, fail) }),
     seal: (p) => setAsk({
       title: `Seal ${p}?`, ok: "Seal", danger: true,
       run: () => api.seal(p).then(() => load(p), fail),
@@ -399,14 +407,26 @@ export function App() {
   // ponytail: a row inside a folder the reader collapsed stays hidden; open its folders if that bites
   useEffect(() => { if (revealed) document.querySelector(`.file-row[title="${CSS.escape(revealed)}"]`)?.scrollIntoView({ block: "nearest" }); }, [revealed]);
 
-  // the hub's files as the kit's tree rows
+  // the hub's files as the kit's tree rows: in Important files, no minor one but the open file (and its folders),
+  // which says it is hidden there
+  const shownPath = revealed ?? current;
   const entries = useMemo(() => {
     const out: FileEntry[] = [];
     const conflict = new Set(hub?.conflicts ?? []);   // a sync client's copy: marked so it gets looked at
-    const walk = (es: Entry[], depth: number) => { for (const e of es) { out.push({ path: e.path, name: e.name, depth, kind: e.kind === "dir" ? "folder" : "file", ...(conflict.has(e.path) ? { badge: "conflict" } : {}) }); if (e.children) walk(e.children, depth + 1); } };
+    const walk = (es: Entry[], depth: number) => {
+      for (const e of es) {
+        const hidden = !allFiles && e.minor;
+        if (hidden && shownPath !== e.path && !shownPath?.startsWith(`${e.path}/`)) continue;
+        const badge = conflict.has(e.path) ? "conflict" : hidden && e.kind === "file" ? "hidden" : undefined;
+        const at = out.push({ path: e.path, name: e.name, depth, kind: e.kind === "dir" ? "folder" : "file", ...(badge ? { badge } : {}) });
+        if (e.children) walk(e.children, depth + 1);
+        if (e.children?.length && out.length === at) out.pop();   // a folder of minor files only (views/): hidden with them
+      }
+    };
     walk(tree, 0);
     return out;
-  }, [tree, hub?.conflicts]);
+  }, [tree, hub?.conflicts, allFiles, shownPath]);
+  const shownItems = useMemo(() => (allFiles ? items : items.filter((i) => !i.minor)), [items, allFiles]);
 
   const runCell = (c: Cell) => { if (current) api.run(current, c.hash).then((r) => setRuns((m) => ({ ...m, [c.hash]: r })), fail); };
   const stopCell = (c: Cell) => { api.interrupt(c.lang).catch(fail); };
@@ -621,15 +641,16 @@ export function App() {
     }).map((c) => (locked && ["file.new", "file.save", "file.saveAs"].includes(c.id) ? { ...c, ...noChange } : c)),
     { id: "edit.undo", label: "Undo", menu: "edit", group: "undo", shortcut: "Ctrl Z", enabled: editing, why: "nothing to undo here", run: () => { const v = liveView.current; if (v) undo(v); } },
     { id: "edit.redo", label: "Redo", menu: "edit", group: "undo", shortcut: "Ctrl Shift Z", enabled: editing, why: "nothing to redo here", run: () => { const v = liveView.current; if (v) redo(v); } },
-    { id: "edit.rename", label: "Rename…", menu: "edit", group: "file", ...(current ? noChange : { enabled: false, why: "no file open" }), run: () => current && actions.rename(current) },
+    { id: "edit.rename", label: "Rename…", menu: "edit", group: "file", ...(current ? (own(current) ? { enabled: false, why: OWN } : noChange) : { enabled: false, why: "no file open" }), run: () => current && actions.rename(current) },
     { id: "edit.link", label: "Copy link", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(`[[${nameOf(current).replace(/\.md$/, "")}]]`, "Link") },
     { id: "edit.path", label: "Copy path", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(current, "Path") },
-    { id: "edit.trash", label: "Move to trash", menu: "edit", group: "file", ...(current ? noChange : { enabled: false, why: "no file open" }), run: () => current && actions.trash(current) },
+    { id: "edit.trash", label: "Move to trash", menu: "edit", group: "file", ...(current ? (own(current) ? { enabled: false, why: OWN } : noChange) : { enabled: false, why: "no file open" }), run: () => current && actions.trash(current) },
     ...editorKeyCommands(editor, setEditor),  // Editor keys: Standard, Vim, Helix (Settings › Editor › Keys)
     { id: "edit.search", label: ws ? `Search ${hub?.name ?? "the hub"}…` : "Run a command…", menu: "edit", group: "find", shortcut: "Ctrl K", chord: { key: "k", ctrl: true }, quiet: true, run: () => setSearch((o) => !o) },
     ...(["notes", "views", "graph", "log"] as Page[]).map((p, i): Command => ({ id: `view.${p}`, label: `${p[0].toUpperCase()}${p.slice(1)}`, menu: "view", group: "pages", shortcut: `Alt ${i + 1}`, checked: !!ws && page === p, ...noHub, run: () => setPage(p) })),
     { id: "view.files", label: "Files", menu: "view", group: "panels", shortcut: "Ctrl B", chord: { key: "b", ctrl: true }, checked: !!ws && !hideL, ...noHub, run: () => setHideL((h) => !h) },
     { id: "view.links", label: "Links", menu: "view", group: "panels", shortcut: "Ctrl Alt B", chord: { key: "b", ctrl: true, alt: true }, checked: !!ws && !hideR, ...noHub, run: () => setHideR((h) => !h) },
+    ...(["important", "all"] as const).map((v): Command => ({ id: `view.${v}Files`, label: `Show ${v} files`, menu: "view", group: "files", checked: !!ws && shownFiles === v, ...noHub, run: () => setShownFiles(v) })),
     ...(["read", "live", "edit"] as Mode[]).map((m): Command => ({ id: `view.${m}`, label: m === "edit" ? "Edit the Markdown" : m[0].toUpperCase() + m.slice(1), menu: "view", group: "mode", checked: !!note && mode === m, ...needNote(), run: () => setMode(m) })),
     { id: "view.bigger", label: "Bigger note text", menu: "view", group: "size", shortcut: "Ctrl =", chord: { key: "=", ctrl: true }, run: noteSize.bigger },
     { id: "view.bigger+", label: "Bigger note text", menu: "keys", group: "size", chord: { key: "+", ctrl: true, shift: true }, quiet: true, run: noteSize.bigger },   // Ctrl + (a shifted =)
@@ -656,9 +677,9 @@ export function App() {
   useShortcuts(commands);
   // what Search offers: built when it opens (every note and file: not on every redraw)
   const searchItems = (): SearchItem[] => [
-    ...items.filter((i) => i.type === "md").map((i): SearchItem => ({ id: `n:${i.path}`, label: i.title, detail: i.path, group: "Notes", scope: "Notes", icon: "markdown", run: () => open(i.path) })),
-    ...items.filter((i) => i.type !== "md").map((i): SearchItem => ({ id: `f:${i.path}`, label: nameOf(i.path), detail: dirOf(i.path), group: "Files", scope: "Files", icon: "file", run: () => open(i.path) })),
-    ...[...new Set(items.flatMap((i) => i.tags))].sort().map((t): SearchItem => ({ id: `t:${t}`, label: `#${t}`, detail: `${items.filter((i) => i.tags.includes(t)).length} notes`, group: "Tags", scope: "Notes", icon: "tag", run: () => setPage("views") })),
+    ...shownItems.filter((i) => i.type === "md").map((i): SearchItem => ({ id: `n:${i.path}`, label: i.title, detail: i.path, group: "Notes", scope: "Notes", icon: "markdown", run: () => open(i.path) })),
+    ...shownItems.filter((i) => i.type !== "md").map((i): SearchItem => ({ id: `f:${i.path}`, label: nameOf(i.path), detail: dirOf(i.path), group: "Files", scope: "Files", icon: "file", run: () => open(i.path) })),
+    ...[...new Set(shownItems.flatMap((i) => i.tags))].sort().map((t): SearchItem => ({ id: `t:${t}`, label: `#${t}`, detail: `${shownItems.filter((i) => i.tags.includes(t)).length} notes`, group: "Tags", scope: "Notes", icon: "tag", run: () => setPage("views") })),
     ...commands.filter((c) => !c.quiet && !c.sub).map((c): SearchItem => ({
       id: `c:${c.id}`, label: c.label, shortcut: c.shortcut, group: MENUS.find((m) => m.id === c.menu)?.label ?? "Commands", scope: "Commands", icon: c.icon, disabled: !isEnabled(c), why: c.why, run: c.run,
     })),
@@ -677,15 +698,17 @@ export function App() {
   // page; its keys reach the actions as they are now
   const act = useRef(actions);
   act.current = actions;
-  const fileTree = useMemo(() => <FileTree entries={entries} active={revealed ?? current ?? undefined} ariaLabel="Hub" menu={(e) => fileMenu(e, act.current)}
+  // a .malachite row never drags (the kit's rows all drag or none do)
+  const noOwnDrag = (e: React.DragEvent) => { if (own((e.target as HTMLElement).closest?.(".file-row")?.getAttribute("title"))) e.preventDefault(); };
+  const fileTree = useMemo(() => <div style={{ display: "contents" }} onDragStartCapture={noOwnDrag}><FileTree entries={entries} active={revealed ?? current ?? undefined} ariaLabel="Hub" menu={(e) => fileMenu(e, own(e?.path) ? { ...act.current, locked: OWN } : act.current)}
     actions={{
       onOpen: (e) => act.current.open(e.path), onCopyPath: (e) => act.current.copy(e.path, "Path"),
       // an example: no rename, no delete, no drag and drop (its menu greys them, with why)
       ...(ro ? {} : {
         onRename: (e: FileEntry) => act.current.rename(e.path), onDelete: (e: FileEntry) => act.current.trash(e.path),
-        onMove: (src: FileEntry, target?: FileEntry) => { const to = target ? `${target.path}/${src.name}` : src.name; if (to !== src.path) api.move(src.path, to).then(reload, fail); },
+        onMove: (src: FileEntry, target?: FileEntry) => { if (own(src.path) || own(target?.path)) return void refuse(src.path); const to = target ? `${target.path}/${src.name}` : src.name; if (to !== src.path) api.move(src.path, to).then(reload, fail); },
       }),
-    }} />, [entries, revealed, current, reload, fail, ro]);
+    }} /></div>, [entries, revealed, current, reload, fail, ro]);
   const t = current ? typeOf(current) : "";
   const liveProps = useMemo(() => (note ? split(front?.path === note.path ? front.text : note.text).props : {}), [note, front]);
   const nRunning = Object.values(running).filter(Boolean).length;
@@ -722,8 +745,9 @@ export function App() {
         {example && <ExampleBanner name={exampleName!} folder={opened?.to && tilde(opened.to, home)} onCopy={copyTo} />}
         {page === "notes" && (
           <div className="notes-page">
-            <Panel name={trashOpen ? "Trash" : "Files"} count={trashOpen ? undefined : `${items.length}`} side="left" hidden={hideL} onHidden={setHideL} icon="a-notes" width={262}
+            <Panel name={trashOpen ? "Trash" : "Files"} count={trashOpen ? undefined : `${shownItems.length}`} side="left" hidden={hideL} onHidden={setHideL} icon="a-notes" width={262}
               tools={<>
+                {!trashOpen && <Key size="sm" kind="quiet" round icon="filter" label="Important files only" aria-pressed={!allFiles} onClick={() => setShownFiles(allFiles ? "important" : "all")} />}
                 {!trashOpen && !ro && <><Key size="sm" kind="quiet" round icon="new-file" label="New note (Ctrl N)" onClick={() => newNote("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => actions.newFolder("")} /></>}
                 {!ro && <Key size="sm" kind="quiet" round icon="trash" label={trashOpen ? "Back to the hub" : "Trash"} aria-pressed={trashOpen} onClick={() => setTrashOpen((o) => !o)} />}
               </>}>
@@ -769,7 +793,7 @@ export function App() {
                     </div>
                   );
                 })()}
-                {current && t !== "md" && <FileView path={current} text={plain} look={look} readOnly={ro} keys={fileKeys} onChange={(text) => typed(current, text)} media={mediaFor} apps={apps}
+                {current && t !== "md" && <FileView path={current} text={plain} look={look} readOnly={ro || own(current)} keys={fileKeys} onChange={(text) => typed(current, text)} media={mediaFor} apps={apps}
                   onApp={(app, copy) => { const label = apps.find((a) => a.name === app)?.label ?? app;
                     api.openIn(app, current, copy).then((r) => { window.open(r.url, label);  /* named: the Launcher opens it as that app's window */ show({ title: copy ? `Copied to ${label}` : `Opened in ${label}`, detail: copy ? `${r.folder}/${r.file} · not in the hub` : `${label} works in ${hub?.name ?? "the hub"}`, state: "done" }); }, fail); }} />}
               </div>

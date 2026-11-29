@@ -8,7 +8,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { bodyHash, join, split } from "./note.ts";
 
-export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
+/** `minor`: not one of the user's own files (`Hub.minor`): All files shows it, Important files leaves it out. */
+export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };
 export type Event = { time: string; actor: string; action: string; target?: string; details?: Record<string, unknown> };
 export type Trashed = { id: string; path: string; kind: "file" | "folder"; time: string; actor: string };
 export class HubError extends Error { readonly status: number; constructor(message: string, status = 400) { super(message); this.status = status; } }
@@ -46,6 +47,22 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
     for (let i = 1; i < parts.length; i++) if (one(parts.slice(0, i).join("/"), true)) return true;
     return one(rel, dir);
   };
+}
+
+/** What Important files (the default) leaves out and All files shows (malachite#95), with `ignore`'s meaning: the
+ *  settings and what Malachite, the platform or a build writes. The one list; the tree and the index mark it. */
+export const NOT_IMPORTANT = [
+  ".malachite/",                                                      // the hub's settings, history bundles, outputs
+  "Project.toml Manifest.toml JuliaProject.toml JuliaManifest.toml",  // a Julia environment
+  "station.toml descriptor.toml",                                     // a station's settings (its source and .pst show)
+  "views/*.toml",                                                     // the Views page writes them
+  "example.toml",                                                     // an example's manifest (its goldens: below)
+  "build/ out/ __pycache__/ *.pyc *.tmp *.lock package-lock.json",    // builds (a build/ at any depth), exports, caches, locks
+].join(" ");
+
+/** The files an example's manifest (`example.toml`) names as its goldens: the platform's, made by its harness. */
+export function goldens(root: string): string[] {
+  try { return [...fs.readFileSync(path.join(root, "example.toml"), "utf8").matchAll(/^\s*golden\s*=\s*"([^"]+)"/gm)].map((m) => m[1]); } catch { return []; }
 }
 
 /** "n_" and 12 base32 letters: stable across renames; time-ordered enough to read. */
@@ -225,23 +242,31 @@ export class Hub {
     this.put(file, lines.join("\n") + "\n");
   }
 
-  /** Refuses a change to an example (403): it is read as it is; its banner's Copy makes one to change. */
-  writable() {
+  /** Refuses a change to an example (403): it is read as it is; its banner's Copy makes one to change. And one in
+   *  or into `.malachite/` (All files shows it): moving or deleting hub.toml would give the hub a new id. */
+  writable(...rels: string[]) {
     if (this.example) throw new HubError(`${this.name} is an example: copy it to change it`, 403);
+    for (const r of rels) if (Hub.own(this.rel(this.real(this.resolve(r))))) throw new HubError(`${r} is the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub`, 403);
   }
+  /** In the hub's own folder, `.malachite/`. */
+  static own = (rel: string) => rel === ".malachite" || rel.startsWith(".malachite/");
 
   /** An absolute path for a hub-relative one, or an error if it leaves the hub. */
   resolve(rel: string): string {
     if (typeof rel !== "string" || rel.includes("\0")) throw new HubError("bad path");
     const abs = path.resolve(this.root, rel.replace(/^\/+/, ""));
     if (abs !== this.root && !abs.startsWith(this.root + path.sep)) throw new HubError("outside the hub");
-    // a symlink may point out: check where it really lands (the last part may not exist yet)
-    let real = abs;
-    try { real = fs.realpathSync.native(abs); } catch { try { real = path.join(fs.realpathSync.native(path.dirname(abs)), path.basename(abs)); } catch { /* a new folder chain */ } }
+    const real = this.real(abs);   // a symlink may point out: check where it really lands
     if (real !== this.root && !real.startsWith(this.root + path.sep)) throw new HubError("outside the hub");
     return abs;
   }
   rel = (abs: string) => path.relative(this.root, abs).split(path.sep).join("/");
+  /** Where `abs` really lands, through symlinks: its nearest existing folder's real path, and what is not there yet. */
+  private real(abs: string): string {
+    for (let head = abs, tail = ""; ; tail = path.join(path.basename(head), tail), head = path.dirname(head)) {
+      try { return path.join(fs.realpathSync.native(head), tail); } catch { if (head === path.dirname(head)) return abs; }
+    }
+  }
 
   private ignoring?: { patterns: string; test: (rel: string, dir?: boolean) => boolean };
   /** What the hub's `ignore` keeps out of the tree, the index and the history (a build folder, what apps export). */
@@ -250,14 +275,30 @@ export class Hub {
     return !!rel && this.ignoring.test(rel, dir);
   }
 
+  private minorTest?: (rel: string, dir?: boolean) => boolean;
+  /** Not one of the user's own files: NOT_IMPORTANT, or a golden of the example's manifest (read once per open). */
+  minor(rel: string, dir = false): boolean {
+    this.minorTest ??= ignoreTest([NOT_IMPORTANT, ...goldens(this.root).map((g) => `/${g}`)].join(" "));
+    return !!rel && this.minorTest(rel, dir);
+  }
+
+  /** The tree the page shows: the hub's, and its settings file (`.malachite/hub.toml`, else out of sight). */
+  shown(): Entry[] {
+    const f = configFile(this.root);
+    if (!fs.existsSync(f)) return this.tree();
+    const st = fs.statSync(f);
+    return [{ path: ".malachite", name: ".malachite", kind: "dir", minor: true, children: [{ path: ".malachite/hub.toml", name: "hub.toml", kind: "file", size: st.size, mtime: st.mtimeMs, minor: true }] }, ...this.tree()];
+  }
+
   tree(dir = this.root, rel = this.rel(dir)): Entry[] {
     const out: Entry[] = [];
     for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
       if (HIDDEN.has(d.name) || d.name.startsWith(".") || d.name.endsWith(".tmp")) continue;   // a write in progress
       const abs = path.join(dir, d.name), p = rel ? `${rel}/${d.name}` : d.name;
       if (this.ignored(p, d.isDirectory())) continue;
-      if (d.isDirectory()) out.push({ path: p, name: d.name, kind: "dir", children: this.tree(abs, p) });
-      else if (d.isFile()) { const st = fs.statSync(abs); out.push({ path: p, name: d.name, kind: "file", size: st.size, mtime: st.mtimeMs }); }
+      const minor = this.minor(p, d.isDirectory()) ? { minor: true as const } : {};
+      if (d.isDirectory()) out.push({ path: p, name: d.name, kind: "dir", ...minor, children: this.tree(abs, p) });
+      else if (d.isFile()) { const st = fs.statSync(abs); out.push({ path: p, name: d.name, kind: "file", size: st.size, mtime: st.mtimeMs, ...minor }); }
     }
     return out.sort((a, b) => (a.kind === b.kind ? byName(a.name, b.name) : a.kind === "dir" ? -1 : 1));
   }
@@ -314,7 +355,7 @@ export class Hub {
 
   /** Writes a note; a sealed one refuses (corrections are annotations or a new note). */
   write(rel: string, text: string) {
-    this.writable();
+    this.writable(rel);
     const abs = this.resolve(rel);
     if (fs.existsSync(abs) && split(fs.readFileSync(abs, "utf8")).props.sealed) throw new HubError(`${rel} is sealed`, 409);
     if (split(text).props.sealed) throw new HubError("a note is sealed with Seal, not by writing", 409);
@@ -324,7 +365,7 @@ export class Hub {
 
   /** One front matter property set (a board card moved to a column), or removed with "". */
   setProp(rel: string, key: string, value: string) {
-    this.writable();
+    this.writable(rel);
     if (!/^[A-Za-z_][\w-]*$/.test(key) || ["id", "sealed", "sealed_by", "hash"].includes(key)) throw new HubError(`${key} is not a property to set`, 400);
     const abs = this.resolve(rel), { props, body } = split(fs.readFileSync(abs, "utf8"));
     if (props.sealed) throw new HubError(`${rel} is sealed`, 409);
@@ -344,7 +385,7 @@ export class Hub {
 
   /** A new note with its id, time and author set by the app; a free name if this one is taken. */
   create(dir: string, title: string, kind = "note"): string {
-    this.writable();
+    this.writable(dir);
     const base = title.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "untitled";
     let rel = path.posix.join(dir, `${base}.md`);
     for (let n = 2; fs.existsSync(this.resolve(rel)); n++) rel = path.posix.join(dir, `${base}-${n}.md`);
@@ -357,13 +398,13 @@ export class Hub {
   }
 
   mkdir(rel: string) {
-    this.writable();
+    this.writable(rel);
     fs.mkdirSync(this.resolve(rel), { recursive: true });
     this.log("folder.created", rel);
   }
 
   rename(from: string, to: string) {
-    this.writable();
+    this.writable(from, to);
     const a = this.resolve(from), b = this.resolve(to);
     if (a === this.root) throw new HubError("the hub itself can't move");
     if (fs.existsSync(b)) throw new HubError(`${to} exists`, 409);
@@ -376,7 +417,7 @@ export class Hub {
   /** To the hub's trash: `.malachite/trash/<id>/<path>`, with `trashed.json` saying what, from where, who and
    *  when, so it can come back. */
   trash(rel: string) {
-    this.writable();
+    this.writable(rel);
     const abs = this.resolve(rel);
     if (abs === this.root) throw new HubError("the hub itself can't go to the trash");
     const kind = fs.statSync(abs).isDirectory() ? "folder" : "file";
@@ -436,7 +477,7 @@ export class Hub {
 
   /** Seal: freeze the body, record who, when and its hash. Afterwards the note only takes annotations. */
   seal(rel: string) {
-    this.writable();
+    this.writable(rel);
     const abs = this.resolve(rel);
     const { props, body } = split(this.read(rel));
     if (props.sealed) throw new HubError(`${rel} is already sealed`, 409);
@@ -486,6 +527,7 @@ export class Hub {
 function readToml(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const line of text.split("\n")) {
+    if (/^\s*\[/.test(line)) break;   // the top-level keys only: an example's [[check]] has a name of its own
     const m = /^\s*([\w-]+)\s*=\s*(.+?)\s*$/.exec(line);
     if (!m) continue;
     let v = m[2].replace(/\s+#.*$/, "");

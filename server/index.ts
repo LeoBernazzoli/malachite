@@ -17,6 +17,7 @@ export type Item = {
   cells: number;
   mtime: number;
   size: number;      // bytes
+  minor?: true;      // not one of the user's own files (Hub.minor): Search leaves it out in Important files
 };
 export type Resolved = { link: string; path: string | null };
 
@@ -73,7 +74,7 @@ export class Index {
     if (!st.isFile() || this.hub.ignored(rel)) { this.delete(rel); return null; }
     const type = path.extname(rel).slice(1).toLowerCase();
     const name = path.basename(rel).replace(/\.md$/i, "");
-    const base = { path: rel, name, type, mtime: st.mtimeMs, size: st.size };
+    const base = { path: rel, name, type, mtime: st.mtimeMs, size: st.size, ...(this.hub.minor(rel) ? { minor: true as const } : {}) };
     let it: Item;
     if (type !== "md") it = { ...base, title: path.basename(rel), props: {}, tags: [], links: [], cells: 0 };
     else { const n = parse(fs.readFileSync(abs, "utf8"), name); it = { ...base, title: n.title, props: n.props, tags: n.tags, links: n.links, cells: n.cells.length }; }

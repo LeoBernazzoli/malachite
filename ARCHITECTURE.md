@@ -72,6 +72,9 @@ flowchart LR
   the files as they are).
 - `server/cli.ts`: `paperboat hub …` (through `commands.toml`, `bin/malachite hub …`): list, show, new,
   add, rename, config, move, history, restore, remove. `move` refuses a hub a Malachite serves (`.malachite/serving.pid`).
+- **Important files** (malachite#95): `NOT_IMPORTANT` in `hub.ts` (`ignore`'s pattern meaning) and an example's goldens
+  (`example.toml`'s `golden =`) say which files are minor; `Hub.minor` marks them in the tree (`shown()`, with
+  `.malachite/hub.toml`) and the index. The page hides them unless `[files] show = "all"` in `malachite.toml`.
 - `server/index.ts`: `Index`: built from the files at start, then kept by `apply(changed)` from `fs.watch`:
   only the paths a change batch names (a file read again, a folder that appeared walked, one that went
   taking what was under it), never the whole hub (a synced folder's every stat is the network); link
