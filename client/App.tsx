@@ -5,7 +5,7 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, Dialog, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, ScaleSetting, Search, Segmented, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, ThemeSetting, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, isScale, isTheme, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, Dialog, Select, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, ScaleSetting, Search, Segmented, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, ThemeSetting, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, isScale, isTheme, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type Scale, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, livePreview, markdown, orderTabs, tabMenu, useEditorSettings, type Session } from "@paperboatlab/ui/editor";
@@ -23,7 +23,7 @@ import { FileGlyph, OWNER, TEXT, mediaOf, typeOf } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
 import { CellView, PropsEditor, ReadView, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
-import { createPath, decoded, missingIn, startable } from "./create.ts";
+import { createPath, decoded, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
 import { ViewsPage } from "./Views.tsx";
@@ -80,7 +80,9 @@ function cellAt(text: string, pos: number): { lang: Lang; code: string; line: nu
 }
 /** a/b/../c → a/c */
 const normalise = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
-type Ask = { title: string; label?: string; value?: string; danger?: boolean; note?: string; ok: string; run: (v: string) => void };
+type Ask = { title: string; label?: string; value?: string; danger?: boolean; note?: string; ok: string; run: (v: string, choice?: string) => void;
+  /** A pick beside the text (New file's type), the first chosen. */
+  choices?: { label: string; options: { value: string; label: string }[]; value?: string } };
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -380,10 +382,14 @@ export function App() {
     setDirty(false);
   }
 
-  const newNote = useCallback((dir = current ? folderOf(current) : "") => setAsk({
-    title: "New note", label: "Title", ok: "Create",
-    run: (title) => api.create(dir, title).then((r) => { reload(); open(r.path, false, "live"); }, fail),
-  }), [current, open, reload, fail]);
+  // New file: a note (its title, id and author), or a file of Malachite's or an installed app's types, started as
+  // its kind starts (server/starters.ts); never a Simplicial flow or station (newFileTypes)
+  const newNote = useCallback((dir = current ? folderOf(current) : "", type = ".md") => setAsk({
+    title: "New file", label: "Name", ok: "Create",
+    choices: { label: "Type", options: newFileTypes(apps), value: type },
+    run: (name, ext = ".md") => (ext === ".md" ? api.create(dir, name) : api.createFile(newFilePath(dir, name, ext)))
+      .then((r) => { reload(); open(r.path, false, "live"); }, fail),
+  }), [current, open, reload, fail, apps]);
 
   // .malachite/ (All files shows hub.toml): opened to read only; the server refuses a change there too
   const own = (p?: string | null) => !!p && (p === ".malachite" || p.startsWith(".malachite/"));
@@ -879,7 +885,7 @@ export function App() {
             <Panel name={trashOpen ? "Trash" : "Files"} count={trashOpen ? undefined : `${shownItems.length}`} side="left" hidden={hideL} onHidden={setHideL} icon="a-notes" width={262}
               tools={<>
                 {!trashOpen && <Key size="sm" kind="quiet" round icon="filter" label="Important files only" aria-pressed={!allFiles} onClick={() => setShownFiles(allFiles ? "important" : "all")} />}
-                {!trashOpen && !ro && <><Key size="sm" kind="quiet" round icon="new-file" label="New note (Ctrl N)" onClick={() => newNote("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => actions.newFolder("")} /></>}
+                {!trashOpen && !ro && <><Key size="sm" kind="quiet" round icon="new-file" label="New file (Ctrl N)" onClick={() => newNote("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => actions.newFolder("")} /></>}
                 {!ro && <Key size="sm" kind="quiet" round icon="trash" label={trashOpen ? "Back to the hub" : "Trash"} aria-pressed={trashOpen} onClick={() => setTrashOpen((o) => !o)} />}
               </>}>
               {trashOpen && !ro ? <TrashList version={trashVersion} fail={fail}
@@ -1067,11 +1073,13 @@ function FileView({ path, text, look, readOnly, keys, onChange, media, apps, onA
 
 function AskDialog({ ask, onClose }: { ask: Ask; onClose: () => void }) {
   const [v, setV] = useState(ask.value ?? "");
-  const go = () => { if (!ask.label || v.trim()) { ask.run(v.trim()); onClose(); } };
+  const [choice, setChoice] = useState(ask.choices?.value ?? ask.choices?.options[0]?.value);
+  const go = () => { if (!ask.label || v.trim()) { ask.run(v.trim(), choice); onClose(); } };
   return (
     <Dialog title={ask.title} onClose={onClose} actions={<><Key kind={ask.danger ? "danger" : "primary"} onClick={go}>{ask.ok}</Key><Key onClick={onClose}>Cancel</Key></>}>
       {(ask.note || !ask.label) && <p>{ask.note ?? (ask.danger && ask.ok === "Seal" ? "Its body is frozen and hashed; afterwards it only takes annotations, and corrections go in a new note." : "It goes to the hub's trash, so it can come back.")}</p>}
       {ask.label && <label className="well ask"><input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }} aria-label={ask.label} /><em>{ask.label}</em></label>}
+      {ask.choices && choice !== undefined && <div className="ask-choice"><Select label={ask.choices.label} value={choice} options={ask.choices.options} onChange={setChoice} /></div>}
     </Dialog>
   );
 }

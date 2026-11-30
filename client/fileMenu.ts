@@ -25,7 +25,7 @@ export type FileActions = {
 /** `tab`: for a tab's menu, which leaves out the Open group (the tab is open). */
 export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false): MenuEntry[] {
   const ro = a.locked ? { disabled: true, why: a.locked } : {};   // a change greyed with why
-  if (!e) return [{ id: "new", label: "New note", shortcut: "Ctrl N", icon: "new-file", run: () => a.newNote(""), ...ro }, { id: "folder", label: "New folder", icon: "new-folder", run: () => a.newFolder(""), ...ro }];
+  if (!e) return [{ id: "new", label: "New file…", shortcut: "Ctrl N", icon: "new-file", run: () => a.newNote(""), ...ro }, { id: "folder", label: "New folder", icon: "new-folder", run: () => a.newFolder(""), ...ro }];
   const dir = e.kind === "folder", t = typeOf(e.path), owner = OWNER[t], name = e.name.replace(/\.md$/, "");
   const items: MenuEntry[] = [];
   if (!dir && !tab) {
@@ -33,7 +33,7 @@ export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false):
     items.push({ id: "side", label: "Open to the side", shortcut: "Ctrl Enter", run: () => a.open(e.path, true) });
     if (owner) items.push({ id: "in", label: `Open in ${owner}`, icon: "link-external", disabled: true, why: `${owner} isn't installed yet`, run: () => {} });
   } else if (dir) {
-    items.push({ id: "new", label: "New note here", shortcut: "Ctrl N", run: () => a.newNote(e.path), ...ro });
+    items.push({ id: "new", label: "New file here…", shortcut: "Ctrl N", run: () => a.newNote(e.path), ...ro });
     items.push({ id: "folder", label: "New folder here", run: () => a.newFolder(e.path), ...ro });
   }
   if (t === "md") {

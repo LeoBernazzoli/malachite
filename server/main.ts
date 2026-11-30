@@ -407,12 +407,14 @@ function paperboat(args: string[]): Promise<any> {
   });
 }
 
-/** The apps installed beside Malachite (paperboat app list), asked at most every 10 s. */
-let appsSeen: { at: number; list: { name: string; label: string }[] } | undefined;
+/** The apps installed beside Malachite (paperboat app list), asked at most every 10 s of the same paperboat and home
+ *  (another, a test's stand-in, is asked afresh). */
+let appsSeen: { at: number; key: string; list: { name: string; label: string }[] } | undefined;
 async function installedApps() {
-  if (!appsSeen || Date.now() - appsSeen.at > 10_000) {
+  const key = [process.env.PAPERBOAT_BIN, process.env.PAPERBOAT_HOME].join("\0");
+  if (!appsSeen || appsSeen.key !== key || Date.now() - appsSeen.at > 10_000) {
     const all: { name: string; label: string; installed: unknown }[] = await paperboat(["app", "list"]);
-    appsSeen = { at: Date.now(), list: all.filter((a) => a.installed).map((a) => ({ name: a.name, label: a.label })) };
+    appsSeen = { at: Date.now(), key, list: all.filter((a) => a.installed).map((a) => ({ name: a.name, label: a.label })) };
   }
   return appsSeen.list;
 }

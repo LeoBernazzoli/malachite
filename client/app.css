@@ -212,6 +212,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 
 .well.ask { width: 360px; }
 .well.ask input { flex: 1; }
+.ask-choice { width: 360px; margin-top: 8px; }
 
 /* the kit's editor filling the note card, or under a file's card */
 .note .edit { flex: 1; min-height: 0; display: flex; flex-direction: column; }

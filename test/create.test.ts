@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium, type Page } from "playwright-core";
-import { createPath, decoded, missingIn } from "../client/create.ts";
+import { createPath, decoded, missingIn, newFilePath, newFileTypes } from "../client/create.ts";
 import { fromSvg, toSvg } from "../server/diagram.ts";
 import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
@@ -194,3 +194,62 @@ async function waitFor(ok: () => boolean, ms = 5000) {
     await new Promise((r) => setTimeout(r, 50));
   }
 }
+
+test("New file offers Malachite's types and the installed apps', never Simplicial's .psf or .pst", () => {
+  const values = (apps: { name: string }[]) => newFileTypes(apps).map((t) => t.value);
+  assert.deepEqual(values([]), [".md", ".diagram.svg", ".csv", ".py"]);
+  assert.deepEqual(values([{ name: "julix" }, { name: "articula" }, { name: "simplicial" }]), [".md", ".diagram.svg", ".csv", ".py", ".jl", ".mo"]);
+  assert.equal(newFileTypes([{ name: "julix" }]).find((t) => t.value === ".jl")?.label, "Julia (.jl), Julix");
+  // where it goes: the name as typed, the type's end added once
+  assert.equal(newFilePath("models", "tank plant", ".jl"), "models/tank plant.jl");
+  assert.equal(newFilePath("", "Data.CSV", ".csv"), "Data.CSV");
+  assert.equal(newFilePath("a", "flow.diagram.svg", ".diagram.svg"), "a/flow.diagram.svg");
+  assert.equal(newFilePath("", "x/y", ".py"), "x-y.py");
+});
+
+test("in the page: New file lets you pick a type, Malachite's or an installed app's; none of Simplicial's", { skip, timeout: 120_000 }, async () => {
+  const dir = tmp(), hub = path.join(dir, "hub"), bin = path.join(dir, "paperboat");
+  write(hub, { ".malachite/hub.toml": 'id = "h_newfiletest"\nname = "new"\nschema = 3\n', "a.md": "# A\n" });
+  // installed: Julix and Simplicial; Articula isn't
+  const apps = [{ name: "malachite", label: "Malachite", installed: {} }, { name: "julix", label: "Julix", installed: {} },
+    { name: "simplicial", label: "Simplicial", installed: {} }, { name: "articula", label: "Articula", installed: null }];
+  fs.writeFileSync(bin, `#!/bin/sh\ncase "$1 $2" in\n  "app list") echo '${JSON.stringify(apps)}' ;;\n  *) echo '[]' ;;\nesac\n`, { mode: 0o755 });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(dir, "home"); process.env.XDG_CONFIG_HOME = path.join(dir, "config"); process.env.PAPERBOAT_BIN = bin;
+  const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+    const apps = page.waitForResponse((r) => r.url().endsWith("/api/apps"));  // New file offers what it says
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await apps;
+    await page.getByRole("treeitem", { name: /^a\.md/ }).waitFor();
+    const make = async (name: string, type: string) => {
+      await page.getByRole("button", { name: "New file (Ctrl N)" }).click();
+      await page.getByRole("dialog", { name: "New file" }).waitFor();
+      await page.getByRole("textbox", { name: "Name" }).fill(name);
+      await page.locator('button.select[aria-label="Type"]').click();
+      const offered = await page.locator(".select-menu .menu-item").allTextContents();
+      if (process.env.PB_SHOTS) await page.screenshot({ path: path.join(process.env.PB_SHOTS, `new-file-${name}.png`) });
+      await page.locator(".select-menu .menu-item", { hasText: type }).click();
+      await page.getByRole("dialog", { name: "New file" }).getByRole("button", { name: "Create" }).click();
+      await page.getByRole("dialog", { name: "New file" }).waitFor({ state: "detached" });
+      return offered.map((s) => s.trim());
+    };
+    const offered = await make("tank", "Julia (.jl), Julix");
+    assert.deepEqual(offered, ["Note", "Diagram", "Table (.csv)", "Python (.py)", "Julia (.jl), Julix"], "Malachite's and Julix's; no .psf or .pst, no Articula's");
+    await waitFor(() => fs.existsSync(path.join(hub, "tank.jl")));
+    assert.match(fs.readFileSync(path.join(hub, "tank.jl"), "utf8"), /module Tank/);
+    await make("runs", "Table (.csv)");
+    await waitFor(() => fs.existsSync(path.join(hub, "runs.csv")));
+    await make("Pump check", "Note");  // a note: its title, id and author, as New note made them
+    await waitFor(() => fs.existsSync(path.join(hub, "pump-check.md")));
+    assert.match(fs.readFileSync(path.join(hub, "pump-check.md"), "utf8"), /# Pump check/);
+  } finally {
+    await browser.close();
+    await new Promise((r) => server.close(r));
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

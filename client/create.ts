@@ -33,3 +33,24 @@ export function missingIn(body: string, here: string, resolve: (link: string) =>
   }
   return [...out];
 }
+
+/** New file's types: Malachite's own, and those of the apps installed beside it (their files open there). Never
+ *  Simplicial's .psf or .pst: a flow or a station is made in Simplicial on its station, not empty here. */
+export function newFileTypes(apps: readonly { name: string }[]): { value: string; label: string }[] {
+  const has = (name: string) => apps.some((a) => a.name === name);
+  return [
+    { value: ".md", label: "Note" },
+    { value: ".diagram.svg", label: "Diagram" },
+    { value: ".csv", label: "Table (.csv)" },
+    { value: ".py", label: "Python (.py)" },
+    ...(has("julix") ? [{ value: ".jl", label: "Julia (.jl), Julix" }] : []),
+    ...(has("articula") ? [{ value: ".mo", label: "Modelica model (.mo), Articula" }] : []),
+  ];
+}
+
+/** Where New file puts `name` of type `ext` in `dir`: the name as typed (its own end dropped if it is the type's). */
+export function newFilePath(dir: string, name: string, ext: string): string {
+  const base = name.trim().replace(/[/\\]/g, "-");
+  const file = base.toLowerCase().endsWith(ext) ? base : `${base}${ext}`;
+  return dir ? `${dir}/${file}` : file;
+}
