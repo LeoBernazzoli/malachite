@@ -3,6 +3,7 @@
 // link may only go to http(s), mailto or inside the hub.
 import { ICONS, INLINE_MATH, mathHtml, type IconName } from "@paperboatlab/ui";
 import { calloutKind } from "./callouts.ts";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { Marked, type Tokens } from "marked";
 import { OWNER, mediaOf, typeOf } from "./files.tsx";
 import { createPath, decoded, startable } from "./create.ts";
@@ -10,7 +11,6 @@ import { createPath, decoded, startable } from "./create.ts";
 export type Resolve = (link: string) => string | null;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const raw = (p: string) => `/api/raw?path=${encodeURIComponent(p)}`;
-const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 /** Where a picture, a video or a sound goes: ReadView draws the kit's player or the picture into it. */
 const slot = (p: string, alt: string) => `<span class="media-slot" data-path="${esc(p)}" data-alt="${esc(alt)}"></span>`;
 /** A registered icon as markup (the kit's <Icon>, for HTML made outside React). */
@@ -83,7 +83,7 @@ export function renderer(resolve: Resolve, here: string, create = false, flat = 
         if (embed && CARD.test(p)) return `<span class="file-slot" data-path="${esc(p)}" data-part="${esc(part)}"></span>`;
         if (embed && type !== "md") {
           const owner = OWNER[type];
-          return `<span class="embed-card" data-wl="${esc(p)}"><b>${esc(base(p))}</b><small>${owner ? `drawn by ${owner} once it is installed; until then its name and type` : "a file in the hub"}</small></span>`;
+          return `<span class="embed-card" data-wl="${esc(p)}"><b>${esc(baseName(p))}</b><small>${owner ? `drawn by ${owner} once it is installed; until then its name and type` : "a file in the hub"}</small></span>`;
         }
         return `<a class="wl${embed ? " embed-link" : ""}" data-wl="${esc(p)}">${esc(label)}</a>`;
       },

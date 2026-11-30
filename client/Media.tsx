@@ -3,12 +3,12 @@
 // it over the file and sends the original to the trash, so it can come back.
 import { Key } from "@paperboatlab/ui";
 import { ImageEditor, MediaPlayer } from "@paperboatlab/ui/media";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./api.ts";
 import { EDITABLE, FileGlyph, mediaOf, typeOf } from "./files.tsx";
 
-const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
 /** `readOnly`: no Edit (an example where it is). */
 export function MediaEmbed({ path, alt, version, onSaved, fail, readOnly }: {
@@ -17,7 +17,7 @@ export function MediaEmbed({ path, alt, version, onSaved, fail, readOnly }: {
   const [editing, setEditing] = useState(false), [stamp, setStamp] = useState(0);
   const fig = useRef<HTMLElement>(null);
   if (!path) return <span className="embed-card miss"><b>{alt || "a missing file"}</b><small>not in the hub (yet)</small></span>;
-  const kind = mediaOf(path), src = api.raw(path, (version ?? 0) + stamp), name = base(path);
+  const kind = mediaOf(path), src = api.raw(path, (version ?? 0) + stamp), name = baseName(path);
   if (kind === "video" || kind === "audio") return <div className="media"><MediaPlayer src={src} kind={kind} title={alt || name} /></div>;
   if (kind !== "image") return <span className="embed-card" data-wl={path}><b>{name}</b><small>a file in the hub</small></span>;
   const type = readOnly ? undefined : EDITABLE[typeOf(path)];

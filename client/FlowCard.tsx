@@ -3,6 +3,7 @@
 // to the card; zoom and drag to look closer. Nothing runs or changes here: Open in Simplicial does that.
 import { Icon, Key } from "@paperboatlab/ui";
 import { graphProblem, parseFlow, type FlowFile, type FlowFileGraph } from "@paperboatlab/ui/flowfile";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Station } from "./api.ts";
 import { FileGlyph } from "./files.tsx";
@@ -18,7 +19,6 @@ export type FlowActs = {
 };
 
 const FLOW_MAX = 1 << 20;
-const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const num = (v: unknown) => (typeof v === "number" ? String(+v.toFixed(4)) : JSON.stringify(v));
 type Loaded = { kind: "psf"; file: FlowFile } | { kind: "pst"; station: Station; problem: string | null } | { kind: "error"; why: string };
 
@@ -51,7 +51,7 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
       {acts.app && (example
         ? <Key size="sm" icon="copy" onClick={() => acts.onApp(true)} title={`A copy in ${acts.app.label}'s own folder, outside the example`}>Copy to {acts.app.label}</Key>
         : <Key size="sm" icon="link-external" onClick={() => acts.onApp(false)} title={`${acts.app.label} opens this hub and this file`}>Open in {acts.app.label}</Key>)}
-      <MenuChip label={`${base(path)} actions`} title={`${base(path)} actions`} className="key sm quiet round" menu={[
+      <MenuChip label={`${baseName(path)} actions`} title={`${baseName(path)} actions`} className="key sm quiet round" menu={[
         { id: "open", label: "Open here", icon: "link-external", run: () => acts.open(path) },
         { id: "copy", label: "Copy link", icon: "copy", run: () => { navigator.clipboard?.writeText(`![[${name}]]`).catch(() => {}); } },
       ]}><Icon name="kebab-vertical" size={14} /></MenuChip>
@@ -60,7 +60,7 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
   const head = (tag: ReactNode, state?: ReactNode) => (
     <div className="chd">
       <FileGlyph path={path} size={14} />
-      <button type="button" className="rpath" title={`Open ${path}`} onClick={() => acts.open(path)}>{part ? base(path) : path}</button>
+      <button type="button" className="rpath" title={`Open ${path}`} onClick={() => acts.open(path)}>{part ? baseName(path) : path}</button>
       {scope && trail(graph!, scope).map((g) => <span key={g.id} className="fcrumb"><span aria-hidden="true">›</span><b>{g.label ?? g.id}</b></span>)}
       {part && !scope && <span className="fcrumb"><span aria-hidden="true">›</span><b className="gone">{part}</b></span>}
       {tag && <span className="tag">{tag}</span>}
@@ -73,7 +73,7 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
   );
   const nudge = (text: ReactNode) => <div className="nudge" role="status"><Icon name="warning" size={14} /><span>{text}</span></div>;
 
-  if (!got) return card(<div className="fwait">Reading {base(path)}…</div>);
+  if (!got) return card(<div className="fwait">Reading {baseName(path)}…</div>);
   if (got.kind === "error") return card(nudge(<>Can't draw <b>{path}</b>: {got.why}.{acts.app ? ` ${acts.app.label} says the same when it opens it.` : ""}</>), undefined, <span className="rstate error">can't read</span>, true);
   if (got.kind === "pst" && got.problem) return card(nudge(<>Can't draw the starter flow of <b>{path}</b>: it is damaged: <code>{got.problem}</code>.</>), "station", <span className="rstate error">can't read</span>, true);
 
@@ -83,7 +83,7 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
       {nudge(Array.isArray(found)
         ? <>{found.length} parts of <b>{path}</b> are called “{part}”: name one by its id.</>
         : <><b>{path}</b> has no group, subsystem or story called “{part}”.{all.length ? " It has:" : graph ? " It has none." : " It has no flow."}</>)}
-      {all.length > 0 && <ul className="fnames" aria-label={`Parts of ${base(path)}`}>
+      {all.length > 0 && <ul className="fnames" aria-label={`Parts of ${baseName(path)}`}>
         {all.map((g) => <li key={g.id}><b>{g.label ?? g.id}</b> <small>{KIND[g.kind]} · #{partName(graph!, g)}</small></li>)}
       </ul>}
     </>, undefined, <span className="rstate never">{Array.isArray(found) ? "names several" : "not found"}</span>, true);

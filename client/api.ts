@@ -1,7 +1,8 @@
 // The app server's API (server/main.ts), typed for the page.
 import type { Example, Scale, Theme } from "@paperboatlab/ui";
 import type { ConfigStore } from "@paperboatlab/ui/editor";
-import type { RecentEntry } from "@paperboatlab/ui/workspace";
+import type { HubPlace as Place } from "@paperboatlab/ui/hub";
+import type { RecentStore, SharedSettings } from "@paperboatlab/ui/workspace";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };   // minor: All files only (Hub.minor)
 export type Props = Record<string, string | string[]>;
 export type Item = { path: string; name: string; type: string; title: string; props: Props; tags: string[]; links: string[]; cells: number; mtime: number; size: number; minor?: true; diagrams?: string[]; labels?: string[] };
@@ -24,7 +25,7 @@ export type Trashed = { id: string; path: string; kind: "file" | "folder"; time:
 /** The open hub's settings (.malachite/hub.toml) and where it is. */
 export type HubConf = { id: string; name: string; schema: number; author: string; created: string; keep: "90d" | "1y" | "always"; ignore: string; root: string; shown: string; place: Place; conflicts: string[] };
 /** A hub this machine knows ($PAPERBOAT_HOME/hubs.toml). */
-export type Place = "local" | "google-drive" | "onedrive" | "dropbox" | "icloud";
+export type { Place };
 export type KnownHub = { id: string; path: string; shown: string; place: Place; name: string; missing?: boolean; conflicts?: string[]; notes?: number };
 /** What Malachite works in (the kit's `Workspace`): a hub, or nothing (the Start page). */
 /** `example`: an example opened where it is (paperboat-examples), read-only: the server refuses every change.
@@ -51,10 +52,10 @@ export const api = {
   /** { id }: a known hub; { path }: a folder or a file (a plain folder throws with `body.notHub`), `make` makes it a hub; {}: close. */
   enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>) => call<Entered>("POST", "/api/workspace", to),
   hubNew: (name: string) => call<Entered>("POST", "/api/hubs/new", { name }),
-  recent: () => call<{ version: 1; recent: RecentEntry[] }>("GET", "/api/recent"),
+  recent: () => call<RecentStore>("GET", "/api/recent"),
   opened: (p: string) => call("POST", "/api/recent", { path: p }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),
-  settings: () => call<{ version: 1; theme: Theme; scale: Scale }>("GET", "/api/settings"),
+  settings: () => call<SharedSettings>("GET", "/api/settings"),
   setTheme: (theme: Theme) => call("PUT", "/api/settings", { theme }),
   setScale: (scale: Scale) => call("PUT", "/api/settings", { scale }),
   /** malachite.toml, the editor settings file: its path as shown and its text (null while there is none). */

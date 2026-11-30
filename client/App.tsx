@@ -5,13 +5,13 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, Dialog, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, ScaleSetting, Search, Segmented, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, ThemeSetting, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, isScale, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, Dialog, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, ScaleSetting, Search, Segmented, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, ThemeSetting, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, isScale, isTheme, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type Scale, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, livePreview, markdown, orderTabs, tabMenu, useEditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, type FileEntry } from "@paperboatlab/ui/files";
-import { ConnectHub, HubSettings, OpenFile, SaveFile, type Hub as KitHub } from "@paperboatlab/ui/hub";
+import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
 import { NotAHub, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -81,11 +81,9 @@ function cellAt(text: string, pos: number): { lang: Lang; code: string; line: nu
 /** a/b/../c → a/c */
 const normalise = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
 type Ask = { title: string; label?: string; value?: string; danger?: boolean; note?: string; ok: string; run: (v: string) => void };
-const isTheme = (v: unknown): v is Theme => v === "light" || v === "dark" || v === "system";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 // a read-only editor (an example, a sealed note) the kit leaves unfocusable; this one takes the focus and its
 // state stays read-only, so Vim's and Helix's keys move about it and `:w` reaches Malachite's Save, which says why
 // not (the kit's Editor puts `extra` ahead of its read-only: the first editable value wins)
@@ -382,7 +380,7 @@ export function App() {
     setDirty(false);
   }
 
-  const newNote = useCallback((dir = current ? dirOf(current) : "") => setAsk({
+  const newNote = useCallback((dir = current ? folderOf(current) : "") => setAsk({
     title: "New note", label: "Title", ok: "Create",
     run: (title) => api.create(dir, title).then((r) => { reload(); open(r.path, false, "live"); }, fail),
   }), [current, open, reload, fail]);
@@ -524,7 +522,7 @@ export function App() {
   liveAct.current = {
     link: (t, wiki) => {
       if (/^[a-z]+:/i.test(t)) { window.open(t, "_blank", "noopener"); return; }
-      const p = wiki ? resolve(t) : resolve(normalise(current ? `${dirOf(current)}/${t}` : t));
+      const p = wiki ? resolve(t) : resolve(normalise(current ? `${folderOf(current)}/${t}` : t));
       onLink(p ?? (current ? createPath(t, wiki, current) : t), !p);
     },
     run: async (cell) => {
@@ -571,7 +569,7 @@ export function App() {
       : <ModelicaEmbed {...common} />;
   };
   /** An embed as Live found it: a wikilink's target resolved, a Markdown path from the note's folder. */
-  const embedPath = (target: string, wiki: boolean) => (wiki ? resolve(target) : /^[a-z][\w+.-]*:/i.test(target) ? null : resolve(normalise(current ? `${dirOf(current)}/${decoded(target)}` : decoded(target))));
+  const embedPath = (target: string, wiki: boolean) => (wiki ? resolve(target) : /^[a-z][\w+.-]*:/i.test(target) ? null : resolve(normalise(current ? `${folderOf(current)}/${decoded(target)}` : decoded(target))));
 
   // files dropped or pasted into a note: uploaded beside it, embedded on the line where they fell
   const dropAct = useRef(async (_files: File[], _at: number | null) => {});
@@ -579,7 +577,7 @@ export function App() {
     const v = liveView.current;
     if (!v || !current || note?.sealed) return;
     if (lockedRef.current) { show({ title: "Not added", detail: lockedRef.current, state: "failed" }); return; }
-    const dir = dirOf(current), stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-"), lines: string[] = [];
+    const dir = folderOf(current), stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-"), lines: string[] = [];
     const id = show({ title: `Adding ${files.length === 1 ? files[0].name || "a file" : `${files.length} files`}`, state: "working" });
     try {
       for (const [i, f] of files.entries()) {
@@ -623,7 +621,7 @@ export function App() {
   };
   /** The new diagram written beside the note; its image line (from the note's folder) put at `from`–`to`. */
   const writeDiagram = async (v: EditorView, d: Diagram, from: number, to: number, line: (link: string) => string) => {
-    const p = diagramPath(current!, (x) => items.some((i) => i.path === x)), dir = dirOf(current!);
+    const p = diagramPath(current!, (x) => items.some((i) => i.path === x)), dir = folderOf(current!);
     await api.save(p, toSvg(d));
     v.dispatch({ changes: { from, to, insert: line(linkPath(dir ? p.slice(dir.length + 1) : p)) }, effects: drawAt.of(null) });
     reload();
@@ -808,7 +806,7 @@ export function App() {
   // what Search offers: built when it opens (every note and file: not on every redraw)
   const searchItems = (): SearchItem[] => [
     ...shownItems.filter((i) => i.type === "md").map((i): SearchItem => ({ id: `n:${i.path}`, label: i.title, detail: i.path, group: "Notes", scope: "Notes", icon: "markdown", run: () => open(i.path) })),
-    ...shownItems.filter((i) => i.type !== "md").map((i): SearchItem => ({ id: `f:${i.path}`, label: nameOf(i.path), detail: dirOf(i.path), group: "Files", scope: "Files", icon: "file", run: () => open(i.path) })),
+    ...shownItems.filter((i) => i.type !== "md").map((i): SearchItem => ({ id: `f:${i.path}`, label: nameOf(i.path), detail: folderOf(i.path), group: "Files", scope: "Files", icon: "file", run: () => open(i.path) })),
     // a note's diagrams' labels (malachite#45): "Retune" finds the note whose diagram says it
     ...shownItems.filter((i) => i.diagrams).flatMap((i) => [...new Set(i.diagrams!.flatMap((d) => items.find((x) => x.path === d)?.labels ?? []))]
       .map((l): SearchItem => ({ id: `d:${i.path}:${l}`, label: l, detail: `${i.title} · in its diagram`, group: "Diagrams", scope: "Notes", icon: "markdown", run: () => open(i.path) }))),
