@@ -14,6 +14,8 @@ import { Sessions } from "../server/sessions.ts";
 import { Hub, launched } from "../server/hub.ts";
 
 const daemon = process.env.PAPERBOATD ?? (process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, "paperboatd")).find((p) => fs.existsSync(p));
+// paperboatd and podman of a sandbox's own, never the user's: refused outside one (`npm test` runs in one: scripts/sandbox.sh)
+if (daemon) execFileSync(new URL("../scripts/sandbox.sh", import.meta.url).pathname, ["--check"], { stdio: "inherit" });
 
 test("a Python cell runs in a session lease, in its note's folder", { skip: !daemon && "no paperboatd", timeout: 300_000 }, async () => {
   const hub = new Hub(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-e2e-")));
@@ -82,7 +84,7 @@ test("native: a cell can't write into an example by its absolute path; the folde
   fs.mkdirSync(bin);
   for (const [t, p] of tools) fs.symlinkSync(p!, path.join(bin, t));
   const sock = path.join(run, "c.sock");
-  const d = spawn(ro as string, ["--socket", sock, "--state", path.join(run, "state"), "--idle-exit", "60"], { env: { HOME: os.homedir(), PATH: bin }, stdio: "ignore" });
+  const d = spawn(ro as string, ["--socket", sock, "--state", path.join(run, "state"), "--idle-exit", "60"], { env: { HOME: os.homedir(), PAPERBOAT_HOME: path.join(run, "home"), PATH: bin }, stdio: "ignore" });
   const home = process.env.PAPERBOAT_HOME;
   process.env.PAPERBOAT_HOME = path.join(run, "home");   // the example's outputs and log: here, not the user's cache
 
