@@ -24,6 +24,7 @@ import { FileGlyph, OWNER, TEXT, mediaOf, typeOf } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
 import { CellView, PropsEditor, ReadView, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
+import { createPath, decoded, missingIn, startable } from "./create.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
 import { ViewsPage } from "./Views.tsx";
@@ -34,7 +35,7 @@ import { renderer } from "./markdown.ts";
 import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
-import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "./diagram.ts";
+import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "../server/diagram.ts";
 import { drawAt, drawPos, lineKeys } from "./lineKeys.ts";
 
 declare const __VERSION__: string, __COMMIT__: string;   // scripts/build.ts
@@ -83,8 +84,6 @@ const isTheme = (v: unknown): v is Theme => v === "light" || v === "dark" || v =
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-/** A link's path decoded (`%20`, `%23` too); one that doesn't decode (a stray `%`) as written. */
-const decoded = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 // a read-only editor (an example, a sealed note) the kit leaves unfocusable; this one takes the focus and its
 // state stays read-only, so Vim's and Helix's keys move about it and `:w` reaches Malachite's Save, which says why
@@ -272,8 +271,10 @@ export function App() {
       // or the change is this page's own save
       const c = currentRef.current, it = upd?.find((i) => i.path === c);
       if (c && (e.changed as string[]).includes(c) && draft.current?.path !== c && !(it && saved.current === `${c}:${it.mtime}`)) load(c);
-      // a file a run card shows changed: the card shows its new text (and its run as stale)
-      else if (c && draft.current?.path !== c && noteRef.current?.path === c && noteRef.current.cells.some((x) => x.file && (e.changed as string[]).includes(x.file))) load(c);
+      // a file a run card shows changed (the card shows its new text, its run as stale), or a file came or went in a
+      // note that embeds a .jl or .py (an embed's card may appear or go)
+      else if (c && draft.current?.path !== c && noteRef.current?.path === c
+        && ((e.changed as string[]).some((p) => noteRef.current!.cells.some((x) => x.file === p)) || (e.tree && /!\[\[[^\]]+\.(jl|py)\b/i.test(noteRef.current.body)))) load(c);
     } else if (e.type === "cell") {
       const r = e.run as Run;
       if (e.path === currentRef.current) setRuns((m) => ({ ...m, [r.hash]: r }));
@@ -327,6 +328,8 @@ export function App() {
     return (l: string) => (has.has(l) ? l : has.has(`${l}.md`) ? `${l}.md` : byName.get(l.toLowerCase()) ?? null);
   }, [pathList]);
   const allLinks = useMemo(() => hubLinks(items, resolve), [items, resolve]);
+  /** The open note's links to files not written yet that Create can start (Note › Create all missing). */
+  const missing = useMemo(() => (note ? missingIn(note.body, note.path, resolve) : []), [note, resolve]);
 
   const saved = useRef("");   // "<path>:<mtime>" of this page's last save: its watcher event is not news
   const save = useCallback(async (p: string, text: string) => {
@@ -460,10 +463,28 @@ export function App() {
     if (draft.current) await flush.current();
     api.runAll(current).catch(fail);
   };
-  const onLink = (target: string, missing: boolean) => {
+  /** Files links name that aren't written yet, made from their starters (malachite#98); a link's opens, an embed's
+   *  draws in place. One that can't be made says why, and the rest are still made. Undo moves them to the trash and
+   *  removes the folders made for them while they are empty. */
+  const createFiles = async (paths: string[], openIt: boolean) => {
+    const made: string[] = [], dirs = new Set<string>();
+    for (const p of paths) {
+      try { const r = await api.createFile(p); made.push(r.path); r.dirs.forEach((d) => dirs.add(d)); } catch (e) { fail(e); }
+    }
+    if (!made.length) return;
+    reload();
+    if (openIt && made.length === 1) open(made[0]);
+    const deepest = [...dirs].sort((a, b) => b.split("/").length - a.split("/").length);
+    const id = show({ title: made.length === 1 ? `Created ${made[0]}` : `Created ${made.length} files`, detail: made.length === 1 ? undefined : made.join(", "), state: "done",
+      actions: [{ label: "Undo", run: () => {
+        api.uncreate(made, deepest).then(() => { reload(); closeTabs(made); setTrashVersion((n) => n + 1); show({ id, title: `Removed ${made.length === 1 ? made[0] : `${made.length} files`}`, detail: "in the trash", state: "done" }); }, fail);
+      } }] });
+  };
+  const onLink = (target: string, missing: boolean, embed = false) => {
     if (!missing) return open(target);
     if (locked) return show({ title: `${target} isn't in the example`, detail: locked, state: "failed" });
-    setAsk({ title: `Create ${target}?`, label: "Title", value: target, ok: "Create", run: (t) => api.create(current ? dirOf(current) : "", t).then((r) => { reload(); open(r.path); }, fail) });
+    if (!startable(target)) return show({ title: `${target} isn't written yet`, detail: "Malachite starts notes, diagrams and .jl, .py, .psf, .mo and .csv files", state: "failed" });
+    createFiles([target], !embed);
   };
 
   // the note editor's own keys, ahead of Vim's or Helix's mode: Ctrl S (what :w runs), Ctrl Enter the cell at the
@@ -503,7 +524,7 @@ export function App() {
     link: (t, wiki) => {
       if (/^[a-z]+:/i.test(t)) { window.open(t, "_blank", "noopener"); return; }
       const p = wiki ? resolve(t) : resolve(normalise(current ? `${dirOf(current)}/${t}` : t));
-      onLink(p ?? t, !p);
+      onLink(p ?? (current ? createPath(t, wiki, current) : t), !p);
     },
     run: async (cell) => {
       const v = liveView.current;
@@ -754,6 +775,8 @@ export function App() {
     { id: "view.theme", label: "Theme", menu: "view", group: "theme", quiet: true, run: () => {},
       sub: THEMES.map((t): MenuEntry => ({ id: `theme.${t}`, label: t[0].toUpperCase() + t.slice(1), checked: theme === t, run: () => changeTheme(t) })) },
     ...noteMenu().flatMap((m): Command[] => (typeof m === "object" && "run" in m ? [{ id: `note.${m.id}`, label: m.label, menu: "note", group: "cells", ...needNote(mode !== "read" && !m.disabled), run: m.run }] : [])),
+    // drafting: every file the note links that isn't written yet (malachite#98); an example never offers it
+    ...(locked ? [] : [{ id: "note.createmissing", label: "Create all missing", icon: "new-file", menu: "note", group: "note", ...needNote(!!missing.length), meta: missing.length ? String(missing.length) : undefined, run: () => { createFiles(missing, false); } } as Command]),
     { id: "note.runall", label: "Run all cells", icon: "play", menu: "note", group: "run", shortcut: "Ctrl Shift Enter", ...needNote(!!note?.cells.length && !note.sealed), run: () => { runAll(); } },
     { id: "note.seal", label: "Seal…", icon: "lock", menu: "note", group: "note", ...needNote(!note?.sealed), ...noChange, run: () => note && actions.seal(note.path) },
     { id: "note.graph", label: "Show in graph", menu: "note", group: "note", ...needNote(), run: () => note && actions.graph(note.path) },
@@ -871,7 +894,7 @@ export function App() {
               )}
               <div className="body">
                 {!current && <div className="empty"><AppMark app="malachite" size={72} idle label="" />{ro ? <p>Open a note from the example.</p> : <><p>Open a note from the hub, or make one.</p><Key kind="primary" icon="new-file" onClick={() => newNote("")}>New note</Key></>}</div>}
-                {note && mode === "read" && <ReadView note={note} runs={runs} resolve={resolve} look={look} onLink={onLink} onRun={runCell} onStop={stopCell} media={mediaFor} card={card} />}
+                {note && mode === "read" && <ReadView note={note} runs={runs} resolve={resolve} look={look} onLink={onLink} onRun={runCell} onStop={stopCell} media={mediaFor} card={card} create={!ro} />}
                 {note && mode !== "read" && (() => {
                   const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, Markdown`} keys={noteKeys} onChange={(text) => typed(note.path, text)}
@@ -885,7 +908,8 @@ export function App() {
                         {editor}
                       </div> : editor}
                       {mode === "live" && embedEls.map((e) => {
-                        const p = embedPath(e.target, e.wiki), c = p ? note.cells.find((x) => x.file === p) : undefined;
+                        const p = embedPath(e.target, e.wiki), c = p ? note.cells.find((x) => x.file === p) : undefined, to = p ? "" : createPath(e.target, e.wiki, note.path);
+                        if (to && startable(to) && !ro) return createPortal(<button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}><b>{e.target}</b><small>not written yet · click to create {to}</small></button>, e.el);
                         return createPortal(c ? <RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run: (x) => liveAct.current.run(x), stop: stopCell }} />
                           : p && isDiagram(p)
                           ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}

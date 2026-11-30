@@ -7,6 +7,7 @@ import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
+import { starter } from "./starters.ts";
 
 /** `minor`: not one of the user's own files (`Hub.minor`): All files shows it, Important files leaves it out. */
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };
@@ -395,6 +396,36 @@ export class Hub {
     fs.writeFileSync(abs, join(props, `\n# ${title.trim() || "Untitled"}\n\n`), { flag: "wx" });
     this.log("note.created", rel, { id: props.id });
     return rel;
+  }
+
+  /** A file a link names but that isn't written yet, at that path (its folders made), from its kind's starter
+   *  (starters.ts; a note with its id, time and author): malachite#98. One of another kind, or one that exists, is refused.
+   *  Returns its path as the hub writes paths (`a/../b.md` is `b.md`) and the folders it made, deepest first (for Undo). */
+  createFile(rel: string): { path: string; dirs: string[] } {
+    this.writable(rel);
+    const text = starter(rel);
+    if (text === undefined) throw new HubError(`${path.posix.basename(rel)} isn't a file Malachite starts: a note, a diagram, a .jl, .py, .psf, .mo or .csv`, 400);
+    const abs = this.resolve(rel), p = this.rel(abs), id = p.toLowerCase().endsWith(".md") ? newId() : undefined;
+    if (fs.existsSync(abs)) throw new HubError(`${p} exists`, 409);
+    const dirs: string[] = [];
+    for (let d = path.dirname(abs); d !== this.root && !fs.existsSync(d); d = path.dirname(d)) dirs.push(this.rel(d));
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    try {
+      fs.writeFileSync(abs, id ? join({ id, created: new Date().toISOString().replace(/\.\d+Z$/, "Z"), author: this.author, kind: "note", status: "open" }, text) : text, { flag: "wx" });
+    } catch (e) {   // made by something else since the check: kept as it is
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new HubError(`${p} exists: something else made it just now`, 409);
+      throw e;
+    }
+    this.log(id ? "note.created" : "file.created", p, id ? { id } : {});
+    return { path: p, dirs };
+  }
+
+  /** Undo of createFile: the files to the trash (whatever was typed in them is kept there), then the folders it made,
+   *  deepest first, removed while they are empty. */
+  uncreate(paths: string[], dirs: string[]) {
+    this.writable(...paths, ...dirs);
+    for (const p of paths) if (fs.existsSync(this.resolve(p))) this.trash(p);
+    for (const d of dirs) { try { fs.rmdirSync(this.resolve(d)); } catch { /* not empty, or gone: left as it is */ } }
   }
 
   mkdir(rel: string) {

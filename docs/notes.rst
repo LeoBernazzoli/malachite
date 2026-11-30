@@ -5,6 +5,20 @@ A note is a Markdown file. Notes link with ``[[name]]`` and carry their properti
 
 .. note:: Not written yet: links and backlinks, properties, tags, the canvas, sealing a note.
 
+Links to files not written yet
+------------------------------
+
+While drafting, a note can link to what it will need before it exists: ``[[pump check]]``,
+``![[models/plant.jl]]``, ``[the data](data/run.csv)``, ``![loop](diagrams/loop.diagram.svg)``. Such a link
+shows as *not written yet*, and one click creates the file where the link says, folders and all, from a
+starter: a note with its title, an empty diagram, a ``.jl`` or ``.py`` module stub, an empty Simplicial flow
+(``.psf``), an empty Modelica model (``.mo``), or a ``.csv`` with a header row. A link opens its new file; an embed
+shows it in place (a ``.jl`` as a run card). ``[[name]]`` makes a note beside this one; a path in ``[[…]]`` is
+from the hub's root; a Markdown link's path is from the note's folder. **Note › Create all missing** creates
+every one at once. The toast's **Undo** moves what was created to the trash, and removes the folders made for it
+while they are empty. Other kinds of files are
+not offered, and an example offers none of this.
+
 Callouts
 --------
 

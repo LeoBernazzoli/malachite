@@ -5,6 +5,7 @@ import { ICONS, INLINE_MATH, mathHtml, type IconName } from "@paperboatlab/ui";
 import { calloutKind } from "./callouts.ts";
 import { Marked, type Tokens } from "marked";
 import { OWNER, mediaOf, typeOf } from "./files.tsx";
+import { createPath, decoded, startable } from "./create.ts";
 
 export type Resolve = (link: string) => string | null;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -17,8 +18,6 @@ const icon = (name: IconName, cls = "") => {
   const [box, body, line] = ICONS[name] as readonly [string, string, true?];
   return `<svg class="pb-icon${line ? " line" : ""}${cls ? ` ${cls}` : ""}" viewBox="${box}" aria-hidden="true">${body}</svg>`;
 };
-/** A link's path decoded (`%20`, `%23` too); one that doesn't decode (a stray `%`) as written. */
-const decoded = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 /** a/b/../c → a/c */
 const normal = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
 
@@ -26,8 +25,14 @@ type Wiki = Tokens.Generic & { embed: boolean; target: string; label: string };
 type Math = Tokens.Generic & { tex: string };
 const INLINE = new RegExp(`^${INLINE_MATH.source}`);
 
-export function renderer(resolve: Resolve, here: string) {
+/** `create`: a link to a file not written yet offers to create it (malachite#98); never in an example. */
+export function renderer(resolve: Resolve, here: string, create = false) {
   const dir = here.includes("/") ? here.slice(0, here.lastIndexOf("/") + 1) : "";
+  // a file a link names that isn't written yet: Create makes it at `to` when it is one Malachite starts
+  const can = (to: string) => create && !!startable(to);
+  const missCard = (to: string, label: string) => can(to)
+    ? `<span class="embed-card miss" data-wl="${esc(to)}" title="Create ${esc(to)}"><b>${esc(label)}</b><small>not written yet · click to create ${esc(to)}</small></span>`
+    : `<span class="embed-card miss"><b>${esc(label)}</b><small>not written yet</small></span>`;
   const m = new Marked({ gfm: true });
   m.use({
     extensions: [{
@@ -59,7 +64,11 @@ export function renderer(resolve: Resolve, here: string) {
       renderer(t) {
         const { embed, target, label } = t as Wiki;
         const p = resolve(target);
-        if (!p) return `<a class="wl miss" data-wl="${esc(target)}" title="Not written yet: click to create">${esc(label)}</a>`;
+        if (!p) {
+          const to = createPath(target, true, here);
+          if (embed) return missCard(to, target);
+          return `<a class="wl miss" data-wl="${esc(can(to) ? to : target)}" title="${can(to) ? `Not written yet: click to create ${esc(to)}` : "Not written yet"}">${esc(label)}</a>`;
+        }
         const type = typeOf(p);
         if (embed && mediaOf(p)) return slot(p, label === target ? "" : label);   // a picture, a video, a sound: drawn by the page
         if (embed && /\.(jl|py)$/i.test(p)) return `<span class="run-slot" data-path="${esc(p)}"></span>`;   // a run card (Note.tsx RunCard)
@@ -91,12 +100,15 @@ export function renderer(resolve: Resolve, here: string) {
         const text = this.parser.parseInline(t.tokens);
         if (/^(https?:|mailto:)/i.test(t.href)) return `<a href="${esc(t.href)}" target="_blank" rel="noreferrer">${text}</a>`;
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return text;   // javascript:, file:, …: not a link here
+        const to = normal(decoded(dir + t.href));
+        if (startable(to) && !resolve(to)) return `<a class="wl miss" data-wl="${esc(to)}" title="${can(to) ? `Not written yet: click to create ${esc(to)}` : "Not written yet"}">${text}</a>`;
         return `<a class="wl" data-wl="${esc(decoded(dir + t.href))}">${text}</a>`;
       },
       image(t: Tokens.Image) {
         if (/^https?:/i.test(t.href)) return `<img src="${esc(t.href)}" alt="${esc(t.text)}">`;
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return esc(t.text);
         const p = normal(decoded(dir + t.href));
+        if (startable(p) && !resolve(p)) return missCard(p, t.text || p);   // a diagram not drawn yet
         return mediaOf(p) ? slot(p, t.text) : `<img src="${raw(p)}" alt="${esc(t.text)}">`;
       },
     },

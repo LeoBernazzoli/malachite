@@ -227,10 +227,14 @@ function segments(body: string, cells: Cell[]) {
   return out;
 }
 
-export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, media, card }: {
-  note: NoteData; runs: Record<string, Run>; resolve: Resolve; look: CodeLook; onLink: (target: string, missing: boolean) => void; onRun: (c: Cell) => void; onStop: (c: Cell) => void;
+export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, media, card, create }: {
+  note: NoteData; runs: Record<string, Run>; resolve: Resolve; look: CodeLook;
+  /** `missing`: not written yet (`target` is where Create puts it); `embed`: drawn in place once it is. */
+  onLink: (target: string, missing: boolean, embed?: boolean) => void; onRun: (c: Cell) => void; onStop: (c: Cell) => void;
   /** A run card's Open and Clear output. */
   card: Pick<CardActs, "open" | "clear">;
+  /** A link to a file not written yet offers Create (not in an example). */
+  create: boolean;
   /** A picture, a video or a sound the Markdown embeds (markdown.ts leaves a slot for it). */
   media: (path: string, alt: string) => ReactNode;
 }) {
@@ -240,7 +244,7 @@ export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, med
     const found = [...(doc.current?.querySelectorAll<HTMLElement>(".media-slot, .run-slot") ?? [])];
     setSlots((s) => (s.length === found.length && s.every((x, i) => x === found[i]) ? s : found));
   });
-  const md = useMemo(() => renderer(resolve, note.path), [resolve, note.path]);
+  const md = useMemo(() => renderer(resolve, note.path, create), [resolve, note.path, create]);
   const parts = useMemo(() => segments(note.body, note.cells), [note.body, note.cells]);
   // KaTeX comes with the first note that has math (the kit loads it then): the text waits for it rather than
   // show the TeX as written for a moment
@@ -253,7 +257,7 @@ export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, med
   }, [waiting]);
   const click = (e: React.MouseEvent) => {
     const a = (e.target as HTMLElement).closest<HTMLElement>("[data-wl]");
-    if (a) { e.preventDefault(); onLink(a.dataset.wl!, a.classList.contains("miss")); }
+    if (a) { e.preventDefault(); onLink(a.dataset.wl!, a.classList.contains("miss"), a.classList.contains("embed-card")); }
   };
   return (
     <article ref={doc} className="doc" onClick={click}>

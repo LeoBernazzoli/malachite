@@ -10,7 +10,7 @@ import { BaseEdge, ConnectionMode, applyEdgeChanges, applyNodeChanges, EdgeLabel
 import { Key } from "@paperboatlab/ui";
 import { useUndo } from "@paperboatlab/ui/canvas";
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { GRID, MAX_SHAPES, SIZE, align, distribute, fromSvg, route, wrap, type Diagram, type Kind, type Shape } from "./diagram.ts";
+import { GRID, MAX_SHAPES, SIZE, align, distribute, fromSvg, route, wrap, type Diagram, type Kind, type Shape } from "../server/diagram.ts";
 
 type SN = Node<{ kind: Kind; text: string }, "shape">;
 type AE = Edge<{ text: string }, "arrow">;

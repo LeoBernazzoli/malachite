@@ -70,6 +70,10 @@ export const api = {
   text: (p: string) => fetch(`/api/raw?path=${q(p)}`).then((r) => r.text()),
   /** Writes the file; `mtime` is the one it has now (its watcher event says the same). */
   save: (p: string, text: string) => call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, { text }),
+  /** A file a link names, not written yet, from its starter (server/starters.ts). */
+  createFile: (p: string) => call<{ path: string; dirs: string[] }>("POST", "/api/create", { path: p }),
+  /** Undo of createFile: the files to the trash, the folders it made removed while empty. */
+  uncreate: (paths: string[], dirs: string[]) => call("POST", "/api/create/undo", { paths, dirs }),
   create: (dir: string, title: string, kind = "note") => call<{ path: string }>("POST", "/api/note", { dir, title, kind }),
   folder: (p: string) => call("POST", "/api/folder", { path: p }),
   move: (from: string, to: string) => call("POST", "/api/move", { from, to }),

@@ -262,6 +262,13 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         }
         case "PUT /api/note": { hub.write(q("path"), String(body.text ?? "")); return send(res, 200, { mtime: index.update(q("path"))?.mtime }); }
         case "POST /api/note": { const p = hub.create(String(body.dir ?? ""), String(body.title ?? "Untitled"), String(body.kind ?? "note")); index.update(p); return send(res, 200, { path: p }); }
+        case "POST /api/create": { const made = hub.createFile(String(body.path)); index.update(made.path); return send(res, 200, made); }
+        case "POST /api/create/undo": {
+          const paths = (body.paths ?? []).map(String), dirs = (body.dirs ?? []).map(String);
+          hub.uncreate(paths, dirs);
+          index.apply([...paths, ...dirs]);
+          return send(res, 200, {});
+        }
         case "POST /api/folder": { hub.mkdir(String(body.path)); return send(res, 200, {}); }
         case "POST /api/move": { hub.rename(String(body.from), String(body.to)); return send(res, 200, {}); }
         case "POST /api/trash": { hub.trash(String(body.path)); index.update(String(body.path)); return send(res, 200, {}); }
