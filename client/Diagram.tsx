@@ -163,13 +163,13 @@ function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel }
         </>}
       </div>
       {!readOnly && <div className="dg-tools" role="toolbar" aria-label="Drawing">
-        {TOOLS.map(([t, label, key]) => <Key key={t} size="sm" kind="quiet" className={tool === t ? "on" : ""} aria-pressed={tool === t} title={`${label} (${key})`} onClick={() => setTool(t)}>{label}</Key>)}
-        <span className="dg-sep" />
+        {TOOLS.map(([t, label, key]) => <Key key={t} size="sm" kind="quiet" aria-pressed={tool === t} title={`${label} (${key})`} onClick={() => setTool(t)}>{label}</Key>)}
+        <span className="sep" />
         {AL.map(([k, label]) => <Key key={k} size="sm" kind="quiet" disabled={sel.length < 2} title={`Align ${label.toLowerCase()} (2 or more selected)`} onClick={() => apply((d) => align(d, sel, k))}>{label}</Key>)}
-        <span className="dg-sep" />
+        <span className="sep" />
         <Key size="sm" kind="quiet" disabled={sel.length < 3} title="Spread evenly across (3 or more selected)" onClick={() => apply((d) => distribute(d, sel, "x"))}>Across</Key>
         <Key size="sm" kind="quiet" disabled={sel.length < 3} title="Spread evenly down (3 or more selected)" onClick={() => apply((d) => distribute(d, sel, "y"))}>Down</Key>
-        <span className="dg-sep" />
+        <span className="sep" />
         <Key size="sm" kind="quiet" icon="trash" round label="Delete (Del)" disabled={!sel.length && !edges.some((e) => e.selected)} onClick={() => { setNodes((ns) => ns.filter((x) => !x.selected)); setEdges((es) => es.filter((x) => !x.selected)); }} />
         <Key size="sm" kind="quiet" disabled={!canUndo} title="Undo (Ctrl Z)" onClick={undo}>Undo</Key>
         <Key size="sm" kind="quiet" disabled={!canRedo} title="Redo (Ctrl Shift Z)" onClick={redo}>Redo</Key>

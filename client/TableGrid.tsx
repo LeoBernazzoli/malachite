@@ -194,11 +194,11 @@ export function TableBar({ t, cur, commit, remove, say, hint }: { t: T.Table; cu
       <span className="tsz">{R + 1} × {C}</span>
       <Key size="sm" kind="quiet" icon="add" title="Add a row below this one (Enter on the last row)" onClick={() => commit(T.insertRow(t, r0 + 1), { r: r0 + 1, c: col })}>Row</Key>
       <Key size="sm" kind="quiet" icon="add" title="Add a column right of this one" onClick={() => commit(T.insertCol(t, col + 1), { r: r0, c: col + 1 })}>Column</Key>
-      <span className="tsep" />
-      {AL.map(([a, label, title]) => <Key key={a} size="sm" kind="quiet" className={t.align[col] === a ? "on" : ""} aria-pressed={t.align[col] === a} title={title} onClick={() => commit(T.align(t, col, t.align[col] === a ? "" : a))}>{label}</Key>)}
-      <span className="tsep" />
-      <Key size="sm" kind="quiet" icon="sort-precedence" className={asc ? "on" : ""} title="Sort the rows by this column; again to reverse" onClick={() => commit(T.sortBy(t, col, asc ? -1 : 1), { r: top, c: col })}>{asc ? "Sort Z–A" : "Sort A–Z"}</Key>
-      <Key size="sm" kind="quiet" className={t.header ? "on" : ""} aria-pressed={t.header} title="The first row is the header" onClick={() => commit(T.toggleHeader(t), { r: t.header ? Math.max(r0 + 1, 0) : Math.max(r0 - 1, -1), c: col })}>Header</Key>
+      <span className="sep" />
+      {AL.map(([a, label, title]) => <Key key={a} size="sm" kind="quiet" aria-pressed={t.align[col] === a} title={title} onClick={() => commit(T.align(t, col, t.align[col] === a ? "" : a))}>{label}</Key>)}
+      <span className="sep" />
+      <Key size="sm" kind="quiet" icon="sort-precedence" aria-pressed={asc} title="Sort the rows by this column; again to reverse" onClick={() => commit(T.sortBy(t, col, asc ? -1 : 1), { r: top, c: col })}>{asc ? "Sort Z–A" : "Sort A–Z"}</Key>
+      <Key size="sm" kind="quiet" aria-pressed={t.header} title="The first row is the header" onClick={() => commit(T.toggleHeader(t), { r: t.header ? Math.max(r0 + 1, 0) : Math.max(r0 - 1, -1), c: col })}>Header</Key>
       <span className="menuw">
         <Key size="sm" kind="quiet" icon="kebab-vertical" round label="More" onClick={() => setMore(!more)} />
         {more && <div className="tmenu"><Menu label="Table" items={items} onClose={() => setMore(false)} /></div>}
