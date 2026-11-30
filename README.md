@@ -41,6 +41,8 @@ npm run typecheck
 npm test             # e2e.test.ts too, when paperboatd is on PATH or $PAPERBOATD is set
 ```
 
+What CI runs besides npm, and when to run it: [scripts/README.md](scripts/README.md).
+
 ## Run
 
 ```sh

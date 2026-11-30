@@ -4,11 +4,16 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:  # a newer push cancels a pull request's run; main's and a tag's never are
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - run: scripts/lint-workflows.sh  # a workflow GitHub can't parse never runs, and says so nowhere
       # a real hub layout for test/important.test.ts (and example.test.ts): pinned, so a new example never breaks CI
       - uses: actions/checkout@v4
         with: { repository: paperboatlab/paperboat-examples, ref: 0da040fe077b1fab952e1a7c6b64c2c8c97dc9a5, path: .examples }
