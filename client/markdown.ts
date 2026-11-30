@@ -62,6 +62,7 @@ export function renderer(resolve: Resolve, here: string) {
         if (!p) return `<a class="wl miss" data-wl="${esc(target)}" title="Not written yet: click to create">${esc(label)}</a>`;
         const type = typeOf(p);
         if (embed && mediaOf(p)) return slot(p, label === target ? "" : label);   // a picture, a video, a sound: drawn by the page
+        if (embed && /\.(jl|py)$/i.test(p)) return `<span class="run-slot" data-path="${esc(p)}"></span>`;   // a run card (Note.tsx RunCard)
         if (embed && type !== "md") {
           const owner = OWNER[type];
           return `<span class="embed-card" data-wl="${esc(p)}"><b>${esc(base(p))}</b><small>${owner ? `drawn by ${owner} once it is installed; until then its name and type` : "a file in the hub"}</small></span>`;

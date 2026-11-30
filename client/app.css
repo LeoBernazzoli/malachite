@@ -110,6 +110,26 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .out .screen.paper { background: var(--surface-paper); }   /* a runtime's SVG: its own colours, on the figure paper */
 .out .screen img { display: block; max-width: 100%; margin: 0 auto; }
 .ofoot { padding: 0 12px 8px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+/* a run card (Note.tsx RunCard, malachite#91): a .jl or .py file the note embeds, run in place */
+.run-slot { display: block; }
+.runcard .chd { flex-wrap: wrap; height: auto; min-height: 36px; padding-block: 4px; }
+.runcard .rpath { all: unset; cursor: pointer; font: 500 var(--size-xs) var(--font-mono); color: var(--text); }
+.runcard .rpath:hover { text-decoration: underline; }
+.runcard .tag { display: inline-flex; align-items: center; gap: 4px; }
+.rstate { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--size-3xs); }
+.rstate.fresh { color: var(--accent-text); }
+.rstate.stale { color: var(--warning-text, var(--text-muted)); border-color: color-mix(in srgb, var(--warning, #c90) 50%, transparent); }
+.rstate.never, .rstate.big { border-style: dashed; }
+.rstate.error { color: var(--danger-text); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.rstate.busy { color: var(--accent-text); }
+.runcard .chipw .key { width: 26px; justify-content: center; }
+.rsrc { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: calc(100% - 16px); margin: 0 8px 8px; padding: 6px 10px; border-radius: var(--radius-md); background: var(--surface-sunken, var(--surface)); font: var(--size-3xs) var(--font-mono); color: var(--text-muted); cursor: pointer; }
+.rsrc b { color: var(--text); font-weight: 500; }
+.rnever { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 8px 8px; padding: 18px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius-md); text-align: center; }
+.rnever span { max-width: 52ch; color: var(--text-muted); font-size: var(--size-xs); }
+.runcard .nudge { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 8px 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-md); background: var(--surface-panel, var(--surface)); font-size: var(--size-2xs); }
+.runcard .nudge code { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.runcard .olabel { margin: 0 12px 4px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 
 /* files that aren't notes */
 .fileview { padding: 20px 28px; display: flex; flex-direction: column; gap: 14px; }
@@ -175,7 +195,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .vbar { display: flex; align-items: center; gap: var(--space-2); padding: 10px var(--panel-pad); border-bottom: 1px solid var(--line); flex: none; flex-wrap: wrap; }
 .chipw { position: relative; display: inline-flex; }
 .chipw > .menu { position: absolute; top: calc(100% + 4px); left: 0; }
-.views .tools .chipw > .menu { left: auto; right: 0; }
+.views .tools .chipw > .menu, .runcard .chipw > .menu { left: auto; right: 0; z-index: 5; }
 .chip { all: unset; box-sizing: border-box; height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface-raised); font: var(--size-2xs) var(--font-sans); color: var(--text); cursor: pointer; white-space: nowrap; }
 .chip:hover { border-color: var(--line-ink); }
 .chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

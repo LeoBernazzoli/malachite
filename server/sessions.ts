@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Control, type Lease } from "./control.ts";
-import { parse, type Cell, type Lang, type Note } from "./note.ts";
+import { parse, withFiles, type Cell, type Lang, type Note } from "./note.ts";
 import { depsVolume, instantiate, missing, readonly } from "./packages.ts";
 import { Runtime, RuntimeError, type ErrorInfo } from "./runtime.ts";
 import type { Hub } from "./hub.ts";
@@ -20,8 +20,9 @@ export type Output =
   | { type: "display"; data: Record<string, string> }
   | { type: "result"; data: Record<string, string> }
   | { type: "error"; error: { type?: string; message: string; traceback?: string } };
+/** `file`: a run card's file (its outputs for an older text of the file are its stale result). */
 export type Run = {
-  note: string; hash: string; lang: Lang; state: "queued" | "running" | "done" | "failed" | "skipped";
+  note: string; hash: string; lang: Lang; file?: string; state: "queued" | "running" | "done" | "failed" | "skipped";
   ran?: string; ms?: number; outputs: Output[];
   runtime?: { name: string; version: string; backend: string; digest?: string; verified?: string };
 };
@@ -33,7 +34,7 @@ type Session = { lease: Lease; rt: Runtime; cwd?: string; ended?: string };
  *  the first cell says before its output (the hub's packages couldn't be installed). */
 type Entry = { ready: Promise<Session>; abort: AbortController; lease?: string; session?: Session; notice?: string };
 
-/** Cells run in their note's folder, as Jupyter runs a notebook's (the daemon sets PAPERBOAT_PROJECT). */
+/** Cells run in their note's folder, as Jupyter runs a notebook's, and a run card in its file's (the daemon sets PAPERBOAT_PROJECT). */
 function chdir(lang: Lang, dir: string): string {
   const s = JSON.stringify(dir);
   return lang === "julia" ? `cd(joinpath(ENV["PAPERBOAT_PROJECT"], ${s.replaceAll("$", "\\$")})); nothing` : `import os as _pb_os; _pb_os.chdir(_pb_os.path.join(_pb_os.environ["PAPERBOAT_PROJECT"], ${s})); del _pb_os`;
@@ -45,6 +46,8 @@ const NAME: Record<Lang, string> = { julia: "Julia", python: "Python" };
 const FIGURE = "application/vnd.paperboat.figure+json";
 const FIGURE_SVG = 'let x = ans; showable(MIME"image/svg+xml"(), x) && print(sprint(show, MIME"image/svg+xml"(), x)) end; nothing';
 const INTERRUPT_GRACE_MS = 3000;   // after an interrupt with no reply, the session restarts (docs/runtime.md)
+/** The largest file a run card reads (malachite#91): above it the card says the file is too big to run in a note. */
+export const CARD_MAX = 1_000_000;
 const safe = (id: string) => id.replace(/[^\w-]+/g, "_");
 export class NoSession extends Error {}
 
@@ -59,11 +62,14 @@ export class Sessions {
   private hub: Hub;
   private control: Control;
   private emit: (e: Record<string, unknown>) => void;
+  private resolve: (link: string, from: string) => string | null;
 
-  constructor(hub: Hub, control: Control, emit: (e: Record<string, unknown>) => void) {
+  /** `resolve`: a link to its hub path, as the index resolves it (else a path from the hub's root or the note's folder). */
+  constructor(hub: Hub, control: Control, emit: (e: Record<string, unknown>) => void, resolve?: (link: string, from: string) => string | null) {
     this.hub = hub;
     this.control = control;
     this.emit = emit;
+    this.resolve = resolve ?? ((l, from) => [l, path.posix.join(path.posix.dirname(from), l)].find((p) => { try { return fs.statSync(hub.resolve(p)).isFile(); } catch { return false; } }) ?? null);
     control.onEvent = (e) => {
       this.emit({ type: "runtime", event: e });
       // a first start pulls the runtime's image inside acquire (minutes for Julia): the page's toast says so
@@ -156,11 +162,25 @@ export class Sessions {
     return out;
   }
 
+  /** A note's cells and run cards (the `.jl` and `.py` files it embeds), in its order. */
+  cells(rel: string, n: Note): Cell[] {
+    return withFiles(n, (t) => {
+      const p = this.resolve(t, rel);
+      try {
+        if (!p) return null;
+        const st = fs.statSync(this.hub.resolve(p)), mtime = Math.round(st.mtimeMs);
+        // a data dump or a generated file isn't read, hashed and sent with the note: its card says so
+        return st.size > CARD_MAX ? { path: p, text: "", mtime, big: st.size } : { path: p, text: this.hub.read(p), mtime };
+      } catch { return null; }
+    });
+  }
+
   /** Runs the cell of `note` whose hash is `hash`; cells of one language run in order. */
   run(rel: string, hash: string): Run {
     const n = parse(this.hub.read(rel), path.basename(rel, ".md"));
-    const cell = n.cells.find((c) => c.hash === hash);
+    const cell = this.cells(rel, n).find((c) => c.hash === hash);
     if (!cell) throw new Error("that cell changed or is gone: run it again");
+    if (cell.big) throw new Error(`${cell.file} is too big to run in a note (over ${CARD_MAX / 1e6} MB)`);
     return this.queue(rel, n, cell).run;
   }
 
@@ -169,13 +189,13 @@ export class Sessions {
   runAll(rel: string): Run[] {
     const n = parse(this.hub.read(rel), path.basename(rel, ".md"));
     let after: Promise<Run> | undefined;
-    return n.cells.map((cell) => { const q = this.queue(rel, n, cell, after); after = q.done; return q.run; });
+    return this.cells(rel, n).filter((c) => !c.big).map((cell) => { const q = this.queue(rel, n, cell, after); after = q.done; return q.run; });
   }
 
   /** Queues a cell behind its language's queue and `after` (the cell before it in a Run all). */
   private queue(rel: string, n: Note, cell: Cell, after?: Promise<Run>): { run: Run; done: Promise<Run> } {
     const noteId = typeof n.props.id === "string" ? n.props.id : rel, hash = cell.hash;
-    const run: Run = { note: noteId, hash, lang: cell.lang, state: "queued", outputs: [] };
+    const run: Run = { note: noteId, hash, lang: cell.lang, ...(cell.file && { file: cell.file }), state: "queued", outputs: [] };
     this.where.set(run, { path: rel, title: n.title });
     // nothing is said once the hub closed: the page shows another hub, which may have a note at the same path
     const send = () => { if (!this.closed) this.emit({ type: "cell", path: rel, run }); };
@@ -198,10 +218,11 @@ export class Sessions {
         s = await this.session(cell.lang);
         const x = this.sessions.get(cell.lang);
         if (x?.notice) { run.outputs.push({ type: "stream", name: "stderr", text: x.notice }); x.notice = undefined; }
-        const dir = path.posix.dirname(rel) === "." ? "" : path.posix.dirname(rel);
+        // a cell in its note's folder; a run card in its file's, as Julix runs the file (its paths are its own)
+        const at = path.posix.dirname(cell.file ?? rel), dir = at === "." ? "" : at;
         if (s.cwd !== dir) { await s.rt.request("eval", { code: chdir(cell.lang, dir), cell: "malachite: the note's folder" }); s.cwd = dir; }
         run.runtime = { name: s.rt.hello!.runtime.name, version: s.rt.hello!.runtime.version, backend: s.lease.backend, digest: s.lease.digest, verified: s.lease.verified };
-        const result = await s.rt.request<{ data: Record<string, string> | null }>("eval", { code: cell.code, cell: `${rel}:${cell.line + 1}` }, (note) => {
+        const result = await s.rt.request<{ data: Record<string, string> | null }>("eval", { code: cell.code, cell: cell.file ? `${cell.file}:1` : `${rel}:${cell.line + 1}` }, (note) => {
           if (note.type === "stream") {
             const last = run.outputs.at(-1);
             if (last?.type === "stream" && last.name === note.name) last.text += note.text;
@@ -218,8 +239,9 @@ export class Sessions {
       run.ms = Date.now() - t0;
       this.running.delete(cell.lang);
       fs.mkdirSync(this.outDir(noteId), { recursive: true });
+      if (cell.file) this.keep(noteId, cell.file, run);
       fs.writeFileSync(path.join(this.outDir(noteId), `${hash}.json`), JSON.stringify(run));
-      this.hub.log("cell.ran", rel, { lang: cell.lang, hash, ok: run.state === "done", ms: run.ms });
+      this.hub.log("cell.ran", rel, { lang: cell.lang, hash, ok: run.state === "done", ms: run.ms, ...(cell.file && { file: cell.file }) });
       send();
     }).then(() => run);
     this.queues.set(cell.lang, next.catch(() => {}));
@@ -233,6 +255,20 @@ export class Sessions {
     try { await s.rt.request("eval", { code: FIGURE_SVG, cell: "malachite: the figure as a picture" }, (n) => { if (n.type === "stream" && n.name === "stdout") svg += n.text; }); }
     catch { return data; }   // the text stands in
     return svg.trimStart().startsWith("<") ? { ...data, "image/svg+xml": svg } : data;
+  }
+
+  /** Before a run card's run is saved: a run that worked is its only one (an older file's is the page's stale); one that
+   *  failed or was stopped keeps the last good run beside it, as `<its hash>.good.json` (the page shows it under the error). */
+  private keep(noteId: string, file: string, run: Run) {
+    const dir = this.outDir(noteId), mine = Object.entries(this.outputs(noteId)).filter(([, r]) => r.file === file && r.state !== "running" && r.state !== "queued");
+    const good = run.state === "done" ? undefined : mine.filter(([, r]) => r.state === "done").sort(([, a], [, b]) => (b.ran ?? "").localeCompare(a.ran ?? ""))[0];
+    for (const [key] of mine) fs.rmSync(path.join(dir, `${key}.json`), { force: true });
+    if (good) fs.writeFileSync(path.join(dir, `${good[1].hash}.good.json`), JSON.stringify(good[1]));
+  }
+
+  /** Clears a note's saved outputs of the run card for `file` (every text of it): the card is never run again. */
+  clear(noteId: string, file: string) {
+    for (const [hash, r] of Object.entries(this.outputs(noteId))) if (r.file === file && r.state !== "running" && r.state !== "queued") fs.rmSync(path.join(this.outDir(noteId), `${hash}.json`), { force: true });
   }
 
   /** A cell's saved run, or undefined. */

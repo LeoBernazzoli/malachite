@@ -132,11 +132,91 @@ export function CellView({ cell, n, run, sealed, look, onRun, onStop }: { cell: 
   );
 }
 
-/** The body split into Markdown and cells, in order. */
+const hhmm = (iso?: string) => (iso ? new Date(iso).toTimeString().slice(0, 5) : "");
+/** A run card's state: a run of its file as it is (fresh), of an older text of it (stale), none, or failed; `good`, under
+ *  a failed or a running one, the last run that worked (the server keeps it, malachite#91). */
+export function cardState(cell: Cell, runs: Record<string, Run>, saved: Record<string, Run>): { run?: Run; good?: Run; state: "fresh" | "stale" | "never" | "error" | "busy" } {
+  const live = runs[cell.hash], run = (live?.state === "skipped" && saved[cell.hash]) || live || saved[cell.hash];   // a Run all that skipped it: what it had
+  const mine = [...Object.values(runs), ...Object.values(saved)].filter((r) => r !== run && r.file === cell.file).sort((a, b) => (b.ran ?? "").localeCompare(a.ran ?? ""));
+  const good = mine.find((r) => r.state === "done");
+  if (run?.state === "running" || run?.state === "queued") return { run, good, state: "busy" };
+  if (run && run.state !== "skipped") return run.state === "failed" ? { run, good, state: "error" } : { run, state: "fresh" };
+  const old = mine.find((r) => r.state === "done" || r.state === "failed");
+  return old ? { run: old, state: "stale" } : run ? { run, state: "never" } : { state: "never" };
+}
+
+export type CardActs = { run: (c: Cell) => void; stop: (c: Cell) => void; open: (path: string) => void; clear: (c: Cell) => void };
+const took = (r: Run) => (r.ms === undefined ? "" : r.ms < 1000 ? `${r.ms} ms` : `${(r.ms / 1000).toFixed(1)} s`);
+const day = (t?: number | string) => (t === undefined ? "" : new Date(t).toDateString() === new Date().toDateString() ? hhmm(new Date(t).toISOString()) : new Date(t).toISOString().slice(0, 16).replace("T", " "));
+
+/** A `.jl` or `.py` file the note embeds (malachite#91): its path (Open), its language, its source folded, Run
+ *  (Ctrl Enter, Note › Run all too), and its output below, kept against the file's text: fresh, stale once the
+ *  file changed (a banner says when, and Rerun), never run, or failed (the last good result kept under the error).
+ *  A file over the server's limit is a card that says so. In an example it runs, and its output stays outside it. */
+export function RunCard({ cell, runs, saved, sealed, look, acts }: { cell: Cell; runs: Record<string, Run>; saved: Record<string, Run>; sealed: boolean; look: CodeLook; acts: CardActs }) {
+  const [src, setSrc] = useState(false);
+  const { run, good, state } = cardState(cell, runs, saved), file = cell.file!, name = file.slice(file.lastIndexOf("/") + 1);
+  const busy = state === "busy", lines = cell.code.replace(/\n$/, "").split("\n").length, again = state === "stale" || state === "error";
+  const go = () => { if (!sealed && !cell.big) acts.run(cell); };
+  const pill = { fresh: <>cached · {hhmm(run?.ran)}</>, stale: <><Icon name="warning" size={12} />stale · file changed</>, never: <>not run</>,
+    error: <><Icon name="error" size={12} />failed · {hhmm(run?.ran)}</>, busy: <><Spinner size={12} />{run?.state === "queued" ? "queued" : "running"}</> }[state];
+  const why = { fresh: "Kept against the file's text: the note opens with it", stale: "The file changed since this run: Rerun", never: "Not run yet", error: "The last run failed", busy: "" }[state];
+  const shown = busy && !run?.outputs.length ? good : run;   // while it runs, the last result stays, dimmed, until output comes
+  const head = (
+    <div className="chd">
+      <Icon name="file-code" size={14} />
+      <button type="button" className="rpath" title="Open the file" onClick={() => acts.open(file)}>{file}</button>
+      <span className="tag"><Icon name={cell.lang === "julia" ? "lang-julia" : "lang-python"} size={12} /> {cell.lang}</span>
+      {cell.big ? <span className="rstate big">too big</span> : <span className={`rstate ${state}`} title={why}>{pill}</span>}
+      <span className="row-end">
+        {cell.big ? null : busy ? <Key size="sm" icon="debug-stop" onClick={() => acts.stop(cell)} title="Stop (restarts the session if it doesn't stop)">Stop</Key>
+          : <Key size="sm" kind="quiet" icon="play" shortcut="Ctrl Enter" onClick={go} disabled={sealed} title={sealed ? "A sealed note's cards keep their outputs" : "Run the file in the hub's session"}>{again ? "Rerun" : "Run"}</Key>}
+        <Key size="sm" kind="quiet" round icon="link-external" label="Open the file" onClick={() => acts.open(file)} />
+        <MenuChip label={`${file} actions`} title={`${file} actions`} className="key sm quiet round" menu={[
+          { id: "open", label: "Open", icon: "link-external", run: () => acts.open(file) },
+          { id: "copy", label: "Copy path", icon: "copy", run: () => { navigator.clipboard?.writeText(file).catch(() => {}); } },
+          "-",
+          { id: "rerun", label: "Rerun", icon: "play", shortcut: "Ctrl Enter", disabled: sealed || busy || !!cell.big, run: go },
+          { id: "clear", label: "Clear output", icon: "circle-slash", disabled: sealed || busy || state === "never", run: () => acts.clear(cell) },
+        ]}><Icon name="kebab-vertical" size={14} /></MenuChip>
+      </span>
+    </div>
+  );
+  if (cell.big) return (
+    <div className="cell runcard big" role="group" aria-label={`Run card ${file}`}>
+      {head}
+      <div className="rnever"><b>Too big to run in a note</b><span>{name} is {(cell.big / 1e6).toFixed(1)} MB; a run card reads files up to 1 MB. Open it to read it, or run it where it lives (Julix, a terminal).</span></div>
+    </div>
+  );
+  return (
+    <div className={`cell runcard ${state}${busy ? " run" : ""}`} role="group" aria-label={`Run card ${file}`}
+      onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); go(); } }}>
+      {head}
+      <button type="button" className="rsrc" aria-expanded={src} onClick={() => setSrc((o) => !o)}>
+        <Icon name={src ? "chevron-down" : "chevron-right"} size={12} /><b>Source</b> {lines} {lines === 1 ? "line" : "lines"}<span className="row-end">{cell.hash.slice(0, 7)}</span>
+      </button>
+      {src && <div className="code"><Editor value={cell.code} language={cell.lang === "julia" ? julia : python} settings={look.settings} appTheme={look.appTheme} readOnly ariaLabel={`${file}, ${cell.lang}`} /></div>}
+      {state === "stale" && run && <div className="nudge" role="status"><Icon name="warning" size={14} />
+        <span><b>{name} changed</b>{cell.mtime ? ` at ${day(cell.mtime)}` : ""}, after this ran. The output below is from {day(run.ran)}.</span>
+        <code>{run.hash.slice(0, 7)} → {cell.hash.slice(0, 7)}</code>
+        <span className="row-end"><Key size="sm" kind="primary" icon="play" shortcut="Ctrl Enter" onClick={go} disabled={sealed}>Rerun</Key></span></div>}
+      {state === "never" && <div className="rnever"><b>Not run yet</b><span>Run it to see its output here. Malachite keeps the result against the file's text, so the note opens with it next time and knows when the file has changed.</span>
+        <Key size="sm" icon="play" shortcut="Ctrl Enter" onClick={go} disabled={sealed}>Run</Key></div>}
+      {shown && shown.outputs.length > 0 && <div className={`out${busy || state === "stale" ? " prev" : ""}`}>{shown.outputs.map((o, i) => <Out key={i} o={o} />)}</div>}
+      {state === "error" && good && <>
+        <div className="olabel">the last good result ({day(good.ran)}, {good.hash.slice(0, 7)}) is kept: Clear output forgets it</div>
+        <div className="out prev">{good.outputs.map((o, i) => <Out key={i} o={o} />)}</div>
+      </>}
+      {run?.runtime && !busy && <div className="ofoot">{run.runtime.name} {run.runtime.version} · {run.runtime.backend}{run.ms !== undefined ? ` · ran ${day(run.ran)} · ${took(run)}` : ""}</div>}
+    </div>
+  );
+}
+
+/** The body split into Markdown and cells, in order (a run card is drawn where its embed is, in the Markdown). */
 function segments(body: string, cells: Cell[]) {
   const lines = body.split("\n"), out: ({ md: string } | { cell: Cell; n: number })[] = [];
   let at = 0;
-  cells.forEach((c, i) => {
+  cells.filter((c) => !c.file).forEach((c, i) => {
     out.push({ md: lines.slice(at, c.line).join("\n") });
     out.push({ cell: c, n: i + 1 });
     let j = c.line + 1;
@@ -147,15 +227,17 @@ function segments(body: string, cells: Cell[]) {
   return out;
 }
 
-export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, media }: {
+export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, media, card }: {
   note: NoteData; runs: Record<string, Run>; resolve: Resolve; look: CodeLook; onLink: (target: string, missing: boolean) => void; onRun: (c: Cell) => void; onStop: (c: Cell) => void;
+  /** A run card's Open and Clear output. */
+  card: Pick<CardActs, "open" | "clear">;
   /** A picture, a video or a sound the Markdown embeds (markdown.ts leaves a slot for it). */
   media: (path: string, alt: string) => ReactNode;
 }) {
   const doc = useRef<HTMLElement>(null), [slots, setSlots] = useState<HTMLElement[]>([]);
   // the slots of the HTML just rendered: a new body makes new ones
   useLayoutEffect(() => {
-    const found = [...(doc.current?.querySelectorAll<HTMLElement>(".media-slot") ?? [])];
+    const found = [...(doc.current?.querySelectorAll<HTMLElement>(".media-slot, .run-slot") ?? [])];
     setSlots((s) => (s.length === found.length && s.every((x, i) => x === found[i]) ? s : found));
   });
   const md = useMemo(() => renderer(resolve, note.path), [resolve, note.path]);
@@ -179,7 +261,11 @@ export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, med
       {parts.map((p, i) => "md" in p
         ? <div key={i} dangerouslySetInnerHTML={{ __html: waiting ? "" : md(p.md) }} />
         : <CellView key={`${i}-${p.cell.hash}`} cell={p.cell} n={p.n} run={runs[p.cell.hash] ?? note.outputs[p.cell.hash]} sealed={note.sealed} look={look} onRun={() => onRun(p.cell)} onStop={() => onStop(p.cell)} />)}
-      {slots.map((el, i) => createPortal(media(el.dataset.path!, el.dataset.alt ?? ""), el, `m${i}`))}
+      {slots.map((el, i) => {
+        if (!el.classList.contains("run-slot")) return createPortal(media(el.dataset.path!, el.dataset.alt ?? ""), el, `m${i}`);
+        const c = note.cells.find((x) => x.file === el.dataset.path);
+        return c && createPortal(<RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run: onRun, stop: onStop }} />, el, `r${i}-${c.hash}`);
+      })}
     </article>
   );
 }

@@ -66,7 +66,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
     const index = new Index(hub);
     index.build((n) => doing(`Indexing ${n.toLocaleString("en").replace(/,/g, " ")} files`));
     hub.onEvent = (e) => emit({ type: "log", event: e });
-    const sessions = new Sessions(hub, control, emit);
+    const sessions = new Sessions(hub, control, emit, (l, from) => index.resolve(l, from));
 
     // the index follows the files: whoever changed them (this server, an editor, git)
     let pending = new Set<string>(), timer: NodeJS.Timeout | undefined;
@@ -258,7 +258,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           const p = q("path"), text = hub.read(p), n = parse(text, path.basename(p, ".md"));
           const id = typeof n.props.id === "string" ? n.props.id : p;
           const intact = n.props.hash ? `sha256:${bodyHash(n.body)}` === n.props.hash : undefined;
-          return send(res, 200, { path: p, text, props: n.props, body: n.body, title: n.title, cells: n.cells, sealed: !!n.props.sealed, intact, outputs: sessions.outputs(id) });
+          return send(res, 200, { path: p, text, props: n.props, body: n.body, title: n.title, cells: sessions.cells(p, n), sealed: !!n.props.sealed, intact, outputs: sessions.outputs(id) });
         }
         case "PUT /api/note": { hub.write(q("path"), String(body.text ?? "")); return send(res, 200, { mtime: index.update(q("path"))?.mtime }); }
         case "POST /api/note": { const p = hub.create(String(body.dir ?? ""), String(body.title ?? "Untitled"), String(body.kind ?? "note")); index.update(p); return send(res, 200, { path: p }); }
@@ -290,6 +290,12 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           return stream(res, abs, { "content-type": TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:", "x-content-type-options": "nosniff", "cache-control": "no-cache" }, req.headers.range);
         }
         case "POST /api/run": return send(res, 200, sessions.run(String(body.path), String(body.hash)));
+        case "POST /api/clear": {   // a run card's Clear output; an example's is in its state folder, as its runs are
+          const p = String(body.path), n = parse(hub.read(p), path.basename(p, ".md"));
+          if (n.props.sealed) throw new HubError(`${p} is sealed: its cards keep their outputs`, 409);
+          sessions.clear(typeof n.props.id === "string" ? n.props.id : p, String(body.file));
+          return send(res, 200, {});
+        }
         case "POST /api/run-all": return send(res, 200, sessions.runAll(String(body.path)));
         case "POST /api/interrupt": return send(res, 200, await sessions.interrupt(lang(body.lang)));
         case "POST /api/restart": return send(res, 200, sessions.restart(lang(body.lang)));

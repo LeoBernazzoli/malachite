@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cellHash, join, parse, split } from "../server/note.ts";
+import { cellHash, join, parse, split, withFiles } from "../server/note.ts";
 import { patch } from "../server/frontmatter.ts";
 
 test("front matter round-trips: scalars, lists, quotes", () => {
@@ -71,4 +71,16 @@ test("block lists, as Obsidian writes them, are read and stay block lists when e
   assert.deepEqual(n.tags, ["ST", "a: b"]);
   assert.equal(patch(text, { ...n.props, tags: ["ST", "PM"] }), '---\ntags:\n  - ST\n  - PM\naliases:\n  - orbit\nallias:\n---\n# Flow\n');
   assert.equal(patch(text, { tags: n.props.tags }), '---\ntags:\n  - ST\n  - "a: b"\n---\n# Flow\n');
+});
+
+test("an embedded .jl or .py is a run card: a cell of the file's text, in the note's order (#91)", () => {
+  const n = parse("![[models/step.jl]] and ![[fit.py|the fit]]\n```julia\n1\n```\n![[plot.png]] ![[missing.jl]]\n[[models/step.jl]]\n![[models/step.jl]]\n");
+  assert.deepEqual(n.embeds, [{ target: "models/step.jl", line: 0 }, { target: "fit.py", line: 0 }, { target: "missing.jl", line: 4 }, { target: "models/step.jl", line: 6 }], "embeds only, not a plain link or a picture");
+  const files: Record<string, string> = { "models/step.jl": "x = 1\n", "fit.py": "print(2)\n" };
+  const cells = withFiles(n, (t) => (files[t] !== undefined ? { path: t, text: files[t] } : null));
+  assert.deepEqual(cells.map((c) => [c.lang, c.file ?? null, c.line]), [["julia", "models/step.jl", 0], ["python", "fit.py", 0], ["julia", null, 1]], "a missing file is no card; one embedded twice is one");
+  assert.equal(cells[0].code, "x = 1\n");
+  assert.equal(cells[0].hash, cellHash("julia", "x = 1\n", "models/step.jl"));
+  assert.notEqual(cellHash("julia", "x = 1\n", "models/step.jl"), cellHash("julia", "x = 1\n", "other.jl"), "two files of one text keep their own outputs");
+  assert.notEqual(cellHash("julia", "x = 1\n", "models/step.jl"), cellHash("julia", "x = 1\n"));
 });

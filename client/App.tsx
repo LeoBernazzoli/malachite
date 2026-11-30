@@ -22,7 +22,7 @@ import { api, config, listen, patchItems, type Cell, type Entered, type HubConf,
 import { fileMenu, type FileActions } from "./fileMenu.ts";
 import { FileGlyph, OWNER, TEXT, mediaOf, typeOf } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
-import { CellView, PropsEditor, ReadView, type CodeLook } from "./Note.tsx";
+import { CellView, PropsEditor, ReadView, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
@@ -141,6 +141,8 @@ export function App() {
   const [pinned, setPinned] = useState<ReadonlySet<string>>(new Set());
   const [revealed, setRevealed] = useState<string | null>(null);   // Reveal in Files: the row the tree shows
   const [note, setNote] = useState<NoteData | null>(null);
+  const noteRef = useRef(note);   // for the files event: a run card's file changed
+  noteRef.current = note;
   const [plain, setPlain] = useState<string | null>(null);   // a text file that isn't a note
   const [mode, setMode] = useState<Mode>("live");
   const [cellEls, setCellEls] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
@@ -270,6 +272,8 @@ export function App() {
       // or the change is this page's own save
       const c = currentRef.current, it = upd?.find((i) => i.path === c);
       if (c && (e.changed as string[]).includes(c) && draft.current?.path !== c && !(it && saved.current === `${c}:${it.mtime}`)) load(c);
+      // a file a run card shows changed: the card shows its new text (and its run as stale)
+      else if (c && draft.current?.path !== c && noteRef.current?.path === c && noteRef.current.cells.some((x) => x.file && (e.changed as string[]).includes(x.file))) load(c);
     } else if (e.type === "cell") {
       const r = e.run as Run;
       if (e.path === currentRef.current) setRuns((m) => ({ ...m, [r.hash]: r }));
@@ -437,13 +441,24 @@ export function App() {
   }, [tree, hub?.conflicts, allFiles, shownPath]);
   const shownItems = useMemo(() => (allFiles ? items : items.filter((i) => !i.minor)), [items, allFiles]);
 
-  const runCell = (c: Cell) => { if (current) api.run(current, c.hash).then((r) => setRuns((m) => ({ ...m, [c.hash]: r })), fail); };
+  // the runs' states come from the `cell` events only: the reply is the run as queued, and may come after its end
+  const runCell = (c: Cell) => { if (current) api.run(current, c.hash).catch(fail); };
   const stopCell = (c: Cell) => { api.interrupt(c.lang).catch(fail); };
+  /** An app's own file opened in it (it works in the hub), or copied out to its folder. */
+  const openApp = (app: string, p: string, copy: boolean) => {
+    const label = apps.find((a) => a.name === app)?.label ?? app;
+    api.openIn(app, p, copy).then((r) => { window.open(r.url, label);  /* named: the Launcher opens it as that app's window */ show({ title: copy ? `Copied to ${label}` : `Opened in ${label}`, detail: copy ? `${r.folder}/${r.file} · not in the hub` : `${label} works in ${hub?.name ?? "the hub"}`, state: "done" }); }, fail);
+  };
+  /** A run card's Open (a .jl in Julix when it is installed, else a tab here) and Clear output. */
+  const card: Pick<CardActs, "open" | "clear"> = {
+    open: (p) => { const app = apps.find((a) => a.label === OWNER[typeOf(p)]); if (app) openApp(app.name, p, false); else open(p); },
+    clear: (c) => { if (current && c.file) api.clear(current, c.file).then(() => { setRuns((m) => Object.fromEntries(Object.entries(m).filter(([, r]) => r.file !== c.file))); load(current); }, fail); },
+  };
   /** Note › Run all cells: what is typed saved first, then every cell in order, whatever its language. */
   const runAll = async () => {
     if (!current) return;
     if (draft.current) await flush.current();
-    api.runAll(current).then((rs) => setRuns((m) => ({ ...m, ...Object.fromEntries(rs.map((r) => [r.hash, r])) })), fail);
+    api.runAll(current).catch(fail);
   };
   const onLink = (target: string, missing: boolean) => {
     if (!missing) return open(target);
@@ -462,6 +477,11 @@ export function App() {
     },
     run: (v) => {
       const c = cellAt(v.state.doc.toString(), v.state.selection.main.head);
+      if (!c && note && !note.sealed) {   // a run card's line: its file runs
+        const w = /!\[\[([^\]|#]+)/.exec(v.state.doc.lineAt(v.state.selection.main.head).text), p = w && resolve(w[1].trim());
+        const card = p ? note.cells.find((x) => x.file === p) : undefined;
+        if (card) { liveAct.current.run(card); return true; }
+      }
       if (!c || !note || note.sealed) return false;
       hashOf(c.lang, c.code).then((hash) => liveAct.current.run({ ...c, hash }));
       return true;
@@ -851,7 +871,7 @@ export function App() {
               )}
               <div className="body">
                 {!current && <div className="empty"><AppMark app="malachite" size={72} idle label="" />{ro ? <p>Open a note from the example.</p> : <><p>Open a note from the hub, or make one.</p><Key kind="primary" icon="new-file" onClick={() => newNote("")}>New note</Key></>}</div>}
-                {note && mode === "read" && <ReadView note={note} runs={runs} resolve={resolve} look={look} onLink={onLink} onRun={runCell} onStop={stopCell} media={mediaFor} />}
+                {note && mode === "read" && <ReadView note={note} runs={runs} resolve={resolve} look={look} onLink={onLink} onRun={runCell} onStop={stopCell} media={mediaFor} card={card} />}
                 {note && mode !== "read" && (() => {
                   const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, Markdown`} keys={noteKeys} onChange={(text) => typed(note.path, text)}
@@ -865,8 +885,9 @@ export function App() {
                         {editor}
                       </div> : editor}
                       {mode === "live" && embedEls.map((e) => {
-                        const p = embedPath(e.target, e.wiki);
-                        return createPortal(p && isDiagram(p)
+                        const p = embedPath(e.target, e.wiki), c = p ? note.cells.find((x) => x.file === p) : undefined;
+                        return createPortal(c ? <RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run: (x) => liveAct.current.run(x), stop: stopCell }} />
+                          : p && isDiagram(p)
                           ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
                             load={() => api.text(p)} backup={keepBackup(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />
                           : mediaFor(p, e.alt || (p ? "" : e.target)), e.el);
@@ -884,8 +905,7 @@ export function App() {
                   save={(d) => { const svg = toSvg(d); return api.save(current, svg).then(() => { setPlain(svg); show({ title: `Saved ${current}`, state: "done" }); }, fail); }}
                   plain={<FileView path={current} text={null} look={look} keys={fileKeys} onChange={() => {}} media={mediaFor} apps={apps} onApp={() => {}} />} />}
                 {current && t !== "md" && t !== "svg" && <FileView path={current} text={plain} look={look} readOnly={ro || own(current)} keys={fileKeys} onChange={(text) => typed(current, text)} media={mediaFor} apps={apps}
-                  onApp={(app, copy) => { const label = apps.find((a) => a.name === app)?.label ?? app;
-                    api.openIn(app, current, copy).then((r) => { window.open(r.url, label);  /* named: the Launcher opens it as that app's window */ show({ title: copy ? `Copied to ${label}` : `Opened in ${label}`, detail: copy ? `${r.folder}/${r.file} · not in the hub` : `${label} works in ${hub?.name ?? "the hub"}`, state: "done" }); }, fail); }} />}
+                  onApp={(app, copy) => openApp(app, current, copy)} />}
               </div>
               {note && <div className="efoot"><span>markdown · {note.body.split(/\s+/).filter(Boolean).length} words · {note.cells.length} cells</span>
                 <Segmented label="View" value={mode} onChange={setMode} options={[{ value: "read", label: "Read" }, { value: "live", label: "Live" }, { value: "edit", label: "Edit" }]} /><span className="efoot-end">
