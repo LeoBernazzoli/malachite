@@ -68,7 +68,8 @@ export function renderer(resolve: Resolve, here: string) {
       },
     }],
     renderer: {
-      html: (t: Tokens.HTML | Tokens.Tag) => esc(t.text),
+      // a table's widths (table.ts) are Live's; any other HTML shows as text
+      html: (t: Tokens.HTML | Tokens.Tag) => (/^<!-- table widths: [\w ]+ -->\s*$/.test(t.text) ? "" : esc(t.text)),
       // an Obsidian callout (`> [!tip]+ Title`): its kind's icon and colour (callouts.ts); `+` or `-` makes it
       // fold (a <details>, open or closed), its title the key
       blockquote(t: Tokens.Blockquote) {
@@ -97,5 +98,8 @@ export function renderer(resolve: Resolve, here: string) {
       },
     },
   });
-  return (md: string) => m.parse(md, { async: false }) as string;
+  return Object.assign((md: string) => m.parse(md, { async: false }) as string, {
+    /** A line's Markdown (a table's cell in Live). */
+    inline: (md: string) => m.parseInline(md, { async: false }) as string,
+  });
 }

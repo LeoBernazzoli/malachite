@@ -273,3 +273,40 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 
 /* Settings › Malachite: how it works today, read only (not a well: nothing to type) */
 .set-fact { white-space: nowrap; color: var(--text-muted); }
+
+/* Live's table (TableGrid.tsx, malachite#64): Read's table, each cell typed in place; the toolbar over the
+   table while a cell has the focus, a column's ⌄ menu and its edge to drag */
+.cm-table { padding: 2px 0 12px; white-space: normal; font-family: var(--font-sans); }
+.cm-table .tbw { position: relative; width: max-content; max-width: 100%; }
+/* the toolbar floats over the line above: no room made for it, so leaving the table moves nothing under the pointer */
+.cm-table table.gt { border-collapse: collapse; font-size: inherit; }
+.cm-table .gt th, .cm-table .gt td { border: 1px solid var(--line); padding: 0; text-align: left; position: relative; vertical-align: top; }
+.cm-table .gt th { font-weight: 600; background: var(--surface-panel); }
+.cm-table .gt .ce { display: block; padding: 4px 10px; min-width: 2ch; min-height: 1.5em; box-sizing: content-box; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cm-table .gt input.ce { font: inherit; color: inherit; background: none; border: 0; outline: none; margin: 0; max-width: 60ch; }
+.cm-table .gt.ed .ce { cursor: text; }
+.cm-table .gt.ed th .ce { padding-right: 24px; }
+.cm-table .gt .tg-col { background: color-mix(in srgb, var(--accent) 5%, var(--surface-raised)); }
+.cm-table .gt th.tg-col { background: color-mix(in srgb, var(--accent) 8%, var(--surface-panel)); }
+.cm-table .gt .tg-cur { outline: 2px solid var(--focus); outline-offset: -1px; z-index: 1; }
+.cm-table .cmk { position: absolute; right: 3px; top: 4px; width: 18px; height: 18px; border: 0; border-radius: 4px; background: none; display: grid; place-items: center; color: var(--text-muted); opacity: 0; cursor: pointer; line-height: 1; padding: 0 0 4px; transition: opacity var(--motion); }
+.cm-table .cmk:hover { background: var(--surface-sunken); color: var(--text); }
+.cm-table .gt th:hover .cmk, .cm-table .gt th.tg-cur .cmk, .cm-table .cmk:focus-visible { opacity: 1; }
+.cm-table .rsz { position: absolute; right: -4px; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 3; }
+.cm-table .rsz:hover { background: linear-gradient(var(--accent), var(--accent)) center / 2px 100% no-repeat; }
+:is(.cm-table, .cm-tbar) .tmenu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 40; font-weight: 400; text-align: left; }
+:is(.cm-table, .cm-tbar) .tmenu > .menu { position: static; min-width: 230px; }
+:is(.cm-table, .cm-tbar) .tbar { position: absolute; left: -1px; bottom: calc(100% + 6px); display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1); z-index: 30; white-space: nowrap; }
+:is(.cm-table, .cm-tbar) .tbar .key.on { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+:is(.cm-table, .cm-tbar) .tbar .tsz, :is(.cm-table, .cm-tbar) .tbar .thint { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); padding: 0 6px; }
+:is(.cm-table, .cm-tbar) .tbar .menuw, .cm-tbar .tbar .menuw { position: relative; }
+.tbar .tsep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; }
+:is(.cm-table, .cm-tbar) .tbar .menuw .tmenu { left: auto; right: 0; }
+/* Edit's table (tableEdit.tsx): the toolbar over the table the cursor is in, the cell under the cursor marked */
+.cm-tbar { padding: 4px 0 2px; font-family: var(--font-sans); white-space: normal; }
+.cm-tbar .tbar { position: static; display: inline-flex; box-shadow: none; }
+.cm-tcell { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 2px; outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+/* the table's toolbar fits the note's column: it wraps, and drops its key hint when the column is narrow */
+.livecol, .note .edit > .pb-editor { container-type: inline-size; }
+:is(.cm-table, .cm-tbar) .tbar { flex-wrap: wrap; max-width: 100cqw; box-sizing: border-box; }
+@container (max-width: 640px) { :is(.cm-table, .cm-tbar) .tbar .thint { display: none; } }

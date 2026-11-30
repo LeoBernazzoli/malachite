@@ -30,6 +30,9 @@ import { ViewsPage } from "./Views.tsx";
 import { TrashList } from "./Trash.tsx";
 import { useFilesShown } from "./filesShown.ts";
 import { NOTE_SIZES, useNoteSize } from "./noteSize.ts";
+import { renderer } from "./markdown.ts";
+import { insertTable, tableGrid } from "./TableGrid.tsx";
+import { tableEdit } from "./tableEdit.tsx";
 
 declare const __VERSION__: string, __COMMIT__: string;   // scripts/build.ts
 /** What Malachite ships beyond the kit (the kit names its own: React, CodeMirror, the canvas…). */
@@ -496,6 +499,13 @@ export function App() {
     },
   }), []);
 
+  // Live's tables: grids edited in place, the source kept an aligned pipe table (malachite#64)
+  const tableAct = useRef({ inline: (_s: string): string => "", say: (_t: string, _d?: string) => {}, locked: (): string | undefined => undefined });
+  const inline = useMemo(() => renderer(resolve, current ?? "").inline, [resolve, current]);
+  tableAct.current = { inline, say: (title, detail) => show({ title, detail }), locked: () => lockedRef.current };
+  const tables = useMemo(() => tableGrid({ inline: (s) => tableAct.current.inline(s), say: (t, d) => tableAct.current.say(t, d), locked: () => tableAct.current.locked() }), []);
+  const editTables = useMemo(() => tableEdit({ inline: (s) => tableAct.current.inline(s), say: (t, d) => tableAct.current.say(t, d), locked: () => tableAct.current.locked() }), []);
+
   /** A picture, a video or a sound, wherever a note embeds one (Read, Live) and in the file view. */
   const mediaFor = (path: string | null, alt: string) => (
     <MediaEmbed path={path} alt={alt} version={path ? items.find((i) => i.path === path)?.mtime : undefined} fail={fail} readOnly={ro}
@@ -544,9 +554,10 @@ export function App() {
       return true;
     },
   }), []);
-  const liveExt = useMemo(() => [live, dropExt], [live, dropExt]);
+  const liveExt = useMemo(() => [live, tables, dropExt], [live, tables, dropExt]);
   const fixed = !!note?.sealed || ro;
-  const noteExt = useMemo(() => [mode === "live" ? liveExt : dropExt, fixed ? FOCUSABLE : []], [mode, liveExt, dropExt, fixed]);
+  const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
+  const noteExt = useMemo(() => [mode === "live" ? liveExt : mode === "edit" ? editExt : dropExt, fixed ? FOCUSABLE : []], [mode, liveExt, editExt, dropExt, fixed]);
   /** The properties table's change, made in the editor (so it undoes, and saves like typing). */
   const setProps = (next: Props) => {
     const v = liveView.current;
@@ -569,6 +580,12 @@ export function App() {
   const noteMenu = (at?: number | null): MenuEntry[] => [
     { id: "jl", label: "Insert Julia cell", icon: "add", disabled: !!note?.sealed || ro, why: locked ?? "It is sealed", run: () => insertCell("julia", at) },
     { id: "py", label: "Insert Python cell", icon: "add", disabled: !!note?.sealed || ro, why: locked ?? "It is sealed", run: () => insertCell("python", at) },
+    { id: "table", label: "Insert table", icon: "table", disabled: !!note?.sealed || ro || mode !== "live", why: locked ?? (note?.sealed ? "It is sealed" : "In Live"), run: () => {
+      const v = liveView.current;
+      if (!v || mode !== "live") return;
+      const text0 = v.state.doc.toString(), front = text0.length - split(text0).body.length, want = at ?? v.state.selection.main.head;
+      insertTable(v, want < front ? v.state.doc.length : want);   // never inside the (hidden) front matter
+    } },
   ];
 
   // About asks the server for the hub format and Paperboat's version as it opens
