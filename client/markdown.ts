@@ -21,7 +21,9 @@ const icon = (name: IconName, cls = "") => {
 /** a/b/../c → a/c */
 const normal = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
 
-type Wiki = Tokens.Generic & { embed: boolean; target: string; label: string };
+/** The files an embed draws as a card of their own (FlowCard), from `![[x]]` or `![](x)` alike. */
+const CARD = /\.ps[ft]$/i;
+type Wiki = Tokens.Generic & { embed: boolean; target: string; part: string; label: string };
 type Math = Tokens.Generic & { tex: string };
 const INLINE = new RegExp(`^${INLINE_MATH.source}`);
 
@@ -59,10 +61,13 @@ export function renderer(resolve: Resolve, here: string, create = false) {
       start: (src: string) => src.match(/!?\[\[/)?.index,
       tokenizer(src: string) {
         const x = /^(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/.exec(src);
-        if (x) return { type: "wiki", raw: x[0], embed: x[1] === "!", target: x[2].trim(), label: (x[4] ?? x[2]).trim() } as Wiki;
+        // `#part`: a heading, a flow's group; a link names it in its text (`x.psf › Spin`), an embed draws only it
+        if (!x) return;
+        const part = (x[3] ?? "").slice(1).trim();
+        return { type: "wiki", raw: x[0], embed: x[1] === "!", target: x[2].trim(), part, label: (x[4] ?? (part ? `${x[2].trim()} › ${part}` : x[2])).trim() } as Wiki;
       },
       renderer(t) {
-        const { embed, target, label } = t as Wiki;
+        const { embed, target, part, label } = t as Wiki;
         const p = resolve(target);
         if (!p) {
           const to = createPath(target, true, here);
@@ -72,6 +77,7 @@ export function renderer(resolve: Resolve, here: string, create = false) {
         const type = typeOf(p);
         if (embed && mediaOf(p)) return slot(p, label === target ? "" : label);   // a picture, a video, a sound: drawn by the page
         if (embed && /\.(jl|py)$/i.test(p)) return `<span class="run-slot" data-path="${esc(p)}"></span>`;   // a run card (Note.tsx RunCard)
+        if (embed && CARD.test(p)) return `<span class="flow-slot" data-path="${esc(p)}" data-part="${esc(part)}"></span>`;   // a flow card (FlowCard.tsx)
         if (embed && type !== "md") {
           const owner = OWNER[type];
           return `<span class="embed-card" data-wl="${esc(p)}"><b>${esc(base(p))}</b><small>${owner ? `drawn by ${owner} once it is installed; until then its name and type` : "a file in the hub"}</small></span>`;
@@ -109,6 +115,7 @@ export function renderer(resolve: Resolve, here: string, create = false) {
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return esc(t.text);
         const p = normal(decoded(dir + t.href));
         if (startable(p) && !resolve(p)) return missCard(p, t.text || p);   // a diagram not drawn yet
+        if (CARD.test(p)) return `<span class="flow-slot" data-path="${esc(p)}" data-part=""></span>`;   // as Live draws ![](x.psf)
         return mediaOf(p) ? slot(p, t.text) : `<img src="${raw(p)}" alt="${esc(t.text)}">`;
       },
     },

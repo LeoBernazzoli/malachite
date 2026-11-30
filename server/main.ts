@@ -13,6 +13,7 @@ import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Index } from "./index.ts";
 import { bodyHash, parse, type Lang } from "./note.ts";
 import { NoSession, Sessions } from "./sessions.ts";
+import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
 import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, saveSettings, settings, tilde, writeConfigFile, isScale, isTheme } from "./hubs.ts";
@@ -295,6 +296,14 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "GET /api/raw": {
           const abs = hub.resolve(q("path"));
           return stream(res, abs, { "content-type": TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:", "x-content-type-options": "nosniff", "cache-control": "no-cache" }, req.headers.range);
+        }
+        case "GET /api/station": {   // a .pst a note embeds: what it holds, and the hub's flows on it (malachite#103)
+          const p = q("path"), abs = hub.resolve(p);
+          if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new HubError(`${p} not found`, 404);
+          let info: StationInfo;
+          try { info = stationInfo(abs); } catch (e) { throw new HubError((e as Error).message, 422); }
+          const flows = hub.files().filter((e) => e.path.endsWith(".psf") && (e.size ?? 0) < 1 << 20 && flowStation(hub.read(e.path)) === info.name).map((e) => e.path);
+          return send(res, 200, { ...info, flows });
         }
         case "POST /api/run": return send(res, 200, sessions.run(String(body.path), String(body.hash)));
         case "POST /api/clear": {   // a run card's Clear output; an example's is in its state folder, as its runs are

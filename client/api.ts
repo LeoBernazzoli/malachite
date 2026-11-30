@@ -14,6 +14,8 @@ export type Run = { note: string; hash: string; lang: Lang; file?: string; state
 /** `file`: a run card, a `.jl` or `.py` file the note embeds (server/note.ts withFiles); `mtime` when it changed, `big`
  *  its size when it is too big to run in a note. */
 export type Cell = { lang: Lang; code: string; hash: string; line: number; file?: string; mtime?: number; big?: number };
+/** A station package (.pst): `graph` is its starter flow as written, checked by the page (the kit's graphProblem). */
+export type Station = { name: string; version?: string; language?: string; objects: { id: string; type: string }[]; toolkits: string[]; graph?: unknown; flows: string[] };
 export type NoteData = { path: string; text: string; props: Props; body: string; title: string; cells: Cell[]; sealed: boolean; intact?: boolean; outputs: Record<string, Run> };
 export type LogEvent = { time: string; actor: string; action: string; target?: string; details?: Record<string, unknown> } | { damaged: string };
 export type Links = { links: { link: string; path: string | null }[]; backlinks: { path: string; title: string; context: string }[]; history: LogEvent[] };
@@ -68,6 +70,8 @@ export const api = {
   index: () => call<Item[]>("GET", "/api/index"),
   note: (p: string) => call<NoteData>("GET", `/api/note?path=${q(p)}`),
   text: (p: string) => fetch(`/api/raw?path=${q(p)}`).then((r) => r.text()),
+  /** A .pst a note embeds: what it holds (server/station.ts) and the hub's flows on it. */
+  station: (p: string) => call<Station>("GET", `/api/station?path=${q(p)}`),
   /** Writes the file; `mtime` is the one it has now (its watcher event says the same). */
   save: (p: string, text: string) => call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, { text }),
   /** A file a link names, not written yet, from its starter (server/starters.ts). */

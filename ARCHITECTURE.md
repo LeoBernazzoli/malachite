@@ -168,6 +168,17 @@ flowchart LR
   The index (`server/index.ts`) reads a `.diagram.svg`'s labels from its metadata (`labels`) and a note's diagram lines
   (`diagrams`), so Search finds a note by its diagram's text. The line's + menu picks a table's size on a grid
   (`TableSize`); the surface's Arrow tool (A) joins two shapes dragged across, its drop snapping to the shape under it.
+- **Flow cards** (malachite#103): a note's `![[x.psf]]` or `![[x.pst]]` draws the Simplicial file read-only
+  (`client/FlowCard.tsx`). A `.psf` is read with the kit's `parseFlow` (`@paperboatlab/ui/flowfile`, Simplicial's own
+  check), so a damaged file says what Simplicial says. A `.pst` is a zip: `server/station.ts` reads its PACKAGE.json
+  and descriptor.toml (a small zip reader, and a TOML reader for what descriptors use) for `GET /api/station`: name,
+  version, language, objects, toolkits, the starter `[graph]` (checked by the page with the kit's `graphProblem`) and
+  the hub's `.psf` files on that station. `client/flow.ts` (pure, tested) is what the card draws: blocks at their
+  places, ports from the wires (a flow file has no catalog), subsystems and stories as one block, frames, and a part
+  (`#name`: a group's label when one group has it, else its id) with stubs for the wires leaving it. The `#part` comes
+  from the link parsers, which already split it off before resolving (Read: `markdown.ts`; Live: the kit's embed
+  widget hands it over). A link `[[x.psf#part]]` stays a link and names the part in its text. Open in Simplicial is
+  `openApp`, Copy to Simplicial in an example.
 - **From the kit** (`@paperboatlab/ui`): the shell's parts (the bar `.win > .bar`, MenuBar and the command
   registry, WindowKeys, Rail, Panel, PanelsKey, Search, Menu, Dialog, Settings, ThemeSetting, ShortcutList, Toasts, Notifications,
   RuntimesKey), the one file workflow (`/workspace`: Start, WorkspaceWell, fileMenu, recentMenu, NotAHub,

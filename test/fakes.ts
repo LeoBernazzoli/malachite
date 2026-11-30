@@ -1,6 +1,7 @@
 // A fake paperboatd and session runtime (paperboat/docs/control.md, runtime.md), for sessions.test.ts and the
-// browser tests that run a cell.
+// browser tests that run a cell; and a zip writer, for a station package (.pst).
 import net from "node:net";
+import zlib from "node:zlib";
 
 const frame = (m: object) => { const b = Buffer.from(JSON.stringify(m)); const h = Buffer.alloc(4); h.writeUInt32LE(b.length); return Buffer.concat([h, b]); };
 const isChdir = (code: string) => code.includes("PAPERBOAT_PROJECT");
@@ -63,4 +64,19 @@ export function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; 
       }
     });
   }).listen(sock);
+}
+
+/** A zip of `files` (deflated, as package_station.py writes a .pst), for the station tests. */
+export function zip(files: Record<string, string>): Buffer {
+  const parts: Buffer[] = [], dir: Buffer[] = [];
+  let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const raw = Buffer.from(text), data = zlib.deflateRawSync(raw), n = Buffer.from(name), crc = zlib.crc32(raw);
+    const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(8, 8); local.writeUInt32LE(crc, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(raw.length, 22); local.writeUInt16LE(n.length, 26);
+    const central = Buffer.alloc(46); central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(8, 10); central.writeUInt32LE(crc, 16); central.writeUInt32LE(data.length, 20); central.writeUInt32LE(raw.length, 24); central.writeUInt16LE(n.length, 28); central.writeUInt32LE(at, 42);
+    parts.push(local, n, data); dir.push(central, n); at += 30 + n.length + data.length;
+  }
+  const cd = Buffer.concat(dir), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(dir.length / 2, 8); end.writeUInt16LE(dir.length / 2, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(at, 16);
+  return Buffer.concat([...parts, cd, end]);
 }

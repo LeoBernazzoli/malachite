@@ -35,6 +35,7 @@ import { renderer } from "./markdown.ts";
 import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
+import { FlowCard } from "./FlowCard.tsx";
 import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "../server/diagram.ts";
 import { drawAt, drawPos, lineKeys } from "./lineKeys.ts";
 
@@ -145,7 +146,7 @@ export function App() {
   const [plain, setPlain] = useState<string | null>(null);   // a text file that isn't a note
   const [mode, setMode] = useState<Mode>("live");
   const [cellEls, setCellEls] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
-  const [embedEls, setEmbedEls] = useState<{ el: HTMLElement; target: string; alt: string; wiki: boolean }[]>([]);
+  const [embedEls, setEmbedEls] = useState<{ el: HTMLElement; target: string; part?: string; alt: string; wiki: boolean }[]>([]);
   const [drawEls, setDrawEls] = useState<HTMLElement[]>([]);   // a new diagram's surface, under its line (Live)
   const [ctx, setCtx] = useState<{ x: number; y: number; at: number | null; plus?: boolean } | null>(null);
   // what is typed and not yet saved, and in which file: kept out of React state, so a key redraws the editor
@@ -558,6 +559,12 @@ export function App() {
     <MediaEmbed path={path} alt={alt} version={path ? items.find((i) => i.path === path)?.mtime : undefined} fail={fail} readOnly={ro}
       onSaved={(p) => { reload(); show({ title: "Saved", detail: `${p} · the original is in the trash`, state: "done" }); }} />
   );
+  /** A .psf or .pst a note embeds, drawn read-only (FlowCard); Open in Simplicial when it is installed. */
+  const flowFor = (p: string, part?: string) => {
+    const app = apps.find((a) => a.label === OWNER[typeOf(p)]);
+    return <FlowCard path={p} part={part} version={items.find((i) => i.path === p)?.mtime} size={items.find((i) => i.path === p)?.size} example={ro}
+      acts={{ app, onApp: (copy) => { if (app) openApp(app.name, p, copy); }, open: (x) => open(x) }} />;
+  };
   /** An embed as Live found it: a wikilink's target resolved, a Markdown path from the note's folder. */
   const embedPath = (target: string, wiki: boolean) => (wiki ? resolve(target) : /^[a-z][\w+.-]*:/i.test(target) ? null : resolve(normalise(current ? `${dirOf(current)}/${decoded(target)}` : decoded(target))));
 
@@ -894,7 +901,7 @@ export function App() {
               )}
               <div className="body">
                 {!current && <div className="empty"><AppMark app="malachite" size={72} idle label="" />{ro ? <p>Open a note from the example.</p> : <><p>Open a note from the hub, or make one.</p><Key kind="primary" icon="new-file" onClick={() => newNote("")}>New note</Key></>}</div>}
-                {note && mode === "read" && <ReadView note={note} runs={runs} resolve={resolve} look={look} onLink={onLink} onRun={runCell} onStop={stopCell} media={mediaFor} card={card} create={!ro} />}
+                {note && mode === "read" && <ReadView note={note} runs={runs} resolve={resolve} look={look} onLink={onLink} onRun={runCell} onStop={stopCell} media={mediaFor} flow={flowFor} card={card} create={!ro} />}
                 {note && mode !== "read" && (() => {
                   const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, Markdown`} keys={noteKeys} onChange={(text) => typed(note.path, text)}
@@ -911,6 +918,7 @@ export function App() {
                         const p = embedPath(e.target, e.wiki), c = p ? note.cells.find((x) => x.file === p) : undefined, to = p ? "" : createPath(e.target, e.wiki, note.path);
                         if (to && startable(to) && !ro) return createPortal(<button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}><b>{e.target}</b><small>not written yet · click to create {to}</small></button>, e.el);
                         return createPortal(c ? <RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run: (x) => liveAct.current.run(x), stop: stopCell }} />
+                          : p && /\.ps[ft]$/i.test(p) ? flowFor(p, e.part)
                           : p && isDiagram(p)
                           ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
                             load={() => api.text(p)} backup={keepBackup(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />

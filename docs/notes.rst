@@ -19,6 +19,25 @@ every one at once. The toast's **Undo** moves what was created to the trash, and
 while they are empty. Other kinds of files are
 not offered, and an example offers none of this.
 
+Simplicial flows in a note
+--------------------------
+
+``![[flows/mix.psf]]`` draws a Simplicial flow in the note, read-only: its blocks where the flow places them
+(each block's type and name), the wires between them (step wires thicker, with arrows), frames, and each
+subsystem or story as one block. It opens fitted to the note; zoom with its keys and drag to look around.
+The foot says which station it was made on and the station values it changes. **Open in Simplicial** opens it
+there to run or edit it (in an example, **Copy to Simplicial**).
+
+``![[stations/bar.pst]]``, a station package, shows the station's name, version, objects and toolkits, and
+its starter flow; without one, the hub's flows made on that station.
+
+Add ``#`` and a name to show one part: ``![[flows/mix.psf#Shake & Chill]]`` draws only that group, subsystem or
+story, with the wires to the rest of the flow as dashed stubs. The name is the part's label (any case); when two
+parts share a label, use the part's id. A name the file doesn't have lists the ones it has. A plain link,
+``[[flows/mix.psf#Shake & Chill]]``, stays a link: it reads *flows/mix.psf › Shake & Chill* and opens the file.
+
+A file Malachite can't read says why, in the words Simplicial uses when it opens it.
+
 Callouts
 --------
 
