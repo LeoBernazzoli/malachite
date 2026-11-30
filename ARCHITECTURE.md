@@ -148,6 +148,21 @@ flowchart LR
   example's or a sealed note's table is drawn plainly. Note › Insert table. `client/tableEdit.tsx`: in Edit, the cell under
   the cursor is marked and the same toolbar (`TableBar`) sits over the table; Tab, Shift Tab and Enter move between cells
   and write the table back aligned.
+- **Quick diagrams** (malachite#45): `client/diagram.ts` is a diagram's file, `diagrams/<note>-<n>.diagram.svg` beside
+  the note: the SVG is the picture (any viewer draws it; its own `<style>` has a `prefers-color-scheme: dark` block), and
+  `<metadata id="malachite-diagram">` holds the shapes and arrows as JSON, one line each, written the same every time;
+  also the arrows' routing (one or two right-angle bends), align, distribute, and a Mermaid flowchart converted.
+  `client/Diagram.tsx` is the drawing surface on React Flow (the kit's undo), the note's figure in Live with Edit
+  (`DiagramEmbed`), and a `.svg` opened on its own (`DiagramFile`: the surface when it has the metadata, read-only in
+  an example; else a picture). `client/lineKeys.ts`: Live's + beside the line under the pointer (the note's menu:
+  Insert table, Insert diagram, the cells), the place a new diagram is drawn before Done writes it with one image line
+  (nothing drawn, nothing written), and a ```mermaid fence's Convert to a drawing. `Hub.rename` moves a note's
+  `diagrams/….diagram.svg` along when the note changes folder, so its lines still show them (a copy when another
+  note shows it too; everything put back if one can't follow). `fromSvg` keeps a file's numbers in bounds and drops
+  arrows to nothing or to their own shape, and labels lose control characters, as a hub can come from anyone.
+  The index (`server/index.ts`) reads a `.diagram.svg`'s labels from its metadata (`labels`) and a note's diagram lines
+  (`diagrams`), so Search finds a note by its diagram's text. The line's + menu picks a table's size on a grid
+  (`TableSize`); the surface's Arrow tool (A) joins two shapes dragged across, its drop snapping to the shape under it.
 - **From the kit** (`@paperboatlab/ui`): the shell's parts (the bar `.win > .bar`, MenuBar and the command
   registry, WindowKeys, Rail, Panel, PanelsKey, Search, Menu, Dialog, Settings, ThemeSetting, ShortcutList, Toasts, Notifications,
   RuntimesKey), the one file workflow (`/workspace`: Start, WorkspaceWell, fileMenu, recentMenu, NotAHub,

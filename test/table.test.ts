@@ -119,3 +119,10 @@ test("a spreadsheet's quoted cells (a tab, a line break or a quote in a cell) pa
   assert.equal(p.table.rows[0][0], "Fill slowly", "a line break in a cell is a space in the row");
   assert.ok(aligned(formatTable(p.table)));
 });
+
+test("a lone quote in a paste is text, not the start of a cell that swallows the rest", () => {
+  assert.deepEqual(tsv('5" pipe\tok\nnext\trow'), [['5" pipe', "ok"], ["next", "row"]]);
+  assert.deepEqual(tsv('"unclosed\tb\nc\td'), [['"unclosed', "b"], ["c", "d"]]);
+  assert.deepEqual(tsv('"Hi" she said\tx'), [['"Hi" she said', "x"]], "a quote that doesn't end the cell");
+  assert.deepEqual(tsv('"a\tb"\tc'), [["a\tb", "c"]], "a real quoted cell still is one");
+});

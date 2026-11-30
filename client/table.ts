@@ -144,10 +144,13 @@ export function tsv(text: string): string[][] | null {
   for (let i = 0; i <= s.length; i++) {
     let cell = "";
     if (s[i] === '"') {
-      for (i++; i < s.length; i++) {
-        if (s[i] !== '"') cell += s[i];
-        else if (s[i + 1] === '"') { cell += '"'; i++; } else { i++; break; }
+      // a quoted cell only when its closing quote ends the cell; else (a lone quote, `"Hi" she said`) the quote is text
+      let j = i + 1, q = "";
+      for (; j < s.length; j++) {
+        if (s[j] !== '"') q += s[j];
+        else if (s[j + 1] === '"') { q += '"'; j++; } else break;
       }
+      if (j < s.length && (j + 1 === s.length || s[j + 1] === "\t" || s[j + 1] === "\n")) { cell = q; i = j + 1; }
     }
     for (; i < s.length && s[i] !== "\t" && s[i] !== "\n"; i++) cell += s[i];
     rows.at(-1)!.push(cell.trim());

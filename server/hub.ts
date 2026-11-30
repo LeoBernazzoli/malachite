@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { bodyHash, join, split } from "./note.ts";
+import { bodyHash, diagramLinks, join, split } from "./note.ts";
 
 /** `minor`: not one of the user's own files (`Hub.minor`): All files shows it, Important files leaves it out. */
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };
@@ -408,9 +408,40 @@ export class Hub {
     const a = this.resolve(from), b = this.resolve(to);
     if (a === this.root) throw new HubError("the hub itself can't move");
     if (fs.existsSync(b)) throw new HubError(`${to} exists`, 409);
+    // a note's diagrams (malachite#45) go with it to its new folder, so its `diagrams/…` lines still show them; one
+    // another note's line shows too is copied, so both lines still do. Settled before anything moves; a carry that
+    // fails puts everything back
+    const dir = (p: string) => path.posix.dirname(p);
+    const carry = from.endsWith(".md") && dir(from) !== dir(to) && fs.statSync(a).isFile()
+      ? diagramLinks(fs.readFileSync(a, "utf8")).map((l) => [path.posix.join(dir(from), l), path.posix.join(dir(to), l)])
+        .filter(([f, t]) => fs.existsSync(this.resolve(f)) && !fs.existsSync(this.resolve(t)))
+      : [];
+    const shared = new Set<string>();
+    if (carry.length) {
+      // shortcut: reads every note that names a diagram; a hub of many thousands of notes would want the index's `diagrams`
+      for (const e of this.files()) {
+        if (!e.path.endsWith(".md") || e.path === from) continue;
+        const text = fs.readFileSync(this.resolve(e.path), "utf8");
+        if (text.includes(".diagram.svg")) for (const l of diagramLinks(text)) shared.add(path.posix.join(dir(e.path), l));
+      }
+    }
     fs.mkdirSync(path.dirname(b), { recursive: true });
     fs.renameSync(a, b);
+    const done: [string, string, boolean][] = [];
+    try {
+      for (const [f, t] of carry) {
+        const fa = this.resolve(f), ta = this.resolve(t), copy = shared.has(f);
+        fs.mkdirSync(path.dirname(ta), { recursive: true });
+        if (copy) fs.copyFileSync(fa, ta, fs.constants.COPYFILE_EXCL); else fs.renameSync(fa, ta);
+        done.push([fa, ta, copy]);
+      }
+    } catch (e) {
+      for (const [fa, ta, copy] of done.reverse()) if (copy) fs.rmSync(ta); else fs.renameSync(ta, fa);
+      fs.renameSync(b, a);
+      throw new HubError(`${from} not moved: its diagrams couldn't go with it (${(e as Error).message})`, 409);
+    }
     this.log("file.moved", to, { from });
+    for (const [f, t] of carry) this.log(shared.has(f) ? "file.copied" : "file.moved", t, { from: f });
   }
 
   /** Move to trash: into `.malachite/trash/<time>/`, so it can come back. */

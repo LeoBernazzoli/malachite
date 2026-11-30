@@ -3,7 +3,7 @@
 // until those apps publish an index manifest: Malachite never parses a format it does not own.
 import fs from "node:fs";
 import path from "node:path";
-import { parse, type Props } from "./note.ts";
+import { diagramLinks, parse, type Props } from "./note.ts";
 import type { Hub } from "./hub.ts";
 
 export type Item = {
@@ -18,7 +18,24 @@ export type Item = {
   mtime: number;
   size: number;      // bytes
   minor?: true;      // not one of the user's own files (Hub.minor): Search leaves it out in Important files
+  diagrams?: string[];  // a note's: the .diagram.svg files its image lines show (hub paths), so Search finds their labels
+  labels?: string[];    // a .diagram.svg's: the text of its shapes and arrows (malachite#45)
 };
+
+/** A .diagram.svg's labels, from its metadata (Malachite's own format, client/diagram.ts); none from any other SVG. */
+export function diagramLabels(svg: string): string[] {
+  const m = /<metadata id="malachite-diagram">([\s\S]*?)<\/metadata>/.exec(svg);
+  let j: unknown;
+  try { j = m ? JSON.parse(m[1]) : null; } catch { return []; }
+  // a hub can come from anyone: a list that isn't one, a null or a number among the shapes, a text that isn't one
+  const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 25_000) : []), o = (j && typeof j === "object" ? j : {}) as Record<string, unknown>;
+  const out = new Set<string>();
+  for (const x of [...list(o.shapes), ...list(o.arrows)]) {
+    const t = x && typeof x === "object" ? (x as { text?: unknown }).text : undefined;
+    if (typeof t === "string" || typeof t === "number") { const s = String(t).trim(); if (s) out.add(s); }
+  }
+  return [...out];
+}
 export type Resolved = { link: string; path: string | null };
 
 export class Index {
@@ -76,8 +93,15 @@ export class Index {
     const name = path.basename(rel).replace(/\.md$/i, "");
     const base = { path: rel, name, type, mtime: st.mtimeMs, size: st.size, ...(this.hub.minor(rel) ? { minor: true as const } : {}) };
     let it: Item;
-    if (type !== "md") it = { ...base, title: path.basename(rel), props: {}, tags: [], links: [], cells: 0 };
-    else { const n = parse(fs.readFileSync(abs, "utf8"), name); it = { ...base, title: n.title, props: n.props, tags: n.tags, links: n.links, cells: n.cells.length }; }
+    if (type !== "md") {
+      it = { ...base, title: path.basename(rel), props: {}, tags: [], links: [], cells: 0 };
+      if (rel.toLowerCase().endsWith(".diagram.svg")) { const labels = diagramLabels(fs.readFileSync(abs, "utf8")); if (labels.length) it.labels = labels; }
+    } else {
+      const text = fs.readFileSync(abs, "utf8"), n = parse(text, name);
+      it = { ...base, title: n.title, props: n.props, tags: n.tags, links: n.links, cells: n.cells.length };
+      const ds = diagramLinks(text).map((l) => path.posix.join(path.posix.dirname(rel), l));
+      if (ds.length) it.diagrams = [...new Set(ds)];
+    }
     if (!this.all.has(rel)) {
       this.came = true;
       for (const k of keys(it)) { let s = this.named.get(k); if (!s) this.named.set(k, (s = new Set())); s.add(rel); }

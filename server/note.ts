@@ -41,3 +41,14 @@ export function parse(text: string, name = ""): Note {
   }
   return { props, body, title: title || name, tags: [...tags], links: [...new Set(links)], cells };
 }
+
+/** A note's diagrams (malachite#45): the `diagrams/….diagram.svg` its image lines show, as written from the note's
+ *  folder and decoded (`%20`, `<…>`); a destination that doesn't decode is left out, never thrown. */
+export function diagramLinks(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/!\[[^\]\n]*\]\(\s*(?:<(diagrams\/[^>/\n]+\.diagram\.svg)>|(diagrams\/[^)\s/]+\.diagram\.svg))/g)) {
+    // the name decoded whole (%23 #, %3F ? too), never into another folder
+    try { const l = m[1] ?? m[2], name = decodeURIComponent(l.slice("diagrams/".length)); if (!/[/\\]/.test(name)) out.add(`diagrams/${name}`); } catch { /* a stray % */ }
+  }
+  return [...out];
+}

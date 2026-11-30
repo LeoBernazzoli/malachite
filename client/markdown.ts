@@ -17,6 +17,8 @@ const icon = (name: IconName, cls = "") => {
   const [box, body, line] = ICONS[name] as readonly [string, string, true?];
   return `<svg class="pb-icon${line ? " line" : ""}${cls ? ` ${cls}` : ""}" viewBox="${box}" aria-hidden="true">${body}</svg>`;
 };
+/** A link's path decoded (`%20`, `%23` too); one that doesn't decode (a stray `%`) as written. */
+const decoded = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 /** a/b/../c → a/c */
 const normal = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
 
@@ -88,12 +90,12 @@ export function renderer(resolve: Resolve, here: string) {
         const text = this.parser.parseInline(t.tokens);
         if (/^(https?:|mailto:)/i.test(t.href)) return `<a href="${esc(t.href)}" target="_blank" rel="noreferrer">${text}</a>`;
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return text;   // javascript:, file:, …: not a link here
-        return `<a class="wl" data-wl="${esc(decodeURI(dir + t.href))}">${text}</a>`;
+        return `<a class="wl" data-wl="${esc(decoded(dir + t.href))}">${text}</a>`;
       },
       image(t: Tokens.Image) {
         if (/^https?:/i.test(t.href)) return `<img src="${esc(t.href)}" alt="${esc(t.text)}">`;
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return esc(t.text);
-        const p = normal(decodeURI(dir + t.href));
+        const p = normal(decoded(dir + t.href));
         return mediaOf(p) ? slot(p, t.text) : `<img src="${raw(p)}" alt="${esc(t.text)}">`;
       },
     },

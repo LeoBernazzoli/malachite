@@ -123,6 +123,94 @@ test("the index resolves links and finds backlinks with their context", () => {
   assert.equal(ix.items.get("tank/level-loop.pst")?.type, "pst");
 });
 
+test("a note moved to another folder takes its diagrams along (malachite#45); renamed in place, they stay", () => {
+  const v = new Hub(tmp());
+  const p = v.create("notes", "Tank");
+  v.write(p, `${v.read(p)}![Each step](diagrams/tank-1.diagram.svg)\n![Other](diagrams/tank-2.diagram.svg)\n![Theirs](../other.diagram.svg)\n`);
+  fs.mkdirSync(path.join(v.root, "notes", "diagrams"));
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg"), "<svg/>");
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-2.diagram.svg"), "<svg/>");
+  fs.writeFileSync(path.join(v.root, "other.diagram.svg"), "<svg/>");
+  v.rename(p, "notes/tank-v2.md");
+  assert.ok(fs.existsSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg")), "a rename in the folder leaves them");
+  v.rename("notes/tank-v2.md", "archive/tank-v2.md");
+  for (const f of ["tank-1", "tank-2"]) {
+    assert.equal(fs.readFileSync(path.join(v.root, "archive", "diagrams", `${f}.diagram.svg`), "utf8"), "<svg/>");
+    assert.ok(!fs.existsSync(path.join(v.root, "notes", "diagrams", `${f}.diagram.svg`)));
+  }
+  assert.ok(fs.existsSync(path.join(v.root, "other.diagram.svg")), "a picture outside its diagrams/ stays");
+  assert.match(v.read("archive/tank-v2.md"), /!\[Each step\]\(diagrams\/tank-1\.diagram\.svg\)/, "its line unchanged, still right");
+});
+
+test("the index has a note's diagrams and their labels, for Search (malachite#45)", () => {
+  const v = new Hub(tmp());
+  const p = v.create("notes", "Tank");
+  v.write(p, `${v.read(p)}![Each step](diagrams/tank-1.diagram.svg)\n![A photo](tank.png)\n`);
+  const meta = (texts: string[]) => `<svg xmlns="http://www.w3.org/2000/svg"><metadata id="malachite-diagram">\n{"malachite-diagram":1,"shapes":[\n${texts.map((t, i) => JSON.stringify({ id: `n${i}`, kind: "box", x: 0, y: 0, w: 120, h: 44, text: t })).join(",\n")}\n],"arrows":[\n{"from":"n0","to":"n1","text":"no"}\n]}\n</metadata></svg>\n`;
+  fs.mkdirSync(path.join(v.root, "notes", "diagrams"));
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg"), meta(["Step", "Retune the gains", "Step"]));
+  fs.writeFileSync(path.join(v.root, "plain.svg"), meta(["Not a diagram's name"]));
+  const ix = new Index(v);
+  ix.build();
+  assert.deepEqual(ix.items.get(p)!.diagrams, ["notes/diagrams/tank-1.diagram.svg"]);
+  assert.deepEqual(ix.items.get("notes/diagrams/tank-1.diagram.svg")!.labels, ["Step", "Retune the gains", "no"]);
+  assert.equal(ix.items.get("plain.svg")!.labels, undefined, "only a .diagram.svg is read");
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg"), meta(["Drain"]));
+  ix.apply(["notes/diagrams/tank-1.diagram.svg"]);
+  assert.deepEqual(ix.items.get("notes/diagrams/tank-1.diagram.svg")!.labels, ["Drain", "no"]);
+});
+
+test("a note's diagram lines with spaces, parentheses, other letters or a stray %: indexed and moved, never thrown (malachite#45)", () => {
+  const v = new Hub(tmp());
+  fs.mkdirSync(path.join(v.root, "notes", "diagrams"), { recursive: true });
+  const names = ["Tank run (v2)-1", "Café 水位-1", "angle (old)-1", "Q&A #2?-1"];
+  for (const n of names) fs.writeFileSync(path.join(v.root, "notes", "diagrams", `${n}.diagram.svg`), "<svg/>");
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "50%.diagram.svg"), "<svg/>");
+  const p = "notes/Tank run (v2).md";
+  fs.writeFileSync(path.join(v.root, p), "# Tank\n\n![A](diagrams/Tank%20run%20%28v2%29-1.diagram.svg)\n![B](diagrams/Café%20水位-1.diagram.svg)\n![C](<diagrams/angle (old)-1.diagram.svg>)\n![E](diagrams/Q&A%20%232%3F-1.diagram.svg)\n![D](diagrams/50%.diagram.svg)\n![F](diagrams/..%2F..%2Fescape.diagram.svg)\n");
+  const ix = new Index(v);
+  ix.build();
+  assert.deepEqual(ix.items.get(p)!.diagrams, names.map((n) => `notes/diagrams/${n}.diagram.svg`), "the stray % left out, not thrown");
+  v.rename(p, "archive/Tank run (v2).md");
+  for (const n of names) assert.ok(fs.existsSync(path.join(v.root, "archive", "diagrams", `${n}.diagram.svg`)), `${n} moved`);
+  assert.ok(fs.existsSync(path.join(v.root, "notes", "diagrams", "50%.diagram.svg")), "the undecodable one stays, the move done");
+});
+
+test("a note's move whose diagrams can't follow is undone, note and diagrams back where they were (malachite#45)", () => {
+  const v = new Hub(tmp());
+  fs.mkdirSync(path.join(v.root, "notes", "diagrams"), { recursive: true });
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg"), "<svg/>");
+  fs.writeFileSync(path.join(v.root, "notes", "tank.md"), "# Tank\n\n![A](diagrams/tank-1.diagram.svg)\n");
+  fs.mkdirSync(path.join(v.root, "archive"));
+  fs.writeFileSync(path.join(v.root, "archive", "diagrams"), "a file where its folder would go");
+  assert.throws(() => v.rename("notes/tank.md", "archive/tank.md"), /not moved: its diagrams couldn't go with it/);
+  assert.ok(fs.existsSync(path.join(v.root, "notes", "tank.md")) && !fs.existsSync(path.join(v.root, "archive", "tank.md")), "the note back");
+  assert.ok(fs.existsSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg")), "its diagram where it was");
+  assert.ok(!v.events().some((e: any) => e.action === "file.moved"), "no move logged");
+});
+
+test("a diagram another note also shows is copied with a note that moves, so both lines still show it (malachite#45)", () => {
+  const v = new Hub(tmp());
+  fs.mkdirSync(path.join(v.root, "notes", "diagrams"), { recursive: true });
+  for (const n of ["shared-1", "own-1"]) fs.writeFileSync(path.join(v.root, "notes", "diagrams", `${n}.diagram.svg`), `<svg>${n}</svg>`);
+  fs.writeFileSync(path.join(v.root, "notes", "tank.md"), "# Tank\n\n![S](diagrams/shared-1.diagram.svg)\n![O](diagrams/own-1.diagram.svg)\n");
+  fs.writeFileSync(path.join(v.root, "notes", "pump.md"), "# Pump\n\n![S](diagrams/shared-1.diagram.svg)\n");
+  v.rename("notes/tank.md", "archive/tank.md");
+  const at = (...p: string[]) => path.join(v.root, ...p);
+  assert.equal(fs.readFileSync(at("archive", "diagrams", "shared-1.diagram.svg"), "utf8"), "<svg>shared-1</svg>", "copied for the note that moved");
+  assert.ok(fs.existsSync(at("notes", "diagrams", "shared-1.diagram.svg")), "and left for the note that still shows it");
+  assert.ok(fs.existsSync(at("archive", "diagrams", "own-1.diagram.svg")) && !fs.existsSync(at("notes", "diagrams", "own-1.diagram.svg")), "its own one moved");
+  assert.deepEqual(v.events().slice(0, 3).map((e: any) => e.action).sort(), ["file.copied", "file.moved", "file.moved"]);
+});
+
+test("a diagram's labels read whatever its metadata holds: nulls, odd entries and odd lists skipped, never thrown", async () => {
+  const { diagramLabels } = await import("../server/index.ts");
+  const meta = (j: string) => `<svg><metadata id="malachite-diagram">${j}</metadata></svg>`;
+  assert.deepEqual(diagramLabels(meta('{"shapes":[null,{"text":"Fill"},3,"x",{"text":null},{"text":{"a":1}},{"text":42}],"arrows":[null,{"text":"yes"}]}')), ["Fill", "42", "yes"]);
+  for (const j of ["null", "3", '"x"', '{"shapes":{},"arrows":"no"}', "[1,2]", "{oops"]) assert.deepEqual(diagramLabels(meta(j)), [], j);
+  assert.deepEqual(diagramLabels("<svg/>"), []);
+});
+
 test("the index follows what changed, and only that: files, a moved folder, a removed one", () => {
   const v = new Hub(tmp());
   const w = (p: string, t: string) => { fs.mkdirSync(path.dirname(path.join(v.root, p)), { recursive: true }); fs.writeFileSync(path.join(v.root, p), t); };

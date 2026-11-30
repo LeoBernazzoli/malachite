@@ -254,3 +254,20 @@ export function insertTable(view: EditorView, pos: number, rows = 3, cols = 3) {
   focusTable(view, from + lead.length, { r: -1, c: 0 });
   view.dispatch({ changes: { from, to: blank ? line.to : from, insert: `${lead}${text}${after}` } });
 }
+
+/** The line's + menu's Table: a grid to pick the size from (rows with the header row, × columns), 3 × 4 at first. */
+export function TableSize({ onPick }: { onPick: (rows: number, cols: number) => void }) {
+  const [at, setAt] = useState({ r: 3, c: 4 });
+  return (
+    <div className="tsize" onMouseLeave={() => setAt({ r: 3, c: 4 })}>
+      <div className="tsize-head"><b>Table</b><span>{at.r} × {at.c}</span><small>a header row and {at.r - 1} row{at.r === 2 ? "" : "s"}; pick the size</small></div>
+      <div className="tgrid" role="grid" aria-label="Table size">
+        {Array.from({ length: 30 }, (_, k) => {
+          const r = Math.floor(k / 6) + 1, c = (k % 6) + 1;
+          return <button key={k} type="button" className={r <= at.r && c <= at.c ? "on" : ""} aria-label={`${r} × ${c} table`} disabled={r < 2}
+            onMouseEnter={() => r >= 2 && setAt({ r, c })} onFocus={() => r >= 2 && setAt({ r, c })} onClick={() => onPick(r, c)} />;
+        })}
+      </div>
+    </div>
+  );
+}
