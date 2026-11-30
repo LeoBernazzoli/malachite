@@ -14,7 +14,6 @@ import { FileTree, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, type Hub as KitHub } from "@paperboatlab/ui/hub";
 import { NotAHub, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
-import { Plot2D, type PlotSeries } from "@paperboatlab/ui/plot";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { join, patch, split } from "../server/frontmatter.ts";
@@ -35,6 +34,7 @@ import { renderer } from "./markdown.ts";
 import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
+import { CsvEmbed, CsvPlot, ModelicaEmbed, NoteEmbed } from "./Embeds.tsx";
 import { FlowCard } from "./FlowCard.tsx";
 import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "../server/diagram.ts";
 import { drawAt, drawPos, lineKeys } from "./lineKeys.ts";
@@ -559,11 +559,16 @@ export function App() {
     <MediaEmbed path={path} alt={alt} version={path ? items.find((i) => i.path === path)?.mtime : undefined} fail={fail} readOnly={ro}
       onSaved={(p) => { reload(); show({ title: "Saved", detail: `${p} · the original is in the trash`, state: "done" }); }} />
   );
-  /** A .psf or .pst a note embeds, drawn read-only (FlowCard); Open in Simplicial when it is installed. */
-  const flowFor = (p: string, part?: string) => {
-    const app = apps.find((a) => a.label === OWNER[typeOf(p)]);
-    return <FlowCard path={p} part={part} version={items.find((i) => i.path === p)?.mtime} size={items.find((i) => i.path === p)?.size} example={ro}
-      acts={{ app, onApp: (copy) => { if (app) openApp(app.name, p, copy); }, open: (x) => open(x) }} />;
+  /** A file of another kind a note embeds, drawn read-only: a flow (FlowCard), a note or its section, a CSV, a
+   *  Modelica class (Embeds); its app's Open when it is installed (Copy in an example), else it opens here. */
+  const embedFor = (p: string, part?: string) => {
+    const app = apps.find((a) => a.label === OWNER[typeOf(p)]), item = items.find((i) => i.path === p);
+    const acts = { app, onApp: (copy: boolean) => { if (app) openApp(app.name, p, copy); }, open: (x: string) => open(x) };
+    const t = typeOf(p), common = { path: p, version: item?.mtime, size: item?.size, example: ro, acts };
+    return t === "psf" || t === "pst" ? <FlowCard path={p} part={part} version={item?.mtime} size={item?.size} example={ro} acts={acts} />
+      : t === "md" ? <NoteEmbed {...common} part={part} resolve={resolve} />
+      : t === "csv" ? <CsvEmbed {...common} />
+      : <ModelicaEmbed {...common} />;
   };
   /** An embed as Live found it: a wikilink's target resolved, a Markdown path from the note's folder. */
   const embedPath = (target: string, wiki: boolean) => (wiki ? resolve(target) : /^[a-z][\w+.-]*:/i.test(target) ? null : resolve(normalise(current ? `${dirOf(current)}/${decoded(target)}` : decoded(target))));
@@ -901,7 +906,7 @@ export function App() {
               )}
               <div className="body">
                 {!current && <div className="empty"><AppMark app="malachite" size={72} idle label="" />{ro ? <p>Open a note from the example.</p> : <><p>Open a note from the hub, or make one.</p><Key kind="primary" icon="new-file" onClick={() => newNote("")}>New note</Key></>}</div>}
-                {note && mode === "read" && <ReadView note={note} runs={runs} resolve={resolve} look={look} onLink={onLink} onRun={runCell} onStop={stopCell} media={mediaFor} flow={flowFor} card={card} create={!ro} />}
+                {note && mode === "read" && <ReadView note={note} runs={runs} resolve={resolve} look={look} onLink={onLink} onRun={runCell} onStop={stopCell} media={mediaFor} embed={embedFor} card={card} create={!ro} />}
                 {note && mode !== "read" && (() => {
                   const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, Markdown`} keys={noteKeys} onChange={(text) => typed(note.path, text)}
@@ -918,7 +923,7 @@ export function App() {
                         const p = embedPath(e.target, e.wiki), c = p ? note.cells.find((x) => x.file === p) : undefined, to = p ? "" : createPath(e.target, e.wiki, note.path);
                         if (to && startable(to) && !ro) return createPortal(<button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}><b>{e.target}</b><small>not written yet · click to create {to}</small></button>, e.el);
                         return createPortal(c ? <RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run: (x) => liveAct.current.run(x), stop: stopCell }} />
-                          : p && /\.ps[ft]$/i.test(p) ? flowFor(p, e.part)
+                          : p && /\.(ps[ft]|md|csv|mo)$/i.test(p) ? embedFor(p, e.part)
                           : p && isDiagram(p)
                           ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
                             load={() => api.text(p)} backup={keepBackup(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />
@@ -1036,21 +1041,6 @@ export function App() {
 const kitHub = (h: { id: string; name: string; shown: string; place: Place; missing?: boolean; conflicts?: string[]; notes?: number }): KitHub =>
   ({ id: h.id, name: h.name, place: h.place, path: h.shown, missing: h.missing, conflicts: h.conflicts?.length, holds: h.notes === undefined ? undefined : `${h.notes} note${h.notes === 1 ? "" : "s"}` });
 
-/** A CSV's numeric columns against its first: what a run left behind, at a glance. */
-function CsvPlot({ text }: { text: string }) {
-  const plot = useMemo(() => {
-    const lines = text.trim().split(/\r?\n/);
-    if (lines.length < 3) return null;
-    const head = lines[0].split(",").map((h) => h.trim());
-    const rows = lines.slice(1).map((l) => l.split(",").map(Number));
-    const x = rows.map((r) => r[0]);
-    if (!x.every(Number.isFinite)) return null;
-    const series: PlotSeries[] = head.slice(1).map((label, i) => ({ label, x, y: rows.map((r) => r[i + 1]) })).filter((s) => s.y.every(Number.isFinite));
-    return series.length ? { series, xlabel: head[0] } : null;
-  }, [text]);
-  if (!plot) return null;
-  return <div className="fplot"><Plot2D series={plot.series} axes={{ xlabel: { text: plot.xlabel }, legend: { show: plot.series.length > 1 } }} /></div>;
-}
 
 /** A file that isn't a note: another app's (its name and type), an image, or text in the kit's editor
  *  with its language, linted and completed by the hub's session for Julia and Python. */

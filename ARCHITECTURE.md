@@ -179,6 +179,11 @@ flowchart LR
   from the link parsers, which already split it off before resolving (Read: `markdown.ts`; Live: the kit's embed
   widget hands it over). A link `[[x.psf#part]]` stays a link and names the part in its text. Open in Simplicial is
   `openApp`, Copy to Simplicial in an example.
+- **Embeds of other files** (malachite#104): `![[note]]` (`#Heading`: its section), `![[x.csv]]` and `![[x.mo]]`
+  are drawn by `client/Embeds.tsx` (pure parts in `client/embeds.ts`: the section, the CSV's first rows, what a `.mo`
+  declares, read with patterns). Read leaves a `file-slot` for them as for a flow (`markdown.ts`), Live's embed widget
+  the same; App's `embedFor` picks the card. A note shown inside another renders `flat`: its embeds are links, so
+  nothing nests. The card's Open is its app's (`OWNER`), or a tab here.
 - **From the kit** (`@paperboatlab/ui`): the shell's parts (the bar `.win > .bar`, MenuBar and the command
   registry, WindowKeys, Rail, Panel, PanelsKey, Search, Menu, Dialog, Settings, ThemeSetting, ShortcutList, Toasts, Notifications,
   RuntimesKey), the one file workflow (`/workspace`: Start, WorkspaceWell, fileMenu, recentMenu, NotAHub,

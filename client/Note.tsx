@@ -227,7 +227,7 @@ function segments(body: string, cells: Cell[]) {
   return out;
 }
 
-export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, media, flow, card, create }: {
+export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, media, embed, card, create }: {
   note: NoteData; runs: Record<string, Run>; resolve: Resolve; look: CodeLook;
   /** `missing`: not written yet (`target` is where Create puts it); `embed`: drawn in place once it is. */
   onLink: (target: string, missing: boolean, embed?: boolean) => void; onRun: (c: Cell) => void; onStop: (c: Cell) => void;
@@ -237,13 +237,13 @@ export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, med
   create: boolean;
   /** A picture, a video or a sound the Markdown embeds (markdown.ts leaves a slot for it). */
   media: (path: string, alt: string) => ReactNode;
-  /** A .psf or .pst the Markdown embeds, or its `#part` (FlowCard). */
-  flow: (path: string, part?: string) => ReactNode;
+  /** A file of another kind the Markdown embeds, or its `#part`: a flow (FlowCard), a note, a CSV, a Modelica class (Embeds). */
+  embed: (path: string, part?: string) => ReactNode;
 }) {
   const doc = useRef<HTMLElement>(null), [slots, setSlots] = useState<HTMLElement[]>([]);
   // the slots of the HTML just rendered: a new body makes new ones
   useLayoutEffect(() => {
-    const found = [...(doc.current?.querySelectorAll<HTMLElement>(".media-slot, .run-slot, .flow-slot") ?? [])];
+    const found = [...(doc.current?.querySelectorAll<HTMLElement>(".media-slot, .run-slot, .file-slot") ?? [])];
     setSlots((s) => (s.length === found.length && s.every((x, i) => x === found[i]) ? s : found));
   });
   const md = useMemo(() => renderer(resolve, note.path, create), [resolve, note.path, create]);
@@ -268,7 +268,7 @@ export function ReadView({ note, runs, resolve, look, onLink, onRun, onStop, med
         ? <div key={i} dangerouslySetInnerHTML={{ __html: waiting ? "" : md(p.md) }} />
         : <CellView key={`${i}-${p.cell.hash}`} cell={p.cell} n={p.n} run={runs[p.cell.hash] ?? note.outputs[p.cell.hash]} sealed={note.sealed} look={look} onRun={() => onRun(p.cell)} onStop={() => onStop(p.cell)} />)}
       {slots.map((el, i) => {
-        if (el.classList.contains("flow-slot")) return createPortal(flow(el.dataset.path!, el.dataset.part || undefined), el, `f${i}`);
+        if (el.classList.contains("file-slot")) return createPortal(embed(el.dataset.path!, el.dataset.part || undefined), el, `f${i}`);
         if (!el.classList.contains("run-slot")) return createPortal(media(el.dataset.path!, el.dataset.alt ?? ""), el, `m${i}`);
         const c = note.cells.find((x) => x.file === el.dataset.path);
         return c && createPortal(<RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run: onRun, stop: onStop }} />, el, `r${i}-${c.hash}`);

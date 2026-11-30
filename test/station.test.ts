@@ -126,6 +126,8 @@ test("a .pst read: its package, objects, toolkits and starter flow; what isn't o
   fs.writeFileSync(f, zip({ "PACKAGE.json": JSON.stringify({ name: "x" }), "descriptor.toml": '[__proto__]\npolluted = "yes"\n' }));
   assert.throws(() => stationInfo(f), /a key named __proto__/);
   assert.equal(({} as Record<string, unknown>).polluted, undefined);
+  fs.writeFileSync(f, zip({ "PACKAGE.json": JSON.stringify({ name: "x" }), "descriptor.toml": `# ${"x".repeat(300 << 10)}\n` }));
+  assert.throws(() => stationInfo(f), /its descriptor\.toml is over 256 kB/);
   fs.writeFileSync(f, ""); fs.truncateSync(f, 65 << 20);   // sparse: a package too big to read whole
   assert.throws(() => stationInfo(f), /it is 68 MB; Malachite reads station packages up to 64 MB/);
   fs.writeFileSync(f, zip({ "PACKAGE.json": JSON.stringify({ name: "x" }) }));

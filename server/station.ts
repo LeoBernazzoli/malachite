@@ -8,6 +8,8 @@ const MAX = 4 << 20;   // a member read whole: PACKAGE.json and descriptor.toml 
 // shortcut: the package is read whole to find its two members; a bigger one is refused rather than read. Read the
 // zip's directory and the members through a file handle if packages this big turn up in hubs
 const PACKAGE_MAX = 64 << 20;
+/** A descriptor bigger than this isn't parsed: the largest in the examples is a few kB. */
+const DESCRIPTOR_MAX = 256 << 10;
 
 /** The named members of a zip, as text (stored or deflated); one that isn't there is absent. Throws on what isn't a zip. */
 export function unzip(buf: Buffer, names: string[]): Record<string, string> {
@@ -161,6 +163,7 @@ export function stationInfo(abs: string): StationInfo {
   if (!m["PACKAGE.json"]) throw new Error("it isn't a station package (no PACKAGE.json)");
   let pkg: { name?: unknown; version?: unknown; language?: unknown };
   try { pkg = JSON.parse(m["PACKAGE.json"]); } catch { throw new Error("it is damaged (PACKAGE.json isn't JSON)"); }
+  if ((m["descriptor.toml"]?.length ?? 0) > DESCRIPTOR_MAX) throw new Error(`its descriptor.toml is over ${DESCRIPTOR_MAX >> 10} kB; Malachite reads up to that`);
   const d = m["descriptor.toml"] ? parseToml(m["descriptor.toml"]) : {};
   const text = (v: unknown) => (typeof v === "string" ? v : undefined);
   const st = d.station as Table | undefined, objects = Array.isArray(st?.objects) ? st.objects : [];

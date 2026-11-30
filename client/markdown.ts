@@ -21,14 +21,15 @@ const icon = (name: IconName, cls = "") => {
 /** a/b/../c → a/c */
 const normal = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
 
-/** The files an embed draws as a card of their own (FlowCard), from `![[x]]` or `![](x)` alike. */
-const CARD = /\.ps[ft]$/i;
+/** The files an embed draws as a card of their own (FlowCard, Embeds), from `![[x]]` or `![](x)` alike. */
+const CARD = /\.(ps[ft]|md|csv|mo)$/i;
 type Wiki = Tokens.Generic & { embed: boolean; target: string; part: string; label: string };
 type Math = Tokens.Generic & { tex: string };
 const INLINE = new RegExp(`^${INLINE_MATH.source}`);
 
-/** `create`: a link to a file not written yet offers to create it (malachite#98); never in an example. */
-export function renderer(resolve: Resolve, here: string, create = false) {
+/** `create`: a link to a file not written yet offers to create it (malachite#98); never in an example. `flat`: a note
+ *  shown inside another (an embed's section, malachite#104): a picture still shows, any other embed is a link. */
+export function renderer(resolve: Resolve, here: string, create = false, flat = false) {
   const dir = here.includes("/") ? here.slice(0, here.lastIndexOf("/") + 1) : "";
   // a file a link names that isn't written yet: Create makes it at `to` when it is one Malachite starts
   const can = (to: string) => create && !!startable(to);
@@ -75,9 +76,11 @@ export function renderer(resolve: Resolve, here: string, create = false) {
           return `<a class="wl miss" data-wl="${esc(can(to) ? to : target)}" title="${can(to) ? `Not written yet: click to create ${esc(to)}` : "Not written yet"}">${esc(label)}</a>`;
         }
         const type = typeOf(p);
+        if (embed && flat) return mediaOf(p) === "image" ? `<img src="${raw(p)}" alt="${esc(label === target ? "" : label)}">` : `<a class="wl" data-wl="${esc(p)}">${esc(label)}</a>`;
         if (embed && mediaOf(p)) return slot(p, label === target ? "" : label);   // a picture, a video, a sound: drawn by the page
         if (embed && /\.(jl|py)$/i.test(p)) return `<span class="run-slot" data-path="${esc(p)}"></span>`;   // a run card (Note.tsx RunCard)
-        if (embed && CARD.test(p)) return `<span class="flow-slot" data-path="${esc(p)}" data-part="${esc(part)}"></span>`;   // a flow card (FlowCard.tsx)
+        // a flow (FlowCard.tsx), a note or its section, a CSV's plot, a Modelica class (Embeds.tsx)
+        if (embed && CARD.test(p)) return `<span class="file-slot" data-path="${esc(p)}" data-part="${esc(part)}"></span>`;
         if (embed && type !== "md") {
           const owner = OWNER[type];
           return `<span class="embed-card" data-wl="${esc(p)}"><b>${esc(base(p))}</b><small>${owner ? `drawn by ${owner} once it is installed; until then its name and type` : "a file in the hub"}</small></span>`;
@@ -115,8 +118,8 @@ export function renderer(resolve: Resolve, here: string, create = false) {
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return esc(t.text);
         const p = normal(decoded(dir + t.href));
         if (startable(p) && !resolve(p)) return missCard(p, t.text || p);   // a diagram not drawn yet
-        if (CARD.test(p)) return `<span class="flow-slot" data-path="${esc(p)}" data-part=""></span>`;   // as Live draws ![](x.psf)
-        return mediaOf(p) ? slot(p, t.text) : `<img src="${raw(p)}" alt="${esc(t.text)}">`;
+        if (!flat && CARD.test(p)) return `<span class="file-slot" data-path="${esc(p)}" data-part=""></span>`;   // as Live draws ![](x.csv)
+        return mediaOf(p) && !flat ? slot(p, t.text) : `<img src="${raw(p)}" alt="${esc(t.text)}">`;
       },
     },
   });

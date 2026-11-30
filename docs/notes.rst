@@ -19,6 +19,22 @@ every one at once. The toast's **Undo** moves what was created to the trash, and
 while they are empty. Other kinds of files are
 not offered, and an example offers none of this.
 
+Links and embeds
+----------------
+
+``[[file]]`` is a **link**: a word in the sentence; a click opens the file in its app (Simplicial, Julix,
+Articula), or in Malachite when that app isn't installed. ``![[file]]`` is an **embed**: the file drawn in the note,
+on a line of its own, read-only, with its app's **Open** (in an example, **Copy to**):
+
+- a note: its text, or with ``#`` and a heading, ``![[e1#Result]]``, only that section (to the next heading as
+  high). Its own embeds show as links there; a heading it hasn't lists the ones it has.
+- a ``.csv``: its numeric columns plotted against the first, else its first rows.
+- a Modelica file (``.mo``): the class it declares, in its package, its description and the classes inside.
+  Articula draws its diagram.
+- a ``.jl`` or ``.py``: a run card (see Cells); a Simplicial flow: below; a picture, a video or a sound: itself.
+
+A file over 1 MB is named, not read into the note.
+
 Simplicial flows in a note
 --------------------------
 
