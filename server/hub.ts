@@ -74,8 +74,7 @@ export const configFile = (root: string) => path.join(root, ".malachite", "hub.t
 const oldConfigFile = (root: string) => path.join(root, "hub.toml");
 
 /** Paperboat's home, as the paperboat CLI finds it (src/lib/paths.cpp). */
-export function paperboatHome(): string {
-  const env = process.env;
+export function paperboatHome(env = process.env): string {
   if (env.PAPERBOAT_HOME) return env.PAPERBOAT_HOME;
   if (process.platform === "win32" && env.LOCALAPPDATA) return path.join(env.LOCALAPPDATA, "paperboat");
   return path.join(env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share"), "paperboat");
