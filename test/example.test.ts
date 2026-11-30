@@ -31,10 +31,10 @@ function standIn(): string {
     "malachite/tank-lab/start-here.md": "---\nid: n_start\nstatus: open\n---\n\n# Start here\n\n```python\n6 * 7\n```\n",
     "malachite/tank-lab/projects/a.md": "# A\n",
     "malachite/tank-lab/views/board.toml": 'name = "Board"\nshow = "board"\ngroup = "status"\n',
-    "hubs/furuta-lab/example.toml": 'kind = "hub"\napp = "malachite"\nname = "Furuta Lab"\n',
-    "hubs/furuta-lab/.malachite/hub.toml": 'id = "h_furuta"\nname = "furuta-lab"\nschema = 2\n',   // older: a writable hub would upgrade it
-    "hubs/furuta-lab/index.md": "# Furuta\n",
-    "hubs/furuta-lab/log/2026-01.jsonl": "{}\n",   // schema 2's log at the root: a writable hub would move it
+    "hubs/my-hub/example.toml": 'kind = "hub"\napp = "malachite"\nname = "My Hub"\n',
+    "hubs/my-hub/.malachite/hub.toml": 'id = "h_myhubexample"\nname = "my-hub"\nschema = 2\n',   // older: a writable hub would upgrade it
+    "hubs/my-hub/start-here.md": "# Start here\n",
+    "hubs/my-hub/log/2026-01.jsonl": "{}\n",   // schema 2's log at the root: a writable hub would move it
   };
   for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); }
   const git = (...a: string[]) => execFileSync("git", a, { cwd: root, stdio: "ignore", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
@@ -43,8 +43,8 @@ function standIn(): string {
   return root;
 }
 const checkout = process.env.PAPERBOAT_EXAMPLES_DIR ? fs.realpathSync(process.env.PAPERBOAT_EXAMPLES_DIR) : standIn();
-const tank = path.join(checkout, "malachite", "tank-lab"), furuta = path.join(checkout, "hubs", "furuta-lab");
-const TANK = { id: "malachite/tank-lab", name: "Tank Lab" }, FURUTA = { id: "hubs/furuta-lab", name: "Furuta Lab" };
+const tank = path.join(checkout, "malachite", "tank-lab"), myHub = path.join(checkout, "hubs", "my-hub");
+const TANK = { id: "malachite/tank-lab", name: "Tank Lab" }, MY_HUB = { id: "hubs/my-hub", name: "My Hub" };
 
 /** A stand-in paperboat CLI whose `example list --json` answers `entries`: with `root` (pb#91), or as an older
  *  paperboat without. Each call is a new one, so Malachite asks it afresh. */
@@ -55,7 +55,7 @@ function cli(entries: object[]) {
   process.env.PAPERBOAT_BIN = bin;
 }
 const newer = () => cli([
-  { app: "malachite", id: "hubs/furuta-lab", kind: "hub", name: "Furuta Lab", path: furuta, root: checkout },
+  { app: "malachite", id: "hubs/my-hub", kind: "hub", name: "My Hub", path: myHub, root: checkout },
   { app: "malachite", id: "malachite/tank-lab", kind: "malachite", name: "Tank Lab", path: tank, root: checkout },
 ]);
 newer();
@@ -78,7 +78,7 @@ const gitStatus = () => (fs.existsSync(path.join(checkout, ".git")) ? execFileSy
 
 test("an example is found where paperboat says examples are; a copy of it isn't one", () => {
   assert.deepEqual(exampleAt(tank), TANK);
-  assert.deepEqual(exampleAt(furuta), FURUTA);
+  assert.deepEqual(exampleAt(myHub), MY_HUB);
   assert.deepEqual(exampleAbove(path.join(tank, "projects")), { ...TANK, root: tank });
   assert.equal(exampleAt(checkout), null);
   const mine = path.join(tmp("ex-mine-"), "tank-lab");
@@ -105,7 +105,7 @@ test("an older paperboat names no root: $PAPERBOAT_EXAMPLES_DIR and GitHub's cop
     process.env.PAPERBOAT_EXAMPLES_DIR = checkout;
     assert.deepEqual(exampleAt(tank), TANK, "$PAPERBOAT_EXAMPLES_DIR");
     process.env.PAPERBOAT_BIN = path.join(home, "no-paperboat");   // no CLI at all: the same markers
-    assert.deepEqual(exampleAt(furuta), FURUTA);
+    assert.deepEqual(exampleAt(myHub), MY_HUB);
   } finally {
     if (was === undefined) delete process.env.PAPERBOAT_EXAMPLES_DIR; else process.env.PAPERBOAT_EXAMPLES_DIR = was;
     newer();
@@ -145,7 +145,7 @@ test("PAPERBOAT_EXAMPLE says the folder this server started on is an example, wh
 });
 
 test("every write to an example is refused, a run writes nothing in it, and it joins no list", async () => {
-  const before = { tank: snapshot(tank), furuta: snapshot(furuta), git: gitStatus() };
+  const before = { tank: snapshot(tank), myHub: snapshot(myHub), git: gitStatus() };
   const { server } = serve(null, 0, new Control(path.join(home, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
@@ -153,7 +153,7 @@ test("every write to an example is refused, a run writes nothing in it, and it j
     method, headers: { "content-type": body instanceof Blob ? "application/octet-stream" : "application/json", origin: base }, body: body instanceof Blob ? body : body && JSON.stringify(body),
   }).then(async (r) => ({ status: r.status, json: await r.json() }));
   try {
-    for (const [dir, x] of [[furuta, FURUTA], [tank, TANK]] as const) {
+    for (const [dir, x] of [[myHub, MY_HUB], [tank, TANK]] as const) {
       const opened = await call("POST", "/api/workspace", { path: dir });
       assert.equal(opened.status, 200, JSON.stringify(opened.json));
       assert.deepEqual(opened.json.workspace.example, x);
@@ -203,25 +203,25 @@ test("every write to an example is refused, a run writes nothing in it, and it j
     await new Promise((r) => setTimeout(r, 300));   // the watcher's batch, a history save would come after
 
     // never in the lists: hubs.toml (the selector, the picker, hub list), recent.json
-    assert.ok(!known().some((k) => k.path === tank || k.path === furuta));
-    assert.ok(!((await call("GET", "/api/hubs")).json as { path: string }[]).some((h) => h.path === tank || h.path === furuta));
+    assert.ok(!known().some((k) => k.path === tank || k.path === myHub));
+    assert.ok(!((await call("GET", "/api/hubs")).json as { path: string }[]).some((h) => h.path === tank || h.path === myHub));
     assert.ok(!recent().some((e) => e.path.startsWith(checkout)));
     assert.ok(!fs.existsSync(path.join(home, "hubs", "h_tanklabgolden")), "no history folder made for it");
   } finally {
     await new Promise((r) => server.close(r));
   }
   assert.deepEqual(snapshot(tank), before.tank, "Tank Lab is byte for byte as it was");
-  assert.deepEqual(snapshot(furuta), before.furuta, "Furuta Lab too (not even upgraded)");
+  assert.deepEqual(snapshot(myHub), before.myHub, "My Hub too (not even upgraded)");
   assert.equal(gitStatus(), before.git, "git status of the examples checkout is as it was");
 });
 
 test("example entries an earlier Malachite wrote leave hubs.toml and recent.json; a copy joins the list", () => {
   const mine = path.join(tmp("ex-copy-"), "tank-lab");
   fs.cpSync(tank, mine, { recursive: true });
-  fs.writeFileSync(path.join(home, "hubs.toml"), `# old\n\n[[hub]]\nid = "h_tanklabgolden"\npath = ${JSON.stringify(tank)}\nplace = "local"\n\n[[hub]]\nid = "h_furuta"\npath = ${JSON.stringify(furuta)}\nplace = "local"\n`);
+  fs.writeFileSync(path.join(home, "hubs.toml"), `# old\n\n[[hub]]\nid = "h_tanklabgolden"\npath = ${JSON.stringify(tank)}\nplace = "local"\n\n[[hub]]\nid = "h_myhubexample"\npath = ${JSON.stringify(myHub)}\nplace = "local"\n`);
   fs.writeFileSync(path.join(home, "recent.json"), JSON.stringify({ version: 1, recent: [
     { kind: "hub", path: tank, hub: "h_tanklabgolden", app: "malachite", at: 3 },
-    { kind: "file", path: path.join(furuta, "index.md"), app: "malachite", at: 2 },
+    { kind: "file", path: path.join(myHub, "start-here.md"), app: "malachite", at: 2 },
     { kind: "folder", path: "/elsewhere", app: "julix", at: 1 },
   ] }));
   assert.deepEqual(known(), []);

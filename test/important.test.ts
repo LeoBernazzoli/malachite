@@ -1,5 +1,5 @@
 // Important files and All files (malachite#95): which of a hub's files are minor (the settings, and what Malachite,
-// the platform or a build writes), over real hub layouts: paperboat-examples' hubs/furuta-lab and malachite/tank-lab,
+// the platform or a build writes), over real hub layouts: paperboat-examples' hubs/my-hub and malachite/tank-lab,
 // each copied out first (a hub of the user's, not the example). Needs PAPERBOAT_EXAMPLES_DIR (CI checks one out).
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -26,24 +26,21 @@ function split(example: string) {
   return { minor: minor.sort(), important };
 }
 
-test("furuta-lab: the settings, the station's settings, the views and the goldens are minor; the study is important", { skip }, () => {
-  const { minor, important } = split("hubs/furuta-lab");
+test("my-hub: the settings, the Julia environment, the view and the goldens are minor; the projects are important", { skip }, () => {
+  const { minor, important } = split("hubs/my-hub");
   assert.deepEqual(minor, [
-    ".malachite/hub.toml", "example.toml",
-    // the goldens example.toml names (golden/estimate.json is named but not there); the harness's scripts are not minor
-    "golden/design.json", "golden/e1-lqr-datasheet.json", "golden/e4-lqr-identified.json", "golden/excite.json", "golden/index.json", "golden/model.json", "golden/mpc.json",
-    "stations/furuta-rig/descriptor.toml", "stations/furuta-rig/station.toml",
-    "views/furuta.toml",
+    ".malachite/hub.toml", "Manifest.toml", "Project.toml", "example.toml",
+    // the goldens example.toml names; the harness's own scripts (golden/simulate.mos, golden/plot.jl) are not minor
+    "golden/cooling.json", "golden/index.json", "golden/plot.json", "golden/survey.json", "golden/tone-filter.json", "golden/tone.json", "golden/watering.json",
+    "views/todo.toml",
   ]);
-  for (const f of ["index.md", "report.md", "notes/e5-mpc.md", "tools/make_runs.jl", "tools/rig.toml", "design/datasheet.toml", "results.toml",
-    "runs/2026-11-17_e1-lqr-datasheet/run.csv", "media/e1-arm.svg", "model/Furuta.mo", "flows/mpc.psf", "golden/design.jl",
-    "stations/furuta-rig/main.cpp", "stations/furuta-rig/CMakeLists.txt", "stations/furuta-rig/fmu/Rig.fmu", "stations/furuta-rig-0.1.0.pst"]) assert.ok(important.includes(f), `${f} is important`);
-  assert.ok(!important.some((f) => f.startsWith("design/out/")), "the hub's ignore still hides out/ in both modes");
+  for (const f of ["start-here.md", "todo.md", "README.md", "uni/numerics-hw4/cooling.jl", "uni/stats-hw2/survey.csv", "pedal/ToneFilter.mo",
+    "pedal/tone.psf", "pedal/diagrams/pedal-1.diagram.svg", "balcony/watering.psf", "golden/simulate.mos", "golden/plot.jl"]) assert.ok(important.includes(f), `${f} is important`);
 });
 
 test("tank-lab: its goldens (index.json, cells.json) and its view are minor; the notes, scripts, media and runs are not", { skip }, () => {
   const { minor, important } = split("malachite/tank-lab");
-  assert.deepEqual(minor, [".malachite/hub.toml", "cells.json", "example.toml", "index.json", "views/tank-level.toml"]);
+  assert.deepEqual(minor, [".malachite/hub.toml", "Manifest.toml", "Project.toml", "cells.json", "example.toml", "index.json", "views/tank-level.toml"]);
   for (const f of ["README.md", "start-here.md", "projects/tank-level/tank-level.md", "projects/tank-level/sweep.jl", "projects/tank-level/media/tank-rig.jpg",
     "projects/tank-level/runs/2026-11-17_14-01/level.csv"]) assert.ok(important.includes(f), `${f} is important`);
 });

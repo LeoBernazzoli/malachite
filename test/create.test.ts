@@ -136,6 +136,14 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
     await doc(one).getByTitle("Create models/plant.jl").waitFor();
     await waitFor(() => !has("models"));   // the file in the trash, the folder made for it gone
 
+    // the Links panel's "not yet": the same note beside this one (it was handed the bare name and refused it)
+    await one.locator("button.miss", { hasText: "pump check" }).click();
+    await waitFor(() => has("pump check.md"));
+    await one.getByRole("button", { name: "Undo" }).last().click();
+    await waitFor(() => !has("pump check.md"));
+    await one.getByRole("treeitem", { name: /^a\.md/ }).click();
+    await one.getByRole("radio", { name: "Read" }).click();
+
     // a link: created beside the note, and opened
     await doc(one).getByText("pump check").click();
     await one.locator(".crumb").getByText("pump check.md").waitFor();

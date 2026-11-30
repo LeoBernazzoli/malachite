@@ -956,7 +956,7 @@ export function App() {
             </div>
 
             <Panel name="Links" side="right" hidden={hideR} onHidden={setHideR} icon="references" width={300}>
-              <LinksCard links={links} self={current ?? ""} onOpen={open} onCreate={(n) => onLink(n, true)}
+              <LinksCard links={links} self={current ?? ""} onOpen={open} onCreate={(n) => onLink(createPath(n, true, current ?? ""), true)}
                 onRestore={(v) => current && setAsk({ title: `Restore ${nameOf(current)} as it was ${v.time.slice(0, 16).replace("T", " ")}?`, note: "The current version stays in its versions; you can come back to it.", ok: "Restore",
                   run: () => api.restoreVersion(v.id, current).then(() => api.note(current)).then((n) => { setNote(n); setFront(null); dropDraft(); setRestored((k) => k + 1); reload(); api.links(current).then(setLinks, () => {}); }, fail) })}
                 graph={current && t === "md" ? <HubGraph focus={current} links={allLinks} items={items} local onOpen={open} /> : undefined} />
