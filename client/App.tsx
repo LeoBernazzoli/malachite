@@ -5,21 +5,21 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, Dialog, Select, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, ScaleSetting, Search, Segmented, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, ThemeSetting, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, isScale, isTheme, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, Dialog, OpenSetting, Select, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, ScaleSetting, Search, Segmented, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, ThemeSetting, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, isScale, isTheme, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type Scale, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
 import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, livePreview, markdown, orderTabs, tabMenu, useEditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
-import { NotAHub, Start, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
+import { Morph, NotAHub, Start, openElsewhere, parseSettings, type SharedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { join, patch, split } from "../server/frontmatter.ts";
 import { api, config, listen, patchItems, type Cell, type Entered, type HubConf, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
 import { fileMenu, type FileActions } from "./fileMenu.ts";
-import { FileGlyph, OWNER, TEXT, mediaOf, typeOf } from "./files.tsx";
+import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, typeOf, type RegistryApp } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
 import { CellView, PropsEditor, ReadView, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
@@ -128,7 +128,7 @@ export function App() {
   const [hubs, setHubs] = useState<KnownHub[]>([]);
   const [settings, setSettings] = useState<string | null>(null);   // the page Settings is open on
   const [restored, setRestored] = useState(0);
-  const [apps, setApps] = useState<{ name: string; label: string }[]>([]);   // installed beside Malachite: they open their own files   // a restored note redraws its editor from the file
+  const [apps, setApps] = useState<RegistryApp[]>([]);   // installed beside Malachite: they open their own files
   const [tree, setTree] = useState<Entry[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [page, setPage] = useState<Page>("notes");
@@ -153,6 +153,13 @@ export function App() {
   // only (not the whole page); the page hears that there is some (`dirty`), and saves 700 ms after the last key
   const draft = useRef<{ path: string; text: string } | null>(null);
   const [dirty, setDirty] = useState(false);
+  // leaving the page (a reload, a morph, the window closing) asks while something typed isn't saved
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  }, [dirty]);
   const [front, setFrontState] = useState<{ path: string; text: string } | null>(null);   // the front matter as typed: Live's properties
   const frontRef = useRef(front);
   const setFront = (f: { path: string; text: string } | null) => { frontRef.current = f; setFrontState(f); };
@@ -194,8 +201,11 @@ export function App() {
   const changeTheme = (t: Theme) => { setTheme(t); api.setTheme(t).catch(fail); };
   const changeScale = (s: Scale) => { setScale(s); api.setScale(s).catch(fail); };
   // another app may change them: read again when the window comes back
+  // morph mode (paperboat-ui#116): how another app's file opens, and how long the app left keeps running
+  const [shared, setSharedHere] = useState<SharedSettings>(() => parseSettings(null));
+  const setShared = (c: Partial<Pick<SharedSettings, "open" | "keepMinutes">>) => { setSharedHere((s) => ({ ...s, ...c })); api.setShared(c).catch(fail); };
   useEffect(() => {
-    const read = () => api.settings().then((v) => { setTheme(v.theme); setScale(v.scale); }, () => {});
+    const read = () => api.settings().then((v) => { setTheme(v.theme); setScale(v.scale); setSharedHere(parseSettings(v)); }, () => {});
     read();
     addEventListener("focus", read);
     return () => removeEventListener("focus", read);
@@ -211,7 +221,7 @@ export function App() {
   const loadWs = useCallback(() => api.workspace().then((r) => { setWs(r.workspace); setHome(r.home); if (r.notHub) setNotHub(r.notHub); }, fail), [fail]);
   useEffect(() => {
     loadWs();
-    api.apps().then(setApps, () => setApps([]));
+    api.apps().then((all) => { knowApps(all); setApps(all.filter((a) => a.installed)); }, () => setApps([]));
     api.examples().then(setExamples, () => {});
   }, [loadWs]);
   // a file to open once its hub is open: a deep link (/?open=<path in the hub>&mode=edit), a file opened from outside
@@ -452,14 +462,23 @@ export function App() {
   // the runs' states come from the `cell` events only: the reply is the run as queued, and may come after its end
   const runCell = (c: Cell) => { if (current) api.run(current, c.hash).catch(fail); };
   const stopCell = (c: Cell) => { api.interrupt(c.lang).catch(fail); };
-  /** An app's own file opened in it (it works in the hub), or copied out to its folder. */
-  const openApp = (app: string, p: string, copy: boolean) => {
+  /** An app's own file opened in it (it works in the hub), or copied out to its folder: this window morphs into it, or
+   *  it opens in a new one (Settings › General), once what is typed here is saved; a save that didn't go through
+   *  keeps the window here (its toast says why). */
+  const openApp = async (app: string, p: string, copy: boolean) => {
     const label = apps.find((a) => a.name === app)?.label ?? app;
-    api.openIn(app, p, copy).then((r) => { window.open(r.url, label);  /* named: the Launcher opens it as that app's window */ show({ title: copy ? `Copied to ${label}` : `Opened in ${label}`, detail: copy ? `${r.folder}/${r.file} · not in the hub` : `${label} works in ${hub?.name ?? "the hub"}`, state: "done" }); }, fail);
+    if (draft.current) await flush.current();
+    if (draft.current) return;
+    api.openIn(app, p, copy).then(async (r) => {
+      await openElsewhere(r.url, { app, label, file: r.file }, shared.open);
+      if (shared.open === "window") show({ title: copy ? `Copied to ${label}` : `Opened in ${label}`, detail: copy ? `${r.folder}/${r.file} · not in the hub` : `${label} works in ${hub?.name ?? "the hub"}`, state: "done" });
+    }).catch(fail);
   };
+  /** The installed app that opens a file, if another does. */
+  const appFor = (p: string) => { const o = ownerOf(p); return o && apps.find((a) => a.name === o.name); };
   /** A run card's Open (a .jl in Julix when it is installed, else a tab here) and Clear output. */
   const card: Pick<CardActs, "open" | "clear"> = {
-    open: (p) => { const app = apps.find((a) => a.label === OWNER[typeOf(p)]); if (app) openApp(app.name, p, false); else open(p); },
+    open: (p) => { const app = appFor(p); if (app) void openApp(app.name, p, false); else open(p); },
     clear: (c) => { if (current && c.file) api.clear(current, c.file).then(() => { setRuns((m) => Object.fromEntries(Object.entries(m).filter(([, r]) => r.file !== c.file))); load(current); }, fail); },
   };
   /** Note › Run all cells: what is typed saved first, then every cell in order, whatever its language. */
@@ -566,8 +585,8 @@ export function App() {
   /** A file of another kind a note embeds, drawn read-only: a flow (FlowCard), a note or its section, a CSV, a
    *  Modelica class (Embeds); its app's Open when it is installed (Copy in an example), else it opens here. */
   const embedFor = (p: string, part?: string) => {
-    const app = apps.find((a) => a.label === OWNER[typeOf(p)]), item = items.find((i) => i.path === p);
-    const acts = { app, onApp: (copy: boolean) => { if (app) openApp(app.name, p, copy); }, open: (x: string) => open(x) };
+    const app = appFor(p), item = items.find((i) => i.path === p);
+    const acts = { app, onApp: (copy: boolean) => { if (app) void openApp(app.name, p, copy); }, open: (x: string) => open(x) };
     const t = typeOf(p), common = { path: p, version: item?.mtime, size: item?.size, example: ro, acts };
     return t === "psf" || t === "pst" ? <FlowCard path={p} part={part} version={item?.mtime} size={item?.size} example={ro} acts={acts} />
       : t === "md" ? <NoteEmbed {...common} part={part} resolve={resolve} />
@@ -853,6 +872,7 @@ export function App() {
 
   return (
     <div className={`win frame${ws ? "" : " start"}`}>
+      <Morph app="malachite" label="Malachite" />
       <header className="bar">
         <span className="lk"><AppMark app="malachite" size={26} idle label="Malachite" /><span className="wm">Malachite</span></span>
         <MenuBar commands={commands} menus={MENUS} />
@@ -895,7 +915,7 @@ export function App() {
             </Panel>
 
             <div className="bay">
-            <section className="panel note" aria-label="Note" style={{ "--note-scale": noteSize.size } as React.CSSProperties}>
+            <section className="panel note" aria-label="Note" data-focus style={{ "--note-scale": noteSize.size } as React.CSSProperties}>
               <EditorTabs label="Open notes" current={current} onShow={(p) => open(p)} onClose={(p) => closeTabs([p])} menu={tabItems}
                 onUnpin={(p) => setPinned((s) => new Set([...s].filter((x) => x !== p)))}
                 tabs={strip.map((p) => ({ id: p, label: nameOf(p).replace(/\.md$/, ""), pinned: pinned.has(p), dirty: p === current && dirty }))} />
@@ -987,7 +1007,8 @@ export function App() {
 
       {search && <Search items={searchItems()} scopes={["All", "Notes", "Files", "Commands"]} placeholder={ws ? `Search ${hub?.name ?? "the hub"} or run a command` : "Run a command or open an example"} onClose={() => setSearch(false)} />}
       {settings && <Settings app="Malachite" key={settings} page={settings} onClose={() => setSettings(null)} pages={[
-        { id: "general", label: "General", icon: "settings-gear", body: <><ThemeSetting theme={theme} onTheme={changeTheme} /><ScaleSetting scale={scale} onScale={changeScale} /></> },
+        { id: "general", label: "General", icon: "settings-gear", body: <><ThemeSetting theme={theme} onTheme={changeTheme} /><ScaleSetting scale={scale} onScale={changeScale} />
+          <OpenSetting open={shared.open} keepMinutes={shared.keepMinutes} onOpen={(open) => setShared({ open })} onKeep={(keepMinutes) => setShared({ keepMinutes })} /></> },
         { id: "malachite", label: "Malachite", icon: "mark-malachite", body: <>
           <SettingsSection title="Notes">
             <SettingRow label="A note opens in" hint="Read and Edit are in the note's foot and in View"><span className="set-fact">Live</span></SettingRow>
@@ -1049,8 +1070,8 @@ const kitHub = (h: { id: string; name: string; shown: string; place: Place; miss
 /** A file that isn't a note: another app's (its name and type), an image, or text in the kit's editor
  *  with its language, linted and completed by the hub's session for Julia and Python. */
 function FileView({ path, text, look, readOnly, keys, onChange, media, apps, onApp }: { path: string; text: string | null; look: CodeLook; readOnly?: boolean; keys: readonly KeyBinding[]; onChange: (t: string) => void; media: (p: string, alt: string) => React.ReactNode; apps: { name: string; label: string }[]; onApp: (app: string, copy: boolean) => void }) {
-  const t = typeOf(path), owner = OWNER[t], language = languageFor(path);
-  const app = owner && apps.find((a) => a.label === owner || a.name === owner.toLowerCase());
+  const t = typeOf(path), o = ownerOf(path), owner = o?.label, language = languageFor(path);
+  const app = o && apps.find((a) => a.name === o.name);
   const session = language.runtime === "julia" || language.runtime === "python" ? SESSIONS[language.runtime] : undefined;
   return (
     <div className="fileview">

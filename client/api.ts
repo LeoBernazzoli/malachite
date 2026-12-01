@@ -2,7 +2,8 @@
 import type { Example, Scale, Theme } from "@paperboatlab/ui";
 import type { ConfigStore } from "@paperboatlab/ui/editor";
 import type { HubPlace as Place } from "@paperboatlab/ui/hub";
-import type { RecentStore, SharedSettings } from "@paperboatlab/ui/workspace";
+import type { OpenMode, RecentStore, SharedSettings } from "@paperboatlab/ui/workspace";
+import type { RegistryApp } from "./files.tsx";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };   // minor: All files only (Hub.minor)
 export type Props = Record<string, string | string[]>;
 export type Item = { path: string; name: string; type: string; title: string; props: Props; tags: string[]; links: string[]; cells: number; mtime: number; size: number; minor?: true; diagrams?: string[]; labels?: string[] };
@@ -58,11 +59,14 @@ export const api = {
   settings: () => call<SharedSettings>("GET", "/api/settings"),
   setTheme: (theme: Theme) => call("PUT", "/api/settings", { theme }),
   setScale: (scale: Scale) => call("PUT", "/api/settings", { scale }),
+  /** Morph mode's settings (the kit's OpenSetting): how another app's file opens, how long the app left keeps running. */
+  setShared: (change: { open?: OpenMode; keepMinutes?: number }) => call("PUT", "/api/settings", change),
   /** malachite.toml, the editor settings file: its path as shown and its text (null while there is none). */
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),
   setConfig: (text: string) => call("PUT", "/api/config", { text }),
   hubForget: (id: string) => call("POST", "/api/hubs/remove", { id }),
-  apps: () => call<{ name: string; label: string }[]>("GET", "/api/apps"),
+  /** The registry's apps: the types each opens (apps.toml `opens`) and whether it is installed. */
+  apps: () => call<RegistryApp[]>("GET", "/api/apps"),
   openIn: (app: string, p: string, copy: boolean) => call<{ url: string; folder: string; file: string }>("POST", "/api/apps/open", { app, path: p, copy }),
   versions: (p: string) => call<{ ok: boolean; example?: boolean; versions: Version[] }>("GET", `/api/versions?path=${q(p)}`),
   restoreVersion: (id: string, p: string) => call<{ id: string | null }>("POST", "/api/versions/restore", { id, path: p }),

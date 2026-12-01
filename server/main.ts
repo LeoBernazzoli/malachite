@@ -16,7 +16,7 @@ import { NoSession, Sessions } from "./sessions.ts";
 import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
-import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, saveSettings, settings, tilde, writeConfigFile, isScale, isTheme } from "./hubs.ts";
+import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, saveSettings, settings, tilde, writeConfigFile, isKeepMinutes, isOpen, isScale, isTheme } from "./hubs.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -182,10 +182,12 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "POST /api/recent/clear": { dropRecent(); return send(res, 200, {}); }
         case "GET /api/settings": return send(res, 200, settings());
         case "PUT /api/settings": {
-          const { theme, scale } = body;   // either or both
+          const { theme, scale, open, keepMinutes } = body;   // any of them
           if (theme !== undefined && !isTheme(theme)) throw new HubError("theme is light, dark or system");
           if (scale !== undefined && !isScale(scale)) throw new HubError("scale is 0.75, 1 or 1.25");
-          saveSettings({ ...(theme !== undefined ? { theme } : {}), ...(scale !== undefined ? { scale } : {}) });
+          if (open !== undefined && !isOpen(open)) throw new HubError("open is morph or window");
+          if (keepMinutes !== undefined && !isKeepMinutes(keepMinutes)) throw new HubError("keepMinutes is 0 to 1440");
+          saveSettings({ ...(theme !== undefined ? { theme } : {}), ...(scale !== undefined ? { scale } : {}), ...(open !== undefined ? { open } : {}), ...(keepMinutes !== undefined ? { keepMinutes } : {}) });
           return send(res, 200, settings());
         }
         case "GET /api/config": return send(res, 200, readConfigFile());   // malachite.toml: the editor settings (the kit's ConfigStore)
@@ -197,7 +199,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         // About: the hub format and Paperboat's version (null: not installed); never starts paperboatd
         case "GET /api/about": return send(res, 200, { format: SCHEMA, paperboat: await paperboatVersion() });
         case "POST /api/launcher": { await paperboat(["launcher", "--page", "runtimes"]); return send(res, 200, {}); }   // Manage runtimes… (paperboat#69)
-        case "GET /api/apps": return send(res, 200, await installedApps().catch(() => []));
+        case "GET /api/apps": return send(res, 200, await registryApps().catch(() => []));
         // Ctrl+K's Open example: <name> (paperboat#72, #75): none without the CLI. It opens where it is (the
         // examples checkout or GitHub's cache) in a new window, whose banner offers to copy it to `to`: the page's
         // (an example's window passes its own on, null: none), else the open hub's parent folder, where the
@@ -238,7 +240,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           const app = String(body.app), rel = String(body.path), copy = !!body.copy;
           // the other app would work in the example's folder: a copy of the file instead
           if (!copy && hub.example) throw new HubError(`${hub.name} is an example: copy the file to ${app} instead`, 403);
-          if (!(await installedApps()).some((a) => a.name === app)) throw new HubError(`${app} is not installed · paperboat app install ${app}`, 409);
+          if (!(await registryApps()).some((a) => a.name === app && a.installed)) throw new HubError(`${app} is not installed · paperboat app install ${app}`, 409);
           if (!fs.statSync(hub.resolve(rel)).isFile()) throw new HubError(`${rel} is not a file`);
           let folder = hub.root, open = rel;
           if (copy) {
@@ -407,14 +409,16 @@ function paperboat(args: string[]): Promise<any> {
   });
 }
 
-/** The apps installed beside Malachite (paperboat app list), asked at most every 10 s of the same paperboat and home
- *  (another, a test's stand-in, is asked afresh). */
-let appsSeen: { at: number; key: string; list: { name: string; label: string }[] } | undefined;
-async function installedApps() {
+/** The registry's apps (paperboat app list): the types each opens (apps.toml `opens`, who opens a file) and whether it
+ *  is installed beside Malachite; asked at most every 10 s of the same paperboat and home (another, a test's
+ *  stand-in, is asked afresh). */
+type AppInfo = { name: string; label: string; opens: string[]; installed: boolean };
+let appsSeen: { at: number; key: string; list: AppInfo[] } | undefined;
+async function registryApps() {
   const key = [process.env.PAPERBOAT_BIN, process.env.PAPERBOAT_HOME].join("\0");
   if (!appsSeen || appsSeen.key !== key || Date.now() - appsSeen.at > 10_000) {
-    const all: { name: string; label: string; installed: unknown }[] = await paperboat(["app", "list"]);
-    appsSeen = { at: Date.now(), key, list: all.filter((a) => a.installed).map((a) => ({ name: a.name, label: a.label })) };
+    const all: { name: string; label: string; installed: unknown; opens?: string[] }[] = await paperboat(["app", "list"]);
+    appsSeen = { at: Date.now(), key, list: all.map((a) => ({ name: a.name, label: a.label, opens: a.opens ?? [], installed: !!a.installed })) };
   }
   return appsSeen.list;
 }

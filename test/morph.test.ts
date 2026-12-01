@@ -1,0 +1,68 @@
+// Morph mode (paperboat-ui#116) end to end in a browser: a Julia script (Julix opens it, by apps.toml `opens`) shown
+// in Malachite, typed in, then Open in Julix: the page becomes Julix's at that file, once what is typed is saved. A
+// save that fails keeps the page here, the typing kept, and says why. A stand-in CLI and a stand-in Julix page.
+// Needs the built page (npm run build) and a Chrome or Chromium: set CHROME. Skipped without either.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { chromium } from "playwright-core";
+import { Control } from "../server/control.ts";
+import { serve } from "../server/main.ts";
+
+const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
+const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+
+test("Open in Julix morphs the page into Julix at the file, after a save; a failed save stays", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-morph-")));
+  const hub = path.join(tmp, "hub"), bin = path.join(tmp, "paperboat"), jl = path.join(hub, "fit.jl");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".malachite/hub.toml"), 'id = "h_morphtest"\nname = "morph"\nschema = 3\n');
+  fs.writeFileSync(jl, "k = 1\n");
+  const julix = http.createServer((_q, r) => r.end("<!doctype html><title>morph · Julix</title><p>Julix</p>")).listen(0, "127.0.0.1");
+  await new Promise((r) => julix.once("listening", r));
+  const there = `http://127.0.0.1:${(julix.address() as { port: number }).port}`;
+  fs.writeFileSync(bin, `#!/bin/sh\ncase "$1 $2" in\n  "app list") echo '[{"name":"julix","label":"Julix","installed":{},"opens":["jl"]}]';;\n  "app open") echo '{"url":"${there}"}';;\n  *) echo '[]';;\nesac\n`, { mode: 0o755 });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const here = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+    page.on("dialog", (d) => void d.accept());   // the unsaved page's leave prompt, were it asked
+    await page.goto(here);
+    await page.getByRole("treeitem", { name: /fit\.jl/ }).first().click();
+    const openIn = page.getByRole("button", { name: "Open in Julix" });
+    await openIn.waitFor();
+
+    // typed, and the save fails: Open in Julix stays here, the typing kept, the failure said
+    let asked = 0;
+    page.on("request", (q) => { if (q.url().endsWith("/api/apps/open")) asked++; });
+    await page.route("**/api/note?path=fit.jl", (r) => (r.request().method() === "PUT" ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"disk full"}' }) : r.continue()));
+    await page.locator(".fedit .cm-line").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" + 1");
+    await openIn.click();
+    await page.getByText("Couldn't save fit.jl").first().waitFor();
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(page.url(), here);
+    assert.equal(asked, 0, "no other app asked for");
+    assert.match(await page.locator(".fedit .cm-content").innerText(), /k = 1 \+ 1/);
+
+    // the save goes through: the page is Julix's, at the file, by a morph
+    await page.unroute("**/api/note?path=fit.jl");
+    await openIn.click();
+    await page.waitForURL((u) => u.href.startsWith(`${there}/?open=fit.jl&morph=`), { timeout: 15_000 });
+    assert.equal(fs.readFileSync(jl, "utf8"), "k = 1 + 1\n");
+  } finally {
+    await browser.close();
+    server.close(); julix.close();
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

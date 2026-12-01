@@ -2,9 +2,15 @@
 // and which ones show as images or text.
 import { Icon } from "@paperboatlab/ui";
 import { fileIconFor } from "@paperboatlab/ui/files";
+import { ownerOf as kitOwnerOf, type AppEntry } from "@paperboatlab/ui/workspace";
 
-/** Which app owns a type, for "Open in" and embeds. None is installed on the new platform yet. */
-export const OWNER: Record<string, string> = { pst: "Simplicial", psf: "Simplicial", mo: "Articula", fmu: "Articula", jl: "Julix", mx: "Julix" };
+/** The registry's apps and the types each opens (apps.toml `opens`, from /api/apps), for "Open in" and embeds: set
+ *  by the page when they come; none known till then. */
+export type RegistryApp = AppEntry & { installed: boolean };
+let registry: readonly RegistryApp[] = [];
+export const knowApps = (apps: readonly RegistryApp[]) => { registry = apps; };
+/** The other app that opens a file (its manifest says), installed or not. */
+export const ownerOf = (p: string) => kitOwnerOf(p, registry, "malachite");
 export const IMAGE = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "avif", "bmp"]);
 export const VIDEO = new Set(["mp4", "m4v", "webm", "mov", "ogv"]);
 export const AUDIO = new Set(["mp3", "m4a", "wav", "ogg", "oga", "flac"]);

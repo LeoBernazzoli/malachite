@@ -29,7 +29,7 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-embeds-")));
   const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, bin = path.join(tmp, "paperboat");
   for (const [f, t] of Object.entries({ ".malachite/hub.toml": 'id = "h_embedstest"\nname = "embeds"\nschema = 3\n', ...FILES })) { fs.mkdirSync(path.dirname(path.join(hub, f)), { recursive: true }); fs.writeFileSync(path.join(hub, f), t); }
-  fs.writeFileSync(bin, `#!/bin/sh\ncase "$1 $2" in\n  "app list") echo '[{"name":"articula","label":"Articula","installed":true}]';;\n  *) echo '[]';;\nesac\n`, { mode: 0o755 });
+  fs.writeFileSync(bin, `#!/bin/sh\ncase "$1 $2" in\n  "app list") echo '[{"name":"articula","label":"Articula","installed":true,"opens":["mo","fmu"]}]';;\n  *) echo '[]';;\nesac\n`, { mode: 0o755 });
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
   const { server } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));

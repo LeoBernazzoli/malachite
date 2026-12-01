@@ -5,7 +5,7 @@ import { ICONS, INLINE_MATH, mathHtml, type IconName } from "@paperboatlab/ui";
 import { calloutKind } from "./callouts.ts";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { Marked, type Tokens } from "marked";
-import { OWNER, mediaOf, typeOf } from "./files.tsx";
+import { mediaOf, ownerOf, typeOf } from "./files.tsx";
 import { createPath, decoded, startable } from "./create.ts";
 
 export type Resolve = (link: string) => string | null;
@@ -82,7 +82,7 @@ export function renderer(resolve: Resolve, here: string, create = false, flat = 
         // a flow (FlowCard.tsx), a note or its section, a CSV's plot, a Modelica class (Embeds.tsx)
         if (embed && CARD.test(p)) return `<span class="file-slot" data-path="${esc(p)}" data-part="${esc(part)}"></span>`;
         if (embed && type !== "md") {
-          const owner = OWNER[type];
+          const owner = ownerOf(p)?.label;
           return `<span class="embed-card" data-wl="${esc(p)}"><b>${esc(baseName(p))}</b><small>${owner ? `drawn by ${owner} once it is installed; until then its name and type` : "a file in the hub"}</small></span>`;
         }
         return `<a class="wl${embed ? " embed-link" : ""}" data-wl="${esc(p)}">${esc(label)}</a>`;

@@ -59,7 +59,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
   write(ex, { "example.toml": 'app = "malachite"\nname = "Bar"\n', ".malachite/hub.toml": 'id = "h_flowsexample"\nname = "bar"\nschema = 3\n', ...FILES });
   const examples = JSON.stringify([{ app: "malachite", id: "malachite/bar", name: "Bar", path: ex, root: path.join(tmp, "examples") }]);
   // Simplicial installed; `app open` answers where its window is
-  fs.writeFileSync(bin, `#!/bin/sh\ncase "$1 $2" in\n  "app list") echo '[{"name":"simplicial","label":"Simplicial","installed":true}]';;\n  "app open") echo '{"url":"about:blank"}';;\n  *) echo '${examples}';;\nesac\n`, { mode: 0o755 });
+  fs.writeFileSync(bin, `#!/bin/sh\ncase "$1 $2" in\n  "app list") echo '[{"name":"simplicial","label":"Simplicial","installed":true,"opens":["psf","pst"]}]';;\n  "app open") echo '{"url":"about:blank"}';;\n  *) echo '${examples}';;\nesac\n`, { mode: 0o755 });
 
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
