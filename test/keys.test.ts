@@ -137,6 +137,7 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
     const moved = JSON.parse(fs.readFileSync(file, "utf8"));
     assert.equal(moved["editor.fontSize"], 15);
     assert.equal(moved["malachite.files"], "all");
+    assert.equal(moved["moved.malachite.toml"], true);   // moved once: never read again
     await choose(four, "vim");
     const five = await open();
     assert.match(await status(five), /NORMAL/);

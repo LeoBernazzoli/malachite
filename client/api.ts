@@ -129,6 +129,7 @@ export const settingsIO: SettingsIO = {
   watch: (on) => listen((e) => { if (e.type === "settings") on(e.settings); }),
   // malachite.toml's [editor], [themes.*] and [files] show, what the user set there: moved into settings.json once
   legacy: () => api.config().then((c) => ({ ...editorFromToml(c.text), ...(c.text && /^\s*\[files\]/m.test(c.text) ? { "malachite.files": shownIn(c.text) } : {}) })),
+  legacyName: "malachite.toml",   // moved once, then never read again
 };
 
 
