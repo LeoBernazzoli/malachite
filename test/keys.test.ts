@@ -1,5 +1,5 @@
 // End to end in a browser: the editor's keys (Standard, Vim, Helix) chosen in Settings › Editor reach every
-// Malachite window through malachite.toml, and in Vim (and Helix, for `:w`) the mode shows, `i` inserts, `:w` saves the note through
+// Malachite window through settings.json (paperboat-ui#124; malachite.toml's of before moves in once), and in Vim (and Helix, for `:w`) the mode shows, `i` inserts, `:w` saves the note through
 // Malachite's Save, Malachite's own keys (Ctrl Enter, the cell) still go first, and in an example `:w` says it is
 // read-only. Needs the built page (npm run build) and a Chrome or Chromium: set CHROME, or have one where Linux
 // keeps it. Skipped without either.
@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { chromium, type Page } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import { standInCli } from "./standIn.ts";
 
 // the browser itself, not a wrapper script that outlives close() (Fedora's /usr/bin/chromium-browser)
 const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
@@ -26,29 +27,31 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_keystest"\nname = "keys"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "a.md"), NOTE);
   // an example where paperboat says examples are (a stand-in CLI: `example list --json`'s root): read-only
-  const ex = path.join(tmp, "examples", "malachite", "lab"), bin = path.join(tmp, "paperboat");
+  const ex = path.join(tmp, "examples", "malachite", "lab");
   fs.mkdirSync(path.join(ex, ".malachite"), { recursive: true });
-  fs.writeFileSync(bin, `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }])}'\n`, { mode: 0o755 });
+  const cli = standInCli(tmp, [{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }]);
   fs.writeFileSync(path.join(ex, "example.toml"), 'app = "malachite"\nname = "Lab"\n');
   fs.writeFileSync(path.join(ex, ".malachite", "hub.toml"), 'id = "h_keysexample"\nname = "lab"\nschema = 3\n');
   fs.writeFileSync(path.join(ex, "a.md"), NOTE);
 
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = conf; process.env.PAPERBOAT_BIN = bin;
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = conf; process.env.PAPERBOAT_BIN = cli;
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
   try {
-    const file = path.join(conf, "paperboat", "malachite.toml");
+    const file = path.join(tmp, "home", "settings.json"), toml = path.join(conf, "paperboat", "malachite.toml");
+    const keymap = () => { try { return JSON.parse(fs.readFileSync(file, "utf8"))["editor.keymap"]; } catch { return undefined; } };
     const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
-    const open = async (stored?: object): Promise<Page> => {   // a window of its own (no storage shared with the others)
-      const context = await browser.newContext();
-      if (stored) await context.addInitScript((v) => localStorage.setItem("malachite.editor", v), JSON.stringify(stored));
-      const page = await context.newPage();
+    const open = async (): Promise<Page> => {   // a window of its own (no storage shared with the others)
+      const page = await (await browser.newContext()).newPage();
+      let streams = 0;
+      page.on("request", (q) => { if (new URL(q.url()).pathname === "/events") streams++; });
       await page.goto(url);
       await page.getByRole("treeitem", { name: /^a/ }).first().click();
       await page.getByRole("radio", { name: "Edit" }).click();   // the Markdown as it is: the cell is text the cursor goes in
       await page.locator(".cm-content").waitFor();
+      assert.equal(streams, 1, "one /events stream per page, however many listen");
       return page;
     };
     const choose = async (page: Page, keys: string) => {   // Settings › Editor › Keys
@@ -60,11 +63,11 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
       assert.equal((await page.getByRole("dialog").getByRole("button", { name: "Keys", exact: true }).innerText()).toLowerCase(), keys);
       await page.keyboard.press("Escape");
       await page.getByRole("dialog").waitFor({ state: "detached" });
-      await waitFor(() => fs.existsSync(file) && new RegExp(`^keymap = "${keys}"`, "m").test(fs.readFileSync(file, "utf8")));
+      await waitFor(() => keymap() === keys);
     };
     const status = (page: Page) => page.locator(".cm-vim-panel").innerText().catch(() => "");
 
-    // Standard to start: no mode; Settings › Editor › Keys: Vim, kept in malachite.toml
+    // Standard to start: no mode; Settings › Editor › Keys: Vim, kept in settings.json
     const one = await open();
     assert.equal(await one.locator(".cm-vim-panel").count(), 0);
     await choose(one, "vim");
@@ -124,14 +127,20 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
     await three.getByText("Not saved: the example is read-only").waitFor({ timeout: 5000 });
     assert.equal(fs.readFileSync(path.join(ex, "a.md"), "utf8"), NOTE);
 
-    // a choice made before malachite.toml (in a window's localStorage) seeds the first file, once: after that the file wins
+    // malachite.toml of before (the editor's, Files' choice) moves into settings.json once, for what it doesn't hold;
+    // after that settings.json wins
     fs.rmSync(file);
-    await open({ keymap: "vim", fontSize: 15 });
-    await waitFor(() => fs.existsSync(file) && /^keymap = "vim"/m.test(fs.readFileSync(file, "utf8")));
-    assert.match(fs.readFileSync(file, "utf8"), /^font_size = 15$/m);
-    const four = await open({ keymap: "standard" });
-    assert.match(await status(four), /NORMAL/);
-    assert.match(fs.readFileSync(file, "utf8"), /^keymap = "vim"/m);
+    fs.mkdirSync(path.dirname(toml), { recursive: true });
+    fs.writeFileSync(toml, '[editor]\nkeymap = "helix"\nfont_size = 15\n\n[files]\nshow = "all"\n');
+    const four = await open();
+    await waitFor(() => keymap() === "helix");
+    const moved = JSON.parse(fs.readFileSync(file, "utf8"));
+    assert.equal(moved["editor.fontSize"], 15);
+    assert.equal(moved["malachite.files"], "all");
+    await choose(four, "vim");
+    const five = await open();
+    assert.match(await status(five), /NORMAL/);
+    assert.equal(keymap(), "vim");
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
@@ -140,9 +149,9 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
   }
 });
 
-async function waitFor(ok: () => boolean, ms = 5000) {
+async function waitFor(ok: () => boolean | Promise<boolean>, ms = 5000) {
   const end = Date.now() + ms;
-  while (!ok()) {
+  while (!(await ok())) {
     if (Date.now() > end) throw new Error("timed out");
     await new Promise((r) => setTimeout(r, 50));
   }

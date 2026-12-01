@@ -16,7 +16,7 @@ import { NoSession, Sessions } from "./sessions.ts";
 import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
-import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, saveSettings, settings, tilde, writeConfigFile, isKeepMinutes, isOpen, isScale, isTheme } from "./hubs.ts";
+import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings } from "./hubs.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -181,21 +181,13 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         }
         case "POST /api/recent/clear": { dropRecent(); return send(res, 200, {}); }
         case "GET /api/settings": return send(res, 200, settings());
+        // a patch, the keys that changed: `paperboat settings set` merges it under the lock every app's writes share
+        // (another app's keys stay; last writer wins per key); the kit's schema checks the values as the page reads them
         case "PUT /api/settings": {
-          const { theme, scale, open, keepMinutes } = body;   // any of them
-          if (theme !== undefined && !isTheme(theme)) throw new HubError("theme is light, dark or system");
-          if (scale !== undefined && !isScale(scale)) throw new HubError("scale is 0.75, 1 or 1.25");
-          if (open !== undefined && !isOpen(open)) throw new HubError("open is morph or window");
-          if (keepMinutes !== undefined && !isKeepMinutes(keepMinutes)) throw new HubError("keepMinutes is 0 to 1440");
-          saveSettings({ ...(theme !== undefined ? { theme } : {}), ...(scale !== undefined ? { scale } : {}), ...(open !== undefined ? { open } : {}), ...(keepMinutes !== undefined ? { keepMinutes } : {}) });
-          return send(res, 200, settings());
+          if (!body || typeof body !== "object" || Array.isArray(body)) throw new HubError("a patch: the settings that changed");
+          return send(res, 200, await paperboat(["settings", "set"], JSON.stringify(body), 10_000));
         }
-        case "GET /api/config": return send(res, 200, readConfigFile());   // malachite.toml: the editor settings (the kit's ConfigStore)
-        case "PUT /api/config": {
-          if (typeof body.text !== "string") throw new HubError("text is the file's text");
-          writeConfigFile(body.text);
-          return send(res, 200, {});
-        }
+        case "GET /api/config": return send(res, 200, readConfigFile());   // malachite.toml: the editor settings and Files' choice as kept before settings.json, read once to move them
         // About: the hub format and Paperboat's version (null: not installed); never starts paperboatd
         case "GET /api/about": return send(res, 200, { format: SCHEMA, paperboat: await paperboatVersion() });
         case "POST /api/launcher": { await paperboat(["launcher", "--page", "runtimes"]); return send(res, 200, {}); }   // Manage runtimes… (paperboat#69)
@@ -331,7 +323,9 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
   });
 
   server.listen(port, "127.0.0.1");
-  server.on("close", () => { cur?.close(); cur = null; control.close(); for (const c of clients) c.end(); });
+  // settings.json changed (another app, the Launcher, another window): every page takes it at once
+  const unwatch = watchSettings(() => emit({ type: "settings", settings: settings() }));
+  server.on("close", () => { unwatch(); cur?.close(); cur = null; control.close(); for (const c of clients) c.end(); });
   return { server, get hub() { return cur?.hub; }, workspace };
 }
 
@@ -356,6 +350,12 @@ function file(res: http.ServerResponse, p: string) {
   const rel = p === "/" ? "index.html" : decodeURIComponent(p).replace(/^\/+/, "");
   const abs = path.resolve(DIST, rel);
   if (!abs.startsWith(DIST + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return send(res, 404, { error: "not found" });
+  // the page's first frame in the user's theme (a picked light or dark; system: the browser's own), before its script
+  if (rel === "index.html") {
+    const t = settings().theme, html = fs.readFileSync(abs, "utf8");
+    res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": "no-store" });
+    return res.end(t === "light" || t === "dark" ? html.replace(/<html\b/, `<html data-theme="${t}"`) : html);
+  }
   stream(res, abs, { "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream" });
 }
 
@@ -393,12 +393,16 @@ function folderArg(v: unknown): string {
 }
 
 /** The paperboat CLI with --json: its answer, or its words as an error. */
-function paperboat(args: string[]): Promise<any> {
+function paperboat(args: string[], input?: string, timeout = 120_000): Promise<any> {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.env.PAPERBOAT_BIN ?? "paperboat", [...args, "--json"], { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.env.PAPERBOAT_BIN ?? "paperboat", [...args, "--json"], { stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
+    // a CLI that never answers (a lock its holder never lets go) fails the call, never hangs it
+    const late = setTimeout(() => { p.kill("SIGKILL"); reject(new HubError(`paperboat ${args.slice(0, 2).join(" ")}: no answer in ${timeout / 1000} s`, 504)); }, timeout);
+    p.on("close", () => clearTimeout(late));
+    if (input !== undefined) { p.stdin!.on("error", () => {}); p.stdin!.end(input); }   // a patch of any size (no argv limit)
     let out = "", err = "";
-    p.stdout.on("data", (d) => (out += d));
-    p.stderr.on("data", (d) => (err += d));
+    p.stdout!.on("data", (d) => (out += d));
+    p.stderr!.on("data", (d) => (err += d));
     p.on("error", () => reject(new HubError("this needs the paperboat CLI on PATH", 501)));
     p.on("close", (code) => {
       let j: any;

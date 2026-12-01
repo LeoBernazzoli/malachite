@@ -50,21 +50,6 @@ test("a file another app draws: open it there on the hub, or copy it out of the 
   } finally { server.close(); }
 });
 
-test("settings.json: morph mode's open and keepMinutes, refused out of range (paperboat-ui#116)", async () => {
-  const { server } = serve(null, 0, new Control(path.join(home, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const port = (server.address() as import("node:net").AddressInfo).port;
-  const put = (body: object) => fetch(`http://127.0.0.1:${port}/api/settings`, { method: "PUT", headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) });
-  try {
-    assert.equal((await put({ open: "window", keepMinutes: 3 })).status, 200);
-    const s = await fetch(`http://127.0.0.1:${port}/api/settings`).then((r) => r.json());
-    assert.equal(s.open, "window");
-    assert.equal(s.keepMinutes, 3);
-    assert.equal((await put({ open: "tab" })).status, 400);
-    assert.equal((await put({ keepMinutes: -1 })).status, 400);
-  } finally { server.close(); }
-});
-
 test("Manage runtimes…: the Launcher on its Runtimes page (paperboat#69)", async () => {
   const { server } = serve(null, 0, new Control(path.join(home, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));

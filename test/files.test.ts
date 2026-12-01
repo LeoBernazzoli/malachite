@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { chromium, type Page } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import { standInCli } from "./standIn.ts";
 
 const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
@@ -26,9 +27,9 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
   const hub = path.join(tmp, "hub"), conf = path.join(tmp, "config"), shots = process.env.PB_SHOTS;
   write(hub, { ".malachite/hub.toml": 'id = "h_filestest"\nname = "files"\nschema = 3\n', ...FILES });
   // an example where a stand-in paperboat says examples are: read-only
-  const ex = path.join(tmp, "examples", "malachite", "lab"), bin = path.join(tmp, "paperboat");
+  const ex = path.join(tmp, "examples", "malachite", "lab");
   write(ex, { "example.toml": 'app = "malachite"\nname = "Lab"\n\n[[check]]\ngolden = "index.json"\n', ".malachite/hub.toml": 'id = "h_filesexample"\nname = "lab"\nschema = 3\n', "index.json": "{}\n", ...FILES });
-  fs.writeFileSync(bin, `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }])}'\n`, { mode: 0o755 });
+  const bin = standInCli(tmp, [{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }]);
 
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = conf; process.env.PAPERBOAT_BIN = bin;
@@ -36,7 +37,8 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
   try {
-    const file = path.join(conf, "paperboat", "malachite.toml");
+    const file = path.join(tmp, "home", "settings.json");
+    const shownIn = () => { try { return JSON.parse(fs.readFileSync(file, "utf8"))["malachite.files"]; } catch { return undefined; } };
     const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     const open = async (): Promise<Page> => {   // a window of its own (no storage shared with the others)
       const page = await (await browser.newContext({ viewport: { width: 1100, height: 640 } })).newPage();
@@ -71,22 +73,19 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
     assert.doesNotMatch(await searched(one, "Project"), /Project\.toml/, "Search follows the mode");
     await shoot(one, "important");
 
-    // All: every file, kept in malachite.toml
+    // All: every file, kept in settings.json (every Malachite window's)
     await toggle(one).click();
     await one.getByRole("treeitem", { name: /^Project\.toml/ }).waitFor();
     shown = await rows(one);
     for (const r of ["Project.toml", ".malachite", "sim", "views"]) assert.ok(shown.includes(r), `${r} shown in All: ${shown}`);
     assert.match(await searched(one, "Project"), /Project\.toml/);
-    await waitFor(() => fs.existsSync(file) && /^\[files\]\nshow = "all"$/m.test(fs.readFileSync(file, "utf8")));
+    await waitFor(() => shownIn() === "all");
     await one.getByRole("treeitem", { name: /^build/ }).waitFor();   // sim/, of a build only, shows with it
     await shoot(one, "all");
 
-    // this window's next paint has All before malachite.toml answers (this browser's copy): no flash of Important
-    await one.route("**/api/config", () => {});   // never answers
+    // this window's next paint has All: the page reads the settings before it draws
     await one.reload();
     await one.getByRole("treeitem", { name: /^Project\.toml/ }).waitFor();
-    await one.unroute("**/api/config");
-    await one.reload();
 
     // .malachite/ is the hub's own: Rename and Move to trash greyed with why, Del and a drag refused, hub.toml read-only
     const own = one.getByRole("treeitem", { name: /^hub\.toml/ });
@@ -113,7 +112,7 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
     await two.keyboard.press("Control+k");
     await two.keyboard.type("Show important files");
     await two.getByRole("option", { name: /Show important files/ }).click();
-    await waitFor(() => /^show = "important"$/m.test(fs.readFileSync(file, "utf8")));
+    await waitFor(() => shownIn() === "important");
     // the open file stays in the tree, marked hidden; the others go
     await two.getByRole("treeitem", { name: /^Project\.toml/ }).getByText("hidden").waitFor();
     assert.ok(!(await rows(two)).includes("views"));
@@ -121,7 +120,7 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
     await two.getByRole("menubar").getByRole("menuitem", { name: "View", exact: true }).click();
     assert.equal(await two.getByRole("menuitemcheckbox", { name: "Show important files" }).getAttribute("aria-checked"), "true");
     await two.getByRole("menuitemcheckbox", { name: "Show all files" }).click();
-    await waitFor(() => /^show = "all"$/m.test(fs.readFileSync(file, "utf8")));
+    await waitFor(() => shownIn() === "all");
     await toggle(two).click();
 
     // an example (read-only): the same toggle, the same files hidden, and its goldens with them
