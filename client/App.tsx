@@ -12,7 +12,7 @@ import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, 
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
-import { Morph, NotAHub, useSettings, Start, openElsewhere, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
+import { AppSwitcher, Morph, NotAHub, useSettings, Start, focusFiles, hubCommands, openElsewhere, switchItems, type SwitchItem, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -461,6 +461,17 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       if (shared.open === "window") show({ title: copy ? `Copied to ${label}` : `Opened in ${label}`, detail: copy ? `${r.folder}/${r.file} · not in the hub` : `${label} works in ${hub?.name ?? "the hub"}`, state: "done" });
     }).catch(fail);
   };
+  // the well's Files key (Show files): the Files panel shown and its tree focused; Switch app… (Alt A): this hub's
+  // running apps and recent files (paperboat-ui#129)
+  const showFiles = () => { setPage("notes"); setTrashOpen(false); setHideL(false); focusFiles(); };
+  const [switcher, setSwitcher] = useState<SwitchItem[] | null>(null);
+  const openSwitcher = () => { if (ws) void api.sessions().catch(() => []).then((s) => setSwitcher(switchItems(s, recent, ws.root, "malachite"))); };
+  /** What is typed saved first (Switch app…, Back through a morph); a save that didn't go through stays here. */
+  const settle = async () => { if (draft.current) await flush.current(); return !draft.current; };
+  const switchTo = async (it: Extract<SwitchItem, { kind: "app" }>) => {
+    if (!(await settle())) return;
+    openElsewhere(it.url, { app: it.app, label: apps.find((a) => a.name === it.app)?.label ?? it.app, file: it.file }, shared.open).catch(fail);
+  };
   /** The installed app that opens a file, if another does. */
   const appFor = (p: string) => { const o = ownerOf(p); return o && apps.find((a) => a.name === o.name); };
   /** A run card's Open (a .jl in Julix when it is installed, else a tab here) and Clear output. */
@@ -814,6 +825,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "help.about", label: "About Malachite", menu: "help", group: "about", run: () => openAbout() },
     ...exampleCommands(examples, (id) => { api.openExample(id, opened ? opened.to ?? null : undefined).catch(fail); }),   // Ctrl K only: "examples" is no menu of the bar
   ];
+  commands.push(...hubCommands({ onFiles: showFiles, onSwitch: openSwitcher }).map((c) => ({ ...c, enabled: !!ws, why: "no hub open" })));
   useShortcuts(commands);
   // what Search offers: built when it opens (every note and file: not on every redraw)
   const searchItems = (): SearchItem[] => [
@@ -859,12 +871,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   return (
     <div className={`win frame${ws ? "" : " start"}`}>
-      <Morph app="malachite" label="Malachite" />
+      <Morph app="malachite" label="Malachite" before={settle} />
       <header className="bar">
         <span className="lk"><AppMark app="malachite" size={26} idle label="Malachite" /><span className="wm">Malachite</span></span>
         <MenuBar commands={commands} menus={MENUS} />
         {ws && <WorkspaceWell workspace={ws} home={home} recent={recentItems} hubs={hubs.map(kitHub)} opening={opener.opening} onOpenFolder={openFolder} onConnect={() => setDlg("connect")}
-          onClose={closeHub} onSwitchHub={switchHub} onNewHub={newHub} />}
+          onClose={closeHub} onSwitchHub={switchHub} onNewHub={newHub} onFiles={showFiles} />}
         <span className="bend">
           {ws && page === "notes" && !ro && <Key kind="primary" icon="new-file" onClick={() => newNote()}>New note</Key>}
           <Runtimes running={nRunning} version={peekVersion} />
@@ -992,6 +1004,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         </div>}
       </main>}
 
+      {switcher && <AppSwitcher items={switcher} labels={Object.fromEntries(apps.map((a) => [a.name, a.label]))} onClose={() => setSwitcher(null)}
+        onApp={(it) => { setSwitcher(null); void switchTo(it); }} onFile={(p) => { setSwitcher(null); const app = appFor(p); if (app) void openApp(app.name, p, false); else open(p); }} />}
       {search && <Search items={searchItems()} scopes={["All", "Notes", "Files", "Commands"]} placeholder={ws ? `Search ${hub?.name ?? "the hub"} or run a command` : "Run a command or open an example"} onClose={() => setSearch(false)} />}
       {settings && <Settings app="Malachite" key={settings} page={settings} onClose={() => setSettings(null)} pages={[
         { id: "general", label: "General", icon: "settings-gear", body: <GeneralSettings settings={shared} set={set} /> },

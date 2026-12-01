@@ -20,6 +20,7 @@ case "$1 $2" in
     mkdir -p "$to/.malachite/log/lab" "$to/.malachite/history"; echo '{}' > "$to/.malachite/log/lab/2026-11.jsonl"; : > "$to/.malachite/history/lab.bundle"
     printf 'id = "h_tanklabgolden"\nname = "tank-lab"\nschema = 3\n' > "$to/.malachite/hub.toml"; echo "# Tank" > "$to/tank.md"
     printf '{"id":"malachite/tank-lab","app":"malachite","path":"%s","cache":false}' "$to" ;;
+  "session list") echo '[{"id":"julix-1","app":"julix","url":"http://127.0.0.1:30473/","project":"/w","started":5}]' ;;
   "app open") echo "$*" > "$(dirname "$0")/app-args"; printf '{"id":"%s-1","url":"http://127.0.0.1:30473/","project":"%s"}' "$3" "$4" ;;
   *) echo '{"error":"no"}'; exit 2 ;;
 esac
@@ -130,4 +131,17 @@ test("no paperboat CLI: no examples, and the page still works", async () => {
   try {
     assert.deepEqual(await fetch(`http://127.0.0.1:${port}/api/examples`).then((r) => r.json()), []);
   } finally { server.close(); process.env.PAPERBOAT_BIN = was; }
+});
+
+test("what runs now, for Switch app…: the CLI's sessions as it lists them (paperboat-ui#129)", async () => {
+  const dir = tmp("apps-sessions-");
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const port = (server.address() as import("node:net").AddressInfo).port;
+  try {
+    assert.deepEqual(await fetch(`http://127.0.0.1:${port}/api/sessions`).then((r) => r.json()),
+      [{ id: "julix-1", app: "julix", url: "http://127.0.0.1:30473/", project: "/w", started: 5 }]);
+  } finally {
+    server.close();
+  }
 });

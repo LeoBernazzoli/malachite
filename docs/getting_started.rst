@@ -54,6 +54,12 @@ one (back to Start). The keys:
      - Search the hub, run a command or open an example (on Start too)
    * - Ctrl B, Ctrl Alt B
      - Show or hide the files and the links
+   * - Ctrl Shift E
+     - Show files: the Files panel, shown if hidden, the focus in it (also the hub key in the bar's well)
+   * - Alt A
+     - Switch app…: the apps running on this hub, and its recent files
+   * - Alt Left
+     - Back to the app a morph came from (also the mouse's back button)
    * - Ctrl ,
      - Settings
    * - Ctrl /

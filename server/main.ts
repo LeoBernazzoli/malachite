@@ -192,6 +192,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "GET /api/about": return send(res, 200, { format: SCHEMA, paperboat: await paperboatVersion() });
         case "POST /api/launcher": { await paperboat(["launcher", "--page", "runtimes"]); return send(res, 200, {}); }   // Manage runtimes… (paperboat#69)
         case "GET /api/apps": return send(res, 200, await registryApps().catch(() => []));
+        case "GET /api/sessions": return send(res, 200, await paperboat(["session", "list"], undefined, 10_000).catch(() => []));   // what runs now: Switch app… (paperboat-ui#129)
         // Ctrl+K's Open example: <name> (paperboat#72, #75): none without the CLI. It opens where it is (the
         // examples checkout or GitHub's cache) in a new window, whose banner offers to copy it to `to`: the page's
         // (an example's window passes its own on, null: none), else the open hub's parent folder, where the

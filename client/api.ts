@@ -3,7 +3,7 @@ import type { Example } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
 import type { HubPlace as Place } from "@paperboatlab/ui/hub";
-import type { RecentStore, SettingsIO } from "@paperboatlab/ui/workspace";
+import type { AppSession, RecentStore, SettingsIO } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };   // minor: All files only (Hub.minor)
 export type Props = Record<string, string | string[]>;
@@ -64,6 +64,8 @@ export const api = {
   /** The registry's apps: the types each opens (apps.toml `opens`) and whether it is installed. */
   apps: () => call<RegistryApp[]>("GET", "/api/apps"),
   openIn: (app: string, p: string, copy: boolean) => call<{ url: string; folder: string; file: string }>("POST", "/api/apps/open", { app, path: p, copy }),
+  /** What runs now (`paperboat session list`): Switch app… keeps this hub's. */
+  sessions: () => call<AppSession[]>("GET", "/api/sessions"),
   versions: (p: string) => call<{ ok: boolean; example?: boolean; versions: Version[] }>("GET", `/api/versions?path=${q(p)}`),
   restoreVersion: (id: string, p: string) => call<{ id: string | null }>("POST", "/api/versions/restore", { id, path: p }),
   about: () => call<{ format: number; paperboat: string | null }>("GET", "/api/about"),
