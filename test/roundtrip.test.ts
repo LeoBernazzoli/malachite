@@ -82,6 +82,21 @@ test("an edited block keeps Malachite's syntax exactly: links, embeds, math, foo
   for (const [text, want] of cases) assert.equal(typeInto(text, 0), want, JSON.stringify(text));
 });
 
+test("an edited block changes only what was typed: code spans with $, brackets in a link's text, line breaks, list numbers", () => {
+  const cases: [string, string][] = [
+    ["A `price $5 and ` then $x$ and `$y$` code.\n", "A `price $5 and ` then $x$ and `$y$` code. More.\n"],
+    ["Costs $5 and `x$` here, `price $5 and `$`.\n", "Costs $5 and `x$` here, `price $5 and `$`. More.\n"],
+    ["See [a [b]](c) and [x](y \"t\").\n", "See [a [b]](c) and [x](y \"t\"). More.\n"],
+    ["line one\nline two\n", "line one\nline two More.\n"],
+    ["hard  \nbreak and\\\nback\n", "hard  \nbreak and\\\nback More.\n"],
+    ["- item\n  continued\n", "- item\n  continued More.\n"],
+    ["> quote\n> second\n", "> quote\n> second More.\n"],
+    ["1. a\n1. b\n1. c\n", "1. a\n1. b\n1. c More.\n"],
+    ["8. a\n9. b\n10. c\n", "8. a\n9. b\n10. c More.\n"],
+  ];
+  for (const [text, want] of cases) assert.equal(typeInto(text, 0), want, JSON.stringify(text));
+});
+
 test("a lone \\r ends a line, as markdown-it counts it: no throw, the same bytes", () => {
   for (const text of ["a\rb", "# T\r\rpara\r", "x\r\n\ry\n\rz"]) assert.equal(serialize(parse(text)), text, JSON.stringify(text));
 });
