@@ -54,9 +54,41 @@ test("an edit rewrites the block it touched; every other byte stays", () => {
   const next = state.apply(state.tr.insertText(" More.", end)).doc;
   assert.equal(sourceOf(next.child(0)), "# Title", "untouched blocks keep their source");
   assert.equal(sourceOf(next.lastChild!), null, "the edited block has none");
-  const out = serialize(next);
-  assert.ok(out.startsWith("---\ntags: [a]\n---\n# Title\n\nFirst   paragraph,  spaced *oddly*.\n\n\n* a star list\n* kept\n\n"), out);
-  assert.ok(out.endsWith(" More.\n"), out);
+  assert.equal(serialize(next), "---\ntags: [a]\n---\n# Title\n\nFirst   paragraph,  spaced *oddly*.\n\n\n* a star list\n* kept\n\nThird with [[a link]] and $x^2$. More.\n");
+});
+
+/** The note's text after typing `more` at the end of its block number `k` (0-based). */
+function typeInto(text: string, k: number, more = " More.") {
+  const doc = parse(text), state = EditorState.create({ schema, doc });
+  let end = 0; doc.forEach((n, off, i) => { if (i === k) end = off + n.nodeSize - 1; });
+  // the end of the block's last textblock: step inside its closing tokens
+  const $end = state.doc.resolve(end);
+  let pos = end; for (let d = $end.depth; d >= 0; d--) { const at = state.doc.resolve(pos); if (at.parent.inlineContent) break; pos--; }
+  return serialize(state.apply(state.tr.insertText(more, pos)).doc);
+}
+
+test("an edited block keeps Malachite's syntax exactly: links, embeds, math, footnotes, task boxes, reference links, escapes", () => {
+  const cases: [string, string][] = [
+    ["See [[Pump notes#Curve|the curve]] and [[a link]].\n", "See [[Pump notes#Curve|the curve]] and [[a link]]. More.\n"],
+    ["An embed ![[mix.psf]] inline.\n", "An embed ![[mix.psf]] inline. More.\n"],
+    ["Math $x^2$ and $\\frac{a}{b}$, money \\$5.\n", "Math $x^2$ and $\\frac{a}{b}$, money \\$5. More.\n"],
+    ["A footnote[^1] here.\n\n[^1]: the note.\n", "A footnote[^1] here. More.\n\n[^1]: the note.\n"],
+    ["- [ ] to do\n- [x] done\n", "- [ ] to do\n- [x] done More.\n"],
+    ["See [the second][ref2] and [ref].\n\n[ref]: https://a.b\n[ref2]: https://c.d\n", "See [the second][ref2] and [ref]. More.\n\n[ref]: https://a.b\n[ref2]: https://c.d\n"],
+    ["Snake_case, a \\* star, *em* and **strong**.\n", "Snake_case, a \\* star, *em* and **strong**. More.\n"],
+    ["* star list\n* two\n", "* star list\n* two More.\n"],
+    ["3) three\n4) four\n", "3) three\n4) four More.\n"],
+  ];
+  for (const [text, want] of cases) assert.equal(typeInto(text, 0), want, JSON.stringify(text));
+});
+
+test("a lone \\r ends a line, as markdown-it counts it: no throw, the same bytes", () => {
+  for (const text of ["a\rb", "# T\r\rpara\r", "x\r\n\ry\n\rz"]) assert.equal(serialize(parse(text)), text, JSON.stringify(text));
+});
+
+test("an edited block in a CRLF file is written with CRLF", () => {
+  assert.equal(typeInto("# T\r\n\r\n- a\r\n- b\r\n\r\nlast\r\n", 1), "# T\r\n\r\n- a\r\n- b More.\r\n\r\nlast\r\n");
+  assert.equal(typeInto("# T\r\n\r\nlast\r\n", 1), "# T\r\n\r\nlast More.\r\n");
 });
 
 test("a file with no front matter, no final newline, CRLF lines, or nothing at all round-trips", () => {

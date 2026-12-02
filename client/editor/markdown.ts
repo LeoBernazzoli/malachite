@@ -2,7 +2,9 @@
 // file stays plain Markdown, byte for byte: each top-level block keeps the exact text it was read from, and saving
 // writes an untouched block's text as it was; only a block that was edited is written again by the serializer.
 // The blank lines between blocks are kept on the block before them (`gap`), the front matter and what precedes the
-// first block on the document. Anything the schema doesn't understand is a `raw` block: kept as written.
+// first block on the document. Anything the schema doesn't understand is a `raw` block: kept as written. Inside a
+// block, what the serializer would escape or change ([[links]], ![[embeds]], $math$, footnotes [^1], task boxes,
+// reference links, a backslash escape) is a `lit` node holding its text, written back as it was even in an edited block.
 import MarkdownIt from "markdown-it";
 import { Schema, type Node, type NodeSpec } from "prosemirror-model";
 import { MarkdownParser, MarkdownSerializer, defaultMarkdownSerializer, schema as base } from "prosemirror-markdown";
@@ -11,11 +13,12 @@ import { split } from "../../server/frontmatter.ts";
 // ── the schema: prosemirror-markdown's, a display math block, a raw block, strike, and a `gap` on every block ──
 let nodes = base.spec.nodes
   .addBefore("image", "math_block", { content: "text*", group: "block", code: true, marks: "", defining: true, toDOM: () => ["div", { class: "math-block" }, 0] })
-  .addBefore("image", "raw", { group: "block", atom: true, attrs: { src: { default: "" } }, toDOM: (n) => ["pre", { class: "raw" }, n.attrs.src as string] });
-base.spec.nodes.forEach((name) => {
-  const spec = nodes.get(name)!;
-  if (name === "doc") nodes = nodes.update(name, { ...spec, attrs: { front: { default: "" }, lead: { default: "" } } });
-});
+  .addBefore("image", "raw", { group: "block", atom: true, attrs: { src: { default: "" } }, toDOM: (n) => ["pre", { class: "raw" }, n.attrs.src as string] })
+  .addBefore("image", "lit", { group: "inline", inline: true, atom: true, attrs: { src: { default: "" }, kind: { default: "text" } }, toDOM: (n) => ["span", { class: `lit ${n.attrs.kind}` }, n.attrs.src as string] });
+nodes = nodes.update("doc", { ...nodes.get("doc")!, attrs: { front: { default: "" }, lead: { default: "" }, eol: { default: "\n" } } });
+// a list keeps its marker: - * + or . ), as the author wrote it
+nodes = nodes.update("bullet_list", { ...nodes.get("bullet_list")!, attrs: { ...nodes.get("bullet_list")!.attrs, bullet: { default: "-" } } });
+nodes = nodes.update("ordered_list", { ...nodes.get("ordered_list")!, attrs: { ...nodes.get("ordered_list")!.attrs, delim: { default: "." } } });
 nodes.forEach((name, spec: NodeSpec) => {
   if (!(spec.group ?? "").split(" ").includes("block")) return;
   nodes = nodes.update(name, { ...spec, attrs: { ...spec.attrs, gap: { default: null } } });
@@ -47,12 +50,35 @@ const mathBlock: Parameters<typeof md.block.ruler.before>[2] = (state, start, en
 };
 md.block.ruler.before("fence", "math_block", mathBlock, { alt: ["paragraph", "reference", "blockquote", "list"] });
 
+/** Inline text the serializer must not touch, kept whole: a wikilink or an embed, inline math, a backslash escape,
+ *  and any [bracketed] text that isn't an inline link (a footnote [^1], a task box [ ], a reference link [a][b]). */
+const LITERAL: [string, RegExp][] = [
+  ["wiki", /^!?\[\[[^\]\n]*\]\]/],
+  ["math", /^\$(?![\s$])(?:\\.|[^$\\\n])+?(?<!\s)\$(?![\d$])/],
+  ["escape", /^\\[!-/:-@[-`{-~]/],
+  ["bracket", /^\[(?:[^\]\\\n]|\\.)*\](?:\[(?:[^\]\\\n]|\\.)*\])?(?![(:])/],
+];
+md.inline.ruler.before("escape", "literal", (state, silent) => {
+  const rest = state.src.slice(state.pos), c = rest[0];
+  if (c !== "[" && c !== "!" && c !== "$" && c !== "\\") return false;
+  if (c === "$" && state.pos > 0 && /[\\$]/.test(state.src[state.pos - 1])) return false;
+  for (const [kind, re] of LITERAL) {
+    const m = re.exec(rest);
+    if (!m) continue;
+    if (!silent) { const t = state.push("lit", "", 0); t.content = m[0]; t.info = kind; }
+    state.pos += m[0].length;
+    return true;
+  }
+  return false;
+});
+
 const parser = new MarkdownParser(schema, md, {
   blockquote: { block: "blockquote" },
   paragraph: { block: "paragraph" },
   list_item: { block: "list_item" },
-  bullet_list: { block: "bullet_list", getAttrs: (_, toks, i) => ({ tight: listIsTight(toks, i) }) },
-  ordered_list: { block: "ordered_list", getAttrs: (tok, toks, i) => ({ order: +(tok.attrGet("start") ?? 1), tight: listIsTight(toks, i) }) },
+  bullet_list: { block: "bullet_list", getAttrs: (tok, toks, i) => ({ tight: listIsTight(toks, i), bullet: tok.markup || "-" }) },
+  ordered_list: { block: "ordered_list", getAttrs: (tok, toks, i) => ({ order: +(tok.attrGet("start") ?? 1), tight: listIsTight(toks, i), delim: tok.markup || "." }) },
+  lit: { node: "lit", getAttrs: (tok) => ({ src: tok.content, kind: tok.info }) },
   heading: { block: "heading", getAttrs: (tok) => ({ level: +tok.tag.slice(1) }) },
   code_block: { block: "code_block", noCloseToken: true },
   fence: { block: "code_block", getAttrs: (tok) => ({ params: tok.info || "" }), noCloseToken: true },
@@ -93,8 +119,10 @@ function block(src: string, gap: string, kind: string): Node {
 /** A note's text as a document: its front matter, then its top-level blocks, each with the blank lines after it. */
 export function parse(text: string): Node {
   const body = split(text).body, front = text.slice(0, text.length - body.length);
-  const lines = body.split("\n"), starts: number[] = [];
-  for (let i = 0, at = 0; i < lines.length; at += lines[i].length + 1, i++) starts.push(at);
+  // lines as markdown-it counts them: \r\n, a lone \r and \n all end one
+  const lines: string[] = [], starts: number[] = [];
+  for (const m of body.matchAll(/([^\r\n]*)(\r\n|\r|\n|$)/g)) { starts.push(m.index); lines.push(m[1]); if (!m[2]) break; }
+  const eol = /\r\n/.test(text) ? "\r\n" : "\n";
   const endOf = (line: number) => starts[line] + lines[line].length;   // the end of a line, before its newline
   const blank = (line: number) => !lines[line].trim();
   // the top-level blocks, as markdown-it finds them, cut back to their last non-blank line
@@ -121,13 +149,13 @@ export function parse(text: string): Node {
   if (!all.length) {   // nothing but blank lines: one empty paragraph holds the place, its text all in `lead`
     const p = schema.nodes.paragraph.create({ gap: "" });
     source.set(p, "");
-    return schema.nodes.doc.create({ front, lead: body }, p);
+    return schema.nodes.doc.create({ front, lead: body, eol }, p);
   }
   const children = all.map((r, k) => {
     const from = starts[r.a], to = endOf(r.b - 1), next = k + 1 < all.length ? starts[all[k + 1].a] : body.length;
     return block(body.slice(from, to), body.slice(to, next), r.kind);
   });
-  return schema.nodes.doc.create({ front, lead: body.slice(0, starts[all[0].a]) }, children);
+  return schema.nodes.doc.create({ front, lead: body.slice(0, starts[all[0].a]), eol }, children);
 }
 
 // ── writing ──
@@ -135,21 +163,28 @@ const serializer = new MarkdownSerializer({
   ...defaultMarkdownSerializer.nodes,
   math_block(state, node) { state.write("$$\n"); state.text(node.textContent, false); state.ensureNewLine(); state.write("$$"); state.closeBlock(node); },
   raw(state, node) { state.text(node.attrs.src as string, false); state.closeBlock(node); },
+  lit(state, node) { state.write(node.attrs.src as string); },
+  bullet_list(state, node) { state.renderList(node, "  ", () => `${node.attrs.bullet as string} `); },
+  ordered_list(state, node) {
+    const start = (node.attrs.order as number) ?? 1, w = String(start + node.childCount - 1).length;
+    state.renderList(node, " ".repeat(w + 2), (i) => `${String(start + i).padStart(w)}${node.attrs.delim as string} `);
+  },
 }, {
   ...defaultMarkdownSerializer.marks,
   strike: { open: "~~", close: "~~", mixable: true, expelEnclosingWhitespace: true },
 });
 
-/** One block's Markdown: its own text while untouched, else the serializer's. */
-export function blockText(n: Node): string {
+/** One block's Markdown: its own text while untouched, else the serializer's, in the file's line ending. */
+export function blockText(n: Node, eol = "\n"): string {
   const kept = source.get(n);
   if (kept !== undefined) return kept;
-  return serializer.serialize(schema.nodes.doc.create(null, n.type.create({ ...n.attrs, gap: null }, n.content, n.marks))).replace(/\n+$/, "");
+  return serializer.serialize(schema.nodes.doc.create(null, n.type.create({ ...n.attrs, gap: null }, n.content, n.marks))).replace(/\n+$/, "").replace(/\n/g, eol);
 }
 
 /** The document as the note's text: untouched blocks byte for byte, edited ones written again, the gaps kept. */
 export function serialize(doc: Node): string {
   let out = (doc.attrs.front as string) + (doc.attrs.lead as string);
-  doc.forEach((n, _, i) => { out += blockText(n) + ((n.attrs.gap as string | null) ?? (i === doc.childCount - 1 ? "\n" : "\n\n")); });
+  const eol = doc.attrs.eol as string;
+  doc.forEach((n, _, i) => { out += blockText(n, eol) + ((n.attrs.gap as string | null) ?? (i === doc.childCount - 1 ? eol : eol + eol)); });
   return out;
 }
