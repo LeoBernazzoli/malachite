@@ -1,0 +1,82 @@
+// End to end in a browser: the one-mode editor's line shortcuts (malachite#143). In Blocks, # ## ### - * 1. 1) []
+// and > then a space turn the line into its kind and the characters go; Backspace right after one brings them back
+// as text (written \#, so the file reads as the note looks); Backspace at a heading's start makes it text again.
+// Opening a note and typing nothing writes nothing. Needs the built page and a Chrome, as keys.test.ts.
+// PB_SHOTS=<dir> keeps screenshots, light and dark.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { chromium, type Page } from "playwright-core";
+import { Control } from "../server/control.ts";
+import { serve } from "../server/main.ts";
+
+const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
+const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const NOTE = "---\ntags: [tank]\n---\n# Tank fill\n\nThe level follows $\\dot h = q/A$, see [[Pump notes]].\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
+
+test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and the file stays Markdown", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-blocks-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "tank.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_blockstest"\nname = "blocks"\nschema = 3\n');
+  fs.writeFileSync(file, NOTE); fs.writeFileSync(path.join(hub, "notes", "Pump notes.md"), "# Pump notes\n");
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    const doc = page.locator(".pm-doc");
+    await doc.waitFor();
+    // drawn, no syntax: the heading, the link's words, the math drawn, the table kept as written
+    await doc.locator("h1", { hasText: "Tank fill" }).waitFor();
+    assert.equal(await doc.locator(".cm-lp-wiki").innerText(), "Pump notes");
+    assert.equal(await doc.locator(".pm-raw").count(), 1, "the table, not drawn yet, kept as written");
+    assert.doesNotMatch(await doc.locator("p").first().innerText(), /\[\[|\$/, "no [[ or $ showing");
+    await page.waitForTimeout(1200);
+    assert.equal(read(), NOTE, "opened, nothing typed: nothing written");
+
+    // the end of the note, then the shortcuts, one per line
+    await doc.locator("p").first().click(); await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    for (const s of ["## Readings", "### Setup", "- zero the gauge", "open the valve"]) { await page.keyboard.type(s); await page.keyboard.press("Enter"); }
+    await page.keyboard.press("Enter");   // an empty item ends the list
+    for (const s of ["1) one", "two"]) { await page.keyboard.type(s); await page.keyboard.press("Enter"); }
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("[] check the outlet"); await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+    await page.keyboard.type("> a quote"); await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+    // Backspace right after a shortcut: the characters come back, as text
+    await page.keyboard.type("# "); await page.keyboard.press("Backspace"); await page.keyboard.type("1 is not a heading");
+    await saved(NOTE.replace("[[Pump notes]].\n", "[[Pump notes]].\n\n## Readings\n\n### Setup\n\n- zero the gauge\n- open the valve\n\n1) one\n2) two\n\n- [ ] check the outlet\n\n> a quote\n\n\\# 1 is not a heading\n"));
+    assert.equal(await doc.locator("h2", { hasText: "Readings" }).count(), 1);
+    assert.equal(await doc.locator("ul li").count(), 3, "two items, and the to-do's");
+    assert.equal(await doc.locator("input.pm-check").count(), 1, "the to-do is a checkbox, not [ ]");
+    assert.equal(await doc.locator("ol li").count(), 2);
+    assert.equal(await doc.locator("blockquote").count(), 1);
+    assert.equal(await doc.locator("p", { hasText: "# 1 is not a heading" }).count(), 1, "shown as typed, without the backslash");
+
+    // the to-do's box: a click ticks it, [x] on disk
+    await doc.locator("input.pm-check").click();
+    await saved(read().replace("- [ ] check the outlet", "- [x] check the outlet"));
+    // Backspace at a heading's start: it is text again
+    await doc.locator("h3", { hasText: "Setup" }).click(); await page.keyboard.press("Home"); await page.keyboard.press("Backspace");
+    await saved(read().replace("### Setup\n", "Setup\n"));
+    if (shots) for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300);
+      await page.locator(".note").screenshot({ path: path.join(shots, `blocks-lines-${scheme}.png`) });
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

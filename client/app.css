@@ -444,3 +444,17 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .dg-n .dg-body.connectingto, .dg-n .dg-body.valid { box-shadow: 0 0 0 2px var(--accent); }
 .dg-err { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunken); font-size: var(--size-sm); color: var(--text); }
 .dg-file > .dg-err { margin: 0; }
+/* the one-mode editor (malachite#141): the note drawn as Read draws it, edited in place */
+.note .edit.blocks { overflow: auto; display: block; }
+.pm-doc.doc { padding: 0; max-width: none; outline: none; white-space: pre-wrap; word-wrap: break-word; min-height: 40vh; }
+.pm-doc .cm-lp-wiki { color: var(--file-malachite); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--file-malachite) 40%, transparent); text-underline-offset: 3px; cursor: pointer; }
+.pm-doc .pm-embed-link { color: var(--text-muted); }
+.pm-doc .pm-check { margin: 0 6px 0 -20px; vertical-align: -1px; accent-color: var(--accent); }
+.pm-doc li:has(> p > .pm-check) { list-style: none; }
+.pm-doc .pm-math-block { margin: 12px 0; text-align: center; overflow-x: auto; }
+.pm-doc .pm-raw { position: relative; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--text-muted); }
+.pm-doc .pm-raw pre { margin: 0; font: var(--size-2xs)/1.5 var(--font-mono); white-space: pre-wrap; }
+.pm-doc .pm-raw-tag { float: right; font: 500 var(--size-3xs, 10px) var(--font-mono); text-transform: uppercase; letter-spacing: .05em; }
+.pm-doc .ProseMirror-selectednode { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.pm-doc li > p { margin: 0; }
+.pm-doc .pm-raw pre { background: none; box-shadow: none; padding: 0; }
