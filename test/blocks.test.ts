@@ -513,8 +513,9 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
     const doc = page.locator(".pm-doc"), picker = page.locator(".search.line");
     await doc.locator("p", { hasText: "The run." }).waitFor();
     const slashEmbed = async () => {
-      const last = doc.locator("p").last();   // the empty line a pick leaves under the embed, else a new one
-      await last.click(); if (await last.innerText().then((t) => t.trim() !== "")) { await page.keyboard.press("End"); await page.keyboard.press("Enter"); }
+      // the note's end by keys (a click there can land on the embed card over it): the empty line a pick leaves, else a new one
+      await doc.locator("p").first().click({ position: { x: 4, y: 8 } }); await page.keyboard.press("Control+End");
+      if (await doc.locator("p").last().innerText().then((t) => t.trim() !== "")) await page.keyboard.press("Enter");
       await page.keyboard.type("/"); await picker.waitFor(); await page.keyboard.type("note or file"); await page.keyboard.press("Enter");
       await picker.locator("input[placeholder^='A note']").waitFor();
     };
@@ -609,8 +610,9 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
     const doc = page.locator(".pm-doc"), picker = page.locator(".search.line");
     await doc.locator("p", { hasText: "The rig." }).waitFor();
     const slashImage = async () => {
-      const last = doc.locator("p").last();
-      await last.click(); if (await last.innerText().then((t) => t.trim() !== "")) { await page.keyboard.press("End"); await page.keyboard.press("Enter"); }
+      // the note's end by keys (a click there can land on the embed card over it): the empty line a pick leaves, else a new one
+      await doc.locator("p").first().click({ position: { x: 4, y: 8 } }); await page.keyboard.press("Control+End");
+      if (await doc.locator("p").last().innerText().then((t) => t.trim() !== "")) await page.keyboard.press("Enter");
       await page.keyboard.type("/"); await picker.waitFor(); await page.keyboard.type("image"); await page.keyboard.press("Enter");
       await picker.locator("input[placeholder='Pick image']").waitFor();
     };
