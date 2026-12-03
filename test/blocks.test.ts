@@ -319,6 +319,8 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
     const runs: { hash: string; text: string }[] = [];
+    // the manifest has a julia session and no python one (runtimes.list): '/' offers a Julia snippet only
+    await page.route("**/api/runtimes", (route) => route.fulfill({ json: { sessions: [], runtimes: [{ name: "julia", version: "1.11.9" }, { name: "modelica", version: "4.0" }] } }));
     await page.route("**/api/run", async (route) => { runs.push({ hash: JSON.parse(route.request().postData()!).hash, text: read() }); await route.fulfill({ json: { state: "queued", outputs: [] } }); });
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/fit.md&mode=blocks`);
     const doc = page.locator(".pm-doc"), jl = doc.locator(".pm-code").first(), toml = doc.locator(".pm-code").nth(1);
@@ -344,7 +346,11 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
     await saved(after.replace("```toml", "```python"));
     // '/' Julia snippet: a fence with its language, the caret in it
     await doc.locator("p", { hasText: "End." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
-    await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("julia snip"); await page.keyboard.press("Enter");
+    await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("snippet");
+    await page.getByRole("option", { name: /Julia snippet/ }).waitFor();
+    assert.deepEqual(await page.getByRole("option", { name: /snippet/i }).allInnerTexts().then((l) => l.filter((t) => /python|modelica/i.test(t))), [], "no snippet in a runtime the manifest hasn't");
+    for (let i = 0; i < "snippet".length; i++) await page.keyboard.press("Backspace");
+    await page.keyboard.type("julia snip"); await page.keyboard.press("Enter");
     await page.keyboard.type("x = 1");
     await saved(after.replace("```toml", "```python").replace("End.\n", "End.\n\n```julia\nx = 1\n```\n"));
     assert.deepEqual(errors, []);
