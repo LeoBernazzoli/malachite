@@ -26,18 +26,18 @@ const editing = (decorations: readonly Decoration[]) => decorations.some((d) => 
 export class EquationView implements NodeView {
   dom: HTMLElement; contentDOM: HTMLElement; preview: HTMLElement; node: Node;
   constructor(node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[] = []) {
-    this.node = node;
+    this.node = node; this.view = view;
     this.dom = document.createElement("div"); this.dom.className = "pm-math";
     const src = document.createElement("div"); src.className = "pm-math-src"; src.setAttribute("aria-label", "LaTeX");
     this.contentDOM = document.createElement("code"); src.appendChild(this.contentDOM);
     this.preview = document.createElement("div"); this.preview.className = "pm-math-block"; this.preview.contentEditable = "false";
     this.dom.append(src, this.preview);
     drawMath(this.preview, node.textContent, true);
-    this.dom.classList.toggle("pm-editing", editing(decorations));   // made with the caret in it ('/' Equation)
+    this.dom.classList.toggle("pm-editing", view.editable && editing(decorations));   // made with the caret in it ('/' Equation)
     // a click on the drawn equation opens it: the caret into its TeX, at the end
     this.preview.addEventListener("mousedown", (e) => {
       const at = getPos();
-      if (at === undefined || this.dom.classList.contains("pm-editing")) return;
+      if (at === undefined || !view.editable || this.dom.classList.contains("pm-editing")) return;   // read-only: drawn only
       e.preventDefault();
       this.dom.classList.add("pm-editing");
       view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at + 1 + this.node.content.size)));
@@ -48,21 +48,37 @@ export class EquationView implements NodeView {
     if (node.type !== M) return false;
     if (node.textContent !== this.node.textContent) drawMath(this.preview, node.textContent, true);
     this.node = node;
-    this.dom.classList.toggle("pm-editing", editing(decorations));
+    this.dom.classList.toggle("pm-editing", this.view.editable && editing(decorations));
     return true;
   }
   /** A press on the drawn equation is ours (it opens it), not ProseMirror's (which would select the node). */
   stopEvent(e: Event) { return e.type === "mousedown" && this.preview.contains(e.target as globalThis.Node) && !this.dom.classList.contains("pm-editing"); }
+  view: EditorView;
   ignoreMutation(m: { target: globalThis.Node; type: string }) { return !this.contentDOM.contains(m.target) && m.type !== "selection"; }
 }
 
-/** Esc in an equation: out of it, the caret after it. */
-const leave: Command = (state, dispatch) => {
+/** Out of the equation: the caret on the line after it (or before it), a new empty one when it ends (or starts)
+ *  the note; an empty paragraph made here writes nothing unless typed in. */
+const leave = (dir: 1 | -1): Command => (state, dispatch) => {
   const at = editingIn(state);
   if (!at) return false;
-  const after = at[0] + at[1].nodeSize;
-  if (dispatch) dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(after))));
+  if (dispatch) {
+    const [from, node] = at, tr = state.tr;
+    let pos = dir > 0 ? from + node.nodeSize : from;
+    const next = dir > 0 ? state.doc.resolve(pos).nodeAfter : state.doc.resolve(pos).nodeBefore;
+    if (!next?.isTextblock) { tr.insert(pos, schema.nodes.paragraph.create()); pos += 1; }
+    else pos = dir > 0 ? pos + 1 : pos - 1;
+    dispatch(tr.setSelection(TextSelection.create(tr.doc, pos)).scrollIntoView());
+  }
   return true;
+};
+/** ↓ on the equation's last line, ↑ on its first: out of it. */
+const edge = (dir: 1 | -1): Command => (state, dispatch) => {
+  const at = editingIn(state), { $head } = state.selection;
+  if (!at) return false;
+  const text = at[1].textContent, off = $head.parentOffset;
+  if (dir > 0 ? text.indexOf("\n", off) >= 0 : text.lastIndexOf("\n", off - 1) >= 0) return false;
+  return leave(dir)(state, dispatch);
 };
 
 /** The equation being edited is marked (its source shows); one left empty, the caret gone, is removed. */
@@ -82,7 +98,7 @@ export const equationPlugin = new Plugin({
     return null;
   },
 });
-export const equationKeys = keymap({ Escape: leave });
+export const equationKeys = keymap({ Escape: leave(1), ArrowDown: edge(1), ArrowUp: edge(-1) });
 
 registerBlock({
   id: "math", label: "Equation", group: "Math & code", glyph: "∑", shortcut: "$$", keys: "latex math formula tex",
