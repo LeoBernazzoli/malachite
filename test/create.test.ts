@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium, type Page } from "playwright-core";
-import { createPath, decoded, missingIn, newFilePath, newFileTypes } from "../client/create.ts";
+import { createPath, createIn, decoded, missingIn, newFilePath, newFileTypes } from "../client/create.ts";
 import { fromSvg, toSvg } from "../server/diagram.ts";
 import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
@@ -21,6 +21,18 @@ const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-cre
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); }
 };
+
+test("createIn: a name from an embed picker is created where its link finds it, never outside the hub", () => {
+  assert.equal(createIn("Valve log", "notes/test.md"), "notes/Valve log.md", "a name: a note beside this one");
+  assert.equal(createIn("logs/valve", "notes/test.md"), "logs/valve.md", "a path: from the hub's root, as a wikilink resolves it");
+  assert.equal(createIn("logs/../valve", "notes/test.md"), "valve.md", "normalised");
+  assert.equal(createIn("../outside", "notes/test.md"), null, "above the hub's root: refused");
+  assert.equal(createIn("../../../outside", "notes/test.md"), null);
+  assert.equal(createIn("a/../../outside", "notes/test.md"), null);
+  assert.equal(createIn("  ", "notes/test.md"), null, "no name");
+  assert.equal(createIn("photo.xlsx", "notes/test.md"), null, "a file Malachite doesn't start");
+  for (const n of ["a#b", "a|b", "a[b", "a]b", "a]]b", "a^b"]) assert.equal(createIn(n, "notes/test.md"), null, `${n}: a wikilink would read it otherwise`);
+});
 
 test("a starter per kind of our apps' files, and none for any other", () => {
   assert.equal(starter("notes/pump-check.md"), "\n# pump check\n\n");

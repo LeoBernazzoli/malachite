@@ -10,6 +10,18 @@ export const decoded = (s: string) => { try { return decodeURIComponent(s); } ca
 const normal = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "");
 
+/** Where a Create “name” from an embed picker makes its file (as `![[name]]` finds it, `createPath`), or null: no
+ *  name, one with # | [ ] ^ (a wikilink's syntax), a path that climbs above the hub's root (`..` is never clamped to
+ *  it), or a file Malachite doesn't start. */
+export function createIn(name: string, here: string): string | null {
+  const t = name.trim().replace(/\\/g, "/");
+  if (!t || /[#|[\]^]/.test(t)) return null;   // ![[a#b]] would read as a's section b: no name a wikilink reads otherwise
+  let depth = 0;
+  for (const s of (t.includes("/") ? t : dirOf(here) + t).split("/")) { if (s === "..") { if (--depth < 0) return null; } else if (s && s !== ".") depth++; }
+  const p = createPath(t, true, here);
+  return p && startable(p) ? p : null;
+}
+
 /** Where a link from the note `here` makes its file: `[[name]]` a note beside it (`name.md`), `[[models/plant.jl]]`
  *  that path from the hub's root (as the hub resolves it first), `[text](path)` and `![](path)` the path from the note's folder. */
 export function createPath(target: string, wiki: boolean, here: string): string {
