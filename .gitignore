@@ -4,3 +4,4 @@ dist/
 **/.malachite/*
 !**/.malachite/hub.toml
 .examples/
+.shots/
