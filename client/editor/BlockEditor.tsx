@@ -186,12 +186,14 @@ const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs) => ({
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
 /** `cells`: the languages the hub runs, and how a snippet in one draws its cell (Run, output) under its code. */
-export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds, links }: {
+export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds, links, onReady }: {
   text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
   cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode };
   /** How a line that is only an embed is drawn (as Live draws it), and where a new diagram goes ('/' Diagram). */
   embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string; targets?: (e: EmbedSlot) => Promise<EmbedTarget[]>; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null>; upload?: (files: File[]) => Promise<Dropped[]> };
   /** What [[ offers (the embed picker's notes, sections and files), Create “…”, and where a click on a link goes. */
+  /** The editor's own changes from outside it: the properties table's (the front matter), a step that undoes. */
+  onReady?: (api: { setFront: (front: string) => void }) => void;
   links?: { targets: () => Promise<EmbedTarget[]>; follow: (target: string, part: string) => void; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null> };
 }) {
   // inline: '$' opens the formula's popover at the caret; '[[' the link picker (the kit's Search, at the caret)
@@ -262,11 +264,12 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       // files pasted or dropped anywhere in the note: copied in beside it, each a block under the line where they fell
       handlePaste: (v, e) => {
         if (drop(v, [...(e.clipboardData?.files ?? [])], null)) return true;
-        // our own copy (this page's, by its nonce): its Markdown, so every block comes back as it was written; anyone
-        // else's HTML is read by the schema, which keeps no literal and no unsafe link from it
+        // a Malachite copy: its Markdown. This page's own (by its nonce) comes back byte for byte; another tab's (or one
+        // only claiming to be) is read as anyone's text, written afresh, so its [[links]] survive and nothing unsafe
+        // does. Anyone else's HTML is read by the schema, which keeps no literal and no unsafe link from it
         const html = e.clipboardData?.getData("text/html") ?? "", text = e.clipboardData?.getData("text/plain") ?? "";
-        if (!text || !isOwnCopy(html) || v.state.selection.$from.parent.type.spec.code) return false;
-        v.dispatch(v.state.tr.replaceSelection(textSlice(text)).scrollIntoView());
+        if (!text || !html.includes("data-malachite-copy=") || v.state.selection.$from.parent.type.spec.code) return false;
+        v.dispatch(v.state.tr.replaceSelection(textSlice(text, isOwnCopy(html))).scrollIntoView());
         return true;
       },
       handleDrop: (v, e) => drop(v, [...((e as DragEvent).dataTransfer?.files ?? [])], v.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos ?? null),
@@ -277,6 +280,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       },
     });
     viewRef.current = view; setView(view);
+    onReady?.({ setFront: (front) => { if (front !== view.state.doc.attrs.front) view.dispatch(view.state.tr.setDocAttribute("front", front)); view.focus(); } });
     return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it
   // a snippet in each language the hub runs, by its name (not its other names: jl is julia)

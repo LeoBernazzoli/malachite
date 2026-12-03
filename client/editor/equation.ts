@@ -66,7 +66,8 @@ const leave = (dir: 1 | -1): Command => (state, dispatch) => {
     const [from, node] = at, tr = state.tr;
     let pos = dir > 0 ? from + node.nodeSize : from;
     const next = dir > 0 ? state.doc.resolve(pos).nodeAfter : state.doc.resolve(pos).nodeBefore;
-    if (!next?.isTextblock) { tr.insert(pos, schema.nodes.paragraph.create()); pos += 1; }
+    // a line to land on (an empty one writes nothing), no undo step of its own: Ctrl Z then takes back what was typed
+    if (!next?.isTextblock) { tr.insert(pos, schema.nodes.paragraph.create()).setMeta("addToHistory", false); pos += 1; }
     else pos = dir > 0 ? pos + 1 : pos - 1;
     dispatch(tr.setSelection(TextSelection.create(tr.doc, pos)).scrollIntoView());
   }

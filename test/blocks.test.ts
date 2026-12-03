@@ -978,6 +978,70 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
   }
 });
 
+test("Blocks: one history: typing, a property, a '/' pick, a move, a paste, a table cell and an equation each undo and redo in order", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bundo-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "u.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bundotest"\nname = "bundo"\nschema = 3\n');
+  const NOTE_U = "---\ntags: [tank, fill]\n---\n# Undo\n\nOne.\n\nTwo.\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n$$\nx\n$$\n";
+  fs.writeFileSync(file, NOTE_U);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+    const page = await ctx.newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${base}/?open=notes/u.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), one = doc.locator("p", { hasText: "One" });
+    await one.waitFor();
+    const states = [NOTE_U];
+    const step = async (want: string) => { await saved(want); states.push(want); await page.waitForTimeout(600); };   // apart: each its own undo step
+    // typing
+    await one.click({ position: { x: 4, y: 8 } }); await page.keyboard.press("End"); await page.keyboard.type(" More");
+    await step(NOTE_U.replace("One.", "One. More"));
+    // a property: a tag removed (in the table over the note)
+    await page.getByRole("button", { name: "Remove fill" }).click();
+    await step(states.at(-1)!.replace("tags: [tank, fill]", "tags: [tank]"));
+    // a '/' pick: Two. made a heading (the '/' typed is a step of its own: the pick's undo gives it back, as typed)
+    await doc.locator("p", { hasText: "Two." }).click({ position: { x: 4, y: 8 } }); await page.keyboard.press("Home"); await page.keyboard.type("/");
+    await page.locator(".search.line").waitFor();
+    await step(states.at(-1)!.replace("Two.", "/Two."));
+    await page.keyboard.type("heading 2"); await page.keyboard.press("Enter");
+    await step(states.at(-1)!.replace("/Two.", "## Two."));
+    // a move: Alt Shift ↑ on One.
+    await one.click({ position: { x: 4, y: 8 } }); await page.keyboard.press("Alt+Shift+ArrowUp");
+    await step(states.at(-1)!.replace("# Undo\n\nOne. More\n", "One. More\n\n# Undo\n"));
+    // a paste: Markdown at the end of Two.
+    await page.evaluate(() => navigator.clipboard.writeText(" and [[Pump notes]]"));
+    await doc.locator("h2", { hasText: "Two." }).click({ position: { x: 4, y: 8 } }); await page.keyboard.press("End"); await page.keyboard.press("Control+v");
+    await step(states.at(-1)!.replace("Two.", "Two. and [[Pump notes]]"));
+    // a table cell
+    await doc.locator(".pm-grid td", { hasText: "2" }).click(); await page.keyboard.press("End"); await page.keyboard.type("5");
+    await step(states.at(-1)!.replace("| a | b |\n| - | - |\n| 1 | 2 |", "| a   | b   |\n| --- | --- |\n| 1   | 25  |"));
+    // an equation, in place
+    await doc.locator(".pm-math .pm-math-block").click(); await doc.locator(".pm-math.pm-editing").waitFor();
+    await page.keyboard.press("End"); await page.keyboard.type("^2");
+    await page.keyboard.press("Escape");
+    await step(states.at(-1)!.replace("$$\nx\n$$", () => "$$\nx^2\n$$"));   // a function: "$$" in a replacement string is one "$"
+    // undo, all the way back, one state at a time; then redo, all the way forward
+    for (let i = states.length - 2; i >= 0; i--) { await page.keyboard.press("Control+z"); await saved(states[i]); }
+    for (let i = 1; i < states.length; i++) { await page.keyboard.press("Control+Shift+z"); await saved(states[i]); }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks: a paste from elsewhere can't forge our literals, and a javascript: link is never kept, pasted or loaded", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bclipsafe-")));
   const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "s.md");
@@ -1028,6 +1092,22 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
     assert.ok(!text.includes("alert(5)") && text.includes("see this and [that](mailto:a@b.org)"), text);
     assert.equal(await doc.locator('a[href^="javascript"]').count(), 0);
     assert.ok(text.includes("A [bad](javascript:alert(1)) link"), "the loaded file's own bytes stay as written");
+    // another Malachite tab's copy (its own nonce, not ours): its Markdown text, so its [[link]] stays a link
+    const paste = (html: string, plain: string) => doc.evaluate((el, [h, t]) => {
+      const dt = new DataTransfer(); if (h) dt.setData("text/html", h); dt.setData("text/plain", t);
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, [html, plain]);
+    await end.click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await paste('<p>see <a data-lit="wiki">Valve log</a></p><span data-malachite-copy="another-tab"></span>', "see [[Valve log]] now");
+    await wait(() => read().includes("[[Valve log]]"));
+    assert.ok(read().includes("see [[Valve log]] now"), read());
+    // plain text with a script and a tag: written as their text, escaped, never as HTML
+    await end.click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await paste("", "<script>alert(6)</script>\n\nand <img src=x onerror=alert(7)>");
+    await wait(() => read().includes("alert(7)"));
+    text = read();
+    assert.ok(text.includes("\\<script>alert(6)\\</script>") && text.includes("and \\<img src=x onerror=alert(7)>"), text);
+    assert.ok(!/(?<!\\)<(script|img)/.test(text), text);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();

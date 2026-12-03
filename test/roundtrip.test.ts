@@ -7,8 +7,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { EditorState } from "prosemirror-state";
 import { history, undo } from "prosemirror-history";
-import type { Node } from "prosemirror-model";
-import { blocksText, mathSrc, parse, schema, serialize, sliceText, sourceOf, textSlice } from "../client/editor/markdown.ts";
+import { Fragment, type Node } from "prosemirror-model";
+import { blocksText, litWords, mathSrc, parse, schema, serialize, sliceText, sourceOf, textSlice } from "../client/editor/markdown.ts";
 
 const mdFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   if (e.name === ".git" || e.name === "node_modules") return [];
@@ -264,6 +264,7 @@ test("the clipboard: copied blocks as written, a part of a line as Markdown, pas
   const inline = textSlice("see [[Valve log]] and $x$");
   assert.deepEqual([inline.openStart, inline.openEnd, inline.content.childCount], [1, 1, 1]);
   assert.deepEqual(inline.content.firstChild!.content.content.filter((n) => n.type.name === "lit").map((n) => n.attrs.src), ["[[Valve log]]", "$x$"]);
+  assert.equal(textSlice(" and [[b]] ").content.firstChild!.textContent.replace("\ufffc", ""), " and  ", "the spaces at a merged end kept");
   // a pasted link to something unsafe: its words only (the file never says javascript:)
   for (const md of ["[x](javascript:alert(1))", "[x]( JaVaScRiPt:alert(1))", "[x](<javascript:alert(1)>)", "<javascript:alert(1)>", "[x](data:text/html,hi)"])
     assert.equal(sliceText(textSlice(`see ${md} now`).content), md.startsWith("<") ? "see alert(1) now" : "see x now", md);
@@ -271,9 +272,38 @@ test("the clipboard: copied blocks as written, a part of a line as Markdown, pas
   const mixed = textSlice("# Head\n\n- one\n- two\n\nlast words");
   assert.deepEqual([mixed.openStart, mixed.openEnd], [0, 1]);
   assert.deepEqual(mixed.content.content.map((n) => n.type.name), ["heading", "bullet_list", "paragraph"]);
-  // pasted into a note, written back as it was pasted
-  const into = parse("A.\n\nB.\n"), tr = EditorState.create({ schema, doc: into }).tr.replace(into.child(0).nodeSize, into.child(0).nodeSize, textSlice("| a |b|\n|-|-|\n| 1 | 2|"));
+  // anyone's text: written afresh (no HTML, no unsafe link in the file); a raw HTML block is its text, escaped
+  const evil = "<script>alert(1)</script>\n\n<img src=x onerror=alert(2)>\n\nsee ![p](javascript:alert(3)) [e](&#106;avascript:alert(4)) [f](java&#x73;cript:alert(5)) and <b>x</b>";
+  const clean = sliceText(textSlice(evil).content);
+  assert.ok(!/(?<!\\)<[a-z/]|javascript|&#106;|&#x73;|alert\(3|alert\(4|alert\(5/i.test(clean), clean);   // no unescaped tag
+  assert.equal(clean, "\\<script>alert(1)\\</script>\n\n\\<img src=x onerror=alert(2)>\n\nsee p e f and \\<b>x\\</b>");
+  assert.match(clean, /\\<script>alert\(1\)\\<\/script>/, "the script's text, escaped");
+  for (const n of parse(clean).content.content) assert.notEqual(n.type.name, "raw", `read back: no HTML block (${clean})`);
+  // this page's own copy (own): pasted into a note, written back as it was pasted
+  const into = parse("A.\n\nB.\n"), tr = EditorState.create({ schema, doc: into }).tr.replace(into.child(0).nodeSize, into.child(0).nodeSize, textSlice("| a |b|\n|-|-|\n| 1 | 2|", true));
   assert.equal(serialize(tr.doc), "A.\n\n| a |b|\n|-|-|\n| 1 | 2|\n\nB.\n");
+});
+
+test("typed text: a tag is text, a line break at a paragraph's edge writes nothing, a repeated list number counts on", () => {
+  const S = schema.nodes;
+  // a tag typed mid-line (and in a cell) is written \< and reads back as the same text, not HTML
+  const p = parse("Plain.\n"), typed = EditorState.create({ schema, doc: p }).tr.insertText(" See <b>bold</b> and <!-- x -->", p.firstChild!.nodeSize - 1);
+  const out = serialize(typed.doc);
+  assert.equal(out, "Plain. See \\<b>bold\\</b> and \\<!-- x -->\n");
+  assert.equal(parse(out).firstChild!.type.name, "paragraph");
+  const shown: string[] = []; parse(out).firstChild!.forEach((n) => shown.push(n.isText ? n.text! : litWords(n.attrs.src as string, n.attrs.kind as string)));
+  assert.equal(shown.join(""), "Plain. See <b>bold</b> and <!-- x -->", "it shows what was typed");
+  // Enter right at a soft line break: the new paragraph starts with the break, which writes nothing
+  const soft = parse("one\\\ntwo\n"), br = soft.firstChild!.child(1);
+  assert.equal(br.attrs.kind, "break");
+  const at = 1 + soft.firstChild!.child(0).nodeSize;   // before the break
+  const split = EditorState.create({ schema, doc: soft }).tr.split(at);
+  assert.equal(serialize(split.doc), "one\n\ntwo\n");
+  // an ordered item copied with its number into a counting list counts on; a repeating list keeps repeating
+  const ol = parse("1. a\n2. b\n3. c\n"), list = ol.firstChild!, items = [list.child(0), list.child(1), list.child(1), list.child(2)];
+  assert.equal(serialize(S.doc.create(null, list.copy(Fragment.from(items)))), "1. a\n2. b\n3. b\n4. c\n");
+  const rep = parse("1. a\n1. b\n").firstChild!;
+  assert.equal(serialize(S.doc.create(null, rep.copy(Fragment.from([rep.child(0), rep.child(1), rep.child(1)])))), "1. a\n1. b\n1. b\n");
 });
 
 test("property: every block written by the serializer reads back as the same document", () => {
