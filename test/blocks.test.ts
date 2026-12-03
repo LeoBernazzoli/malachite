@@ -553,7 +553,7 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
     assert.equal(await doc.locator(".pm-embed").count(), 3, "the empty embed gone");
     assert.equal(read(), now);
     // no Create for a name a file has (this note's own, a diagram's) or for one outside the hub
-    for (const name of ["test", "../../../outside", "../outside"]) {
+    for (const name of ["test", "../../../outside", "../outside", "a#b", "x]]y"]) {
       await slashEmbed(); await page.keyboard.type(name);
       await page.waitForTimeout(200);
       assert.equal(await picker.getByRole("option", { name: /^Create/ }).count(), 0, `no Create for ${name}`);

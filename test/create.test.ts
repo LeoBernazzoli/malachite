@@ -31,6 +31,7 @@ test("createIn: a name from an embed picker is created where its link finds it, 
   assert.equal(createIn("a/../../outside", "notes/test.md"), null);
   assert.equal(createIn("  ", "notes/test.md"), null, "no name");
   assert.equal(createIn("photo.xlsx", "notes/test.md"), null, "a file Malachite doesn't start");
+  for (const n of ["a#b", "a|b", "a[b", "a]b", "a]]b", "a^b"]) assert.equal(createIn(n, "notes/test.md"), null, `${n}: a wikilink would read it otherwise`);
 });
 
 test("a starter per kind of our apps' files, and none for any other", () => {

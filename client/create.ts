@@ -11,10 +11,11 @@ const normal = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === "..
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "");
 
 /** Where a Create “name” from an embed picker makes its file (as `![[name]]` finds it, `createPath`), or null: no
- *  name, a path that climbs above the hub's root (`..` is never clamped to it), or a file Malachite doesn't start. */
+ *  name, one with # | [ ] ^ (a wikilink's syntax), a path that climbs above the hub's root (`..` is never clamped to
+ *  it), or a file Malachite doesn't start. */
 export function createIn(name: string, here: string): string | null {
   const t = name.trim().replace(/\\/g, "/");
-  if (!t) return null;
+  if (!t || /[#|[\]^]/.test(t)) return null;   // ![[a#b]] would read as a's section b: no name a wikilink reads otherwise
   let depth = 0;
   for (const s of (t.includes("/") ? t : dirOf(here) + t).split("/")) { if (s === "..") { if (--depth < 0) return null; } else if (s && s !== ".") depth++; }
   const p = createPath(t, true, here);
