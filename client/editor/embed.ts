@@ -22,7 +22,8 @@ export class EmbedView implements NodeView {
     const at = () => this.getPos();
     this.slots?.mount(this.dom, {
       ...(this.node.attrs as EmbedAttrs),
-      set: (attrs) => { const p = at(); if (p !== undefined) this.view.dispatch(this.view.state.tr.setNodeMarkup(p, undefined, { ...this.node.attrs, ...attrs })); },
+      // a draft written is no step of its own: one undo takes back the '/' pick that made it, as any kind's
+      set: (attrs) => { const p = at(); if (p !== undefined) this.view.dispatch(this.view.state.tr.setNodeMarkup(p, undefined, { ...this.node.attrs, ...attrs }).setMeta("addToHistory", !("draft" in attrs))); },
       remove: () => { const p = at(); if (p !== undefined) this.view.dispatch(this.view.state.tr.delete(p, p + this.node.nodeSize)); this.view.focus(); },
     });
   }

@@ -476,10 +476,11 @@ test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draw
     await saved(NOTE_D + "\n![Diagram](diagrams/tank-1.diagram.svg)\n");
     assert.deepEqual(fromSvg(fs.readFileSync(svg1, "utf8"))!.shapes.length, 3);
     await doc.locator(".pm-embed .dg-fig img").nth(1).waitFor();
-    // one undo takes the line back (the file stays, as Live's)
+    // one undo takes the '/' pick back, the '/' as typed (as any kind's); the file stays, as Live's
     await doc.locator("p", { hasText: "The steps." }).click();
     await page.keyboard.press("Control+z");
-    await saved(NOTE_D);
+    await saved(NOTE_D + "\n/\n");
+    assert.ok(fs.existsSync(svg1));
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();
