@@ -4,6 +4,7 @@
 // leaves no stale output behind.
 import { createHash } from "node:crypto";
 import { join, split, type Props } from "./frontmatter.ts";
+import { LANGS } from "./langs.ts";
 
 export { join, split, type Props };
 
@@ -14,7 +15,6 @@ export type Cell = { lang: Lang; code: string; hash: string; line: number; file?
 /** `embeds`: the `.jl` and `.py` files the note embeds, as written, with their line (its run cards). */
 export type Note = { props: Props; body: string; title: string; tags: string[]; links: string[]; cells: Cell[]; embeds: { target: string; line: number }[] };
 
-const LANGS: Record<string, Lang> = { julia: "julia", jl: "julia", python: "python", py: "python" };
 
 /** A run card's hash has its file's path too: two files of the same text keep their own outputs. */
 export const cellHash = (lang: Lang, code: string, file?: string) => createHash("sha256").update(file ? `${lang}\n${file}\n${code}` : `${lang}\n${code}`).digest("hex").slice(0, 16);
