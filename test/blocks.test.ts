@@ -966,6 +966,13 @@ test("Blocks: read-only (a sealed note, as an example's): a snippet's language f
     await lang.click(); await page.keyboard.press("End"); await page.keyboard.type("x"); await page.keyboard.press("Enter");
     await page.waitForTimeout(1200);
     assert.equal(await lang.inputValue(), "toml");
+    // no handle, and neither a drag down the margin nor Esc selects a block
+    const code = (await page.locator(".pm-doc .pm-code").boundingBox())!;
+    await page.mouse.move(code.x + 40, code.y + 10);
+    await page.mouse.move(code.x - 30, code.y + 4); await page.mouse.down(); await page.mouse.move(code.x - 30, code.y + code.height - 4, { steps: 5 }); await page.mouse.up();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".pm-handle").count(), 0, "no handle");
+    assert.equal(await page.locator(".pm-doc .pm-bsel").count(), 0, "nothing selected");
     assert.deepEqual(writes, [], "no save asked for");
     assert.equal(fs.readFileSync(file, "utf8"), SEALED);
     assert.deepEqual(errors, []);
