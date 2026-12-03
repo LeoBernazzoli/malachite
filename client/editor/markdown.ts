@@ -289,7 +289,9 @@ const serializer = new MarkdownSerializer({
     state.write(a.wiki ? `![[${a.target}${a.part ? `#${a.part}` : ""}${walt ? `|${walt}` : ""}]]` : `![${alt}](${a.target}${title ? ` "${title}"` : ""})`);
     state.closeBlock(node);
   },
-  lit(state, node) {
+  lit(state, node, parent, index) {
+    // a line break at a paragraph's edge (Enter right at one) breaks nothing: written, it would be a stray backslash
+    if (node.attrs.kind === "break" && (index === 0 || index === parent.childCount - 1)) return;
     // a line break: up to its newline, then the indent, so a quote's or a list's prefix goes in between
     const src = node.attrs.src as string, nl = src.lastIndexOf("\n");
     if (nl < 0) { state.write(src); return; }
@@ -301,7 +303,10 @@ const serializer = new MarkdownSerializer({
     // or repeats it when the list repeats its numbers
     // the list's pattern, from the numbers it was written with: counting (7. 8. 9.: a new item continues it, the
     // ones after it count on), repeating (1. 1. 1.), or neither (each keeps its own, a new one counts on)
-    const own = node.content.content.map((it) => it.attrs.number as string | null), known = own.filter((x): x is string => x !== null).map(Number);
+    const raw = node.content.content.map((it) => it.attrs.number as string | null), written = raw.filter((x) => x !== null);
+    const same = written.length > 1 && written.every((x) => x === written[0]);   // the list repeats its number (1. 1. 1.)
+    // an item that repeats the one before it (copied, or split with its number) in a list that doesn't repeat: it counts on
+    const own = raw.map((x, i) => (i > 0 && !same && x !== null && x === raw[i - 1] ? null : x)), known = own.filter((x): x is string => x !== null).map(Number);
     const start = known.length ? (own[0] !== null ? +own[0]! : (node.attrs.order as number) ?? 1) : (node.attrs.order as number) ?? 1;
     const counting = known.length > 0 && known.every((x, i) => i === 0 || x === known[i - 1] + 1);
     const repeating = known.length > 1 && known.every((x) => x === known[0]);
@@ -323,9 +328,11 @@ class Writer extends MarkdownSerializerState {
   declare out: string;
   cell = false;
   esc(str: string, startOfLine = false) {
-    if (this.cell) return str;   // a table cell's text starts no block: # or 1. there is just text
+    // a typed tag (<b>, </i>, <!--) anywhere is text, not HTML: written \<, it reads back as the < it shows
+    const s = str.replace(/<(?=[A-Za-z/!?])/g, "\\<");
+    if (this.cell) return s;   // a table cell's text starts no block: # or 1. there is just text
     const lineStart = startOfLine || this.out === this.delim || this.out.endsWith("\n" + this.delim);
-    return lineStart ? escLine(str, startOfLine) : str;
+    return lineStart ? escLine(s, startOfLine) : s;
   }
 }
 const BLOCK_TAGS = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
@@ -384,14 +391,34 @@ export function sliceText(content: Fragment): string {
 export function blocksText(blocks: readonly Node[]): string {
   return blocks.map((n, i) => blockText(n) + (i < blocks.length - 1 ? ((n.attrs.gap as string | null) ?? "\n\n") : "")).join("");
 }
-/** Pasted Markdown as a slice: its blocks, a paragraph at either end merged into the line the caret is on. */
-export function textSlice(text: string): Slice {
+/** Pasted Markdown as a slice: its blocks, a paragraph at either end merged into the line the caret is on. `own`: this
+ *  page's own copy, its blocks kept byte for byte; anyone else's text is written afresh (a tag escaped, \<), its raw
+ *  HTML made text, so the file holds no HTML or unsafe link another reader of it would run. */
+export function textSlice(text: string, own = false): Slice {
   // a link to anything but the web, mail or a path ([x](javascript:…), <javascript:…>) pasted: its words only, as
   // other readers of the file would make it a link
   // (a destination may hold balanced parentheses, or be in <>; a title may follow it)
+  // the href as a reader takes it: entities and escapes decoded (&#106;avascript: is javascript:); a picture too
+  const safe = (href: string) => safeHref(md.utils.unescapeAll(href.replace(/^<|>$/g, "")));
   text = text.replace(/(!?)\[((?:\\.|[^\]\\])*)\]\(\s*(<[^>\n]*>|(?:[^()\s]|\([^()\s]*\))*)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g,
-    (all, bang: string, words: string, href: string) => (bang || safeHref(href.replace(/^<|>$/g, "")) ? all : words))
-    .replace(/<([a-z][a-z\d+.-]*:[^>\s]*)>/gi, (all, href: string) => (safeHref(href) ? all : href.replace(/^[^:]*:/, "")));
-  const doc = parse(text), first = doc.firstChild, last = doc.lastChild, P = schema.nodes.paragraph;
-  return new Slice(doc.content, first?.type === P ? 1 : 0, last?.type === P ? 1 : 0);
+    (all, _bang: string, words: string, href: string) => (safe(href) ? all : words))
+    .replace(/<([a-z][a-z\d+.-]*:[^>\s]*)>/gi, (all, href: string) => (safe(href) ? all : href.replace(/^[^:]*:/, "")));
+  const doc = parse(text), P = schema.nodes.paragraph;
+  let content = doc.content;
+  if (!own) {
+    const blocks: Node[] = [];
+    content.forEach((n) => {
+      // raw HTML (a <script>, an <img onerror>): its lines as text, which is written escaped
+      if (n.type === schema.nodes.raw && /<[A-Za-z!/?]/.test(n.attrs.src as string))
+        for (const line of (n.attrs.src as string).split(/\r?\n|\r/)) { if (line.trim()) blocks.push(P.create(null, schema.text(line.trim()))); }
+      else blocks.push(n.copy(n.content));   // a new node: no source of its own, so it is written by the serializer
+    });
+    content = Fragment.fromArray(blocks);
+  }
+  // a merged end keeps the spaces around the words (" and [[b]]" typed after "a."), which Markdown drops from a paragraph
+  const lead = /^[ \t]+/.exec(text)?.[0], trail = /[ \t]+$/.exec(text)?.[0];
+  const pad = (n: Node, before?: string, after?: string) => n.copy(Fragment.from(before ? schema.text(before) : []).append(n.content).append(Fragment.from(after ? schema.text(after) : [])));
+  if (content.firstChild?.type === P && lead) content = content.replaceChild(0, pad(content.firstChild, lead));
+  if (content.lastChild?.type === P && trail) content = content.replaceChild(content.childCount - 1, pad(content.lastChild, undefined, trail));
+  return new Slice(content, content.firstChild?.type === P ? 1 : 0, content.lastChild?.type === P ? 1 : 0);
 }

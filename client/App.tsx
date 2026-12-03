@@ -791,11 +791,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
   const noteExt = useMemo(() => [mode === "live" ? liveExt : mode === "edit" ? editExt : dropExt, fixed ? FOCUSABLE : []], [mode, liveExt, editExt, dropExt, fixed]);
   /** The properties table's change, made in the editor (so it undoes, and saves like typing). */
-  const [blocksGen, setBlocksGen] = useState(0);   // Blocks drawn again from the text: its properties changed
+  const blocksApi = useRef<{ setFront: (front: string) => void } | null>(null);
   const setProps = (next: Props) => {
-    if (mode === "blocks" && note) {
-      const text = draft.current?.path === note.path ? draft.current.text : note.text;
-      typed(note.path, patch(text, next)); setBlocksGen((n) => n + 1);
+    if (mode === "blocks" && note) {   // a step in Blocks' own history: Ctrl Z takes it back like typing
+      const text = draft.current?.path === note.path ? draft.current.text : note.text, joined = patch(text, next);
+      blocksApi.current?.setFront(joined.slice(0, joined.length - split(joined).body.length));
       return;
     }
     const v = liveView.current;
@@ -1048,7 +1048,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
-                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}:${blocksGen}`} text={draft.current?.path === note.path ? draft.current.text : note.text}
+                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} onReady={(a) => { blocksApi.current = a; }} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
                     links={{ targets: () => embedTargets({ wiki: true, target: "", accept: null }), creatable: embedCreatable, create: embedCreate,
                       follow: (t) => { const p = resolve(t); if (p) open(p); else onLink(createPath(t, true, note.path), true); } }}
