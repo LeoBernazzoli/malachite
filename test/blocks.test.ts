@@ -489,6 +489,77 @@ test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draw
   }
 });
 
+test("Blocks: '/' Note or file embeds one with a picker under the block: a section, a flow, Create “…”; a click picks another; Esc leaves nothing", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bembed-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "test.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes")); fs.mkdirSync(path.join(hub, "flows"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bembedtest"\nname = "bembed"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "notes", "Pump notes.md"), "# Pump notes\n\nIntro.\n\n## Curve\n\nThe head falls with flow.\n");
+  fs.writeFileSync(path.join(hub, "flows", "mix.psf"), JSON.stringify({ paperboat: 1, station: { name: "barista" }, flow: { nodes: [], edges: [] } }));
+  const NOTE_E = "# Pump test\n\nThe run.\n";
+  fs.writeFileSync(file, NOTE_E);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/test.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), picker = page.locator(".search.line");
+    await doc.locator("p", { hasText: "The run." }).waitFor();
+    const slashEmbed = async () => {
+      const last = doc.locator("p").last();   // the empty line a pick leaves under the embed, else a new one
+      await last.click(); if (await last.innerText().then((t) => t.trim() !== "")) { await page.keyboard.press("End"); await page.keyboard.press("Enter"); }
+      await page.keyboard.type("/"); await picker.waitFor(); await page.keyboard.type("note or file"); await page.keyboard.press("Enter");
+      await picker.locator("input[placeholder^='A note']").waitFor();
+    };
+    // a section: the picker under the empty block, on its left edge; the section drawn in place
+    await slashEmbed();
+    await page.waitForTimeout(400);   // the box's opening animation
+    const box = (await doc.locator(".pm-embed").last().boundingBox())!, field = (await picker.locator(".search-box").boundingBox())!;
+    assert.ok(Math.abs(field.x - box.x) < 2 && Math.abs(field.y - (box.y + box.height)) < 8, `the picker under the block, on its left edge: ${JSON.stringify({ box, field })}`);
+    await page.keyboard.type("curve");
+    await picker.getByRole("option", { name: /Pump notes › Curve/ }).waitFor();
+    assert.equal(await picker.getByRole("option", { name: /^Create/ }).count(), 0, "a match: no Create");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `embed-pick-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.keyboard.press("Enter");
+    await saved(NOTE_E + "\n![[Pump notes#Curve]]\n");
+    await doc.locator(".pm-embed .notebody", { hasText: "The head falls with flow." }).waitFor();
+    // a flow: its card, as Live draws it
+    await slashEmbed(); await page.keyboard.type("mix"); await picker.getByRole("option", { name: /mix\.psf/ }).waitFor(); await page.keyboard.press("Enter");
+    await saved(NOTE_E + "\n![[Pump notes#Curve]]\n\n![[mix.psf]]\n");
+    await doc.locator(".pm-embed .flowcard").waitFor();
+    // a name nothing has: Create “…” writes the line and the note beside this one
+    await slashEmbed(); await page.keyboard.type("Valve log"); await picker.getByRole("option", { name: "Create “Valve log”" }).click();
+    await saved(NOTE_E + "\n![[Pump notes#Curve]]\n\n![[mix.psf]]\n\n![[Valve log]]\n");
+    { const end = Date.now() + 8000; while (!fs.existsSync(path.join(hub, "notes", "Valve log.md")) && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); }
+    assert.ok(fs.existsSync(path.join(hub, "notes", "Valve log.md")), "the note created");
+    if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "embed-drawn.png") });
+    // a click on the section's block: the picker again, a pick changes it
+    await doc.locator(".pm-embed .embedcard").first().click({ position: { x: 4, y: 4 } });
+    await picker.waitFor(); await page.keyboard.type("pump notes"); await picker.getByRole("option", { name: /^Pump notes/ }).first().waitFor(); await page.keyboard.press("Enter");
+    const now = NOTE_E + "\n![[Pump notes]]\n\n![[mix.psf]]\n\n![[Valve log]]\n";
+    await saved(now);
+    // Esc with nothing picked: no block, the note as it was
+    await slashEmbed(); await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "detached" });
+    await page.waitForTimeout(500);
+    assert.equal(await doc.locator(".pm-embed").count(), 3, "the empty embed gone");
+    assert.equal(read(), now);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
   const hub = path.join(tmp, "hub");

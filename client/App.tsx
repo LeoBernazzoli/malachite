@@ -10,7 +10,7 @@ import {
 } from "@paperboatlab/ui";
 import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, livePreview, markdown, orderTabs, tabMenu, editorOf, editorPatch, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
-import { FileTree, type FileEntry } from "@paperboatlab/ui/files";
+import { FileTree, fileIconFor, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
 import { AppSwitcher, Morph, NotAHub, useSettings, Start, focusFiles, hubCommands, openElsewhere, switchItems, type SwitchItem, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
@@ -24,6 +24,7 @@ import { MediaEmbed } from "./Media.tsx";
 import { CellView, PropsEditor, ReadView, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
 import { createPath, decoded, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
+import { headings } from "./embeds.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
 import { ViewsPage } from "./Views.tsx";
@@ -31,7 +32,7 @@ import { TrashList } from "./Trash.tsx";
 import { NOTE_SIZES, noteSizeKeys } from "./noteSize.ts";
 import { renderer } from "./markdown.ts";
 import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
-import { BlockEditor } from "./editor/BlockEditor.tsx";
+import { BlockEditor, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
 import { LANGS } from "../server/langs.ts";
@@ -693,6 +694,20 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   }), []);
   const liveExt = useMemo(() => [live, tables, lines, dropExt], [live, tables, lines, dropExt]);
   const fixed = !!note?.sealed || ro;
+  /** What Blocks' embed picker offers: the hub's notes (by name, as a wikilink finds them), their sections, its other
+   *  files (a flow, a run card's .jl, a table); not this note, and not diagrams ('/' Diagram draws those). */
+  const embedTargets = async (): Promise<EmbedTarget[]> => {
+    const here = current, files = items.filter((i) => i.path !== here && !isDiagram(i.path) && !i.path.startsWith("."));
+    const link = (p: string, short: string) => (files.some((x) => x.path !== p && nameOf(x.path).replace(/\.md$/, "") === short) ? p.replace(/\.md$/, "") : short);
+    const notes = files.filter((i) => i.type === "md");
+    // a note's sections from its text: fetched as the picker opens (shortcut: every note's text, the first 200; an index of headings when hubs grow)
+    const texts = await Promise.all(notes.slice(0, 200).map((n) => api.text(n.path).catch(() => "")));
+    const out: EmbedTarget[] = [];
+    notes.forEach((n) => out.push({ id: n.path, label: n.title || nameOf(n.path).replace(/\.md$/, ""), group: "Notes", icon: "note", detail: n.path, target: link(n.path, nameOf(n.path).replace(/\.md$/, "")), part: "" }));
+    notes.slice(0, 200).forEach((n, k) => { for (const h of headings(split(texts[k]).body)) out.push({ id: `${n.path}#${h.text}`, label: `${nameOf(n.path).replace(/\.md$/, "")} › ${h.text}`, group: "Sections", icon: "list-flat", detail: n.path, target: link(n.path, nameOf(n.path).replace(/\.md$/, "")), part: h.text }); });
+    files.filter((i) => i.type !== "md").forEach((f) => out.push({ id: f.path, label: nameOf(f.path), group: "Files", icon: fileIconFor(nameOf(f.path), "file", false).icon, detail: f.path, target: link(f.path, nameOf(f.path)), part: "" }));
+    return out;
+  };
   /** A run from Blocks: the note as typed is saved first, so the cell runs what shows. */
   const blockRun = async (c: Cell) => { if (draft.current) await flush.current(); runCell(c); };
   /** An embed in a note, as Live and Blocks draw it: a cell's run card, a flow card, a note's section, a diagram
@@ -700,6 +715,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
    *  the drawing surface until Done writes it. */
   const renderEmbed = (e: { target: string; part?: string; alt: string; wiki: boolean; draft?: boolean; set?: (a: { draft: boolean }) => void; remove?: () => void }, run: (c: Cell) => void): ReactNode => {
     if (!note) return null;
+    if (e.draft && !e.target) return <div className="embed-card pick"><b>Embed a note or a file</b><small>pick one below · a click on an embed picks another</small></div>;
     if (e.draft && current) {
       const dir = folderOf(current), p = normalise(dir ? `${dir}/${decoded(e.target)}` : decoded(e.target));
       return <DiagramSurface diagram={{ shapes: [], arrows: [] }} path={p} done="Done" onCancel={() => e.remove?.()}
@@ -977,7 +993,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                   <BlockEditor key={`${note.path}:${note.sealed}:${restored}:${blocksGen}`} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
-                    embeds={{ render: (e) => renderEmbed(e, blockRun), newDiagram: () => { const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)), dir = folderOf(note.path); return linkPath(dir ? p.slice(dir.length + 1) : p); } }}
+                    embeds={{ render: (e) => renderEmbed(e, blockRun), targets: embedTargets, create: (name) => onLink(createPath(name, true, note.path), true, true), newDiagram: () => { const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)), dir = folderOf(note.path); return linkPath(dir ? p.slice(dir.length + 1) : p); } }}
                     cells={{ langs: CELL_LANGS, names: installed, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
                       onRun={blockRun} /> }} />
                 </div></div>}

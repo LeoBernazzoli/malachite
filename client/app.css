@@ -327,6 +327,7 @@ figure.media.img:hover .mkeys, figure.media.img:focus-within .mkeys { opacity: 1
 figure.media.img:fullscreen .mkeys { display: none; }
 figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color: var(--text-muted); text-align: center; }
 .embed-card.miss { border-style: dashed; cursor: default; }
+.embed-card.pick { border-style: dashed; cursor: pointer; margin: 0; } .embed-card.pick b { font: 500 var(--size-sm) var(--font-sans); }
 .fileview .media { margin: 0; }
 .imgedit-overlay { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: var(--surface-panel); }
 .imgedit-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }

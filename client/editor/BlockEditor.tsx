@@ -17,6 +17,11 @@ import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPlugins } from "./grid.ts";
 import { EmbedView, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embed.ts";
 
+/** A note, a section of one, or a file the embed picker offers. */
+export type EmbedTarget = { id: string; label: string; group: string; icon?: IconName; detail?: string; target: string; part: string };
+/** Still an embed with nothing picked in the note: the picker closed without a pick takes it away. */
+const pickedNothing = (v: EditorView) => { let left = false; v.state.doc.forEach((n) => { if (n.type.name === "embed" && n.attrs.draft && n.attrs.wiki && !n.attrs.target) left = true; }); return left; };
+
 /** `fn` run against a stand-in for the view whose dispatches are gathered into one transaction: a '/' pick (the '/'
  *  removed, the kind made, in as many steps as it takes) is one change, so one undo takes it back. */
 function oneStep(view: EditorView, fn: (v: EditorView) => void) {
@@ -93,8 +98,11 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
   cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode };
   /** How a line that is only an embed is drawn (as Live draws it), and where a new diagram goes ('/' Diagram). */
-  embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string };
+  embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string; targets?: () => Promise<EmbedTarget[]>; create?: (name: string) => void };
 }) {
+  // the embed picker: under the block, the hub's notes, their sections and files, Create “…” for a name nothing has
+  const [pick, setPick] = useState<{ e: EmbedSlot; line: ReturnType<typeof lineAt>; targets: EmbedTarget[] } | null>(null);
+  const embedsRef = useRef(embeds); embedsRef.current = embeds;
   const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
   const [slots, setSlots] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const host = useRef<HTMLDivElement>(null), change = useRef(onChange), viewRef = useRef<EditorView | null>(null);
@@ -113,6 +121,10 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       }, embeds && {
         mount: (el, e) => setEmbedSlots((l) => [...l.filter((x) => x.el !== el), { el, e }]),
         unmount: (el) => setEmbedSlots((l) => l.filter((x) => x.el !== el)),
+        pick: (el, e) => {
+          const r = el.getBoundingClientRect(), limit = (el.closest(".edit") ?? el).getBoundingClientRect().bottom;
+          void (embedsRef.current?.targets?.() ?? Promise.resolve([])).then((targets) => setPick({ e, targets, line: { top: r.top, bottom: r.bottom, left: r.left, limit } }));
+        },
       }),
       attributes: { class: "pm-doc doc", "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" },
       handleTextInput(v, from, _to, text) {
@@ -140,7 +152,9 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   // a new diagram: a draft embed where it is asked for, its drawing surface open; Done writes the .diagram.svg
   const diagram: BlockKind[] = embeds?.newDiagram ? [{ id: "diagram", label: "Diagram", group: "Insert", icon: "edit", keys: "draw flowchart svg",
     insert: (v) => insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true }) }] : [];
-  const items: SearchItem[] = [...blockKinds(), ...diagram, ...runnable].map((k: BlockKind) => ({
+  const embed: BlockKind[] = embeds?.targets ? [{ id: "embed", label: "Note or file", group: "Insert", icon: "file", keys: "embed transclude psf pst flow section link",
+    insert: (v) => insertEmbed(v, { wiki: true, target: "", draft: true }) }] : [];
+  const items: SearchItem[] = [...blockKinds(), ...embed, ...diagram, ...runnable].map((k: BlockKind) => ({
     id: k.id, label: k.label, group: k.group, icon: k.icon, shortcut: k.shortcut,
     glyph: k.glyph ? <span className="pm-glyph">{k.glyph}</span> : undefined,
     run: () => {
@@ -160,6 +174,11 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
     <div ref={host} className="pm-editor" />
     {slots.map((s) => cells && createPortal(cells.render(s.lang, s.code), s.el, `cell-${slots.indexOf(s)}`))}
     {embedSlots.map((s, i) => embeds && createPortal(embeds.render(s.e), s.el, `embed-${i}`))}
+    {pick && <Search line={pick.line} action="embed" placeholder="A note, a section, a flow, a file…"
+      items={pick.targets.map((t) => ({ id: t.id, label: t.label, group: t.group, icon: t.icon, detail: t.detail, run: () => { pick.e.set({ target: t.target, part: t.part, alt: "", wiki: true, draft: false }); viewRef.current?.focus(); } }))}
+      extra={(q) => embeds?.create && q.trim() && !pick.targets.some((t) => t.label.toLowerCase().includes(q.trim().toLowerCase()))
+        ? [{ id: "create", label: `Create “${q.trim()}”`, group: "New", icon: "new-file", run: () => { pick.e.set({ target: q.trim(), part: "", alt: "", wiki: true, draft: false }); embeds.create!(q.trim()); viewRef.current?.focus(); } }] : []}
+      onClose={() => { if (pick.e.draft && !pick.e.target) setTimeout(() => { const v = viewRef.current; if (v && pickedNothing(v)) pick.e.remove(); }); setPick(null); }} />}
     {slash && <Search items={items} line={slash.line} action="insert" placeholder="Type to filter blocks" onClose={() => { setSlash(null); viewRef.current?.focus(); }} />}
   </>;
 }
