@@ -9,7 +9,7 @@ import {
   type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
-import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, markdown, orderTabs, tabMenu, editorOf, editorPatch, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
+import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, markdown, orderTabs, tabMenu, editorOf, editorPatch, paletteOf, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, fileIconFor, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
@@ -728,6 +728,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     show({ title: `Converted to ${p}`, detail: `${d.shapes.length} shapes, ${d.arrows.length} arrows · Ctrl Z brings the fence back`, state: "done" });
     return linkPath(dir ? p.slice(dir.length + 1) : p);
   };
+  // a snippet's code in the editor's theme, light or dark as the app (as the Editor and a cell's code draw it)
+  const codePalette = useMemo(() => paletteOf(look.settings.theme, look.appTheme, look.settings.themes), [look.settings.theme, look.settings.themes, look.appTheme]);
   /** A run from Blocks: the note as typed is saved first, so the cell runs what shows. */
   const blockRun = async (c: Cell) => { if (draft.current) await flush.current(); runCell(c); };
   /** An embed in a note, as Live and Blocks draw it: a cell's run card, a flow card, a note's section, a diagram
@@ -1011,7 +1013,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
-                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} onReady={(a) => { blocksApi.current = a; }} say={(title, detail) => show({ title, detail })} text={draft.current?.path === note.path ? draft.current.text : note.text}
+                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} onReady={(a) => { blocksApi.current = a; }} say={(title, detail) => show({ title, detail })} palette={codePalette} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
                     links={{ targets: () => embedTargets({ wiki: true, target: "", accept: null }), creatable: embedCreatable, create: embedCreate,
                       look: linkLook, follow: followLink }}
