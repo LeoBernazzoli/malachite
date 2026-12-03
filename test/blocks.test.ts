@@ -148,21 +148,11 @@ test("Blocks: '/' opens the menu on its line, below it or above it, and the fiel
   }
 });
 
-<<<<<<< HEAD
 test("Blocks: a '/' pick is one step: one undo after each kind gives the line back as typed", { skip, timeout: 180_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-undo-")));
   const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "u.md");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_undotest"\nname = "undo"\nschema = 3\n');
-=======
-test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' makes one; left empty it goes", { skip, timeout: 120_000 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-eq-")));
-  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "tank.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_eqtest"\nname = "eq"\nschema = 3\n');
-  const NOTE_EQ = "# Tank fill\n\nThe level falls as\n\n$$\nh(t) = h_0 - k t\n$$\n\nEnd.\n";
-  fs.writeFileSync(file, NOTE_EQ);
->>>>>>> 79ab876 (Blocks: the equation edited in place)
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
@@ -173,7 +163,6 @@ test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' make
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
-<<<<<<< HEAD
     const kinds: [string, string][] = [["Heading 1", "# x\n"], ["Heading 2", "## x\n"], ["Heading 3", "### x\n"], ["Bulleted list", "- x\n"], ["Numbered list", "1. x\n"], ["To-do", "- [ ] x\n"], ["Quote", "> x\n"]];
     for (const [label, want] of kinds) {
       fs.writeFileSync(file, "Start.\n\nx\n");
@@ -185,7 +174,31 @@ test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' make
       await page.keyboard.press("Control+z");
       await saved("Start.\n\nx /\n");
     }
-=======
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' makes one; left empty it goes", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-eq-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "tank.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_eqtest"\nname = "eq"\nschema = 3\n');
+  const NOTE_EQ = "# Tank fill\n\nThe level falls as\n\n$$\nh(t) = h_0 - k t\n$$\n\nEnd.\n";
+  fs.writeFileSync(file, NOTE_EQ);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
     const doc = page.locator(".pm-doc"), eq = doc.locator(".pm-math").first();
     await eq.locator(".katex").waitFor();
@@ -217,7 +230,6 @@ test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' make
     await page.waitForTimeout(1200);
     assert.equal(await doc.locator(".pm-math").count(), 2, "the empty one is gone");
     assert.doesNotMatch(read(), /\$\$\n\n\$\$/);
->>>>>>> 79ab876 (Blocks: the equation edited in place)
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();
