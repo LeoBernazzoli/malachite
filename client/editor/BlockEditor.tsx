@@ -69,6 +69,8 @@ function missingLinks(look: (target: string, wiki: boolean) => string | undefine
 export type BlockApi = {
   setFront: (front: string) => void; insert: (kind: string) => void; refresh: () => void;
   undo: () => void; redo: () => void; canUndo: () => boolean; canRedo: () => boolean;
+  /** Ctrl F's bar (Edit › Find and replace, the window's: a read-only note takes no keys of its own). */
+  find: () => void;
 };
 type Rect = { top: number; bottom: number; left: number; limit?: number };
 /** Where a popover opens at the caret: its line's top and bottom, the caret's left, the pane's bottom. */
@@ -293,7 +295,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; }, "Mod-f": () => { setFinding(true); return true; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs, convert: (src) => cellsRef.current?.convert?.(src) ?? Promise.resolve(null),   // the app's now (its files)
@@ -363,7 +365,8 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       undo: () => { if (!view.isDestroyed && view.editable) { undo(view.state, view.dispatch); view.focus(); } },
       redo: () => { if (!view.isDestroyed && view.editable) { redo(view.state, view.dispatch); view.focus(); } },
       canUndo: () => !view.isDestroyed && view.editable && undoDepth(view.state) > 0,
-      canRedo: () => !view.isDestroyed && view.editable && redoDepth(view.state) > 0,   // the hub's files changed: links looked at again
+      canRedo: () => !view.isDestroyed && view.editable && redoDepth(view.state) > 0,
+      find: () => setFinding(true),   // the hub's files changed: links looked at again
     });
     return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it

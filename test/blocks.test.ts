@@ -1270,8 +1270,14 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bfindtest"\nname = "bfind"\nschema = 3\n');
   const NOTE_F = "# Tank notes\n\nThe tank fills; a Tankard is not a tank.\n\n- tank 2\n\n```python\ntank = 3\n```\n";
   fs.writeFileSync(file, NOTE_F);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  // an example (read-only), as the Launcher lists one
+  const ex = path.join(tmp, "examples", "malachite", "lab"), bin = path.join(tmp, "paperboat");
+  fs.mkdirSync(path.join(ex, ".malachite"), { recursive: true });
+  fs.writeFileSync(path.join(ex, "example.toml"), 'app = "malachite"\nname = "Lab"\n'); fs.writeFileSync(path.join(ex, ".malachite", "hub.toml"), 'id = "h_bfindexample"\nname = "lab"\nschema = 3\n');
+  fs.writeFileSync(path.join(ex, "tank.md"), NOTE_F);
+  fs.writeFileSync(bin, `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }])}'\n`, { mode: 0o755 });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -1321,6 +1327,26 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
     await bar.getByRole("button", { name: "replace all" }).click();
     await saved(NOTE_F.replace("The tank fills", "The vessel fills").replace("tank 2", "tank #2").replace("tank = 3", "tank = #3"));
     assert.deepEqual(errors, []);
+    // a read-only example: Ctrl F finds there too (the window's Edit › Find and replace: its note takes no focus), even
+    // after a click outside the note; no replace, nothing written
+    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const w = await fetch(`${url}api/workspace`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: ex }) });
+    assert.equal(w.status, 200, await w.text());
+    const two = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    await two.goto(url);
+    await two.getByRole("treeitem", { name: /^tank/ }).click();
+    await two.locator(".pm-doc h1").waitFor();
+    assert.equal(await two.locator(".pm-doc").getAttribute("contenteditable"), "false");
+    await two.locator(".crumb").click();   // outside the note
+    await two.keyboard.press("Control+f");
+    const roBar = two.getByRole("search", { name: "Find in the note" });
+    await roBar.waitFor();
+    await two.keyboard.type("tank");
+    await roBar.locator(".pm-find-count").getByText("6").waitFor();
+    await two.keyboard.press("Enter");
+    await roBar.locator(".pm-find-count").getByText("1 of 6").waitFor();
+    assert.equal(await roBar.getByRole("textbox", { name: "Replace" }).count(), 0, "nothing to replace in");
+    assert.equal(fs.readFileSync(path.join(ex, "tank.md"), "utf8"), NOTE_F, "the example as it was");
   } finally {
     await browser.close(); server.close();
     Object.assign(process.env, env);
