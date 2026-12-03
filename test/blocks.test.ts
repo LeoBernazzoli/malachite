@@ -1392,6 +1392,62 @@ test("Blocks: a picture embedded mid-sentence is drawn in its line, as Read drew
   }
 });
 
+test("Blocks: a right click in the note opens the Note menu there; its Insert makes the cell, the table or the diagram at the click", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bctx-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "x.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bctxtest"\nname = "bctx"\nschema = 3\n');
+  const NOTE_X = "# Menu\n\nFirst.\n\nSecond.\n";
+  fs.writeFileSync(file, NOTE_X);
+  const SEALED_X = "---\nid: n_sx\nsealed: 2026-11-29T10:00:00Z\n---\n# Sealed\n\nKept as it is.\n";
+  fs.writeFileSync(path.join(hub, "notes", "s.md"), SEALED_X);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/x.md`);
+    const doc = page.locator(".pm-doc"), first = doc.locator("p", { hasText: "First." });
+    await first.waitFor();
+    await first.click({ button: "right" });
+    const menu = page.locator(".ctxmenu").getByRole("menu", { name: "Note" });
+    await menu.waitFor();
+    for (const item of ["Insert Julia cell", "Insert Python cell", "Insert table", "Insert diagram"]) await menu.getByRole("menuitem", { name: item }).waitFor();
+    await menu.getByRole("menuitem", { name: "Insert Python cell" }).click();
+    await page.keyboard.type("x = 1");
+    await saved("# Menu\n\nFirst.\n\n```python\nx = 1\n```\n\nSecond.\n");
+    // under Second.: a table
+    await doc.locator("p", { hasText: "Second." }).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "Insert table" }).click();
+    await page.keyboard.type("A");
+    await saved("# Menu\n\nFirst.\n\n```python\nx = 1\n```\n\nSecond.\n\n| A   | Column 2 | Column 3 |\n| --- | -------- | -------- |\n|     |          |          |\n|     |          |          |\n");
+    // a right click on a cell's own parts is theirs: no Note menu
+    await page.keyboard.press("Escape");
+    await doc.locator(".pm-code-head").first().click({ button: "right" });
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator(".ctxmenu").count(), 0);
+    // a sealed note: the menu all the same, its inserts greyed with why (0.1.7's), nothing written
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/s.md`);
+    const kept = page.locator(".pm-doc p", { hasText: "Kept as it is." });
+    await kept.waitFor();
+    await kept.click({ button: "right" });
+    await menu.waitFor();
+    for (const item of ["Insert Julia cell", "Insert Python cell", "Insert table", "Insert diagram"]) assert.equal(await menu.getByRole("menuitem", { name: item }).getAttribute("aria-disabled"), "true", `${item} greyed`);
+    await page.keyboard.press("Escape");
+    assert.equal(fs.readFileSync(path.join(hub, "notes", "s.md"), "utf8"), SEALED_X);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl K › Edit source and back, no view switch", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-onemode-")));
   const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "tank.md");

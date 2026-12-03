@@ -70,6 +70,8 @@ function missingLinks(look: (target: string, wiki: boolean) => string | undefine
 export type BlockApi = {
   setFront: (front: string) => void; insert: (kind: string) => void; refresh: () => void;
   undo: () => void; redo: () => void; canUndo: () => boolean; canRedo: () => boolean;
+  /** The caret where the screen point is (a right click's Note menu inserts there). */
+  caretAt: (x: number, y: number) => void;
   /** Ctrl F's bar (Edit › Find and replace, the window's: a read-only note takes no keys of its own). */
   find: () => void;
 };
@@ -364,14 +366,23 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       // (each a no-op once the note is closed: the app may still hold this api a moment)
       setFront: (front) => { if (view.isDestroyed) return; if (front !== view.state.doc.attrs.front) view.dispatch(view.state.tr.setDocAttribute("front", front)); view.focus(); },
       // a kind made where the caret is, as its '/' item makes it (the Note menu's Insert …): one undo step
-      insert: (id) => { const k = kindsRef.current.find((x) => x.id === id); if (k && !view.isDestroyed && view.editable) oneStep(view, k.insert); },
+      insert: (id) => {
+        // a cell in a language the hub doesn't run yet (the Note menu offers Julia and Python always): its snippet
+        const k = kindsRef.current.find((x) => x.id === id) ?? (id.startsWith("snippet-") ? { insert: (v: EditorView) => insertSnippet(v, id.slice(8)) } : null);
+        if (k && !view.isDestroyed && view.editable) oneStep(view, k.insert);
+      },
       refresh: () => { if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(missingKey, true)); },
       // Edit › Undo and Redo: the note's own history (what Ctrl Z and Ctrl Shift Z take back), greyed when it is empty
       undo: () => { if (!view.isDestroyed && view.editable) { undo(view.state, view.dispatch); view.focus(); } },
       redo: () => { if (!view.isDestroyed && view.editable) { redo(view.state, view.dispatch); view.focus(); } },
       canUndo: () => !view.isDestroyed && view.editable && undoDepth(view.state) > 0,
       canRedo: () => !view.isDestroyed && view.editable && redoDepth(view.state) > 0,
-      find: () => setFinding(true),   // the hub's files changed: links looked at again
+      caretAt: (x, y) => {
+        const p = view.isDestroyed ? null : view.posAtCoords({ left: x, top: y });
+        if (p) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(p.pos))));
+        view.focus();
+      },
+      find: () => setFinding(true),
     });
     return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it

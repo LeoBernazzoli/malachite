@@ -1017,7 +1017,14 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               )}
               <div className="body">
                 {!current && <div className="empty"><AppMark app="malachite" size={72} idle label="" />{ro ? <p>Open a note from the example.</p> : <><p>Open a note from the hub, or make one.</p><Key kind="primary" icon="new-file" onClick={() => newNote("")}>New note</Key></>}</div>}
-                {note && mode === "blocks" && <div className="edit blocks"><div className="livecol">
+                {note && mode === "blocks" && <div className="edit blocks" onContextMenu={(e) => {
+                  // the note's own words (not a card, a cell or a picture in it): the Note menu, the caret where it was opened
+                  const t = e.target as HTMLElement;
+                  // (a sealed note or an example: the menu all the same, its inserts greyed with why, as 0.1.7's)
+                  const fixedNote = note.sealed || ro;
+                  if (!t.closest(".pm-doc") || (!fixedNote && t.closest('[contenteditable="false"]'))) return;
+                  e.preventDefault(); if (!fixedNote) blocksApi.current?.caretAt(e.clientX, e.clientY); setCtx({ x: e.clientX, y: e.clientY, at: null });
+                }}>{ctx && <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}><Menu label="Note" items={noteMenu(null)} onClose={() => setCtx(null)} /></div>}<div className="livecol">
                   <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
