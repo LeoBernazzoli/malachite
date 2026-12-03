@@ -94,7 +94,8 @@ export function duplicateBlocks(state: EditorState, r: Range, keep: boolean): Tr
   return keep ? tr.setMeta(key, { from: r.to, to: r.to + content.size }) : into(tr, r.to);
 }
 
-const run = (f: (s: EditorState) => Transaction | null): Command => (state, dispatch) => { const tr = f(state); if (!tr) return false; dispatch?.(tr.scrollIntoView()); return true; };
+// none in read-only: nothing to move, delete or select there
+const run = (f: (s: EditorState) => Transaction | null): Command => (state, dispatch, view) => { if (view && !view.editable) return false; const tr = f(state); if (!tr) return false; dispatch?.(tr.scrollIntoView()); return true; };
 /** The keys: Esc selects the caret's block (again: back to the caret); with blocks selected, ↑↓ another, Shift ↑↓ more,
  *  Backspace or Delete deletes them, Enter edits the first; Alt Shift ↑↓ moves and Ctrl D duplicates, selected or not. */
 export const blockKeys = keymap({
@@ -204,7 +205,7 @@ export function Handles({ view, readOnly, addBelow, turn }: {
     const zone = host.closest(".livecol") ?? host.parentElement ?? host;
     let anchor: number | null = null;
     const start = (e: PointerEvent) => {
-      if (e.button !== 0 || (e.target as Element).closest(".pm-handle, .menu") || e.clientX >= view.dom.getBoundingClientRect().left) return;
+      if (!view.editable || e.button !== 0 || (e.target as Element).closest(".pm-handle, .menu") || e.clientX >= view.dom.getBoundingClientRect().left) return;
       const p = blockAtY(e.clientY);
       if (p === null) return;
       anchor = indexOf(view.state.doc, p);
