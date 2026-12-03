@@ -1,17 +1,18 @@
 // The one-mode editor (malachite#141): a note drawn as it reads and edited in place, no Markdown syntax showing.
 // ProseMirror over the document of markdown.ts: every change is the note's text again (`serialize`), untouched
 // blocks byte for byte. Blocks Malachite can't draw yet are `raw`, a quiet card kept as written.
-import { Search, loadMath, mathHtml, mathLoaded, type SearchItem } from "@paperboatlab/ui";
+import { Search, loadMath, mathHtml, mathLoaded, pageZoom, useDismiss, type SearchItem } from "@paperboatlab/ui";
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
-import { EditorState, Selection, type Transaction } from "prosemirror-state";
+import { EditorState, NodeSelection, Selection, TextSelection, type Transaction } from "prosemirror-state";
+import { keymap } from "prosemirror-keymap";
 import { EditorView, type Decoration, type NodeView } from "prosemirror-view";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
 import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
-import { parse, schema, serialize } from "./markdown.ts";
+import { mathSrc, parse, schema, serialize } from "./markdown.ts";
 import { plugins } from "./rules.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPlugins } from "./grid.ts";
@@ -24,6 +25,46 @@ export type EmbedTarget = { id: string; label: string; group: string; icon?: Ico
 export type Dropped = { target: string; embed: boolean };
 /** Still an embed with nothing picked in the note: the picker closed without a pick takes it away. */
 const pickedNothing = (v: EditorView) => { let left = false; v.state.doc.forEach((n) => { if (n.type.name === "embed" && n.attrs.draft && !n.attrs.target && (n.attrs.wiki || n.attrs.accept)) left = true; }); return left; };
+
+type Rect = { top: number; bottom: number; left: number; limit?: number };
+/** Where a popover opens at the caret: its line's top and bottom, the caret's left, the pane's bottom. */
+function caretAt(v: EditorView, pos: number): Rect {
+  const c = v.coordsAtPos(pos);
+  return { top: c.top, bottom: c.bottom, left: c.left, limit: (v.dom.closest(".edit") ?? v.dom).getBoundingClientRect().bottom };
+}
+/** Backspace right after a formula or a link selects it first (a second deletes it); Enter on one selected opens it,
+ *  as a click does. */
+const isInline = (n: Node | null | undefined) => !!n && n.type === schema.nodes.lit && (n.attrs.kind === "math" || (n.attrs.kind === "wiki" && !(n.attrs.src as string).startsWith("!")));
+const inlineKeys = (act: { current: InlineActs }) => keymap({
+  Backspace: (state, dispatch) => {
+    const { $cursor } = state.selection as { $cursor?: import("prosemirror-model").ResolvedPos };
+    if (!$cursor || !isInline($cursor.nodeBefore)) return false;
+    dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, $cursor.pos - 1)));
+    return true;
+  },
+  Enter: (state) => {
+    const sel = state.selection;
+    if (!(sel instanceof NodeSelection) || sel.node.type !== schema.nodes.lit) return false;
+    if (sel.node.attrs.kind === "math") { act.current.math(sel.from); return true; }
+    if (sel.node.attrs.kind === "wiki" && !(sel.node.attrs.src as string).startsWith("!")) { act.current.link(sel.from); return true; }
+    return false;
+  },
+});
+/** The formula's popover (Notion's): the LaTeX on top, drawn below, the line updated as it is typed; Enter or a click
+ *  away puts it in, Esc on an empty one keeps a '$'. Under the caret, or over it when there's no room below. */
+function MathPop({ at, tex, onTex, onClose }: { at: Rect; tex: string; onTex: (tex: string) => void; onClose: (how: "done" | "escape") => void }) {
+  const box = useRef<HTMLDivElement>(null), out = useRef<HTMLDivElement>(null), z = pageZoom();
+  useDismiss(box, (r) => onClose(r === "escape" ? "escape" : "done"));
+  useEffect(() => { if (out.current) math(out.current, tex.trim() || "\\square", false); }, [tex]);
+  // the side is chosen once, as it opens: over the line, the field is at the bottom touching it and the drawn formula
+  // grows upward (column-reverse), so typing never moves the field (the kit Search's rule)
+  const [below] = useState(() => (at.limit ?? window.innerHeight) - at.bottom > 120);
+  return <div ref={box} className={`pm-mathpop ${below ? "below" : "above"}`} data-own-keys style={below ? { left: at.left / z, top: (at.bottom + 4) / z } : { left: at.left / z, bottom: (window.innerHeight - at.top + 4) / z }}>
+    <input autoFocus className="pm-mathin" aria-label="LaTeX" placeholder="LaTeX, e.g. \frac{a}{b}" value={tex} spellCheck={false}
+      onChange={(e) => onTex(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onClose("done"); } }} />
+    <div ref={out} className="pm-mathout" aria-live="polite" />
+  </div>;
+}
 
 /** What was dropped, under the top-level block at `at` (the caret's, without one); an empty line it fell on is replaced. */
 function dropIn(v: EditorView, got: Dropped[], at: number | null) {
@@ -69,8 +110,10 @@ function math(el: HTMLElement, tex: string, display: boolean) {
   el.innerHTML = mathHtml(tex, display);
   if (!mathLoaded()) void loadMath().then((r) => { if (el.isConnected) el.innerHTML = r(tex, display); }, () => {});
 }
+/** What a click on inline math or a link does: the formula's popover, the link's picker (to edit it), follow it. */
+type InlineActs = { math: (pos: number) => void; link: (pos: number) => void; follow: (target: string, part: string) => void };
 /** What a lit node shows: a link's words, the drawn math, the escaped character, a to-do's box; never its syntax. */
-function litView(node: Node, view: EditorView, getPos: () => number | undefined): NodeView {
+function litView(node: Node, view: EditorView, getPos: () => number | undefined, act?: InlineActs): NodeView {
   const src = node.attrs.src as string, kind = node.attrs.kind as string;
   if (kind === "bracket" && /^\[[ xX]\]$/.test(src)) {
     const box = document.createElement("input");
@@ -80,17 +123,34 @@ function litView(node: Node, view: EditorView, getPos: () => number | undefined)
     return { dom: box, stopEvent: () => true };
   }
   const el = document.createElement("span");
-  if (kind === "math") { el.className = "pm-imath"; math(el, src.slice(1, -1), false); }
-  else if (kind === "wiki") {
+  const at = () => getPos();
+  if (kind === "math") {
+    el.className = "pm-imath"; math(el, src.slice(1, -1), false);
+    // a click on a formula opens its popover (not in read-only)
+    el.onmousedown = (e) => { const p = at(); if (!view.editable || !act || p === undefined) return; e.preventDefault(); act.math(p); };
+    return { dom: el, stopEvent: (e) => e.type === "mousedown" && view.editable };
+  }
+  if (kind === "wiki") {
     const m = /^(!?)\[\[([^\]|#]*)(#[^\]|]*)?(?:\|([^\]]*))?\]\]$/.exec(src);
     el.className = m?.[1] ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
     el.textContent = m ? (m[4] ?? (m[3] ? `${m[2]} › ${m[3].slice(1)}` : m[2])).trim() : src;
-  } else if (kind === "escape") el.textContent = src.slice(1);
+    if (!m || m[1] || !act) return { dom: el };
+    // a click follows the link; Alt-click or the pen on hover edits it in the picker
+    const edit = (e: MouseEvent) => { const p = at(); e.preventDefault(); e.stopPropagation(); if (p !== undefined) act.link(p); };
+    if (view.editable) {
+      const pen = document.createElement("button");
+      pen.type = "button"; pen.className = "pm-lpen"; pen.setAttribute("aria-label", "Edit link"); pen.textContent = "✎";
+      pen.onmousedown = edit; el.append(pen);
+    }
+    el.onmousedown = (e) => { if (e.button !== 0 || (e.target as Element).closest(".pm-lpen")) return; if (e.altKey && view.editable) edit(e); else { e.preventDefault(); act.follow(m[2].trim(), (m[3] ?? "").slice(1).trim()); } };
+    return { dom: el, stopEvent: (e) => e.type === "mousedown" };
+  }
+  if (kind === "escape") el.textContent = src.slice(1);
   else { el.className = "pm-bracket"; el.textContent = src; }
   return { dom: el };
 }
-const views = (cells?: CellSlots, embeds?: EmbedSlots) => ({
-  lit: (node: Node, view: EditorView, getPos: () => number | undefined) => litView(node, view, getPos),
+const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs) => ({
+  lit: (node: Node, view: EditorView, getPos: () => number | undefined) => litView(node, view, getPos, act),
   raw: (node: Node): NodeView => {
     const el = document.createElement("div");
     el.className = "pm-raw"; el.contentEditable = "false";
@@ -106,12 +166,28 @@ const views = (cells?: CellSlots, embeds?: EmbedSlots) => ({
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
 /** `cells`: the languages the hub runs, and how a snippet in one draws its cell (Run, output) under its code. */
-export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds }: {
+export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds, links }: {
   text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
   cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode };
   /** How a line that is only an embed is drawn (as Live draws it), and where a new diagram goes ('/' Diagram). */
   embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string; targets?: (e: EmbedSlot) => Promise<EmbedTarget[]>; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null>; upload?: (files: File[]) => Promise<Dropped[]> };
+  /** What [[ offers (the embed picker's notes, sections and files), Create “…”, and where a click on a link goes. */
+  links?: { targets: () => Promise<EmbedTarget[]>; follow: (target: string, part: string) => void; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null> };
 }) {
+  // inline: '$' opens the formula's popover at the caret; '[[' the link picker (the kit's Search, at the caret)
+  const [mathPop, setMathPop] = useState<{ pos: number; has: boolean; tex: string; at: Rect } | null>(null);
+  const [linkPop, setLinkPop] = useState<{ from: number; to: number; at: Rect; edit: boolean; targets: EmbedTarget[] } | null>(null);
+  const linked = useRef(false), linksRef = useRef(links); linksRef.current = links;
+  const openLink = (v: EditorView, from: number, to: number, edit: boolean) => {
+    linked.current = false;
+    void (linksRef.current?.targets() ?? Promise.resolve([])).then((targets) => setLinkPop({ from, to, edit, targets, at: caretAt(v, from) }));
+  };
+  const act = useRef<InlineActs>({ math: () => {}, link: () => {}, follow: () => {} });
+  act.current = {
+    math: (pos) => { const v = viewRef.current, n = v?.state.doc.nodeAt(pos); if (v && n) setMathPop({ pos, has: true, tex: (n.attrs.src as string).slice(1, -1), at: caretAt(v, pos) }); },
+    link: (pos) => { const v = viewRef.current; if (v && linksRef.current) openLink(v, pos, pos + 1, true); },
+    follow: (t, part) => linksRef.current?.follow(t, part),
+  };
   // the embed picker: under the block, the hub's notes, their sections and files, Create “…” for a name nothing has
   const [pick, setPick] = useState<{ e: EmbedSlot; line: ReturnType<typeof lineAt>; targets: EmbedTarget[] } | null>(null);
   const embedsRef = useRef(embeds); embedsRef.current = embeds;
@@ -131,7 +207,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [snippetKeys, gridKeys, ...gridPlugins, equationKeys, equationPlugin, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [inlineKeys(act), snippetKeys, gridKeys, ...gridPlugins, equationKeys, equationPlugin, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs,
@@ -144,12 +220,16 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
           const r = el.getBoundingClientRect(), limit = (el.closest(".edit") ?? el).getBoundingClientRect().bottom;
           void (embedsRef.current?.targets?.(e) ?? Promise.resolve([])).then((targets) => setPick({ e, targets, line: { top: r.top, bottom: r.bottom, left: r.left, limit } }));
         },
-      }),
+      }, { math: (p) => act.current.math(p), link: (p) => act.current.link(p), follow: (t, part) => act.current.follow(t, part) }),
       attributes: { class: "pm-doc doc", "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" },
       handleTextInput(v, from, _to, text) {
-        if (text !== "/" || readOnly) return false;
+        if (readOnly || !"/$[".includes(text)) return false;
         const $from = v.state.doc.resolve(from), before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
-        if ($from.parent.type.spec.code || v.state.storedMarks?.some((m) => m.type.spec.code) || $from.marks().some((m) => m.type.spec.code)) return false;   // in code or an equation: a slash
+        if ($from.parent.type.spec.code || v.state.storedMarks?.some((m) => m.type.spec.code) || $from.marks().some((m) => m.type.spec.code)) return false;   // in code or an equation: as typed
+        // '$' (not escaped, not a second one): the formula's popover, the '$' not typed
+        if (text === "$") { if (/[\\$]$/.test(before)) return false; setTimeout(() => setMathPop({ pos: from, has: false, tex: "", at: caretAt(v, from) })); return true; }
+        // '[[': the link picker, over the first '[' (the second isn't typed)
+        if (text === "[") { if (!before.endsWith("[") || !linksRef.current) return false; openLink(v, from - 1, from, false); return true; }
         if (before && !/\s$/.test(before)) return false;   // a/b, a URL: just a slash
         setTimeout(() => { if (viewRef.current) setSlash({ at: from, line: lineAt(viewRef.current, from) }); });
         return false;
@@ -194,6 +274,17 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       });
     },
   }));
+  /** The link picked: in place of the '[[' (or of the link edited); null takes the link away, its words kept. */
+  const linkTo = (target: string | null) => {
+    const v = viewRef.current, l = linkPop; linked.current = true; if (!v || !l) return;
+    const old = l.edit ? v.state.doc.nodeAt(l.from) : null, words = old ? (v.nodeDOM(l.from) as HTMLElement | null)?.firstChild?.textContent ?? "" : "";
+    const alias = old ? /\|([^\]]*)\]\]$/.exec(old.attrs.src as string)?.[1] : undefined;   // a re-picked link keeps its words
+    const node = target ? schema.nodes.lit.create({ src: `[[${target}${alias !== undefined ? `|${alias}` : ""}]]`, kind: "wiki" }) : words ? schema.text(words) : null;
+    const tr = node ? v.state.tr.replaceWith(l.from, l.to, node) : v.state.tr.delete(l.from, l.to);
+    v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.from + (node?.nodeSize ?? 0)))); v.focus();
+  };
+  /** Nothing picked: the '[[' as typed. */
+  const restore = (l = linkPop) => { const v = viewRef.current; if (v && l && !l.edit) { const tr = v.state.tr.insertText("[", l.to); v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.to + 1))); } };
   return <>
     <div ref={host} className="pm-editor" />
     {slots.map((s) => cells && createPortal(cells.render(s.lang, s.code), s.el, `cell-${slots.indexOf(s)}`))}
@@ -212,6 +303,25 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
           void embeds.create!(q).then((name) => { choosing.current = false; if (name) pick.e.set({ target: name, part: "", alt: "", wiki: true, draft: false }); else if (viewRef.current && pickedNothing(viewRef.current)) pick.e.remove(); viewRef.current?.focus(); });
         } }] : []}
       onClose={() => { if (pick.e.draft && !pick.e.target) setTimeout(() => { const v = viewRef.current; if (v && !choosing.current && pickedNothing(v)) pick.e.remove(); }); setPick(null); }} />}
+    {mathPop && <MathPop at={mathPop.at} tex={mathPop.tex} onTex={(tex) => {
+      const v = viewRef.current; if (!v) return;
+      const src = mathSrc(tex), m = mathPop;
+      if (src) v.dispatch(m.has ? v.state.tr.setNodeMarkup(m.pos, undefined, { src, kind: "math" }) : v.state.tr.insert(m.pos, schema.nodes.lit.create({ src, kind: "math" })));
+      else if (m.has) v.dispatch(v.state.tr.delete(m.pos, m.pos + 1));
+      setMathPop({ ...m, tex, has: !!src });
+    }} onClose={(how) => {
+      const v = viewRef.current, m = mathPop; setMathPop(null); if (!v) return;
+      // Esc on an empty one: the '$' as typed, written \$
+      if (!m.has && how === "escape") v.dispatch(v.state.tr.insert(m.pos, schema.nodes.lit.create({ src: "\\$", kind: "escape" })));
+      const after = m.pos + (m.has || how === "escape" ? 1 : 0);
+      v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, after))); v.focus();
+    }} />}
+    {linkPop && <Search line={linkPop.at} action="link" placeholder="Link to a note or a section…"
+      items={[...(linkPop.edit ? [{ id: "unlink", label: "Remove the link", group: "Link", icon: "trash" as IconName, run: () => linkTo(null) }] : []),
+        ...linkPop.targets.filter((t) => t.wiki && !t.choose).map((t) => ({ id: t.id, label: t.label, group: t.group, icon: t.icon, detail: t.detail, run: () => linkTo(`${t.target}${t.part ? `#${t.part}` : ""}`) }))]}
+      extra={(q) => links?.create && links.creatable?.(q) && !linkPop.targets.some((t) => t.label.toLowerCase().includes(q.trim().toLowerCase()))
+        ? [{ id: "create", label: `Create “${q.trim()}”`, group: "New", icon: "new-file", run: () => { linked.current = true; void links.create!(q).then((name) => { if (name) linkTo(name); else linkPop.edit || restore(); }); } }] : []}
+      onClose={() => { const was = linkPop; setLinkPop(null); setTimeout(() => { if (!linked.current && !was.edit) restore(was); viewRef.current?.focus(); }); }} />}
     {slash && <Search items={items} line={slash.line} action="insert" placeholder="Type to filter blocks" onClose={() => { setSlash(null); viewRef.current?.focus(); }} />}
   </>;
 }

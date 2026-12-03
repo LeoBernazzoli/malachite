@@ -437,12 +437,18 @@ const copyFolder = (app: string) => path.join(os.homedir(), "Documents", "paperb
 async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace: boolean): Promise<string> {
   let to = rel;
   if (!path.extname(to) || /(^|\/)\./.test(to)) throw new HubError(`${rel}: a file name with its type, outside dot folders`);
-  if (fs.existsSync(hub.resolve(to))) {
-    if (replace) hub.trash(to);
-    else { const ext = path.extname(to), stem = to.slice(0, -ext.length); for (let n = 2; fs.existsSync(hub.resolve(to)); n++) to = `${stem} (${n})${ext}`; }
+  fs.mkdirSync(path.dirname(hub.resolve(to)), { recursive: true });
+  let claimed = false;
+  if (replace && fs.existsSync(hub.resolve(to))) hub.trash(to);
+  else {
+    // the free name claimed with an exclusive create, so two uploads at once never take the same one
+    const ext = path.extname(to), stem = to.slice(0, -ext.length);
+    for (let n = 2; ; n++) {
+      try { fs.closeSync(fs.openSync(hub.resolve(to), "wx")); claimed = true; break; }
+      catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e; to = `${stem} (${n})${ext}`; }
+    }
   }
   const abs = hub.resolve(to), tmp = `${abs}.${process.pid}.upload.tmp`;
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
   await new Promise<void>((resolve, reject) => {
     let n = 0;
     const out = fs.createWriteStream(tmp);
@@ -450,7 +456,7 @@ async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace:
     req.on("error", reject); out.on("error", reject);
     out.on("finish", () => resolve());
     req.pipe(out);
-  }).catch((e) => { fs.rmSync(tmp, { force: true }); throw e; });
+  }).catch((e) => { fs.rmSync(tmp, { force: true }); if (claimed) fs.rmSync(abs, { force: true }); throw e; });
   fs.renameSync(tmp, abs);
   hub.log(replace && to === rel ? "file.replaced" : "file.added", to, { bytes: fs.statSync(abs).size });
   return to;

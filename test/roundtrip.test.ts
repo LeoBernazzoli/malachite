@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { EditorState } from "prosemirror-state";
 import { history, undo } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
-import { parse, schema, serialize, sourceOf } from "../client/editor/markdown.ts";
+import { mathSrc, parse, schema, serialize, sourceOf } from "../client/editor/markdown.ts";
 
 const mdFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   if (e.name === ".git" || e.name === "node_modules") return [];
@@ -208,6 +208,14 @@ test("a linked picture stays a paragraph, its link kept; a typed caption or titl
   assert.equal(back.attrs.title, 'say "hi"');
 });
 
+test("a wiki embed's alt with a ] is written so it still reads as that embed", () => {
+  const doc = parse("![[tank.png|old]]\n");
+  const tr = EditorState.create({ schema, doc }).tr.setNodeMarkup(0, undefined, { ...doc.firstChild!.attrs, alt: "the [new] tank" });
+  const out = serialize(tr.doc), back = parse(out).firstChild!;
+  assert.equal(out, "![[tank.png|the [new tank]]\n");
+  assert.deepEqual([back.type.name, back.attrs.target, back.attrs.alt], ["embed", "tank.png", "the [new tank"]);
+});
+
 test("an undone edit gives every kind of block back byte for byte, through the history as the editor keeps it", () => {
   // each block written its own way, not as the serializer would: an undo must bring those bytes back, not new ones
   const text = "Setext title\n============\n\n*one*   __two__\n\n+ a\n+ b\n\n3) c\n4) d\n\n>   quoted\n\n~~~ python\nx = 1\n~~~\n\n$$\nx^2\n$$\n\n| a |b|\n|:-|-:|\n| 1 | 2|\n\n![The loop](d/loop.diagram.svg \"t\")\n\n<div>kept</div>\n";
@@ -231,6 +239,16 @@ test("a table cell's text is written as typed: no line-start escapes, a cell sta
   const out = serialize(EditorState.create({ schema, doc }).tr.insertText("# 1. - > x", at, at + 1).doc);
   assert.equal(out, "| a          | b   |\n| ---------- | --- |\n| # 1. - > x | y   |\n");
   assert.equal(serialize(parse(out)), out);
+});
+
+test("typed LaTeX is written as inline math that reads back as the same math", () => {
+  for (const tex of ["x^2", " a + b ", "\\frac{a}{b}", "a $ b", "$$", "p\nq", "`x`", "x\\", "\\$5", "  "]) {
+    const src = mathSrc(tex);
+    if (!src) { assert.equal(tex.replace(/[\s`$\\]/g, ""), "", `only ${JSON.stringify(tex)} is nothing`); continue; }
+    const p = parse(`Energy ${src} here.\n`).firstChild!;
+    const lits = [...Array(p.childCount).keys()].map((i) => p.child(i)).filter((n) => n.type.name === "lit");
+    assert.deepEqual(lits.map((n) => [n.attrs.kind, n.attrs.src]), [["math", src]], JSON.stringify(tex));
+  }
 });
 
 test("property: every block written by the serializer reads back as the same document", () => {

@@ -488,3 +488,18 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-grid .tbar { position: static; margin: 0 0 6px; box-shadow: none; }
 .pm-doc .pm-grid .tbw:not(.on) .tbar { display: none; }
 .pm-doc .pm-grid td, .pm-doc .pm-grid th { min-width: 3ch; padding: 4px 10px; }   /* Live pads a cell's .ce; here the cell is its own text */
+/* Blocks' inline formula popover ('$', a click on a formula): the kit's floating surface, LaTeX on top, drawn below */
+.pm-mathpop { position: fixed; z-index: 60; width: 320px; padding: 8px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); }
+.pm-mathin { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: var(--size-xs) var(--font-mono); outline: none; }
+.pm-mathin:focus { border-color: var(--focus); }
+.pm-mathout { min-height: 28px; padding: 10px 4px 4px; text-align: center; color: var(--text); }
+.pm-mathpop.above { display: flex; flex-direction: column-reverse; padding-bottom: 2px; }   /* over the line: the field at the bottom, touching it */
+.pm-mathpop.below { padding-top: 2px; }   /* under it: the field on top, touching it */
+.pm-mathpop.above .pm-mathout { padding: 4px 4px 10px; }
+.pm-doc .pm-imath { cursor: pointer; border-radius: var(--radius-sm); }
+.pm-doc[contenteditable="true"] .pm-imath:hover { background: var(--surface-sunken, var(--line)); }
+/* a link's pen, on hover: edits it in the [[ picker (a click on the link follows it) */
+.pm-doc .cm-lp-wiki { position: relative; cursor: pointer; }
+.pm-doc .pm-lpen { all: unset; display: none; margin-left: 2px; padding: 0 3px; font-size: var(--size-2xs); color: var(--text-muted); cursor: pointer; border-radius: var(--radius-sm); }
+.pm-doc .cm-lp-wiki:hover .pm-lpen { display: inline; }
+.pm-doc .pm-lpen:hover { color: var(--text); background: var(--line); }
