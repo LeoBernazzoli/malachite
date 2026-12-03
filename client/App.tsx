@@ -46,8 +46,10 @@ const CREDITS: Credit[] = [["marked", "Markdown", "MIT", "https://marked.js.org"
 type Page = "notes" | "views" | "graph" | "log";
 /** The note's view. Blocks is the one-mode editor (malachite#141), in preview beside Read, Live and Edit until it does all they do. */
 type Mode = "read" | "live" | "edit" | "blocks";
-/** The fences that are cells (run in the hub's session), in Live and in Blocks. */
-const CELL_LANGS = ["julia", "jl", "python", "py"] as const;
+/** The fences that are cells (run in the hub's session), in Live and in Blocks: each language by its name, and the
+ *  other names a fence may give it. */
+const CELL_LANGUAGES: Record<string, readonly string[]> = { julia: ["jl"], python: ["py"] };
+const CELL_NAMES = Object.keys(CELL_LANGUAGES), CELL_LANGS = Object.entries(CELL_LANGUAGES).flatMap(([name, also]) => [name, ...also]);
 
 /** A cell drawn into Live: Read's cell, known by its hash as the server knows it (the code may be unsaved). */
 function LiveCell({ lang, code, note, runs, look, onRun, onStop }: {
@@ -109,6 +111,8 @@ const OWN = "the hub's own (.malachite/: its id and settings), read-only here: c
 export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // every app's settings ($PAPERBOAT_HOME/settings.json through the kit's schema), live: a change anywhere shows here
   const [shared, set] = useSettings(settingsIO, loaded);
+  // Blocks, the one-mode editor in the making (malachite#141), only when Settings › Malachite › Preview asks for it
+  const blocksOn = shared["malachite.blocks"] === true;
   const theme = shared.theme;
   const shown = useTheme(theme);
   useScale(shared.scale);
@@ -150,6 +154,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   noteRef.current = note;
   const [plain, setPlain] = useState<string | null>(null);   // a text file that isn't a note
   const [mode, setMode] = useState<Mode>("live");
+  useEffect(() => { if (mode === "blocks" && !blocksOn) setMode("live"); }, [mode, blocksOn]);   // the setting off: Live
   const [cellEls, setCellEls] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const [embedEls, setEmbedEls] = useState<{ el: HTMLElement; target: string; part?: string; alt: string; wiki: boolean }[]>([]);
   const [drawEls, setDrawEls] = useState<HTMLElement[]>([]);   // a new diagram's surface, under its line (Live)
@@ -810,7 +815,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "view.files", label: "Files", menu: "view", group: "panels", shortcut: "Ctrl B", chord: { key: "b", ctrl: true }, checked: !!ws && !hideL, ...noHub, run: () => setHideL((h) => !h) },
     { id: "view.links", label: "Links", menu: "view", group: "panels", shortcut: "Ctrl Alt B", chord: { key: "b", ctrl: true, alt: true }, checked: !!ws && !hideR, ...noHub, run: () => setHideR((h) => !h) },
     ...(["important", "all"] as const).map((v): Command => ({ id: `view.${v}Files`, label: `Show ${v} files`, menu: "view", group: "files", checked: !!ws && shownFiles === v, ...noHub, run: () => setShownFiles(v) })),
-    ...(["read", "live", "edit", "blocks"] as Mode[]).map((m): Command => ({ id: `view.${m}`, label: m === "edit" ? "Edit the Markdown" : m === "blocks" ? "Blocks (the new editor, preview)" : m[0].toUpperCase() + m.slice(1), menu: "view", group: "mode", checked: !!note && mode === m, ...needNote(), run: () => setMode(m) })),
+    ...(["read", "live", "edit", ...(blocksOn ? ["blocks"] : [])] as Mode[]).map((m): Command => ({ id: `view.${m}`, label: m === "edit" ? "Edit the Markdown" : m === "blocks" ? "Blocks (the new editor, preview)" : m[0].toUpperCase() + m.slice(1), menu: "view", group: "mode", checked: !!note && mode === m, ...needNote(), run: () => setMode(m) })),
     { id: "view.bigger", label: "Bigger note text", menu: "view", group: "size", shortcut: "Ctrl =", chord: { key: "=", ctrl: true }, run: noteSize.bigger },
     { id: "view.bigger+", label: "Bigger note text", menu: "keys", group: "size", chord: { key: "+", ctrl: true, shift: true }, quiet: true, run: noteSize.bigger },   // Ctrl + (a shifted =)
     { id: "view.smaller", label: "Smaller note text", menu: "view", group: "size", shortcut: "Ctrl -", chord: { key: "-", ctrl: true }, run: noteSize.smaller },
@@ -940,16 +945,16 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               <div className="body">
                 {!current && <div className="empty"><AppMark app="malachite" size={72} idle label="" />{ro ? <p>Open a note from the example.</p> : <><p>Open a note from the hub, or make one.</p><Key kind="primary" icon="new-file" onClick={() => newNote("")}>New note</Key></>}</div>}
                 {note && mode === "read" && <ReadView note={note} runs={runs} resolve={resolve} look={look} onLink={onLink} onRun={runCell} onStop={stopCell} media={mediaFor} embed={embedFor} card={card} create={!ro} />}
-                {note && mode === "blocks" && <div className="edit blocks"><div className="livecol">
+                {note && mode === "blocks" && blocksOn && <div className="edit blocks"><div className="livecol">
                   <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                   <BlockEditor key={`${note.path}:${note.sealed}:${restored}:${blocksGen}`} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
-                    cells={{ langs: CELL_LANGS, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
+                    cells={{ langs: CELL_LANGS, names: CELL_NAMES, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
                       onRun={async (c) => { if (draft.current) await flush.current(); runCell(c); }} /> }} />
                 </div></div>}
-                {note && mode !== "read" && mode !== "blocks" && (() => {
+                {note && mode !== "read" && !(mode === "blocks" && blocksOn) && (() => {
                   const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, Markdown`} keys={noteKeys} onChange={(text) => typed(note.path, text)}
                     extra={noteExt} onView={(v) => { liveView.current = v; }} />;
@@ -987,7 +992,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   onApp={(app, copy) => openApp(app, current, copy)} />}
               </div>
               {note && <div className="efoot"><span>markdown · {note.body.split(/\s+/).filter(Boolean).length} words · {note.cells.length} cells</span>
-                <Segmented label="View" value={mode} onChange={setMode} options={[{ value: "read", label: "Read" }, { value: "live", label: "Live" }, { value: "edit", label: "Edit" }, { value: "blocks", label: "Blocks" }]} /><span className="efoot-end">
+                <Segmented label="View" value={mode} onChange={setMode} options={[{ value: "read", label: "Read" }, { value: "live", label: "Live" }, { value: "edit", label: "Edit" }, ...(blocksOn ? [{ value: "blocks" as const, label: "Blocks" }] : [])]} /><span className="efoot-end">
                   <span className="note-size" role="group" aria-label="Note text size">
                     <Key size="sm" kind="quiet" onClick={noteSize.smaller} disabled={noteSize.size === NOTE_SIZES[0]} title="Smaller note text (Ctrl -)" aria-label="Smaller note text">−</Key>
                     <button type="button" className="note-size-now" onClick={noteSize.usual} title="Note text at its usual size (Ctrl 0)">{Math.round(noteSize.size * 100)} %</button>

@@ -15,6 +15,8 @@ import { serve } from "../server/main.ts";
 const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
 const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+/** Settings › Malachite › Blocks view on (it is off by default: malachite#141, until it does all Read, Live and Edit do). */
+function blocksOn(tmp: string) { fs.mkdirSync(path.join(tmp, "home"), { recursive: true }); fs.writeFileSync(path.join(tmp, "home", "settings.json"), JSON.stringify({ version: 1, "malachite.blocks": true })); }
 const NOTE = "---\ntags: [tank]\n---\n# Tank fill\n\nThe level follows $\\dot h = q/A$, see [[Pump notes]].\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
 
 test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and the file stays Markdown", { skip, timeout: 120_000 }, async () => {
@@ -25,6 +27,7 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
   fs.writeFileSync(file, NOTE); fs.writeFileSync(path.join(hub, "notes", "Pump notes.md"), "# Pump notes\n");
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -90,6 +93,7 @@ test("Blocks: '/' opens the menu on its line, below it or above it, and the fiel
   fs.writeFileSync(file, body);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -155,6 +159,7 @@ test("Blocks: a '/' pick is one step: one undo after each kind gives the line ba
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_undotest"\nname = "undo"\nschema = 3\n');
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -191,6 +196,7 @@ test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' make
   fs.writeFileSync(file, NOTE_EQ);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -247,6 +253,7 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
   for (const [f, t] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), t);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -302,6 +309,7 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
   fs.writeFileSync(file, NOTE_C);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -356,6 +364,7 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
   fs.writeFileSync(file, NOTE_T);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -394,6 +403,67 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("table"); await page.keyboard.press("Enter");
     await page.keyboard.type("h");
     await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n\n| h   | Column 2 | Column 3 |\n| --- | -------- | -------- |\n|     |          |          |\n|     |          |          |\n");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
+  const hub = path.join(tmp, "hub");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_noblocks"\nname = "noblocks"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "notes", "tank.md"), NOTE);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    await page.locator(".cm-editor").first().waitFor();
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator(".pm-doc").count(), 0, "no Blocks editor");
+    assert.deepEqual(await page.locator('.efoot [role="radio"]').allInnerTexts(), ["Read", "Live", "Edit"], "three views in the foot");
+    assert.equal(await page.locator('.efoot [role="radio"][aria-checked="true"]').innerText(), "Live");
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: read-only (a sealed note, as an example's): a snippet's language field can't change, and nothing is saved", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-rocode-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "s.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_rocode"\nname = "rocode"\nschema = 3\n');
+  const SEALED = "---\nid: n_s\nsealed: 2026-11-29T10:00:00Z\n---\n```toml\nx = 1\n```\n";
+  fs.writeFileSync(file, SEALED);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    const writes: string[] = [];
+    page.on("request", (r) => { if (r.method() === "PUT" && r.url().includes("/api/note")) writes.push(r.url()); });
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/s.md&mode=blocks`);
+    const lang = page.locator(".pm-doc .pm-lang");
+    await lang.waitFor();
+    assert.equal(await lang.getAttribute("readonly"), "", "the language field is read-only");
+    await lang.click(); await page.keyboard.press("End"); await page.keyboard.type("x"); await page.keyboard.press("Enter");
+    await page.waitForTimeout(1200);
+    assert.equal(await lang.inputValue(), "toml");
+    assert.deepEqual(writes, [], "no save asked for");
+    assert.equal(fs.readFileSync(file, "utf8"), SEALED);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();

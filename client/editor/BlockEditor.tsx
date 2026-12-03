@@ -89,7 +89,7 @@ const views = (cells?: CellSlots) => ({
 /** `cells`: the languages the hub runs, and how a snippet in one draws its cell (Run, output) under its code. */
 export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells }: {
   text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
-  cells?: { langs: readonly string[]; render: (lang: string, code: string) => ReactNode };
+  cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode };
 }) {
   const [slots, setSlots] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const host = useRef<HTMLDivElement>(null), change = useRef(onChange), viewRef = useRef<EditorView | null>(null);
@@ -124,8 +124,8 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells }: {
     viewRef.current = view;
     return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it
-  // a snippet in each language the hub runs (its full name: jl and py are other names for julia and python)
-  const runnable = (cells?.langs ?? []).filter((l) => l.length > 2).map((l) => ({
+  // a snippet in each language the hub runs, by its name (not its other names: jl is julia)
+  const runnable = (cells?.names ?? []).map((l) => ({
     id: `snippet-${l}`, label: `${l[0].toUpperCase()}${l.slice(1)} snippet`, group: "Math & code", shortcut: "```" + l, keys: "code cell run",
     icon: (`lang-${l}` in ICONS ? `lang-${l}` : "file-code") as IconName, insert: (v: EditorView) => insertSnippet(v, l),
   }));
