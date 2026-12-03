@@ -20,8 +20,12 @@ let nodes = base.spec.nodes
     // a column's alignment, from the delimiter row's colons (every cell of the column carries it)
     align: { default: "", getFromDOM: (d) => ({ left: "l", center: "c", right: "r" })[(d as HTMLElement).style.textAlign] ?? "", setDOMAttr: (v, a) => { if (v) a.style = `text-align: ${({ l: "left", c: "center", r: "right" } as Record<string, string>)[v as string]}`; } },
   } }))
+  // a line that is only an embed: ![[file]] or ![alt](path), drawn whole (a diagram, a flow, a note's section, media);
+  // `draft`: one being made (a new diagram), which writes nothing until it is
+  .addBefore("image", "embed", { group: "block", atom: true, attrs: { wiki: { default: true }, target: { default: "" }, part: { default: "" }, alt: { default: "" }, title: { default: null }, draft: { default: false } },
+    toDOM: (n) => ["div", { class: "embed" }, n.attrs.target as string] })
   .addBefore("image", "lit", { group: "inline", inline: true, atom: true, attrs: { src: { default: "" }, kind: { default: "text" } }, toDOM: (n) => ["span", { class: `lit ${n.attrs.kind}` }, n.attrs.src as string] });
-nodes = nodes.update("doc", { ...nodes.get("doc")!, attrs: { front: { default: "" }, lead: { default: "" }, tail: { default: null }, eol: { default: "\n" } } });
+nodes = nodes.update("doc", { ...nodes.get("doc")!, attrs: { front: { default: "" }, lead: { default: "" }, tail: { default: null }, eol: { default: "\n" }, orig: { default: null } } });
 // a list keeps its marker: - * + or . ), as the author wrote it
 nodes = nodes.update("bullet_list", { ...nodes.get("bullet_list")!, attrs: { ...nodes.get("bullet_list")!.attrs, bullet: { default: "-" } } });
 nodes = nodes.update("ordered_list", { ...nodes.get("ordered_list")!, attrs: { ...nodes.get("ordered_list")!.attrs, delim: { default: "." } } });
@@ -140,6 +144,17 @@ function listIsTight(toks: { type: string; hidden: boolean }[], i: number) {
 const source = new WeakMap<Node, string>();
 /** The text a block was read from, while it is untouched (null once edited, or for a block made in the editor). */
 export const sourceOf = (n: Node) => source.get(n) ?? null;
+/** A block's shape, to know it again when an undo brings it back as a new node. */
+const shape = (n: Node) => JSON.stringify(n.toJSON());
+/** The document's blocks as read, by shape: an undone edit gives the block's text back byte for byte (null when two
+ *  blocks of one shape were written differently: the serializer's then). */
+type Orig = Map<string, string | null>;
+const original = (blocks: readonly Node[]): Orig => {
+  const m: Orig = new Map();
+  for (const b of blocks) { const k = shape(b), src = source.get(b)!; m.set(k, m.has(k) && m.get(k) !== src ? null : src); }
+  return m;
+};
+const known = (n: Node, orig: Orig | null) => source.get(n) ?? orig?.get(shape(n)) ?? undefined;
 
 /** One block's text as a node of the schema, or a raw block when the schema can't hold it (a table, HTML, …). */
 function block(src: string, gap: string | null, kind: string, tail = ""): Node {
@@ -153,9 +168,19 @@ function block(src: string, gap: string | null, kind: string, tail = ""): Node {
       if (d.childCount === 1 && !(d.firstChild!.type === schema.nodes.paragraph && !d.firstChild!.content.size && src.trim())) { n = d.firstChild!; n.check(); }
     } catch { n = null; }
   }
+  if (n) n = asEmbed(n) ?? n;
   const made = n ? n.type.create({ ...n.attrs, gap, eol }, n.content, n.marks) : schema.nodes.raw.create({ src, gap, eol });
   source.set(made, src);
   return made;
+}
+
+/** A paragraph that is only an image or only a ![[…]]: an embed block, as Live draws such a line. */
+function asEmbed(n: Node): Node | null {
+  if (n.type !== schema.nodes.paragraph || n.childCount !== 1) return null;
+  const c = n.firstChild!;
+  if (c.type === schema.nodes.image) return schema.nodes.embed.create({ wiki: false, target: c.attrs.src as string, alt: (c.attrs.alt as string) ?? "", title: c.attrs.title });
+  const m = c.type === schema.nodes.lit && /^!\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]$/.exec(c.attrs.src as string);
+  return m ? schema.nodes.embed.create({ wiki: true, target: m[1].trim(), part: (m[2] ?? "").slice(1).trim(), alt: m[3] ?? "" }) : null;
 }
 
 /** A note's text as a document: its front matter, then its top-level blocks, each with the blank lines after it. */
@@ -191,7 +216,7 @@ export function parse(text: string): Node {
   if (!all.length) {   // nothing but blank lines: one empty paragraph holds the place, its text all in `lead`
     const p = schema.nodes.paragraph.create({ gap: "" });
     source.set(p, "");
-    return schema.nodes.doc.create({ front, lead: body, tail: "", eol }, p);
+    return schema.nodes.doc.create({ front, lead: body, tail: "", eol, orig: original([p]) }, p);
   }
   // what follows the last block is the file's tail: the document's, so a block added after it still gets a blank line
   const children = all.map((r, k) => {
@@ -199,7 +224,7 @@ export function parse(text: string): Node {
     return block(body.slice(from, to), last ? null : body.slice(to, next), r.kind, last ? body.slice(to) : "");
   });
   const lastTo = endOf(all[all.length - 1].b - 1);
-  return schema.nodes.doc.create({ front, lead: body.slice(0, starts[all[0].a]), tail: body.slice(lastTo), eol }, children);
+  return schema.nodes.doc.create({ front, lead: body.slice(0, starts[all[0].a]), tail: body.slice(lastTo), eol, orig: original(children) }, children);
 }
 
 // ── writing ──
@@ -226,6 +251,11 @@ const serializer = new MarkdownSerializer({
     node.forEach((row) => { const r: string[] = []; row.forEach((cell) => { r.push(inline(cell)); if (rows.length === 0) align.push(cell.attrs.align as Align); }); rows.push(r); });
     const lines = formatTable({ head: rows[0] ?? [], rows: rows.slice(1), align, width: rows[0]?.map(() => 0) ?? [], header: true }).split("\n");
     lines.forEach((l, i) => { if (i) state.ensureNewLine(); state.write(l); });
+    state.closeBlock(node);
+  },
+  embed(state, node) {
+    const a = node.attrs as { wiki: boolean; target: string; part: string; alt: string; title: string | null };
+    state.write(a.wiki ? `![[${a.target}${a.part ? `#${a.part}` : ""}${a.alt ? `|${a.alt}` : ""}]]` : `![${a.alt}](${a.target}${a.title ? ` "${a.title}"` : ""})`);
     state.closeBlock(node);
   },
   lit(state, node) {
@@ -260,7 +290,9 @@ const serializer = new MarkdownSerializer({
 class Writer extends MarkdownSerializerState {
   declare delim: string;
   declare out: string;
+  cell = false;
   esc(str: string, startOfLine = false) {
+    if (this.cell) return str;   // a table cell's text starts no block: # or 1. there is just text
     const lineStart = startOfLine || this.out === this.delim || this.out.endsWith("\n" + this.delim);
     return lineStart ? escLine(str, startOfLine) : str;
   }
@@ -282,12 +314,12 @@ function escLine(str: string, blockStart: boolean) {
 // the state's constructor and `out` are prosemirror-markdown's internals (MarkdownSerializer.serialize uses them)
 const State = Writer as unknown as new (nodes: unknown, marks: unknown, options: unknown) => { renderContent(n: Node): void; renderInline(n: Node): void; out: string };
 /** A cell's inline content as Markdown, on one line. */
-const inline = (cell: Node) => { const w = new State(serializer.nodes, serializer.marks, serializer.options); w.renderInline(cell); return w.out.replace(/\n/g, " ").trim(); };
+const inline = (cell: Node) => { const w = new State(serializer.nodes, serializer.marks, serializer.options); (w as unknown as Writer).cell = true; w.renderInline(cell); return w.out.replace(/\n/g, " ").trim(); };
 const write = (n: Node) => { const w = new State(serializer.nodes, serializer.marks, serializer.options); w.renderContent(schema.nodes.doc.create(null, n)); return w.out; };
 
 /** One block's Markdown: its own text while untouched, else the serializer's, in the file's line ending. */
-export function blockText(n: Node, eol = "\n"): string {
-  const kept = source.get(n);
+export function blockText(n: Node, eol = "\n", orig: Orig | null = null): string {
+  const kept = known(n, orig);
   if (kept !== undefined) return kept;
   return write(n.type.create({ ...n.attrs, gap: null }, n.content, n.marks)).replace(/\n+$/, "").replace(/\n/g, (n.attrs.eol as string | null) ?? eol);
 }
@@ -295,12 +327,13 @@ export function blockText(n: Node, eol = "\n"): string {
 /** The document as the note's text: untouched blocks byte for byte, edited ones written again, the gaps kept. */
 export function serialize(doc: Node): string {
   let out = (doc.attrs.front as string) + (doc.attrs.lead as string);
-  const eol = doc.attrs.eol as string;
+  const eol = doc.attrs.eol as string, orig = doc.attrs.orig as Orig | null;
   // an empty paragraph made in the editor (a finished list, Enter on an empty line) has no Markdown: nothing is written
-  const blocks = doc.content.content.filter((n) => !(doc.childCount > 1 && n.type === schema.nodes.paragraph && !n.content.size && !source.has(n)));
+  // a draft embed (a diagram not drawn yet) writes nothing either
+  const blocks = doc.content.content.filter((n) => !(doc.childCount > 1 && ((n.type === schema.nodes.paragraph && !n.content.size && known(n, orig) === undefined) || (n.type === schema.nodes.embed && n.attrs.draft))));
   blocks.forEach((n, i) => {
     const own = (n.attrs.eol as string | null) ?? eol;
-    out += blockText(n, eol) + (i === blocks.length - 1 ? ((doc.attrs.tail as string | null) ?? own) : ((n.attrs.gap as string | null) ?? own + own));
+    out += blockText(n, eol, orig) + (i === blocks.length - 1 ? ((doc.attrs.tail as string | null) ?? own) : ((n.attrs.gap as string | null) ?? own + own));
   });
   return out;
 }

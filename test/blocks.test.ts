@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import { fromSvg, toSvg } from "../server/diagram.ts";
 
 const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
@@ -409,6 +410,77 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("table"); await page.keyboard.press("Enter");
     await page.keyboard.type("h");
     await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n\n| h   | Column 2 | Column 3 |\n| --- | -------- | -------- |\n|     |          |          |\n|     |          |          |\n");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draws a new one, Done writes the file and its line, Cancel writes nothing", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bdiag-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "tank.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes", "diagrams"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bdiagtest"\nname = "bdiag"\nschema = 3\n');
+  const loop = toSvg({ shapes: [{ id: "n1", kind: "box", text: "Fill", x: 0, y: 0, w: 120, h: 48 }, { id: "n2", kind: "box", text: "Drain", x: 200, y: 0, w: 120, h: 48 }], arrows: [{ from: "n1", to: "n2", text: "" }] });
+  fs.writeFileSync(path.join(hub, "notes", "diagrams", "loop.diagram.svg"), loop);
+  const NOTE_D = "# Tank\n\n![The loop](diagrams/loop.diagram.svg)\n\nThe steps.\n";
+  fs.writeFileSync(file, NOTE_D);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8"), svg1 = path.join(hub, "notes", "diagrams", "tank-1.diagram.svg");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    const doc = page.locator(".pm-doc");
+    // the diagram drawn in place, as Live draws it; Edit opens its surface there, Done unchanged writes the same bytes
+    const fig = doc.locator(".pm-embed .dg-fig");
+    await fig.locator("img").waitFor();
+    assert.ok(await fig.locator("img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 100), "the picture draws");
+    if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "diagram-figure.png") });
+    await fig.getByRole("button", { name: "Edit" }).click();
+    const again = doc.locator(".pm-embed .dg-surf");
+    await again.getByText("2 shapes · 1 arrow").waitFor();
+    await again.getByRole("button", { name: /^Done/ }).click();
+    await fig.locator("img").waitFor();
+    assert.equal(fs.readFileSync(path.join(hub, "notes", "diagrams", "loop.diagram.svg"), "utf8"), loop, "reopened and Done: the same bytes");
+    assert.equal(read(), NOTE_D, "and the note unchanged");
+    // '/' Diagram: the surface in place of the line; Cancel takes it away and writes nothing
+    const slashDiagram = async () => {
+      await doc.locator("p", { hasText: "The steps." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+      await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("diagram"); await page.keyboard.press("Enter");
+    };
+    await slashDiagram();
+    const surf = doc.locator(".pm-embed .dg-surf");
+    await surf.getByText("Start a diagram").waitFor();
+    await surf.getByRole("button", { name: /^Cancel/ }).click();
+    await surf.waitFor({ state: "detached" });
+    await page.waitForTimeout(500);
+    assert.equal(read(), NOTE_D, "Cancel: the note as it was");
+    assert.ok(!fs.existsSync(svg1), "and no file");
+    // again, Three steps, Done: the file beside the note and its image line where '/' was
+    await slashDiagram();
+    await surf.getByRole("button", { name: "Three steps" }).click();
+    await surf.locator(".dg-n").nth(2).waitFor();
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `diagram-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    await surf.getByRole("button", { name: /^Done/ }).click();
+    await page.getByText("Saved notes/diagrams/tank-1.diagram.svg").waitFor();
+    await saved(NOTE_D + "\n![Diagram](diagrams/tank-1.diagram.svg)\n");
+    assert.deepEqual(fromSvg(fs.readFileSync(svg1, "utf8"))!.shapes.length, 3);
+    await doc.locator(".pm-embed .dg-fig img").nth(1).waitFor();
+    // one undo takes the '/' pick back, the '/' as typed (as any kind's); the file stays, as Live's
+    await doc.locator("p", { hasText: "The steps." }).click();
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_D + "\n/\n");
+    assert.ok(fs.existsSync(svg1));
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();

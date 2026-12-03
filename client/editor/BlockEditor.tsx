@@ -15,6 +15,7 @@ import { parse, serialize } from "./markdown.ts";
 import { plugins } from "./rules.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPlugins } from "./grid.ts";
+import { EmbedView, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embed.ts";
 
 /** `fn` run against a stand-in for the view whose dispatches are gathered into one transaction: a '/' pick (the '/'
  *  removed, the kind made, in as many steps as it takes) is one change, so one undo takes it back. */
@@ -71,7 +72,7 @@ function litView(node: Node, view: EditorView, getPos: () => number | undefined)
   else { el.className = "pm-bracket"; el.textContent = src; }
   return { dom: el };
 }
-const views = (cells?: CellSlots) => ({
+const views = (cells?: CellSlots, embeds?: EmbedSlots) => ({
   lit: (node: Node, view: EditorView, getPos: () => number | undefined) => litView(node, view, getPos),
   raw: (node: Node): NodeView => {
     const el = document.createElement("div");
@@ -83,14 +84,18 @@ const views = (cells?: CellSlots) => ({
   math_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) => new EquationView(node, view, getPos, decorations),
   code_block: (node: Node, view: EditorView, getPos: () => number | undefined) => new SnippetView(node, view, getPos, cells),
   table: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) => new GridView(node, view, getPos, decorations),
+  embed: (node: Node, view: EditorView, getPos: () => number | undefined) => new EmbedView(node, view, getPos, embeds),
 });
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
 /** `cells`: the languages the hub runs, and how a snippet in one draws its cell (Run, output) under its code. */
-export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells }: {
+export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds }: {
   text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
   cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode };
+  /** How a line that is only an embed is drawn (as Live draws it), and where a new diagram goes ('/' Diagram). */
+  embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string };
 }) {
+  const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
   const [slots, setSlots] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const host = useRef<HTMLDivElement>(null), change = useRef(onChange), viewRef = useRef<EditorView | null>(null);
   change.current = onChange;
@@ -105,6 +110,9 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells }: {
         langs: cells.langs,
         mount: (el, c) => setSlots((l) => [...l.filter((x) => x.el !== el), { el, ...c }]),
         unmount: (el) => setSlots((l) => l.filter((x) => x.el !== el)),
+      }, embeds && {
+        mount: (el, e) => setEmbedSlots((l) => [...l.filter((x) => x.el !== el), { el, e }]),
+        unmount: (el) => setEmbedSlots((l) => l.filter((x) => x.el !== el)),
       }),
       attributes: { class: "pm-doc doc", "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" },
       handleTextInput(v, from, _to, text) {
@@ -129,7 +137,10 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells }: {
     id: `snippet-${l}`, label: `${l[0].toUpperCase()}${l.slice(1)} snippet`, group: "Math & code", shortcut: "```" + l, keys: "code cell run",
     icon: (`lang-${l}` in ICONS ? `lang-${l}` : "file-code") as IconName, insert: (v: EditorView) => insertSnippet(v, l),
   }));
-  const items: SearchItem[] = [...blockKinds(), ...runnable].map((k: BlockKind) => ({
+  // a new diagram: a draft embed where it is asked for, its drawing surface open; Done writes the .diagram.svg
+  const diagram: BlockKind[] = embeds?.newDiagram ? [{ id: "diagram", label: "Diagram", group: "Insert", icon: "edit", keys: "draw flowchart svg",
+    insert: (v) => insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true }) }] : [];
+  const items: SearchItem[] = [...blockKinds(), ...diagram, ...runnable].map((k: BlockKind) => ({
     id: k.id, label: k.label, group: k.group, icon: k.icon, shortcut: k.shortcut,
     glyph: k.glyph ? <span className="pm-glyph">{k.glyph}</span> : undefined,
     run: () => {
@@ -148,6 +159,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells }: {
   return <>
     <div ref={host} className="pm-editor" />
     {slots.map((s) => cells && createPortal(cells.render(s.lang, s.code), s.el, `cell-${slots.indexOf(s)}`))}
+    {embedSlots.map((s, i) => embeds && createPortal(embeds.render(s.e), s.el, `embed-${i}`))}
     {slash && <Search items={items} line={slash.line} action="insert" placeholder="Type to filter blocks" onClose={() => { setSlash(null); viewRef.current?.focus(); }} />}
   </>;
 }

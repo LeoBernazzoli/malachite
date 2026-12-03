@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { EditorState } from "prosemirror-state";
+import { history, undo } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import { parse, schema, serialize, sourceOf } from "../client/editor/markdown.ts";
 
@@ -175,6 +176,44 @@ test("a table is a table: an edited cell rewrites it as Malachite's aligned pipe
   let at = 0; doc.descendants((n, pos) => { if (n.isText && n.text === "0.42") at = pos + 4; });
   const out = serialize(EditorState.create({ schema, doc }).apply(EditorState.create({ schema, doc }).tr.insertText("5", at)).doc);
   assert.equal(out, "| step                 |  level |\n| :------------------- | -----: |\n| 1                    |  0.425 |\n| [[Pump notes\\|pump]] | a \\| b |\n");
+});
+
+test("a line that is only an embed is an embed block, written back as it was or, changed, from its parts", () => {
+  const text = "![Diagram](diagrams/tank-1.diagram.svg)\n\n![[Pump notes#Curve|the curve]]\n\nSee ![[mix.psf]] inline.\n";
+  const doc = parse(text);
+  assert.deepEqual(doc.content.content.map((n) => n.type.name), ["embed", "embed", "paragraph"], "an embed inside a sentence stays in its line");
+  assert.deepEqual({ ...doc.child(1).attrs }, { wiki: true, target: "Pump notes", part: "Curve", alt: "the curve", title: null, draft: false, gap: "\n\n", eol: "\n" });
+  assert.equal(serialize(doc), text);
+  const tr = EditorState.create({ schema, doc }).tr.setNodeMarkup(0, undefined, { ...doc.child(0).attrs, alt: "The steps" });
+  assert.equal(serialize(tr.doc), text.replace("![Diagram]", "![The steps]"));
+  // a draft (a diagram not drawn yet) writes nothing
+  const draft = EditorState.create({ schema, doc }).tr.insert(doc.content.size, schema.nodes.embed.create({ wiki: false, target: "diagrams/tank-2.diagram.svg", alt: "Diagram", draft: true }));
+  assert.equal(serialize(draft.doc), text);
+});
+
+test("an undone edit gives every kind of block back byte for byte, through the history as the editor keeps it", () => {
+  // each block written its own way, not as the serializer would: an undo must bring those bytes back, not new ones
+  const text = "Setext title\n============\n\n*one*   __two__\n\n+ a\n+ b\n\n3) c\n4) d\n\n>   quoted\n\n~~~ python\nx = 1\n~~~\n\n$$\nx^2\n$$\n\n| a |b|\n|:-|-:|\n| 1 | 2|\n\n![The loop](d/loop.diagram.svg \"t\")\n\n<div>kept</div>\n";
+  const doc = parse(text);
+  assert.equal(serialize(doc), text);
+  doc.forEach((block, offset, i) => {
+    let st = EditorState.create({ schema, doc, plugins: [history()] });
+    // a change inside the block (text where it takes text, else its attributes), then undone
+    let at = block.isTextblock ? offset + 1 + block.content.size : -1; if (at < 0) block.descendants((n, pos) => { if (at < 0 && n.isTextblock) at = offset + 1 + pos + 1 + n.content.size; });
+    const tr = at >= 0 ? st.tr.insertText("Z", at) : st.tr.setNodeMarkup(offset, undefined, { ...block.attrs, ...(block.type === schema.nodes.embed ? { alt: "Z" } : { src: `${block.attrs.src}Z` }) });
+    st = st.apply(tr);
+    assert.notEqual(serialize(st.doc), text, `block ${i} (${block.type.name}) changed`);
+    undo(st, (t) => { st = st.apply(t); });
+    assert.equal(serialize(st.doc), text, `block ${i} (${block.type.name}) undone: its bytes`);
+  });
+});
+
+test("a table cell's text is written as typed: no line-start escapes, a cell starts no block", () => {
+  const doc = parse("| a | b |\n| - | - |\n| x | y |\n");
+  let at = 0; doc.descendants((n, pos) => { if (n.isText && n.text === "x") at = pos; });
+  const out = serialize(EditorState.create({ schema, doc }).tr.insertText("# 1. - > x", at, at + 1).doc);
+  assert.equal(out, "| a          | b   |\n| ---------- | --- |\n| # 1. - > x | y   |\n");
+  assert.equal(serialize(parse(out)), out);
 });
 
 test("property: every block written by the serializer reads back as the same document", () => {

@@ -455,6 +455,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-raw { position: relative; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--text-muted); }
 .pm-doc .pm-raw pre { margin: 0; font: var(--size-2xs)/1.5 var(--font-mono); white-space: pre-wrap; }
 .pm-doc .pm-raw-tag { float: right; font: 500 var(--size-3xs, 10px) var(--font-mono); text-transform: uppercase; letter-spacing: .05em; }
+.pm-doc .pm-embed { margin: 0 0 10px; white-space: normal; }   /* drawn whole by the app (App renderEmbed) */
 .pm-doc .ProseMirror-selectednode { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .pm-doc li > p { margin: 0; }
 .pm-doc .pm-raw pre { background: none; box-shadow: none; padding: 0; }
