@@ -538,3 +538,8 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-callout.folded .pm-callout-mark .callout-fold { transform: none; }
 .pm-doc .pm-fold-mark { display: none; }
 .pm-doc .pm-callout.folded > :not(:first-child), .pm-doc .pm-callout.folded .pm-callout-body { display: none; }
+/* Ctrl F in the note (editor/find.tsx): the kit's search panel, held at the top of the note's pane */
+.pm-find { position: sticky; top: 0; z-index: 6; margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); }
+.pm-find .pm-find-count { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); min-width: 4ch; }
+.pm-doc .pm-match { background: var(--code-match); border-radius: 2px; }
+.pm-doc .pm-match-on { outline: 1px solid var(--text); }

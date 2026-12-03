@@ -14,6 +14,7 @@ import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snipp
 import { blockKinds, type BlockKind } from "./blocks.ts";
 import { MARKER, calloutOf, callouts, toggleFold } from "./callouts.ts";
 import { codeHighlight, highlightKey } from "./highlight.ts";
+import { FindBar, findMarks } from "./find.tsx";
 import type { EditorPalette } from "@paperboatlab/ui/editor";
 import { calloutKind } from "../callouts.ts";
 import { icon } from "../markdown.ts";
@@ -68,6 +69,8 @@ function missingLinks(look: (target: string, wiki: boolean) => string | undefine
 export type BlockApi = {
   setFront: (front: string) => void; insert: (kind: string) => void; refresh: () => void;
   undo: () => void; redo: () => void; canUndo: () => boolean; canRedo: () => boolean;
+  /** Ctrl F's bar (Edit › Find and replace, the window's: a read-only note takes no keys of its own). */
+  find: () => void;
 };
 type Rect = { top: number; bottom: number; left: number; limit?: number };
 /** Where a popover opens at the caret: its line's top and bottom, the caret's left, the pane's bottom. */
@@ -270,6 +273,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   const embedsRef = useRef(embeds); embedsRef.current = embeds;
   const cellsRef = useRef(cells); cellsRef.current = cells;
   const runAllRef = useRef(onRunAll); runAllRef.current = onRunAll;
+  const [finding, setFinding] = useState(false);   // Ctrl F's bar
   // the theme changed (Settings, or the app's light and dark): the code coloured again
   const paletteRef = useRef(palette); paletteRef.current = palette;
   useEffect(() => { const v = viewRef.current; if (v && !v.isDestroyed) v.dispatch(v.state.tr.setMeta(highlightKey, true)); }, [palette]);
@@ -291,7 +295,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs, convert: (src) => cellsRef.current?.convert?.(src) ?? Promise.resolve(null),   // the app's now (its files)
@@ -361,7 +365,8 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       undo: () => { if (!view.isDestroyed && view.editable) { undo(view.state, view.dispatch); view.focus(); } },
       redo: () => { if (!view.isDestroyed && view.editable) { redo(view.state, view.dispatch); view.focus(); } },
       canUndo: () => !view.isDestroyed && view.editable && undoDepth(view.state) > 0,
-      canRedo: () => !view.isDestroyed && view.editable && redoDepth(view.state) > 0,   // the hub's files changed: links looked at again
+      canRedo: () => !view.isDestroyed && view.editable && redoDepth(view.state) > 0,
+      find: () => setFinding(true),   // the hub's files changed: links looked at again
     });
     return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it
@@ -407,6 +412,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   /** Nothing picked: the '[[' as typed. */
   const restore = (l = linkPop) => { const v = viewRef.current; if (v && l && !l.edit) { const tr = v.state.tr.insertText("[", l.to); v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.to + 1))); } };
   return <>
+    {finding && view && <FindBar view={view} readOnly={readOnly} onClose={() => { setFinding(false); view.focus(); }} />}
     <div ref={host} className="pm-editor" />
     {view && createPortal(<Handles view={view} readOnly={readOnly}
       addBelow={(end) => {   // an empty line under the block, the '/' menu open on it
