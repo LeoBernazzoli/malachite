@@ -552,6 +552,27 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
     await page.waitForTimeout(500);
     assert.equal(await doc.locator(".pm-embed").count(), 3, "the empty embed gone");
     assert.equal(read(), now);
+    // no Create for a name a file has (this note's own, a diagram's) or for one outside the hub
+    for (const name of ["test", "../../../outside", "../outside"]) {
+      await slashEmbed(); await page.keyboard.type(name);
+      await page.waitForTimeout(200);
+      assert.equal(await picker.getByRole("option", { name: /^Create/ }).count(), 0, `no Create for ${name}`);
+      await page.keyboard.press("Escape"); await picker.waitFor({ state: "detached" });
+    }
+    await page.waitForTimeout(300);
+    assert.equal(read(), now, "nothing written");
+    assert.ok(!fs.existsSync(path.join(tmp, "outside.md")) && !fs.existsSync(path.join(hub, "outside.md")));
+    // a create that fails writes no line and leaves no block
+    await page.route("**/api/create", (route) => route.fulfill({ status: 409, json: { error: "exists" } }));
+    await slashEmbed(); await page.keyboard.type("Flow log"); await picker.getByRole("option", { name: "Create “Flow log”" }).click();
+    await page.waitForTimeout(800);
+    assert.equal(read(), now, "no line");
+    assert.equal(await doc.locator(".pm-embed").count(), 3, "no block");
+    await page.unroute("**/api/create");
+    // a name with a path is normalised: the file where the link finds it, the line with the resolved name
+    await slashEmbed(); await page.keyboard.type("logs/../Pump log"); await picker.getByRole("option", { name: /^Create/ }).click();
+    await saved(now + "\n![[Pump log]]\n");
+    assert.ok(fs.existsSync(path.join(hub, "Pump log.md")));
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();

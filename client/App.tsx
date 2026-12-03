@@ -23,7 +23,7 @@ import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, typeOf, type RegistryApp }
 import { MediaEmbed } from "./Media.tsx";
 import { CellView, PropsEditor, ReadView, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
-import { createPath, decoded, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
+import { createIn, createPath, decoded, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
 import { headings } from "./embeds.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
@@ -507,7 +507,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     for (const p of paths) {
       try { const r = await api.createFile(p); made.push(r.path); r.dirs.forEach((d) => dirs.add(d)); } catch (e) { fail(e); }
     }
-    if (!made.length) return;
+    if (!made.length) return made;
     reload();
     if (openIt && made.length === 1) open(made[0]);
     const deepest = [...dirs].sort((a, b) => b.split("/").length - a.split("/").length);
@@ -515,6 +515,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       actions: [{ label: "Undo", run: () => {
         api.uncreate(made, deepest).then(() => { reload(); closeTabs(made); setTrashVersion((n) => n + 1); show({ id, title: `Removed ${made.length === 1 ? made[0] : `${made.length} files`}`, detail: "in the trash", state: "done" }); }, fail);
       } }] });
+    return made;
   };
   const onLink = (target: string, missing: boolean, embed = false) => {
     if (!missing) return open(target);
@@ -707,6 +708,20 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     notes.slice(0, 200).forEach((n, k) => { for (const h of headings(split(texts[k]).body)) out.push({ id: `${n.path}#${h.text}`, label: `${nameOf(n.path).replace(/\.md$/, "")} › ${h.text}`, group: "Sections", icon: "list-flat", detail: n.path, target: link(n.path, nameOf(n.path).replace(/\.md$/, "")), part: h.text }); });
     files.filter((i) => i.type !== "md").forEach((f) => out.push({ id: f.path, label: nameOf(f.path), group: "Files", icon: fileIconFor(nameOf(f.path), "file", false).icon, detail: f.path, target: link(f.path, nameOf(f.path)), part: "" }));
     return out;
+  };
+  /** Blocks' picker offers Create “name” only for a name no file in the hub has (this note's, a diagram's) that
+   *  stays in the hub (createIn), and not in an example. */
+  const embedCreatable = (name: string) => {
+    const p = current && createIn(name, current), n = name.trim().toLowerCase(), stem = (x: string) => nameOf(x).replace(/\.md$/i, "").toLowerCase();
+    return !!p && !locked && !items.some((i) => i.path === p || nameOf(i.path).toLowerCase() === n || stem(i.path) === stem(p));
+  };
+  /** The file made, then the name its line is written with (resolved: never a path climbing out); null when it wasn't. */
+  const embedCreate = async (name: string) => {
+    const p = current && embedCreatable(name) ? createIn(name, current) : null;
+    const made = p ? await createFiles([p], false) : [];
+    if (!made[0]) return null;
+    const short = nameOf(made[0]).replace(/\.md$/i, "");
+    return items.some((x) => x.path !== made[0] && nameOf(x.path).replace(/\.md$/i, "").toLowerCase() === short.toLowerCase()) ? made[0].replace(/\.md$/i, "") : short;
   };
   /** A run from Blocks: the note as typed is saved first, so the cell runs what shows. */
   const blockRun = async (c: Cell) => { if (draft.current) await flush.current(); runCell(c); };
@@ -993,7 +1008,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                   <BlockEditor key={`${note.path}:${note.sealed}:${restored}:${blocksGen}`} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
-                    embeds={{ render: (e) => renderEmbed(e, blockRun), targets: embedTargets, create: (name) => onLink(createPath(name, true, note.path), true, true), newDiagram: () => { const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)), dir = folderOf(note.path); return linkPath(dir ? p.slice(dir.length + 1) : p); } }}
+                    embeds={{ render: (e) => renderEmbed(e, blockRun), targets: embedTargets, creatable: embedCreatable, create: embedCreate, newDiagram: () => { const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)), dir = folderOf(note.path); return linkPath(dir ? p.slice(dir.length + 1) : p); } }}
                     cells={{ langs: CELL_LANGS, names: installed, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
                       onRun={blockRun} /> }} />
                 </div></div>}

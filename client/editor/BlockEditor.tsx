@@ -98,11 +98,12 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
   cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode };
   /** How a line that is only an embed is drawn (as Live draws it), and where a new diagram goes ('/' Diagram). */
-  embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string; targets?: () => Promise<EmbedTarget[]>; create?: (name: string) => void };
+  embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string; targets?: () => Promise<EmbedTarget[]>; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null> };
 }) {
   // the embed picker: under the block, the hub's notes, their sections and files, Create “…” for a name nothing has
   const [pick, setPick] = useState<{ e: EmbedSlot; line: ReturnType<typeof lineAt>; targets: EmbedTarget[] } | null>(null);
   const embedsRef = useRef(embeds); embedsRef.current = embeds;
+  const choosing = useRef(false);   // a Create on its way: the picker has closed, the block waits for the file
   const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
   const [slots, setSlots] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const host = useRef<HTMLDivElement>(null), change = useRef(onChange), viewRef = useRef<EditorView | null>(null);
@@ -176,9 +177,13 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
     {embedSlots.map((s, i) => embeds && createPortal(embeds.render(s.e), s.el, `embed-${i}`))}
     {pick && <Search line={pick.line} action="embed" placeholder="A note, a section, a flow, a file…"
       items={pick.targets.map((t) => ({ id: t.id, label: t.label, group: t.group, icon: t.icon, detail: t.detail, run: () => { pick.e.set({ target: t.target, part: t.part, alt: "", wiki: true, draft: false }); viewRef.current?.focus(); } }))}
-      extra={(q) => embeds?.create && q.trim() && !pick.targets.some((t) => t.label.toLowerCase().includes(q.trim().toLowerCase()))
-        ? [{ id: "create", label: `Create “${q.trim()}”`, group: "New", icon: "new-file", run: () => { pick.e.set({ target: q.trim(), part: "", alt: "", wiki: true, draft: false }); embeds.create!(q.trim()); viewRef.current?.focus(); } }] : []}
-      onClose={() => { if (pick.e.draft && !pick.e.target) setTimeout(() => { const v = viewRef.current; if (v && pickedNothing(v)) pick.e.remove(); }); setPick(null); }} />}
+      extra={(q) => embeds?.create && embeds.creatable?.(q) && !pick.targets.some((t) => t.label.toLowerCase().includes(q.trim().toLowerCase()))
+        ? [{ id: "create", label: `Create “${q.trim()}”`, group: "New", icon: "new-file", run: () => {
+          // the line is written once the file is made, with the name it was made under; else the block goes
+          choosing.current = true;
+          void embeds.create!(q).then((name) => { choosing.current = false; if (name) pick.e.set({ target: name, part: "", alt: "", wiki: true, draft: false }); else if (viewRef.current && pickedNothing(viewRef.current)) pick.e.remove(); viewRef.current?.focus(); });
+        } }] : []}
+      onClose={() => { if (pick.e.draft && !pick.e.target) setTimeout(() => { const v = viewRef.current; if (v && !choosing.current && pickedNothing(v)) pick.e.remove(); }); setPick(null); }} />}
     {slash && <Search items={items} line={slash.line} action="insert" placeholder="Type to filter blocks" onClose={() => { setSlash(null); viewRef.current?.focus(); }} />}
   </>;
 }
