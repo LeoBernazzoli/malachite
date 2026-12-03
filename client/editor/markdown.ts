@@ -8,12 +8,18 @@
 import MarkdownIt from "markdown-it";
 import { Schema, type Node, type NodeSpec } from "prosemirror-model";
 import { MarkdownParser, MarkdownSerializer, MarkdownSerializerState, defaultMarkdownSerializer, schema as base } from "prosemirror-markdown";
+import { tableNodes } from "prosemirror-tables";
 import { split } from "../../server/frontmatter.ts";
+import { formatTable, type Align } from "../table.ts";
 
 // ── the schema: prosemirror-markdown's, a display math block, a raw block, strike, and a `gap` on every block ──
 let nodes = base.spec.nodes
   .addBefore("image", "math_block", { content: "text*", group: "block", code: true, marks: "", defining: true, attrs: { line: { default: false } }, toDOM: () => ["div", { class: "math-block" }, 0] })
   .addBefore("image", "raw", { group: "block", atom: true, attrs: { src: { default: "" } }, toDOM: (n) => ["pre", { class: "raw" }, n.attrs.src as string] })
+  .append(tableNodes({ tableGroup: "block", cellContent: "inline*", cellAttributes: {
+    // a column's alignment, from the delimiter row's colons (every cell of the column carries it)
+    align: { default: "", getFromDOM: (d) => ({ left: "l", center: "c", right: "r" })[(d as HTMLElement).style.textAlign] ?? "", setDOMAttr: (v, a) => { if (v) a.style = `text-align: ${({ l: "left", c: "center", r: "right" } as Record<string, string>)[v as string]}`; } },
+  } }))
   .addBefore("image", "lit", { group: "inline", inline: true, atom: true, attrs: { src: { default: "" }, kind: { default: "text" } }, toDOM: (n) => ["span", { class: `lit ${n.attrs.kind}` }, n.attrs.src as string] });
 nodes = nodes.update("doc", { ...nodes.get("doc")!, attrs: { front: { default: "" }, lead: { default: "" }, tail: { default: null }, eol: { default: "\n" } } });
 // a list keeps its marker: - * + or . ), as the author wrote it
@@ -105,6 +111,12 @@ const parser = new MarkdownParser(schema, md, {
   bullet_list: { block: "bullet_list", getAttrs: (tok, toks, i) => ({ tight: listIsTight(toks, i), bullet: tok.markup || "-" }) },
   ordered_list: { block: "ordered_list", getAttrs: (tok, toks, i) => ({ order: +(tok.attrGet("start") ?? 1), tight: listIsTight(toks, i), delim: tok.markup || "." }) },
   lit: { node: "lit", getAttrs: (tok) => ({ src: tok.content, kind: tok.info }) },
+  table: { block: "table" },
+  thead: { ignore: true },
+  tbody: { ignore: true },
+  tr: { block: "table_row" },
+  th: { block: "table_header", getAttrs: (tok) => ({ align: alignOf(tok.attrGet("style")) }) },
+  td: { block: "table_cell", getAttrs: (tok) => ({ align: alignOf(tok.attrGet("style")) }) },
   heading: { block: "heading", getAttrs: (tok) => ({ level: +tok.tag.slice(1) }) },
   code_block: { block: "code_block", noCloseToken: true },
   fence: { block: "code_block", getAttrs: (tok) => ({ params: tok.info || "" }), noCloseToken: true },
@@ -118,6 +130,7 @@ const parser = new MarkdownParser(schema, md, {
   link: { mark: "link", getAttrs: (tok) => ({ href: tok.attrGet("href"), title: tok.attrGet("title") || null }) },
   code_inline: { mark: "code", noCloseToken: true },
 });
+const alignOf = (style: string | null): Align => ({ left: "l", center: "c", right: "r" } as Record<string, Align>)[/text-align:\s*(\w+)/.exec(style ?? "")?.[1] ?? ""] ?? "";
 function listIsTight(toks: { type: string; hidden: boolean }[], i: number) {
   while (++i < toks.length) if (toks[i].type !== "list_item_open") return toks[i].hidden;
   return false;
@@ -133,7 +146,7 @@ function block(src: string, gap: string | null, kind: string, tail = ""): Node {
   // its own line ending: what its lines end with, else what ends it (a mixed file keeps each block's)
   const eol = /\r\n/.test(src) ? "\r\n" : /\n/.test(src) ? "\n" : /\r(?!\n)/.test(src) ? "\r" : (/\r\n|\n|\r/.exec(gap ?? tail)?.[0] ?? null);
   let n: Node | null = null;
-  if (kind !== "html_block" && kind !== "table" && kind !== "raw") {
+  if (kind !== "html_block" && kind !== "raw") {
     try {
       const d = parser.parse(src);
       // the parser's fallback when a node can't be built is an empty document: never take that for the block
@@ -207,6 +220,14 @@ const serializer = new MarkdownSerializer({
     state.closeBlock(node);
   },
   raw(state, node) { state.text(node.attrs.src as string, false); state.closeBlock(node); },
+  // a table: Malachite's own pipe table (table.ts, what Live writes), its columns padded to line up
+  table(state, node) {
+    const rows: string[][] = [], align: Align[] = [];
+    node.forEach((row) => { const r: string[] = []; row.forEach((cell) => { r.push(inline(cell)); if (rows.length === 0) align.push(cell.attrs.align as Align); }); rows.push(r); });
+    const lines = formatTable({ head: rows[0] ?? [], rows: rows.slice(1), align, width: rows[0]?.map(() => 0) ?? [], header: true }).split("\n");
+    lines.forEach((l, i) => { if (i) state.ensureNewLine(); state.write(l); });
+    state.closeBlock(node);
+  },
   lit(state, node) {
     // a line break: up to its newline, then the indent, so a quote's or a list's prefix goes in between
     const src = node.attrs.src as string, nl = src.lastIndexOf("\n");
@@ -259,7 +280,9 @@ function escLine(str: string, blockStart: boolean) {
   return str;
 }
 // the state's constructor and `out` are prosemirror-markdown's internals (MarkdownSerializer.serialize uses them)
-const State = Writer as unknown as new (nodes: unknown, marks: unknown, options: unknown) => { renderContent(n: Node): void; out: string };
+const State = Writer as unknown as new (nodes: unknown, marks: unknown, options: unknown) => { renderContent(n: Node): void; renderInline(n: Node): void; out: string };
+/** A cell's inline content as Markdown, on one line. */
+const inline = (cell: Node) => { const w = new State(serializer.nodes, serializer.marks, serializer.options); w.renderInline(cell); return w.out.replace(/\n/g, " ").trim(); };
 const write = (n: Node) => { const w = new State(serializer.nodes, serializer.marks, serializer.options); w.renderContent(schema.nodes.doc.create(null, n)); return w.out; };
 
 /** One block's Markdown: its own text while untouched, else the serializer's, in the file's line ending. */
