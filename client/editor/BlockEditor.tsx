@@ -1,13 +1,44 @@
 // The one-mode editor (malachite#141): a note drawn as it reads and edited in place, no Markdown syntax showing.
 // ProseMirror over the document of markdown.ts: every change is the note's text again (`serialize`), untouched
 // blocks byte for byte. Blocks Malachite can't draw yet are `raw`, a quiet card kept as written.
-import { loadMath, mathHtml, mathLoaded } from "@paperboatlab/ui";
+import { Search, loadMath, mathHtml, mathLoaded, type SearchItem } from "@paperboatlab/ui";
 import type { Node } from "prosemirror-model";
-import { EditorState } from "prosemirror-state";
+import { closeHistory } from "prosemirror-history";
+import { EditorState, Selection, type Transaction } from "prosemirror-state";
 import { EditorView, type NodeView } from "prosemirror-view";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { blockKinds } from "./blocks.ts";
 import { parse, serialize } from "./markdown.ts";
 import { plugins } from "./rules.ts";
+
+/** `fn` run against a stand-in for the view whose dispatches are gathered into one transaction: a '/' pick (the '/'
+ *  removed, the kind made, in as many steps as it takes) is one change, so one undo takes it back. */
+function oneStep(view: EditorView, fn: (v: EditorView) => void) {
+  let state = view.state;
+  const tr = state.tr;
+  const stand = {
+    get state() { return state; },
+    dispatch(t: Transaction) {
+      for (const step of t.steps) tr.step(step);
+      if (t.selectionSet) tr.setSelection(Selection.fromJSON(tr.doc, t.selection.toJSON()));
+      state = state.apply(t);
+    },
+    focus() {},
+    get editable() { return view.editable; },
+  } as unknown as EditorView;
+  fn(stand);
+  view.dispatch(closeHistory(tr).scrollIntoView());   // its own undo step, apart from the typing before it
+  view.focus();
+}
+
+/** The line a menu opens on, on screen: the textblock the caret is in, the text's left edge, the pane's bottom. */
+export function lineAt(view: EditorView, pos: number) {
+  let el = view.domAtPos(pos).node as HTMLElement | null;
+  if (el && el.nodeType !== 1) el = el.parentElement;
+  const block = el?.closest("p, h1, h2, h3, h4, h5, h6, li, blockquote") ?? view.dom, r = block.getBoundingClientRect();
+  const left = r.left + (parseFloat(getComputedStyle(block).paddingLeft) || 0);
+  return { top: r.top, bottom: r.bottom, left, limit: (view.dom.closest(".edit") ?? view.dom).getBoundingClientRect().bottom };
+}
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 /** KaTeX into `el`, now or once it has loaded (the kit loads it with the first math). */
@@ -54,21 +85,51 @@ const views = {
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
 export function BlockEditor({ text, readOnly, ariaLabel, onChange }: { text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void }) {
-  const host = useRef<HTMLDivElement>(null), change = useRef(onChange);
+  const host = useRef<HTMLDivElement>(null), change = useRef(onChange), viewRef = useRef<EditorView | null>(null);
   change.current = onChange;
+  // the '/' menu: typed at a line's start or after a space, it opens on the line; a pick removes the '/' and makes the
+  // block; Esc keeps the '/' as typed
+  const [slash, setSlash] = useState<{ at: number; line: ReturnType<typeof lineAt> } | null>(null);
   useEffect(() => {
     const view = new EditorView(host.current!, {
       state: EditorState.create({ doc: parse(text), plugins: plugins() }),
       editable: () => !readOnly,
       nodeViews: views,
       attributes: { class: "pm-doc doc", "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" },
+      handleTextInput(v, from, _to, text) {
+        if (text !== "/" || readOnly) return false;
+        const $from = v.state.doc.resolve(from), before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
+        if (before && !/\s$/.test(before)) return false;   // a/b, a URL: just a slash
+        setTimeout(() => { if (viewRef.current) setSlash({ at: from, line: lineAt(viewRef.current, from) }); });
+        return false;
+      },
       dispatchTransaction(tr) {
         const next = view.state.apply(tr);
         view.updateState(next);
         if (tr.docChanged) change.current(serialize(next.doc));
       },
     });
-    return () => view.destroy();
+    viewRef.current = view;
+    return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it
-  return <div ref={host} className="pm-editor" />;
+  const items: SearchItem[] = blockKinds().map((k) => ({
+    id: k.id, label: k.label, group: k.group, icon: k.icon, shortcut: k.shortcut,
+    glyph: k.glyph ? <span className="pm-glyph">{k.glyph}</span> : undefined,
+    run: () => {
+      const v = viewRef.current, at = slash?.at;
+      if (!v || at === undefined) return;
+      oneStep(v, (b) => {
+        // the '/' goes, with the space typed before it
+        if (b.state.doc.textBetween(at, at + 1) === "/") {
+          const $at = b.state.doc.resolve(at), from = $at.parentOffset > 0 && b.state.doc.textBetween(at - 1, at) === " " ? at - 1 : at;
+          b.dispatch(b.state.tr.delete(from, at + 1));
+        }
+        k.insert(b);
+      });
+    },
+  }));
+  return <>
+    <div ref={host} className="pm-editor" />
+    {slash && <Search items={items} line={slash.line} action="insert" placeholder="Type to filter blocks" onClose={() => { setSlash(null); viewRef.current?.focus(); }} />}
+  </>;
 }

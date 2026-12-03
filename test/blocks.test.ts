@@ -84,6 +84,109 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
   }
 });
 
+test("Blocks: '/' opens the menu on its line, below it or above it, and the field never moves", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-slash-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "tank.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_slashtest"\nname = "slash"\nschema = 3\n');
+  const body = "# Tank fill\n\nThe first line.\n\n" + Array.from({ length: 30 }, (_, i) => `Line ${i + 1} of filler text.\n`).join("\n");
+  fs.writeFileSync(file, body);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (ok: (t: string) => boolean) => { const end = Date.now() + 8000; while (!ok(read()) && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.ok(ok(read()), read()); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    const doc = page.locator(".pm-doc");
+    await doc.locator("p", { hasText: "The first line." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    // below: the field on top, just under the line, on the text's left edge
+    await page.keyboard.type("/");
+    const box = page.locator(".search.line .search-box"), field = page.locator(".search.line .search-field");
+    await box.waitFor(); await page.waitForTimeout(400);   // the kit's rise in
+    assert.match((await page.locator(".search.line").getAttribute("class"))!, /\bbelow\b/);
+    const line = (await doc.locator("p").nth(1).boundingBox())!, b1 = (await box.boundingBox())!, f1 = (await field.boundingBox())!;
+    assert.ok(Math.abs(b1.y - (line.y + line.height + 4)) <= 2, `the box's top just under the line (${b1.y} vs ${line.y + line.height})`);
+    assert.ok(Math.abs(b1.x - line.x) <= 2, `on the text's left edge (${b1.x} vs ${line.x})`);
+    assert.ok(Math.abs(f1.y - b1.y) <= 2, "the field is the box's top");
+    if (shots) await page.screenshot({ path: path.join(shots, "slash-below-light.png") });
+    await page.keyboard.type("heading 2"); await page.keyboard.press("Enter");
+    await page.keyboard.type("Readings");
+    await saved((t) => t.includes("The first line.\n\n## Readings\n\nLine 1"));
+    assert.doesNotMatch(read(), /\//, "the '/' went with the pick");
+
+    // above: near the window's bottom the box's bottom sits on the line, the field at the bottom, the list over it
+    await page.setViewportSize({ width: 1200, height: 560 });
+    await doc.locator("p", { hasText: "Line 30 of filler text." }).scrollIntoViewIfNeeded();
+    await doc.locator("p", { hasText: "Line 30 of filler text." }).click(); await page.keyboard.press("End"); await page.keyboard.type(" /");
+    await box.waitFor(); await page.waitForTimeout(400);
+    assert.match((await page.locator(".search.line").getAttribute("class"))!, /\babove\b/);
+    const last = (await doc.locator("p", { hasText: "Line 30" }).boundingBox())!, b2 = (await box.boundingBox())!, f2 = (await field.boundingBox())!;
+    assert.ok(Math.abs(b2.y + b2.height - (last.y - 4)) <= 2, `the box's bottom just over the line (${b2.y + b2.height} vs ${last.y})`);
+    assert.ok(Math.abs(f2.y + f2.height - (b2.y + b2.height)) <= 2, "the field is the box's bottom, touching the line");
+    const rows = page.locator(".search.line .search-row");
+    const firstY = (await rows.first().boundingBox())!.y, secondY = (await rows.nth(1).boundingBox())!.y;
+    assert.ok(firstY > secondY, "read upward: the best match next to the field, the next one above it");
+    if (shots) await page.screenshot({ path: path.join(shots, "slash-above-light.png") });
+    // filtering: the list shrinks upward, the field doesn't move
+    await page.keyboard.type("quo");
+    const f3 = (await field.boundingBox())!;
+    assert.ok(Math.abs(f3.y - f2.y) <= 1, `the field stays (${f3.y} vs ${f2.y})`);
+    assert.ok((await box.boundingBox())!.height < b2.height, "the list shrank");
+    // Esc: the '/' stays as typed
+    await page.keyboard.press("Escape");
+    await saved((t) => t.includes("Line 30 of filler text. /"));
+    // a slash inside a word is just a slash
+    await page.keyboard.type("a/b");
+    assert.equal(await page.locator(".search.line").count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: a '/' pick is one step: one undo after each kind gives the line back as typed", { skip, timeout: 180_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-undo-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "u.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_undotest"\nname = "undo"\nschema = 3\n');
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    const kinds: [string, string][] = [["Heading 1", "# x\n"], ["Heading 2", "## x\n"], ["Heading 3", "### x\n"], ["Bulleted list", "- x\n"], ["Numbered list", "1. x\n"], ["To-do", "- [ ] x\n"], ["Quote", "> x\n"]];
+    for (const [label, want] of kinds) {
+      fs.writeFileSync(file, "Start.\n\nx\n");
+      await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/u.md&mode=blocks`);
+      const doc = page.locator(".pm-doc");
+      await doc.locator("p", { hasText: /^x$/ }).click(); await page.keyboard.press("End");
+      await page.keyboard.type(" /"); await page.locator(".search.line").waitFor(); await page.keyboard.type(label); await page.keyboard.press("Enter");
+      await saved(`Start.\n\n${want}`);   // the space before the '/' went with it
+      await page.keyboard.press("Control+z");
+      await saved("Start.\n\nx /\n");
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
   const hub = path.join(tmp, "hub");
