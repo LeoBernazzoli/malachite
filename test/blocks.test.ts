@@ -292,3 +292,57 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Enter, after a save) and its cell below", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-code-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "fit.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_codetest"\nname = "code"\nschema = 3\n');
+  const NOTE_C = "# Fit\n\n```julia\nh = [0.42, 0.57]\n```\n\n```toml\ntolerance = 1e-6\n```\n\nEnd.\n";
+  fs.writeFileSync(file, NOTE_C);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    const runs: { hash: string; text: string }[] = [];
+    await page.route("**/api/run", async (route) => { runs.push({ hash: JSON.parse(route.request().postData()!).hash, text: read() }); await route.fulfill({ json: { state: "queued", outputs: [] } }); });
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/fit.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), jl = doc.locator(".pm-code").first(), toml = doc.locator(".pm-code").nth(1);
+    await jl.locator(".pm-code-out .chd").waitFor();
+    assert.equal(await jl.locator(".pm-code-src").innerText(), "h = [0.42, 0.57]");
+    assert.equal(await jl.locator(".pm-lang").inputValue(), "julia");
+    assert.equal(await toml.locator(".pm-code-out").count(), 0, "a toml block isn't run: no cell");
+    // the code edited in place
+    await jl.locator(".pm-code-src").click(); await page.keyboard.press("End"); await page.keyboard.press("Enter"); await page.keyboard.type("sum(h) / length(h)");
+    const after = NOTE_C.replace("h = [0.42, 0.57]\n", "h = [0.42, 0.57]\nsum(h) / length(h)\n");
+    assert.equal(await page.locator(".search.line").count(), 0, "a '/' in code is a slash, not the menu");
+    // Ctrl Enter: saved first, then run, by the code's hash
+    await page.keyboard.press("Control+Enter");
+    const end = Date.now() + 8000; while (!runs.length && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+    const crypto = await import("node:crypto");
+    assert.equal(runs[0]?.hash, crypto.createHash("sha256").update("julia\nh = [0.42, 0.57]\nsum(h) / length(h)").digest("hex").slice(0, 16));
+    assert.equal(runs[0].text, after, "the note was saved before the run");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `snippet-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    // the language: toml → python makes it a cell
+    await toml.locator(".pm-lang").fill("python"); await page.keyboard.press("Enter");
+    await toml.locator(".pm-code-out .chd").waitFor();
+    await saved(after.replace("```toml", "```python"));
+    // '/' Julia snippet: a fence with its language, the caret in it
+    await doc.locator("p", { hasText: "End." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("julia snip"); await page.keyboard.press("Enter");
+    await page.keyboard.type("x = 1");
+    await saved(after.replace("```toml", "```python").replace("End.\n", "End.\n\n```julia\nx = 1\n```\n"));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

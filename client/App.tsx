@@ -46,6 +46,8 @@ const CREDITS: Credit[] = [["marked", "Markdown", "MIT", "https://marked.js.org"
 type Page = "notes" | "views" | "graph" | "log";
 /** The note's view. Blocks is the one-mode editor (malachite#141), in preview beside Read, Live and Edit until it does all they do. */
 type Mode = "read" | "live" | "edit" | "blocks";
+/** The fences that are cells (run in the hub's session), in Live and in Blocks. */
+const CELL_LANGS = ["julia", "jl", "python", "py"] as const;
 
 /** A cell drawn into Live: Read's cell, known by its hash as the server knows it (the code may be unsaved). */
 function LiveCell({ lang, code, note, runs, look, onRun, onStop }: {
@@ -560,7 +562,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const live = useMemo(() => livePreview({
     onLink: (t, w) => liveAct.current.link(t, w), frontMatter: "hide",
     cells: {
-      langs: ["julia", "jl", "python", "py"],
+      langs: CELL_LANGS,
       mount: (el, c) => setCellEls((l) => [...l, { el, ...c }]),
       unmount: (el) => setCellEls((l) => l.filter((x) => x.el !== el)),
     },
@@ -943,7 +945,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                   <BlockEditor key={`${note.path}:${note.sealed}:${restored}:${blocksGen}`} text={draft.current?.path === note.path ? draft.current.text : note.text}
-                    readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)} />
+                    readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
+                    cells={{ langs: CELL_LANGS, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
+                      onRun={async (c) => { if (draft.current) await flush.current(); runCell(c); }} /> }} />
                 </div></div>}
                 {note && mode !== "read" && mode !== "blocks" && (() => {
                   const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
