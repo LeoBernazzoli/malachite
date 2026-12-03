@@ -478,3 +478,8 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-code-src code { background: none; border: 0; padding: 0; font: inherit; }
 .pm-doc .pm-code-out .cell { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .pm-doc .pm-code-out .cell > .code { display: none; }   /* the code is the block's own, above */
+/* a table in place (malachite#147): Live's grid and toolbar; the toolbar in the flow, above the grid */
+.pm-doc .pm-grid { margin: 0 0 12px; }
+.pm-doc .pm-grid .tbar { position: static; margin: 0 0 6px; box-shadow: none; }
+.pm-doc .pm-grid .tbw:not(.on) .tbar { display: none; }
+.pm-doc .pm-grid td, .pm-doc .pm-grid th { min-width: 3ch; padding: 4px 10px; }   /* Live pads a cell's .ce; here the cell is its own text */

@@ -14,6 +14,7 @@ import { blockKinds, type BlockKind } from "./blocks.ts";
 import { parse, serialize } from "./markdown.ts";
 import { plugins } from "./rules.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
+import { GridView, gridKeys, gridPlugins } from "./grid.ts";
 
 /** `fn` run against a stand-in for the view whose dispatches are gathered into one transaction: a '/' pick (the '/'
  *  removed, the kind made, in as many steps as it takes) is one change, so one undo takes it back. */
@@ -81,6 +82,7 @@ const views = (cells?: CellSlots) => ({
   },
   math_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) => new EquationView(node, view, getPos, decorations),
   code_block: (node: Node, view: EditorView, getPos: () => number | undefined) => new SnippetView(node, view, getPos, cells),
+  table: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) => new GridView(node, view, getPos, decorations),
 });
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
@@ -97,7 +99,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells }: {
   const [slash, setSlash] = useState<{ at: number; line: ReturnType<typeof lineAt> } | null>(null);
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [snippetKeys, equationKeys, equationPlugin, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [snippetKeys, gridKeys, ...gridPlugins, equationKeys, equationPlugin, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs,
