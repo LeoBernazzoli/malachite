@@ -43,6 +43,18 @@ test("what the schema can't hold is a raw block, kept as written", () => {
   assert.equal(serialize(doc), text);
 });
 
+test("a ragged table (rows of other lengths, as pasted HTML or another app's file makes one) is written whole, never a crash", () => {
+  const S = schema.nodes, cell = (t: string, h = false) => (h ? S.table_header : S.table_cell).create(null, t ? schema.text(t) : null);
+  const ragged = S.table.create(null, [S.table_row.create(null, [cell("a", true), cell("b", true)]), S.table_row.create(null, [cell("1")]), S.table_row.create(null, [cell("1"), cell("2"), cell("3")])]);
+  const doc = S.doc.create(null, [ragged]);
+  assert.deepEqual(tableOf(ragged).rows, [["1", "", ""], ["1", "2", "3"]], "every row as long as the longest");
+  const out = serialize(doc);
+  assert.equal(out, "| a   | b   |     |\n| --- | --- | --- |\n| 1   |     |     |\n| 1   | 2   | 3   |\n", "no cell dropped");
+  assert.equal(serialize(parse(out)), out);
+  // table.ts's own: a model with short rows (the source's toolbar) writes them padded
+  assert.equal(T.formatTable({ head: ["a", "b"], rows: [["1"], []], align: ["", ""], width: [0, 0], header: true }), "| a   | b   |\n| --- | --- |\n| 1   |     |\n|     |     |");
+});
+
 test("a table's model (Live's grid's): sorted, a width set, the header off and on, written back as Live writes it", () => {
   const text = "| step | level |\n| ---- | ----: |\n| 2    |  0.57 |\n| 10   |  0.42 |\n| 1    |   0.9 |\n\nEnd.\n";
   const doc = parse(text), t = tableOf(doc.firstChild!);
