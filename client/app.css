@@ -477,6 +477,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 /* a snippet in place (malachite#146): its language, its code edited where it is, and a cell's Run and output below */
 .pm-doc .pm-code { margin: 10px 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); overflow: hidden; }
 .pm-doc .pm-code-head { display: flex; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--surface-panel); }
+.pm-doc .pm-convert { margin-left: auto; }   /* a Mermaid fence's Convert to a drawing */
 .pm-doc .pm-lang { all: unset; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); min-width: 8ch; }
 .pm-doc .pm-lang:focus { color: var(--text); }
 .pm-doc .pm-code-src { margin: 0; padding: 8px 12px; background: var(--surface-well); font: var(--size-xs)/1.55 var(--font-mono); white-space: pre-wrap; }
@@ -486,6 +487,10 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 /* a table in place (malachite#147): Live's grid and toolbar; the toolbar in the flow, above the grid */
 .pm-doc .pm-grid { margin: 0 0 12px; }
 .pm-doc .pm-grid .tbar { position: static; margin: 0 0 6px; box-shadow: none; }
+.pm-doc .pm-grid .pm-tbox { position: relative; }   /* the grips sit over the table's column edges */
+.pm-doc .pm-grid .pm-grips .rsz { right: auto; top: 0; bottom: 0; height: auto; }
+.pm-doc .pm-grid .pm-grips { position: absolute; inset: 0; pointer-events: none; } .pm-doc .pm-grid .pm-grips .rsz { pointer-events: auto; }
+.pm-doc .pm-grid table.pm-nohead tr:first-child { display: none; }   /* no header (a blank one on disk), as Live drew it */
 .pm-doc .pm-grid .tbw:not(.on) .tbar { display: none; }
 .pm-doc .pm-grid td, .pm-doc .pm-grid th { min-width: 3ch; padding: 4px 10px; }   /* Live pads a cell's .ce; here the cell is its own text */
 /* Blocks' inline formula popover ('$', a click on a formula): the kit's floating surface, LaTeX on top, drawn below */
@@ -521,3 +526,15 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc.pm-long > * { content-visibility: auto; contain-intrinsic-size: auto 1.6em; }   /* a long note only (its containment clips) */
 /* a link not written yet (a click creates it), as Read drew it: muted, dashed */
 .pm-doc .miss, .pm-doc .miss a { color: var(--text-muted); text-decoration-style: dashed; }
+/* a callout in the note (editor/callouts.ts): Read's look (.doc .callout), its first line the title */
+.pm-doc blockquote.pm-callout { color: var(--text); }   /* a callout's words, not a quote's muted ones */
+.pm-doc .callout-title-text { font-weight: 600; color: var(--role-text); }   /* Read's .callout-title, the first line */
+.pm-doc .pm-callout-mark { display: inline-flex; align-items: center; gap: var(--space-2); margin-right: var(--space-2); vertical-align: -2px; }
+.pm-doc .pm-callout-kind { display: none; }
+.pm-doc .pm-callout-first.untitled .pm-callout-kind { display: inline; font-weight: 600; color: var(--role-text); }
+.pm-doc .pm-callout.folds .pm-callout-mark { cursor: pointer; }
+.pm-doc .pm-callout-mark .callout-fold { display: none; width: 14px; height: 14px; color: var(--text-muted); transform: rotate(90deg); transition: transform var(--motion); }
+.pm-doc .pm-callout.folds .pm-callout-mark .callout-fold { display: inline; }
+.pm-doc .pm-callout.folded .pm-callout-mark .callout-fold { transform: none; }
+.pm-doc .pm-fold-mark { display: none; }
+.pm-doc .pm-callout.folded > :not(:first-child), .pm-doc .pm-callout.folded .pm-callout-body { display: none; }

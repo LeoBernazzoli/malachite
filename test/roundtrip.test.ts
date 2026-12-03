@@ -6,9 +6,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { EditorState } from "prosemirror-state";
+import * as T from "../client/table.ts";
 import { history, undo } from "prosemirror-history";
 import { Fragment, type Node } from "prosemirror-model";
-import { blocksText, litWords, mathSrc, parse, schema, serialize, sliceText, sourceOf, textSlice } from "../client/editor/markdown.ts";
+import { blocksText, litWords, mathSrc, tableNode, tableOf, parse, schema, serialize, sliceText, sourceOf, textSlice } from "../client/editor/markdown.ts";
 
 const mdFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   if (e.name === ".git" || e.name === "node_modules") return [];
@@ -37,8 +38,38 @@ test("what the schema can't hold is a raw block, kept as written", () => {
   const text = "# T\n\n| a | b |\n| - | -: |\n| 1 | 2 |\n<!-- table widths: 4 auto -->\n\n<div>x</div>\n\n[ref]: https://example.com\n";
   const doc = parse(text), kinds: string[] = [];
   doc.forEach((n) => kinds.push(n.type.name));
-  assert.deepEqual(kinds, ["heading", "table", "raw", "raw", "raw"], "a table is a table (#147); its widths comment, HTML and a reference definition are raw");
+  assert.deepEqual(kinds, ["heading", "table", "raw", "raw"], "a table is a table (#147), its widths comment its own; HTML and a reference definition are raw");
+  assert.deepEqual(doc.child(1).attrs.widths, [4, 0], "Live's widths, the table's");
   assert.equal(serialize(doc), text);
+});
+
+test("a ragged table (rows of other lengths, as pasted HTML or another app's file makes one) is written whole, never a crash", () => {
+  const S = schema.nodes, cell = (t: string, h = false) => (h ? S.table_header : S.table_cell).create(null, t ? schema.text(t) : null);
+  const ragged = S.table.create(null, [S.table_row.create(null, [cell("a", true), cell("b", true)]), S.table_row.create(null, [cell("1")]), S.table_row.create(null, [cell("1"), cell("2"), cell("3")])]);
+  const doc = S.doc.create(null, [ragged]);
+  assert.deepEqual(tableOf(ragged).rows, [["1", "", ""], ["1", "2", "3"]], "every row as long as the longest");
+  const out = serialize(doc);
+  assert.equal(out, "| a   | b   |     |\n| --- | --- | --- |\n| 1   |     |     |\n| 1   | 2   | 3   |\n", "no cell dropped");
+  assert.equal(serialize(parse(out)), out);
+  // table.ts's own: a model with short rows (the source's toolbar) writes them padded
+  assert.equal(T.formatTable({ head: ["a", "b"], rows: [["1"], []], align: ["", ""], width: [0, 0], header: true }), "| a   | b   |\n| --- | --- |\n| 1   |     |\n|     |     |");
+});
+
+test("a table's model (Live's grid's): sorted, a width set, the header off and on, written back as Live writes it", () => {
+  const text = "| step | level |\n| ---- | ----: |\n| 2    |  0.57 |\n| 10   |  0.42 |\n| 1    |   0.9 |\n\nEnd.\n";
+  const doc = parse(text), t = tableOf(doc.firstChild!);
+  assert.deepEqual([t.head, t.rows, t.align, t.width, t.header], [["step", "level"], [["2", "0.57"], ["10", "0.42"], ["1", "0.9"]], ["", "r"], [0, 0], true]);
+  const write = (m: ReturnType<typeof tableOf>) => serialize(EditorState.create({ schema, doc }).tr.replaceWith(0, doc.firstChild!.nodeSize, tableNode(m, doc.firstChild!.attrs)).doc);
+  assert.equal(write(T.sortBy(t, 0, 1)), "| step | level |\n| ---- | ----: |\n| 1    |   0.9 |\n| 2    |  0.57 |\n| 10   |  0.42 |\n\nEnd.\n", "sorted as a person reads: 2 before 10");
+  const wide = write(T.setWidth(t, 1, 12));
+  assert.equal(wide, text.replace("|   0.9 |\n", "|   0.9 |\n<!-- table widths: auto 12 -->\n"), "a width: the comment after the table");
+  assert.deepEqual(parse(wide).firstChild!.attrs.widths, [0, 12], "read back");
+  const off = write(T.toggleHeader(t));
+  assert.match(off, /^\| +\| +\|\n\| -+ \| -+: \|\n\| step +\| +level \|\n/, "the header off: a blank one written, its words a row");
+  assert.equal(tableOf(parse(off).firstChild!).header, false);
+  assert.equal(serialize(parse(off)), off, "and read back as it is");
+  const p = T.paste(t, 0, 1, [["a", "b"], ["c", "d"]]);
+  assert.deepEqual([p.rows, p.cols, p.table.head.length, p.table.rows[1]], [0, 1, 3, ["10", "c", "d"]], "a spreadsheet's rows filled in from the cell, a column added to hold them");
 });
 
 test("$$ … $$ is one math block, blank lines inside and all", () => {

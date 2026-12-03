@@ -10,7 +10,9 @@ import { Fragment, Schema, Slice, type Node, type NodeSpec } from "prosemirror-m
 import { MarkdownParser, MarkdownSerializer, MarkdownSerializerState, defaultMarkdownSerializer, schema as base } from "prosemirror-markdown";
 import { tableNodes } from "prosemirror-tables";
 import { split } from "../../server/frontmatter.ts";
-import { formatTable, type Align } from "../table.ts";
+import { formatTable, type Align, type Table } from "../table.ts";
+/** The comment after a table that keeps its columns' widths (Live's grid, table.ts WIDTHS). */
+const TABLE_WIDTHS = /^<!-- table widths: ([\w ]+) -->$/;
 
 // ── the schema: prosemirror-markdown's, a display math block, a raw block, strike, and a `gap` on every block ──
 let nodes = base.spec.nodes
@@ -47,6 +49,7 @@ nodes = nodes.update("ordered_list", { ...nodes.get("ordered_list")!, attrs: { .
 // a heading holds any inline content (prosemirror-markdown's allows only text and images: a [[link]] or $math$ in one
 // would fail to build, and the parser falls back to an empty document)
 nodes = nodes.update("heading", { ...nodes.get("heading")!, content: "inline*" });
+nodes = nodes.update("table", { ...nodes.get("table")!, attrs: { ...nodes.get("table")!.attrs, widths: { default: null } } });   // its columns' widths (ch), or none
 nodes = nodes.update("list_item", { ...nodes.get("list_item")!, attrs: { number: { default: null } } });   // an ordered item's own number, as written
 nodes.forEach((name, spec: NodeSpec) => {
   if (!(spec.group ?? "").split(" ").includes("block")) return;
@@ -189,16 +192,20 @@ const known = (n: Node, orig: Orig | null) => source.get(n) ?? orig?.get(shape(n
 function block(src: string, gap: string | null, kind: string, tail = ""): Node {
   // its own line ending: what its lines end with, else what ends it (a mixed file keeps each block's)
   const eol = /\r\n/.test(src) ? "\r\n" : /\n/.test(src) ? "\n" : /\r(?!\n)/.test(src) ? "\r" : (/\r\n|\n|\r/.exec(gap ?? tail)?.[0] ?? null);
-  let n: Node | null = null;
+  let n: Node | null = null, widths: number[] | null = null;
+  if (kind === "table") {   // its widths comment (Live's column widths) a table attribute
+    const m = /(?:\r\n|\r|\n)([ \t]*<!-- table widths: [\w ]+ -->[ \t]*)$/.exec(src), w = m && TABLE_WIDTHS.exec(m[1].trim());
+    if (m && w) { widths = w[1].split(" ").map((v) => +v || 0); }
+  }
   if (kind !== "html_block" && kind !== "raw") {
     try {
-      const d = parser.parse(src);
+      const d = parser.parse(widths ? src.replace(/(?:\r\n|\r|\n)[ \t]*<!-- table widths: [\w ]+ -->[ \t]*$/, "") : src);
       // the parser's fallback when a node can't be built is an empty document: never take that for the block
       if (d.childCount === 1 && !(d.firstChild!.type === schema.nodes.paragraph && !d.firstChild!.content.size && src.trim())) { n = d.firstChild!; n.check(); }
     } catch { n = null; }
   }
   if (n) n = asEmbed(n) ?? n;
-  const made = n ? n.type.create({ ...n.attrs, gap, eol }, n.content, n.marks) : schema.nodes.raw.create({ src, gap, eol });
+  const made = n ? n.type.create({ ...n.attrs, ...(widths && n.type === schema.nodes.table ? { widths } : {}), gap, eol }, n.content, n.marks) : schema.nodes.raw.create({ src, gap, eol });
   source.set(made, src);
   return made;
 }
@@ -240,7 +247,12 @@ export function parse(text: string): Node {
       all.push({ a: i, b: j, kind: "raw" }); i = j;
     }
   };
-  for (const r of ranges) { if (r.a < line) continue; fill(r.a); all.push(r); line = r.b; }
+  for (const r of ranges) {
+    if (r.a < line) continue;
+    // a table's widths comment, on the line right after it (Live's column widths): the table's own, not a block
+    if (r.kind === "table" && r.b < lines.length && TABLE_WIDTHS.test(lines[r.b].trim())) r.b++;
+    fill(r.a); all.push(r); line = r.b;
+  }
   fill(lines.length);
   if (!all.length) {   // nothing but blank lines: one empty paragraph holds the place, its text all in `lead`
     const p = schema.nodes.paragraph.create({ gap: "" });
@@ -276,9 +288,7 @@ const serializer = new MarkdownSerializer({
   raw(state, node) { state.text(node.attrs.src as string, false); state.closeBlock(node); },
   // a table: Malachite's own pipe table (table.ts, what Live writes), its columns padded to line up
   table(state, node) {
-    const rows: string[][] = [], align: Align[] = [];
-    node.forEach((row) => { const r: string[] = []; row.forEach((cell) => { r.push(inline(cell)); if (rows.length === 0) align.push(cell.attrs.align as Align); }); rows.push(r); });
-    const lines = formatTable({ head: rows[0] ?? [], rows: rows.slice(1), align, width: rows[0]?.map(() => 0) ?? [], header: true }).split("\n");
+    const lines = formatTable(tableOf(node)).split("\n");
     lines.forEach((l, i) => { if (i) state.ensureNewLine(); state.write(l); });
     state.closeBlock(node);
   },
@@ -380,6 +390,25 @@ export function serialize(doc: Node): string {
     out += blockText(n, eol, orig) + (i === blocks.length - 1 ? ((doc.attrs.tail as string | null) ?? own) : ((n.attrs.gap as string | null) ?? own + own));
   });
   return out;
+}
+
+// ── a table as table.ts's model (Live's grid and its toolbar edit that), and back ──
+/** The table node's grid: its cells' Markdown, its columns' alignment and widths; no header when the header is blank. */
+export function tableOf(node: Node): Table {
+  const rows: string[][] = [], align: Align[] = [];
+  node.forEach((row) => { const r: string[] = []; row.forEach((cell) => { r.push(inline(cell)); if (rows.length === 0) align.push(cell.attrs.align as Align); }); rows.push(r); });
+  // a ragged table (pasted HTML, another app's file): every row as long as the longest, no cell dropped
+  const n = Math.max(0, ...rows.map((r) => r.length)), pad = (r: string[]) => [...r, ...Array(Math.max(0, n - r.length)).fill("")];
+  const head = pad(rows[0] ?? []), w = (node.attrs.widths as number[] | null) ?? [];
+  while (align.length < n) align.push("");
+  return { head, rows: rows.slice(1).map(pad), align, width: head.map((_, c) => w[c] ?? 0), header: head.some(Boolean) };
+}
+/** A grid made a table node again, as its text reads (formatTable's): written back byte for byte. */
+export function tableNode(t: Table, attrs?: Record<string, unknown>): Node {
+  const n = parse(formatTable(t)).firstChild!, src = sourceOf(n);
+  const made = n.type.create({ ...n.attrs, gap: attrs?.gap ?? null, eol: attrs?.eol ?? null }, n.content, n.marks);
+  if (src !== null) source.set(made, src);
+  return made;
 }
 
 // ── the clipboard (malachite#153): Markdown as text/plain, both ways ──

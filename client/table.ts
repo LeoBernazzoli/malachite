@@ -81,7 +81,8 @@ const pipe = (s: string) => s.replace(/(\\*)\|/g, (_, b: string) => `${b}${b.len
 
 /** The grid as an aligned GFM pipe table (and its widths comment, when a column has one). */
 export function formatTable(t: Table): string {
-  const all = [t.head, ...t.rows].map((r) => r.map(pipe));
+  // a short row (a model from elsewhere) padded to the header's columns: never a cell read past its row's end
+  const all = [t.head, ...t.rows].map((r) => t.head.map((_, c) => pipe(r[c] ?? "")));
   const w = t.head.map((_, c) => Math.max(3, ...all.map((r) => len(r[c]))));
   const pad = (s: string, c: number) => {
     const n = w[c] - len(s), a = t.align[c];
