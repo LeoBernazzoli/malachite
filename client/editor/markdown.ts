@@ -20,6 +20,10 @@ let nodes = base.spec.nodes
     // a column's alignment, from the delimiter row's colons (every cell of the column carries it)
     align: { default: "", getFromDOM: (d) => ({ left: "l", center: "c", right: "r" })[(d as HTMLElement).style.textAlign] ?? "", setDOMAttr: (v, a) => { if (v) a.style = `text-align: ${({ l: "left", c: "center", r: "right" } as Record<string, string>)[v as string]}`; } },
   } }))
+  // a line that is only an embed: ![[file]] or ![alt](path), drawn whole (a diagram, a flow, a note's section, media);
+  // `draft`: one being made (a new diagram), which writes nothing until it is
+  .addBefore("image", "embed", { group: "block", atom: true, attrs: { wiki: { default: true }, target: { default: "" }, part: { default: "" }, alt: { default: "" }, title: { default: null }, draft: { default: false } },
+    toDOM: (n) => ["div", { class: "embed" }, n.attrs.target as string] })
   .addBefore("image", "lit", { group: "inline", inline: true, atom: true, attrs: { src: { default: "" }, kind: { default: "text" } }, toDOM: (n) => ["span", { class: `lit ${n.attrs.kind}` }, n.attrs.src as string] });
 nodes = nodes.update("doc", { ...nodes.get("doc")!, attrs: { front: { default: "" }, lead: { default: "" }, tail: { default: null }, eol: { default: "\n" } } });
 // a list keeps its marker: - * + or . ), as the author wrote it
@@ -153,9 +157,19 @@ function block(src: string, gap: string | null, kind: string, tail = ""): Node {
       if (d.childCount === 1 && !(d.firstChild!.type === schema.nodes.paragraph && !d.firstChild!.content.size && src.trim())) { n = d.firstChild!; n.check(); }
     } catch { n = null; }
   }
+  if (n) n = asEmbed(n) ?? n;
   const made = n ? n.type.create({ ...n.attrs, gap, eol }, n.content, n.marks) : schema.nodes.raw.create({ src, gap, eol });
   source.set(made, src);
   return made;
+}
+
+/** A paragraph that is only an image or only a ![[…]]: an embed block, as Live draws such a line. */
+function asEmbed(n: Node): Node | null {
+  if (n.type !== schema.nodes.paragraph || n.childCount !== 1) return null;
+  const c = n.firstChild!;
+  if (c.type === schema.nodes.image) return schema.nodes.embed.create({ wiki: false, target: c.attrs.src as string, alt: (c.attrs.alt as string) ?? "", title: c.attrs.title });
+  const m = c.type === schema.nodes.lit && /^!\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]$/.exec(c.attrs.src as string);
+  return m ? schema.nodes.embed.create({ wiki: true, target: m[1].trim(), part: (m[2] ?? "").slice(1).trim(), alt: m[3] ?? "" }) : null;
 }
 
 /** A note's text as a document: its front matter, then its top-level blocks, each with the blank lines after it. */
@@ -228,6 +242,11 @@ const serializer = new MarkdownSerializer({
     lines.forEach((l, i) => { if (i) state.ensureNewLine(); state.write(l); });
     state.closeBlock(node);
   },
+  embed(state, node) {
+    const a = node.attrs as { wiki: boolean; target: string; part: string; alt: string; title: string | null };
+    state.write(a.wiki ? `![[${a.target}${a.part ? `#${a.part}` : ""}${a.alt ? `|${a.alt}` : ""}]]` : `![${a.alt}](${a.target}${a.title ? ` "${a.title}"` : ""})`);
+    state.closeBlock(node);
+  },
   lit(state, node) {
     // a line break: up to its newline, then the indent, so a quote's or a list's prefix goes in between
     const src = node.attrs.src as string, nl = src.lastIndexOf("\n");
@@ -297,7 +316,8 @@ export function serialize(doc: Node): string {
   let out = (doc.attrs.front as string) + (doc.attrs.lead as string);
   const eol = doc.attrs.eol as string;
   // an empty paragraph made in the editor (a finished list, Enter on an empty line) has no Markdown: nothing is written
-  const blocks = doc.content.content.filter((n) => !(doc.childCount > 1 && n.type === schema.nodes.paragraph && !n.content.size && !source.has(n)));
+  // a draft embed (a diagram not drawn yet) writes nothing either
+  const blocks = doc.content.content.filter((n) => !(doc.childCount > 1 && ((n.type === schema.nodes.paragraph && !n.content.size && !source.has(n)) || (n.type === schema.nodes.embed && n.attrs.draft))));
   blocks.forEach((n, i) => {
     const own = (n.attrs.eol as string | null) ?? eol;
     out += blockText(n, eol) + (i === blocks.length - 1 ? ((doc.attrs.tail as string | null) ?? own) : ((n.attrs.gap as string | null) ?? own + own));

@@ -177,6 +177,19 @@ test("a table is a table: an edited cell rewrites it as Malachite's aligned pipe
   assert.equal(out, "| step                 |  level |\n| :------------------- | -----: |\n| 1                    |  0.425 |\n| [[Pump notes\\|pump]] | a \\| b |\n");
 });
 
+test("a line that is only an embed is an embed block, written back as it was or, changed, from its parts", () => {
+  const text = "![Diagram](diagrams/tank-1.diagram.svg)\n\n![[Pump notes#Curve|the curve]]\n\nSee ![[mix.psf]] inline.\n";
+  const doc = parse(text);
+  assert.deepEqual(doc.content.content.map((n) => n.type.name), ["embed", "embed", "paragraph"], "an embed inside a sentence stays in its line");
+  assert.deepEqual({ ...doc.child(1).attrs }, { wiki: true, target: "Pump notes", part: "Curve", alt: "the curve", title: null, draft: false, gap: "\n\n", eol: "\n" });
+  assert.equal(serialize(doc), text);
+  const tr = EditorState.create({ schema, doc }).tr.setNodeMarkup(0, undefined, { ...doc.child(0).attrs, alt: "The steps" });
+  assert.equal(serialize(tr.doc), text.replace("![Diagram]", "![The steps]"));
+  // a draft (a diagram not drawn yet) writes nothing
+  const draft = EditorState.create({ schema, doc }).tr.insert(doc.content.size, schema.nodes.embed.create({ wiki: false, target: "diagrams/tank-2.diagram.svg", alt: "Diagram", draft: true }));
+  assert.equal(serialize(draft.doc), text);
+});
+
 test("property: every block written by the serializer reads back as the same document", () => {
   const strip = (j: unknown): unknown => Array.isArray(j) ? j.map(strip) : j && typeof j === "object"
     ? Object.fromEntries(Object.entries(j as Record<string, unknown>).filter(([k]) => k !== "gap" && k !== "eol").map(([k, v]) => [k, k === "attrs" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([a]) => a !== "gap" && a !== "number")) : strip(v)])) : j;

@@ -14,7 +14,7 @@ import { FileTree, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
 import { AppSwitcher, Morph, NotAHub, useSettings, Start, focusFiles, hubCommands, openElsewhere, switchItems, type SwitchItem, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { join, patch, split } from "../server/frontmatter.ts";
 import { api, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
@@ -689,6 +689,28 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   }), []);
   const liveExt = useMemo(() => [live, tables, lines, dropExt], [live, tables, lines, dropExt]);
   const fixed = !!note?.sealed || ro;
+  /** A run from Blocks: the note as typed is saved first, so the cell runs what shows. */
+  const blockRun = async (c: Cell) => { if (draft.current) await flush.current(); runCell(c); };
+  /** An embed in a note, as Live and Blocks draw it: a cell's run card, a flow card, a note's section, a diagram
+   *  (Edit opens its surface), media; a file not written yet, a card that creates it; a draft (Blocks' new diagram),
+   *  the drawing surface until Done writes it. */
+  const renderEmbed = (e: { target: string; part?: string; alt: string; wiki: boolean; draft?: boolean; set?: (a: { draft: boolean }) => void; remove?: () => void }, run: (c: Cell) => void): ReactNode => {
+    if (!note) return null;
+    if (e.draft && current) {
+      const dir = folderOf(current), p = normalise(dir ? `${dir}/${decoded(e.target)}` : decoded(e.target));
+      return <DiagramSurface diagram={{ shapes: [], arrows: [] }} path={p} done="Done" onCancel={() => e.remove?.()}
+        onDone={(d) => { if (!d.shapes.length) { e.remove?.(); show({ title: "Nothing drawn", detail: "no file written, the note unchanged" }); return; }
+          void api.save(p, toSvg(d)).then(() => { reload(); e.set?.({ draft: false }); show({ title: `Saved ${p}`, detail: `${d.shapes.length} shapes, ${d.arrows.length} arrows · Edit on its picture changes it`, state: "done" }); }, fail); }} />;
+    }
+    const p = embedPath(e.target, e.wiki), c = p ? note.cells.find((x) => x.file === p) : undefined, to = p ? "" : createPath(e.target, e.wiki, note.path);
+    if (to && startable(to) && !ro) return <button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}><b>{e.target}</b><small>not written yet · click to create {to}</small></button>;
+    return c ? <RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run, stop: stopCell }} />
+      : p && /\.(ps[ft]|md|csv|mo)$/i.test(p) ? embedFor(p, e.part)
+      : p && isDiagram(p)
+      ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
+        load={() => api.text(p)} backup={keepBackup(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />
+      : mediaFor(p, e.alt || (p ? "" : e.target));
+  };
   const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
   const noteExt = useMemo(() => [mode === "live" ? liveExt : mode === "edit" ? editExt : dropExt, fixed ? FOCUSABLE : []], [mode, liveExt, editExt, dropExt, fixed]);
   /** The properties table's change, made in the editor (so it undoes, and saves like typing). */
@@ -951,8 +973,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                   <BlockEditor key={`${note.path}:${note.sealed}:${restored}:${blocksGen}`} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
+                    embeds={{ render: (e) => renderEmbed(e, blockRun), newDiagram: () => { const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)), dir = folderOf(note.path); return linkPath(dir ? p.slice(dir.length + 1) : p); } }}
                     cells={{ langs: CELL_LANGS, names: CELL_NAMES, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
-                      onRun={async (c) => { if (draft.current) await flush.current(); runCell(c); }} /> }} />
+                      onRun={blockRun} /> }} />
                 </div></div>}
                 {note && mode !== "read" && !(mode === "blocks" && blocksOn) && (() => {
                   const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
@@ -966,16 +989,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                           ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                         {editor}
                       </div> : editor}
-                      {mode === "live" && embedEls.map((e) => {
-                        const p = embedPath(e.target, e.wiki), c = p ? note.cells.find((x) => x.file === p) : undefined, to = p ? "" : createPath(e.target, e.wiki, note.path);
-                        if (to && startable(to) && !ro) return createPortal(<button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}><b>{e.target}</b><small>not written yet · click to create {to}</small></button>, e.el);
-                        return createPortal(c ? <RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run: (x) => liveAct.current.run(x), stop: stopCell }} />
-                          : p && /\.(ps[ft]|md|csv|mo)$/i.test(p) ? embedFor(p, e.part)
-                          : p && isDiagram(p)
-                          ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
-                            load={() => api.text(p)} backup={keepBackup(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />
-                          : mediaFor(p, e.alt || (p ? "" : e.target)), e.el);
-                      })}
+                      {mode === "live" && embedEls.map((e) => createPortal(renderEmbed(e, (x) => liveAct.current.run(x)), e.el))}
                       {mode === "live" && current && drawEls.map((el) => createPortal(<DiagramSurface diagram={{ shapes: [], arrows: [] }} path={diagramPath(current, (x) => items.some((i) => i.path === x))} done="Done"
                         onDone={(d) => { void diagramAct.current.insert(d); }} onCancel={() => { void diagramAct.current.insert({ shapes: [], arrows: [] }); }} />, el))}
                       {mode === "live" && cellEls.map((c) => createPortal(
