@@ -3,12 +3,33 @@
 // blocks byte for byte. Blocks Malachite can't draw yet are `raw`, a quiet card kept as written.
 import { Search, loadMath, mathHtml, mathLoaded, type SearchItem } from "@paperboatlab/ui";
 import type { Node } from "prosemirror-model";
-import { EditorState } from "prosemirror-state";
+import { closeHistory } from "prosemirror-history";
+import { EditorState, Selection, type Transaction } from "prosemirror-state";
 import { EditorView, type NodeView } from "prosemirror-view";
 import { useEffect, useRef, useState } from "react";
 import { blockKinds } from "./blocks.ts";
 import { parse, serialize } from "./markdown.ts";
 import { plugins } from "./rules.ts";
+
+/** `fn` run against a stand-in for the view whose dispatches are gathered into one transaction: a '/' pick (the '/'
+ *  removed, the kind made, in as many steps as it takes) is one change, so one undo takes it back. */
+function oneStep(view: EditorView, fn: (v: EditorView) => void) {
+  let state = view.state;
+  const tr = state.tr;
+  const stand = {
+    get state() { return state; },
+    dispatch(t: Transaction) {
+      for (const step of t.steps) tr.step(step);
+      if (t.selectionSet) tr.setSelection(Selection.fromJSON(tr.doc, t.selection.toJSON()));
+      state = state.apply(t);
+    },
+    focus() {},
+    get editable() { return view.editable; },
+  } as unknown as EditorView;
+  fn(stand);
+  view.dispatch(closeHistory(tr).scrollIntoView());   // its own undo step, apart from the typing before it
+  view.focus();
+}
 
 /** The line a menu opens on, on screen: the textblock the caret is in, the text's left edge, the pane's bottom. */
 export function lineAt(view: EditorView, pos: number) {
@@ -97,8 +118,14 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange }: { text: str
     run: () => {
       const v = viewRef.current, at = slash?.at;
       if (!v || at === undefined) return;
-      if (v.state.doc.textBetween(at, at + 1) === "/") v.dispatch(v.state.tr.delete(at, at + 1));
-      k.insert(v);
+      oneStep(v, (b) => {
+        // the '/' goes, with the space typed before it
+        if (b.state.doc.textBetween(at, at + 1) === "/") {
+          const $at = b.state.doc.resolve(at), from = $at.parentOffset > 0 && b.state.doc.textBetween(at - 1, at) === " " ? at - 1 : at;
+          b.dispatch(b.state.tr.delete(from, at + 1));
+        }
+        k.insert(b);
+      });
     },
   }));
   return <>
