@@ -48,7 +48,8 @@ const FILES = {
   "a.md": "# Bar\n\nThe mixer is [[flows/mix.psf#Shake & Chill]].\n\n![[flows/mix.psf]]\n\n![[flows/mix.psf#shake & chill]]\n\n![[flows/mix.psf#Nope]]\n\n![[flows/broken.psf]]\n\n![[stations/bar.pst]]\n\n![the big one](flows/big.psf)\n\n![[parts/pid.pss]]\n",
   "parts/pid.pss": JSON.stringify({
     paperboat: 1, kind: "subsystem", name: "pid", version: "0.1.0", label: "PID", toolkits: [{ name: "control", version: "^0.3.1" }],
-    params: [{ name: "kp", type: "number", label: "Gain", value: 2.4, min: 0, max: 50, group: "Controller" }, { name: "ti", type: "number", value: 1, unit: "s", group: "Controller" }],
+    params: [{ name: "kp", type: "number", label: "Gain", value: 2.4, min: 0, max: 50, group: "Controller" }, { name: "ti", type: "number", value: 1, unit: "s", group: "Controller" },
+      { name: "mode", type: "enum", value: "fast", options: ["slow", "fast"] }],
     flow: {
       nodes: [{ id: "in1", type: "inport", params: { name: "error" }, pos: [0, 0] }, { id: "k", type: "pid", params: { kp: { var: "kp" } }, pos: [120, 0] }, { id: "out1", type: "outport", pos: [240, 0] }],
       edges: [{ from: ["in1", "y"], to: ["k", "u"] }, { from: ["k", "y"], to: ["out1", "u"] }],
@@ -139,7 +140,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     assert.match(await pss.locator(".chd").innerText(), /subsystem · 0\.1\.0/);
     assert.deepEqual([await pss.locator(".pss-ports.in li").allInnerTexts(), await pss.locator(".pss-ports.out li").allInnerTexts()], [["error"], ["Out 1"]]);
     assert.deepEqual(await pss.locator(".pss-mask tr").evaluateAll((rows) => rows.map((r) => [...r.children].map((c) => c.textContent))),
-      [["Controller"], ["Gain kp", "2.4", "0 … 50"], ["ti", "1 s", ""]]);
+      [["Controller"], ["Gain kp", "2.4", "0 … 50"], ["ti", "1 s", ""], ["mode", "fast", "slow · fast"]]);
     assert.match(await pss.locator(".ofoot").innerText(), /3 blocks inside · needs control \^0\.3\.1 · read-only/);
     await shoot(one, "parts/pid.pss", "subsystem-block");
     await pss.getByRole("button", { name: "Expand" }).click();

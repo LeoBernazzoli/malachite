@@ -154,7 +154,7 @@ function Mask({ params }: { params: NonNullable<SubsystemFile["params"]> }) {
           {p.group && p.group !== params[i - 1]?.group && <tr><th colSpan={3}>{p.group}</th></tr>}
           <tr title={p.note}>
             <td>{p.label ?? p.name}{p.label && <small> {p.name}</small>}</td>
-            <td><code>{p.expr ?? num(p.value)}</code>{p.unit ? ` ${p.unit}` : ""}</td>
+            <td><code>{p.expr ?? (typeof p.value === "string" ? p.value : num(p.value))}</code>{p.unit ? ` ${p.unit}` : ""}</td>
             <td>{p.min !== undefined || p.max !== undefined ? `${p.min ?? "−∞"} … ${p.max ?? "∞"}` : p.options ? p.options.join(" · ") : ""}</td>
           </tr>
         </Fragment>)}
