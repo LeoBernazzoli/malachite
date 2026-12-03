@@ -1215,6 +1215,54 @@ test("Blocks: a snippet's code is coloured as the editor colours it (Live's fenc
   }
 });
 
+test("Blocks: Ctrl Shift Enter in the note runs every cell; Edit › Undo and Redo are the note's", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bkeys-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "k.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bkeystest"\nname = "bkeys"\nschema = 3\n');
+  const NOTE_K = "# Keys\n\nSome words.\n\n```python\nx = 1\n```\n\n```julia\ny = 2\n```\n";
+  fs.writeFileSync(file, NOTE_K);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    const asked: string[] = [];
+    await page.route("**/api/run-all", async (route) => { asked.push(JSON.parse(route.request().postData()!).path); await route.fulfill({ json: [] }); });
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/k.md`);
+    const doc = page.locator(".pm-doc"), words = doc.locator("p", { hasText: "Some words." });
+    await words.waitFor();
+    // Ctrl Shift Enter, the caret in the words: the note's cells run, as Note › Run all cells
+    await words.click({ position: { x: 4, y: 8 } });
+    await page.keyboard.press("Control+Shift+Enter");
+    const end = Date.now() + 5000; while (!asked.length && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual(asked, ["notes/k.md"]);
+    // Edit › Undo and Redo: the note's history
+    const edit = async (item: string) => { await page.getByRole("menubar").getByRole("menuitem", { name: "Edit", exact: true }).click(); return page.getByRole("menuitem", { name: new RegExp(`^${item}`) }); };
+    let undo = await edit("Undo");
+    assert.equal(await undo.getAttribute("aria-disabled"), "true", "nothing to undo yet");
+    await page.keyboard.press("Escape");
+    await words.click({ position: { x: 4, y: 8 } }); await page.keyboard.press("End"); await page.keyboard.type(" More");
+    await saved(NOTE_K.replace("Some words.", "Some words. More"));
+    undo = await edit("Undo");
+    assert.notEqual(await undo.getAttribute("aria-disabled"), "true");
+    await undo.click();
+    await saved(NOTE_K);
+    await (await edit("Redo")).click();
+    await saved(NOTE_K.replace("Some words.", "Some words. More"));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl K › Edit source and back, no view switch", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-onemode-")));
   const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "tank.md");

@@ -32,7 +32,7 @@ import { TrashList } from "./Trash.tsx";
 import { NOTE_SIZES, noteSizeKeys } from "./noteSize.ts";
 import { renderer } from "./markdown.ts";
 import { insertTable } from "./TableGrid.tsx";
-import { BlockEditor, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
+import { BlockEditor, type BlockApi, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
 import { LANGS } from "../server/langs.ts";
@@ -759,7 +759,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
   const noteExt = useMemo(() => [editExt, fixed ? FOCUSABLE : []], [editExt, fixed]);
   /** The properties table's change, made in the editor (so it undoes, and saves like typing). */
-  const blocksApi = useRef<{ setFront: (front: string) => void; insert: (kind: string) => void; refresh: () => void } | null>(null);
+  const blocksApi = useRef<BlockApi | null>(null);
   const setProps = (next: Props) => {
     if (mode === "blocks" && note) {   // a step in Blocks' own history: Ctrl Z takes it back like typing
       const text = draft.current?.path === note.path ? draft.current.text : note.text, joined = patch(text, next);
@@ -867,8 +867,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       onNew: () => (ws ? newNote() : setDlg("connect")), onOpenFile: openFile, onOpenFolder: openFolder, onConnect: () => setDlg("connect"),
       onSave: () => { flush.current(); }, onSaveAs: () => setDlg("save"), onCloseFile: closeFile, onCloseWorkspace: closeHub, onSettings: () => setSettings("general"),
     }).map((c) => (locked && ["file.new", "file.save", "file.saveAs"].includes(c.id) ? { ...c, ...noChange } : c)),
-    { id: "edit.undo", label: "Undo", menu: "edit", group: "undo", shortcut: "Ctrl Z", enabled: editing, why: "nothing to undo here", run: () => { const v = liveView.current; if (v) undo(v); } },
-    { id: "edit.redo", label: "Redo", menu: "edit", group: "undo", shortcut: "Ctrl Shift Z", enabled: editing, why: "nothing to redo here", run: () => { const v = liveView.current; if (v) redo(v); } },
+    // the note's own history (Blocks'), or its source's (CodeMirror's)
+    { id: "edit.undo", label: "Undo", menu: "edit", group: "undo", shortcut: "Ctrl Z", enabled: () => (mode === "blocks" ? !!blocksApi.current?.canUndo() : editing()), why: "nothing to undo here",
+      run: () => { if (mode === "blocks") blocksApi.current?.undo(); else { const v = liveView.current; if (v) undo(v); } } },
+    { id: "edit.redo", label: "Redo", menu: "edit", group: "undo", shortcut: "Ctrl Shift Z", enabled: () => (mode === "blocks" ? !!blocksApi.current?.canRedo() : editing()), why: "nothing to redo here",
+      run: () => { if (mode === "blocks") blocksApi.current?.redo(); else { const v = liveView.current; if (v) redo(v); } } },
     { id: "edit.rename", label: "Rename…", menu: "edit", group: "file", ...(current ? (own(current) ? { enabled: false, why: OWN } : noChange) : { enabled: false, why: "no file open" }), run: () => current && actions.rename(current) },
     { id: "edit.link", label: "Copy link", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(`[[${nameOf(current).replace(/\.md$/, "")}]]`, "Link") },
     { id: "edit.path", label: "Copy path", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(current, "Path") },
@@ -1013,7 +1016,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
-                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} onReady={(a) => { blocksApi.current = a; }} say={(title, detail) => show({ title, detail })} palette={codePalette} text={draft.current?.path === note.path ? draft.current.text : note.text}
+                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} onReady={(a) => { blocksApi.current = a; }} onRunAll={() => { if (note.cells.length && !note.sealed) runAll(); }} say={(title, detail) => show({ title, detail })} palette={codePalette} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
                     links={{ targets: () => embedTargets({ wiki: true, target: "", accept: null }), creatable: embedCreatable, create: embedCreate,
                       look: linkLook, follow: followLink }}

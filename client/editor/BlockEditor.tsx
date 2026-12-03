@@ -3,7 +3,7 @@
 // blocks byte for byte. Blocks Malachite can't draw yet are `raw`, a quiet card kept as written.
 import { Search, loadMath, mathHtml, mathLoaded, pageZoom, useDismiss, type SearchItem } from "@paperboatlab/ui";
 import { DOMSerializer, type Node } from "prosemirror-model";
-import { closeHistory } from "prosemirror-history";
+import { closeHistory, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import { EditorState, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from "prosemirror-state";
 import { keymap } from "prosemirror-keymap";
 import { Decoration, DecorationSet, EditorView, type NodeView } from "prosemirror-view";
@@ -64,6 +64,11 @@ function missingLinks(look: (target: string, wiki: boolean) => string | undefine
     props: { decorations: (st) => missingKey.getState(st) },
   });
 }
+/** What the app reaches in the note: its properties, a '/' kind made, links looked at again, its undo and redo. */
+export type BlockApi = {
+  setFront: (front: string) => void; insert: (kind: string) => void; refresh: () => void;
+  undo: () => void; redo: () => void; canUndo: () => boolean; canRedo: () => boolean;
+};
 type Rect = { top: number; bottom: number; left: number; limit?: number };
 /** Where a popover opens at the caret: its line's top and bottom, the caret's left, the pane's bottom. */
 function caretAt(v: EditorView, pos: number): Rect {
@@ -229,7 +234,7 @@ const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs) => ({
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
 /** `cells`: the languages the hub runs, and how a snippet in one draws its cell (Run, output) under its code. */
-export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds, links, onReady, say, palette }: {
+export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds, links, onReady, say, palette, onRunAll }: {
   text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
   cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode; convert?: (src: string) => Promise<string | null> };
   /** How a line that is only an embed is drawn (as Live draws it), and where a new diagram goes ('/' Diagram). */
@@ -238,9 +243,11 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   /** The editor's own changes from outside it: the properties table's (the front matter), a step that undoes. */
   /** The editor theme's colours (Settings › Editor › Theme, light or dark as the app): a snippet's code in them. */
   palette?: EditorPalette;
+  /** Ctrl Shift Enter in the note: every cell runs (the Note menu's Run all cells, as the source's keys have it). */
+  onRunAll?: () => void;
   /** A toast from a part of the note (a table's copy or delete). */
   say?: (title: string, detail?: string) => void;
-  onReady?: (api: { setFront: (front: string) => void; insert: (kind: string) => void; refresh: () => void }) => void;
+  onReady?: (api: BlockApi) => void;
   /** `look`: a link not written yet, what its hover says (else undefined): drawn dashed, as Read drew it. */
   links?: { targets: () => Promise<EmbedTarget[]>; follow: (target: string, part: string, wiki?: boolean) => void; look?: (target: string, wiki: boolean) => string | undefined; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null> };
 }) {
@@ -262,6 +269,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   const [pick, setPick] = useState<{ e: EmbedSlot; line: ReturnType<typeof lineAt>; targets: EmbedTarget[] } | null>(null);
   const embedsRef = useRef(embeds); embedsRef.current = embeds;
   const cellsRef = useRef(cells); cellsRef.current = cells;
+  const runAllRef = useRef(onRunAll); runAllRef.current = onRunAll;
   // the theme changed (Settings, or the app's light and dark): the code coloured again
   const paletteRef = useRef(palette); paletteRef.current = palette;
   useEffect(() => { const v = viewRef.current; if (v && !v.isDestroyed) v.dispatch(v.state.tr.setMeta(highlightKey, true)); }, [palette]);
@@ -283,7 +291,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs, convert: (src) => cellsRef.current?.convert?.(src) ?? Promise.resolve(null),   // the app's now (its files)
@@ -348,7 +356,12 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       setFront: (front) => { if (view.isDestroyed) return; if (front !== view.state.doc.attrs.front) view.dispatch(view.state.tr.setDocAttribute("front", front)); view.focus(); },
       // a kind made where the caret is, as its '/' item makes it (the Note menu's Insert …): one undo step
       insert: (id) => { const k = kindsRef.current.find((x) => x.id === id); if (k && !view.isDestroyed && view.editable) oneStep(view, k.insert); },
-      refresh: () => { if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(missingKey, true)); },   // the hub's files changed: links looked at again
+      refresh: () => { if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(missingKey, true)); },
+      // Edit › Undo and Redo: the note's own history (what Ctrl Z and Ctrl Shift Z take back), greyed when it is empty
+      undo: () => { if (!view.isDestroyed && view.editable) { undo(view.state, view.dispatch); view.focus(); } },
+      redo: () => { if (!view.isDestroyed && view.editable) { redo(view.state, view.dispatch); view.focus(); } },
+      canUndo: () => !view.isDestroyed && view.editable && undoDepth(view.state) > 0,
+      canRedo: () => !view.isDestroyed && view.editable && redoDepth(view.state) > 0,   // the hub's files changed: links looked at again
     });
     return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it
