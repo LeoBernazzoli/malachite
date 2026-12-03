@@ -1263,6 +1263,71 @@ test("Blocks: Ctrl Shift Enter in the note runs every cell; Edit › Undo and Re
   }
 });
 
+test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case, regexp, by word, replace, replace all, one undo", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bfind-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "f.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bfindtest"\nname = "bfind"\nschema = 3\n');
+  const NOTE_F = "# Tank notes\n\nThe tank fills; a Tankard is not a tank.\n\n- tank 2\n\n```python\ntank = 3\n```\n";
+  fs.writeFileSync(file, NOTE_F);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/f.md`);
+    const doc = page.locator(".pm-doc");
+    await doc.locator("h1").waitFor();
+    await doc.locator("p").first().click({ position: { x: 4, y: 8 } });
+    await page.keyboard.press("Control+f");
+    const bar = page.getByRole("search", { name: "Find in the note" }), count = bar.locator(".pm-find-count");
+    await bar.waitFor();
+    await page.keyboard.type("tank");
+    // the heading, the paragraph (twice and Tankard), the list, the code: case ignored
+    await count.getByText("6").waitFor();
+    assert.equal(await doc.locator(".pm-match").count(), 6, "every match marked");
+    await bar.getByRole("checkbox", { name: "by word" }).check();
+    await count.getByText("5").waitFor();   // not Tankard
+    await bar.getByRole("checkbox", { name: "match case" }).check();
+    await count.getByText("4").waitFor();   // not Tank in the heading
+    await bar.getByRole("textbox", { name: "Find" }).press("Enter");
+    await count.getByText("1 of 4").waitFor();
+    assert.deepEqual(await doc.locator(".pm-match-on").allInnerTexts(), ["tank"], "the current match, outlined");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `find-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    // replace: the current one; replace all: the rest, one undo step
+    await bar.getByRole("textbox", { name: "Replace" }).fill("vessel");
+    await bar.getByRole("button", { name: "replace", exact: true }).click();
+    await saved(NOTE_F.replace("The tank fills", "The vessel fills"));
+    await bar.getByRole("button", { name: "replace all" }).click();
+    const all = "# Tank notes\n\nThe vessel fills; a Tankard is not a vessel.\n\n- vessel 2\n\n```python\nvessel = 3\n```\n";
+    await saved(all);
+    await page.keyboard.press("Escape");
+    await bar.waitFor({ state: "detached" });
+    assert.equal(await doc.locator(".pm-match").count(), 0, "the marks go with the bar");
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_F.replace("The tank fills", "The vessel fills"));
+    // a regexp with a group
+    await page.keyboard.press("Control+f");
+    await bar.getByRole("textbox", { name: "Find" }).fill("(\\d)");
+    await bar.getByRole("checkbox", { name: "regexp" }).check();
+    await count.getByText("2").waitFor();
+    await bar.getByRole("textbox", { name: "Replace" }).fill("#$1");
+    await bar.getByRole("button", { name: "replace all" }).click();
+    await saved(NOTE_F.replace("The tank fills", "The vessel fills").replace("tank 2", "tank #2").replace("tank = 3", "tank = #3"));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl K › Edit source and back, no view switch", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-onemode-")));
   const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "tank.md");

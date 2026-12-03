@@ -14,6 +14,7 @@ import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snipp
 import { blockKinds, type BlockKind } from "./blocks.ts";
 import { MARKER, calloutOf, callouts, toggleFold } from "./callouts.ts";
 import { codeHighlight, highlightKey } from "./highlight.ts";
+import { FindBar, findMarks } from "./find.tsx";
 import type { EditorPalette } from "@paperboatlab/ui/editor";
 import { calloutKind } from "../callouts.ts";
 import { icon } from "../markdown.ts";
@@ -270,6 +271,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   const embedsRef = useRef(embeds); embedsRef.current = embeds;
   const cellsRef = useRef(cells); cellsRef.current = cells;
   const runAllRef = useRef(onRunAll); runAllRef.current = onRunAll;
+  const [finding, setFinding] = useState(false);   // Ctrl F's bar
   // the theme changed (Settings, or the app's light and dark): the code coloured again
   const paletteRef = useRef(palette); paletteRef.current = palette;
   useEffect(() => { const v = viewRef.current; if (v && !v.isDestroyed) v.dispatch(v.state.tr.setMeta(highlightKey, true)); }, [palette]);
@@ -291,7 +293,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; }, "Mod-f": () => { setFinding(true); return true; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs, convert: (src) => cellsRef.current?.convert?.(src) ?? Promise.resolve(null),   // the app's now (its files)
@@ -407,6 +409,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   /** Nothing picked: the '[[' as typed. */
   const restore = (l = linkPop) => { const v = viewRef.current; if (v && l && !l.edit) { const tr = v.state.tr.insertText("[", l.to); v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.to + 1))); } };
   return <>
+    {finding && view && <FindBar view={view} readOnly={readOnly} onClose={() => { setFinding(false); view.focus(); }} />}
     <div ref={host} className="pm-editor" />
     {view && createPortal(<Handles view={view} readOnly={readOnly}
       addBelow={(end) => {   // an empty line under the block, the '/' menu open on it
