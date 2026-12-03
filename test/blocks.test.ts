@@ -15,6 +15,8 @@ import { serve } from "../server/main.ts";
 const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
 const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+/** Settings › Malachite › Blocks view on (it is off by default: malachite#141, until it does all Read, Live and Edit do). */
+function blocksOn(tmp: string) { fs.mkdirSync(path.join(tmp, "home"), { recursive: true }); fs.writeFileSync(path.join(tmp, "home", "settings.json"), JSON.stringify({ version: 1, "malachite.blocks": true })); }
 const NOTE = "---\ntags: [tank]\n---\n# Tank fill\n\nThe level follows $\\dot h = q/A$, see [[Pump notes]].\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
 
 test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and the file stays Markdown", { skip, timeout: 120_000 }, async () => {
@@ -25,6 +27,7 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
   fs.writeFileSync(file, NOTE); fs.writeFileSync(path.join(hub, "notes", "Pump notes.md"), "# Pump notes\n");
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -74,6 +77,32 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
       await page.locator(".note").screenshot({ path: path.join(shots, `blocks-lines-${scheme}.png`) });
     }
     assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
+  const hub = path.join(tmp, "hub");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_noblocks"\nname = "noblocks"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "notes", "tank.md"), NOTE);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    await page.locator(".cm-editor").first().waitFor();
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator(".pm-doc").count(), 0, "no Blocks editor");
+    assert.deepEqual(await page.locator('.efoot [role="radio"]').allInnerTexts(), ["Read", "Live", "Edit"], "three views in the foot");
+    assert.equal(await page.locator('.efoot [role="radio"][aria-checked="true"]').innerText(), "Live");
   } finally {
     await browser.close(); server.close();
     Object.assign(process.env, env);
