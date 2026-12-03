@@ -182,13 +182,30 @@ test("a line that is only an embed is an embed block, written back as it was or,
   const text = "![Diagram](diagrams/tank-1.diagram.svg)\n\n![[Pump notes#Curve|the curve]]\n\nSee ![[mix.psf]] inline.\n";
   const doc = parse(text);
   assert.deepEqual(doc.content.content.map((n) => n.type.name), ["embed", "embed", "paragraph"], "an embed inside a sentence stays in its line");
-  assert.deepEqual({ ...doc.child(1).attrs }, { wiki: true, target: "Pump notes", part: "Curve", alt: "the curve", title: null, draft: false, gap: "\n\n", eol: "\n" });
+  assert.deepEqual({ ...doc.child(1).attrs }, { wiki: true, target: "Pump notes", part: "Curve", alt: "the curve", title: null, draft: false, accept: null, gap: "\n\n", eol: "\n" });
   assert.equal(serialize(doc), text);
   const tr = EditorState.create({ schema, doc }).tr.setNodeMarkup(0, undefined, { ...doc.child(0).attrs, alt: "The steps" });
   assert.equal(serialize(tr.doc), text.replace("![Diagram]", "![The steps]"));
   // a draft (a diagram not drawn yet) writes nothing
   const draft = EditorState.create({ schema, doc }).tr.insert(doc.content.size, schema.nodes.embed.create({ wiki: false, target: "diagrams/tank-2.diagram.svg", alt: "Diagram", draft: true }));
   assert.equal(serialize(draft.doc), text);
+});
+
+test("a linked picture stays a paragraph, its link kept; a typed caption or title reads back as typed", () => {
+  const linked = "[![x](a.png)](https://b.org)\n";
+  const doc = parse(linked);
+  assert.equal(doc.firstChild!.type.name, "paragraph", "a link around the picture: not an embed");
+  const tr = EditorState.create({ schema, doc }).tr.insertText("!", doc.firstChild!.nodeSize - 1);
+  assert.equal(serialize(tr.doc), "[![x](a.png)](https://b.org)!\n", "edited: the link kept");
+  // a caption with brackets, a title with quotes: escaped, and read back the same
+  const pic = parse("![p](a.png)\n");
+  const set = EditorState.create({ schema, doc: pic }).tr.setNodeMarkup(0, undefined, { ...pic.firstChild!.attrs, alt: "the [new] tank \\ 1", title: 'say "hi"' });
+  const out = serialize(set.doc);
+  assert.equal(out, '![the \\[new\\] tank \\\\ 1](a.png "say \\"hi\\"")\n');
+  const back = parse(out).firstChild!;
+  assert.equal(back.type.name, "embed");
+  assert.equal(back.attrs.alt, "the [new] tank \\ 1");
+  assert.equal(back.attrs.title, 'say "hi"');
 });
 
 test("an undone edit gives every kind of block back byte for byte, through the history as the editor keeps it", () => {

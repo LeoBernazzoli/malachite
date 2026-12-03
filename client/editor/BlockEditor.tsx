@@ -11,16 +11,28 @@ import { createPortal } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
 import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
-import { parse, serialize } from "./markdown.ts";
+import { parse, schema, serialize } from "./markdown.ts";
 import { plugins } from "./rules.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPlugins } from "./grid.ts";
 import { EmbedView, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embed.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
-export type EmbedTarget = { id: string; label: string; group: string; icon?: IconName; detail?: string; target: string; part: string };
+/** `choose`: a file from elsewhere (From this computer…), its target once it is in the hub, null when none was. */
+export type EmbedTarget = { id: string; label: string; group: string; icon?: IconName; detail?: string; target: string; part: string; wiki: boolean; choose?: () => Promise<string | null> };
+/** What a file pasted or dropped into the note becomes, once it is in the hub: an embed block, or a [[link]]. */
+export type Dropped = { target: string; embed: boolean };
 /** Still an embed with nothing picked in the note: the picker closed without a pick takes it away. */
-const pickedNothing = (v: EditorView) => { let left = false; v.state.doc.forEach((n) => { if (n.type.name === "embed" && n.attrs.draft && n.attrs.wiki && !n.attrs.target) left = true; }); return left; };
+const pickedNothing = (v: EditorView) => { let left = false; v.state.doc.forEach((n) => { if (n.type.name === "embed" && n.attrs.draft && !n.attrs.target && (n.attrs.wiki || n.attrs.accept)) left = true; }); return left; };
+
+/** What was dropped, under the top-level block at `at` (the caret's, without one); an empty line it fell on is replaced. */
+function dropIn(v: EditorView, got: Dropped[], at: number | null) {
+  const S = schema.nodes, { doc } = v.state, $at = doc.resolve(Math.min(at ?? v.state.selection.from, doc.content.size));
+  const top = $at.depth ? $at.before(1) : $at.pos, block = doc.nodeAt(top), empty = block?.type === S.paragraph && !block.content.size;
+  const nodes = got.map((d) => (d.embed ? S.embed.create({ wiki: false, target: d.target }) : S.paragraph.create(null, S.lit.create({ src: `[[${d.target}]]`, kind: "wiki" }))));
+  const tr = empty ? v.state.tr.replaceWith(top, top + block!.nodeSize, nodes) : v.state.tr.insert(block ? top + block.nodeSize : top, nodes);
+  v.dispatch(tr.scrollIntoView());
+}
 
 /** `fn` run against a stand-in for the view whose dispatches are gathered into one transaction: a '/' pick (the '/'
  *  removed, the kind made, in as many steps as it takes) is one change, so one undo takes it back. */
@@ -98,7 +110,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
   cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode };
   /** How a line that is only an embed is drawn (as Live draws it), and where a new diagram goes ('/' Diagram). */
-  embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string; targets?: () => Promise<EmbedTarget[]>; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null> };
+  embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string; targets?: (e: EmbedSlot) => Promise<EmbedTarget[]>; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null>; upload?: (files: File[]) => Promise<Dropped[]> };
 }) {
   // the embed picker: under the block, the hub's notes, their sections and files, Create “…” for a name nothing has
   const [pick, setPick] = useState<{ e: EmbedSlot; line: ReturnType<typeof lineAt>; targets: EmbedTarget[] } | null>(null);
@@ -111,6 +123,12 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   // the '/' menu: typed at a line's start or after a space, it opens on the line; a pick removes the '/' and makes the
   // block; Esc keeps the '/' as typed
   const [slash, setSlash] = useState<{ at: number; line: ReturnType<typeof lineAt> } | null>(null);
+  const drop = (v: EditorView, files: File[], at: number | null) => {
+    const up = embedsRef.current?.upload;
+    if (!files.length || !up || readOnly) return false;
+    void up(files).then((got) => { if (got.length && !v.isDestroyed) dropIn(v, got, at); }, () => {});
+    return true;
+  };
   useEffect(() => {
     const view = new EditorView(host.current!, {
       state: EditorState.create({ doc: parse(text), plugins: [snippetKeys, gridKeys, ...gridPlugins, equationKeys, equationPlugin, ...plugins()] }),
@@ -124,7 +142,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
         unmount: (el) => setEmbedSlots((l) => l.filter((x) => x.el !== el)),
         pick: (el, e) => {
           const r = el.getBoundingClientRect(), limit = (el.closest(".edit") ?? el).getBoundingClientRect().bottom;
-          void (embedsRef.current?.targets?.() ?? Promise.resolve([])).then((targets) => setPick({ e, targets, line: { top: r.top, bottom: r.bottom, left: r.left, limit } }));
+          void (embedsRef.current?.targets?.(e) ?? Promise.resolve([])).then((targets) => setPick({ e, targets, line: { top: r.top, bottom: r.bottom, left: r.left, limit } }));
         },
       }),
       attributes: { class: "pm-doc doc", "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" },
@@ -136,6 +154,9 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
         setTimeout(() => { if (viewRef.current) setSlash({ at: from, line: lineAt(viewRef.current, from) }); });
         return false;
       },
+      // files pasted or dropped anywhere in the note: copied in beside it, each a block under the line where they fell
+      handlePaste: (v, e) => drop(v, [...(e.clipboardData?.files ?? [])], null),
+      handleDrop: (v, e) => drop(v, [...((e as DragEvent).dataTransfer?.files ?? [])], v.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos ?? null),
       dispatchTransaction(tr) {
         const was = view.state.doc, next = view.state.apply(tr);
         view.updateState(next);
@@ -155,7 +176,9 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
     insert: (v) => insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true }) }] : [];
   const embed: BlockKind[] = embeds?.targets ? [{ id: "embed", label: "Note or file", group: "Insert", icon: "file", keys: "embed transclude psf pst flow section link",
     insert: (v) => insertEmbed(v, { wiki: true, target: "", draft: true }) }] : [];
-  const items: SearchItem[] = [...blockKinds(), ...embed, ...diagram, ...runnable].map((k: BlockKind) => ({
+  const media: BlockKind[] = embeds?.targets ? ([["image", "Image", "file-media", "picture photo png jpg"], ["video", "Video", "file-media", "movie clip mp4 webm"], ["audio", "Audio", "volume", "sound wav mp3 ogg"]] as const)
+    .map(([accept, label, icon, keys]) => ({ id: accept, label, group: "Insert", icon, keys, insert: (v: EditorView) => insertEmbed(v, { wiki: false, target: "", draft: true, accept }) })) : [];
+  const items: SearchItem[] = [...blockKinds(), ...embed, ...media, ...diagram, ...runnable].map((k: BlockKind) => ({
     id: k.id, label: k.label, group: k.group, icon: k.icon, shortcut: k.shortcut,
     glyph: k.glyph ? <span className="pm-glyph">{k.glyph}</span> : undefined,
     run: () => {
@@ -175,9 +198,14 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
     <div ref={host} className="pm-editor" />
     {slots.map((s) => cells && createPortal(cells.render(s.lang, s.code), s.el, `cell-${slots.indexOf(s)}`))}
     {embedSlots.map((s, i) => embeds && createPortal(embeds.render(s.e), s.el, `embed-${i}`))}
-    {pick && <Search line={pick.line} action="embed" placeholder="A note, a section, a flow, a file…"
-      items={pick.targets.map((t) => ({ id: t.id, label: t.label, group: t.group, icon: t.icon, detail: t.detail, run: () => { pick.e.set({ target: t.target, part: t.part, alt: "", wiki: true, draft: false }); viewRef.current?.focus(); } }))}
-      extra={(q) => embeds?.create && embeds.creatable?.(q) && !pick.targets.some((t) => t.label.toLowerCase().includes(q.trim().toLowerCase()))
+    {pick && <Search line={pick.line} action="embed" placeholder={pick.e.wiki ? "A note, a section, a flow, a file…" : `Pick ${pick.e.accept ?? "a picture, a video or a sound"}`}
+      items={pick.targets.map((t) => ({ id: t.id, label: t.label, group: t.group, icon: t.icon, detail: t.detail, run: () => {
+        const set = (target: string) => pick.e.set({ target, part: t.part, alt: t.wiki ? "" : pick.e.alt, wiki: t.wiki, draft: false, accept: null });
+        if (!t.choose) { set(t.target); viewRef.current?.focus(); return; }
+        choosing.current = true;   // the picker closes while the file is chosen and copied in: the block waits for it
+        void t.choose().then((target) => { choosing.current = false; if (target) set(target); else if (pickedNothing(viewRef.current!)) pick.e.remove(); viewRef.current?.focus(); });
+      } }))}
+      extra={(q) => pick.e.wiki && embeds?.create && embeds.creatable?.(q) && !pick.targets.some((t) => t.label.toLowerCase().includes(q.trim().toLowerCase()))
         ? [{ id: "create", label: `Create “${q.trim()}”`, group: "New", icon: "new-file", run: () => {
           // the line is written once the file is made, with the name it was made under; else the block goes
           choosing.current = true;

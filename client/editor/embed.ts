@@ -6,7 +6,8 @@ import { TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { schema } from "./markdown.ts";
 
-export type EmbedAttrs = { wiki: boolean; target: string; part: string; alt: string; title: string | null; draft: boolean };
+/** `accept`: a new media embed's kind ("image", "video", "audio"), what its picker offers; never written. */
+export type EmbedAttrs = { wiki: boolean; target: string; part: string; alt: string; title: string | null; draft: boolean; accept: string | null };
 /** What the app draws: the embed's parts, and how it changes it (a draft written, a caption) or takes it out. */
 export type EmbedSlot = EmbedAttrs & { set: (attrs: Partial<EmbedAttrs>) => void; remove: () => void };
 /** `pick`: the picker opened under the block (a new embed from '/', or a click on one that links a note or a file). */
@@ -19,15 +20,15 @@ export class EmbedView implements NodeView {
     this.dom = document.createElement("div"); this.dom.className = "pm-embed"; this.dom.contentEditable = "false";
     this.mount();
     if (this.picking()) setTimeout(() => this.slots?.pick?.(this.dom, this.slot()));
-    // a click on a note's or a file's embed (not on what is in it: a button, a link, a player) picks another
+    // a click on an embed (not on what is in it: a button, a link, a player, the caption, a diagram) picks another
     this.dom.addEventListener("click", (e) => {
       const a = this.node.attrs as EmbedAttrs;
-      if (!this.view.editable || !a.wiki || a.draft || (e.target as Element).closest("button, a, input, textarea, select, video, audio, iframe, .dg-fig")) return;
+      if (!this.view.editable || a.draft || (e.target as Element).closest("button, a, input, textarea, select, video, audio, iframe, .dg-fig, .dg-surf, .media:not(.img)")) return;
       this.slots?.pick?.(this.dom, this.slot());
     });
   }
-  /** A new note-or-file embed: nothing picked yet. */
-  picking() { const a = this.node.attrs as EmbedAttrs; return a.draft && a.wiki && !a.target; }
+  /** A new note-or-file or media embed: nothing picked yet. */
+  picking() { const a = this.node.attrs as EmbedAttrs; return a.draft && !a.target && (a.wiki || !!a.accept); }
   mount() { this.slots?.mount(this.dom, this.slot()); }
   slot(): EmbedSlot {
     const at = () => this.getPos();

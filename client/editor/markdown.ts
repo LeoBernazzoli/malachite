@@ -22,7 +22,7 @@ let nodes = base.spec.nodes
   } }))
   // a line that is only an embed: ![[file]] or ![alt](path), drawn whole (a diagram, a flow, a note's section, media);
   // `draft`: one being made (a new diagram), which writes nothing until it is
-  .addBefore("image", "embed", { group: "block", atom: true, attrs: { wiki: { default: true }, target: { default: "" }, part: { default: "" }, alt: { default: "" }, title: { default: null }, draft: { default: false } },
+  .addBefore("image", "embed", { group: "block", atom: true, attrs: { wiki: { default: true }, target: { default: "" }, part: { default: "" }, alt: { default: "" }, title: { default: null }, draft: { default: false }, accept: { default: null } },
     toDOM: (n) => ["div", { class: "embed" }, n.attrs.target as string] })
   .addBefore("image", "lit", { group: "inline", inline: true, atom: true, attrs: { src: { default: "" }, kind: { default: "text" } }, toDOM: (n) => ["span", { class: `lit ${n.attrs.kind}` }, n.attrs.src as string] });
 nodes = nodes.update("doc", { ...nodes.get("doc")!, attrs: { front: { default: "" }, lead: { default: "" }, tail: { default: null }, eol: { default: "\n" }, orig: { default: null } } });
@@ -126,7 +126,9 @@ const parser = new MarkdownParser(schema, md, {
   fence: { block: "code_block", getAttrs: (tok) => ({ params: tok.info || "" }), noCloseToken: true },
   math_block: { block: "math_block", noCloseToken: true, getAttrs: (tok) => ({ line: tok.info === "line" }) },
   hr: { node: "horizontal_rule" },
-  image: { node: "image", getAttrs: (tok) => ({ src: tok.attrGet("src"), title: tok.attrGet("title") || null, alt: tok.children?.[0]?.content || null }) },
+  // the alt as plain text, all of it (an escape's character, not only up to the first escape)
+  image: { node: "image", getAttrs: (tok) => ({ src: tok.attrGet("src"), title: tok.attrGet("title") || null,
+    alt: (tok.children ?? []).map((c) => (c.type === "lit" && c.info === "escape" ? c.content.slice(1) : c.type === "softbreak" ? "\n" : c.content)).join("") || null }) },
   hardbreak: { node: "hard_break" },
   em: { mark: "em" },
   strong: { mark: "strong" },
@@ -178,7 +180,7 @@ function block(src: string, gap: string | null, kind: string, tail = ""): Node {
 function asEmbed(n: Node): Node | null {
   if (n.type !== schema.nodes.paragraph || n.childCount !== 1) return null;
   const c = n.firstChild!;
-  if (c.type === schema.nodes.image) return schema.nodes.embed.create({ wiki: false, target: c.attrs.src as string, alt: (c.attrs.alt as string) ?? "", title: c.attrs.title });
+  if (c.type === schema.nodes.image && !c.marks.length) return schema.nodes.embed.create({ wiki: false, target: c.attrs.src as string, alt: (c.attrs.alt as string) ?? "", title: c.attrs.title });
   const m = c.type === schema.nodes.lit && /^!\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]$/.exec(c.attrs.src as string);
   return m ? schema.nodes.embed.create({ wiki: true, target: m[1].trim(), part: (m[2] ?? "").slice(1).trim(), alt: m[3] ?? "" }) : null;
 }
@@ -255,7 +257,9 @@ const serializer = new MarkdownSerializer({
   },
   embed(state, node) {
     const a = node.attrs as { wiki: boolean; target: string; part: string; alt: string; title: string | null };
-    state.write(a.wiki ? `![[${a.target}${a.part ? `#${a.part}` : ""}${a.alt ? `|${a.alt}` : ""}]]` : `![${a.alt}](${a.target}${a.title ? ` "${a.title}"` : ""})`);
+    // a caption's brackets and a title's quotes escaped, so what was typed reads back as typed
+    const alt = a.alt.replace(/[\\[\]]/g, "\\$&"), title = a.title?.replace(/[\\"]/g, "\\$&");
+    state.write(a.wiki ? `![[${a.target}${a.part ? `#${a.part}` : ""}${a.alt ? `|${a.alt}` : ""}]]` : `![${alt}](${a.target}${title ? ` "${title}"` : ""})`);
     state.closeBlock(node);
   },
   lit(state, node) {
