@@ -785,7 +785,6 @@ test("Blocks: over the line, the formula popover's field sits at the bottom touc
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
   const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 700 } })).newPage();
     const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
