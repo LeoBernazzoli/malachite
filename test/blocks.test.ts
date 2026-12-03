@@ -380,3 +380,38 @@ test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no f
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("Blocks: read-only (a sealed note, as an example's): a snippet's language field can't change, and nothing is saved", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-rocode-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "s.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_rocode"\nname = "rocode"\nschema = 3\n');
+  const SEALED = "---\nid: n_s\nsealed: 2026-11-29T10:00:00Z\n---\n```toml\nx = 1\n```\n";
+  fs.writeFileSync(file, SEALED);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    const writes: string[] = [];
+    page.on("request", (r) => { if (r.method() === "PUT" && r.url().includes("/api/note")) writes.push(r.url()); });
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/s.md&mode=blocks`);
+    const lang = page.locator(".pm-doc .pm-lang");
+    await lang.waitFor();
+    assert.equal(await lang.getAttribute("readonly"), "", "the language field is read-only");
+    await lang.click(); await page.keyboard.press("End"); await page.keyboard.type("x"); await page.keyboard.press("Enter");
+    await page.waitForTimeout(1200);
+    assert.equal(await lang.inputValue(), "toml");
+    assert.deepEqual(writes, [], "no save asked for");
+    assert.equal(fs.readFileSync(file, "utf8"), SEALED);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

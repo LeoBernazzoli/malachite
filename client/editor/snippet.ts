@@ -25,6 +25,7 @@ export class SnippetView implements NodeView {
     this.lang = document.createElement("input");
     this.lang.className = "pm-lang"; this.lang.placeholder = "language"; this.lang.spellcheck = false; this.lang.setAttribute("aria-label", "Language");
     this.lang.value = node.attrs.params as string;
+    this.lang.readOnly = !view.editable;   // read-only (an example, a sealed note): shown, never changed
     this.lang.addEventListener("change", () => this.setLang(this.lang.value.trim()));
     this.lang.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); this.setLang(this.lang.value.trim()); this.view.focus(); } });
     head.appendChild(this.lang);
@@ -44,7 +45,7 @@ export class SnippetView implements NodeView {
   }
   setLang(lang: string) {
     const at = this.getPos();
-    if (at === undefined || lang === this.node.attrs.params) return;
+    if (at === undefined || !this.view.editable || lang === this.node.attrs.params) return;
     this.view.dispatch(this.view.state.tr.setNodeMarkup(at, undefined, { ...this.node.attrs, params: lang }));
   }
   update(node: Node) {
@@ -52,6 +53,7 @@ export class SnippetView implements NodeView {
     const was = this.node;
     this.node = node;
     if (document.activeElement !== this.lang) this.lang.value = node.attrs.params as string;
+    this.lang.readOnly = !this.view.editable;
     if (node.attrs.params !== was.attrs.params || node.textContent !== was.textContent) this.place();
     return true;
   }
