@@ -397,8 +397,11 @@ export function serialize(doc: Node): string {
 export function tableOf(node: Node): Table {
   const rows: string[][] = [], align: Align[] = [];
   node.forEach((row) => { const r: string[] = []; row.forEach((cell) => { r.push(inline(cell)); if (rows.length === 0) align.push(cell.attrs.align as Align); }); rows.push(r); });
-  const head = rows[0] ?? [], w = (node.attrs.widths as number[] | null) ?? [];
-  return { head, rows: rows.slice(1), align, width: head.map((_, c) => w[c] ?? 0), header: head.some(Boolean) };
+  // a ragged table (pasted HTML, another app's file): every row as long as the longest, no cell dropped
+  const n = Math.max(0, ...rows.map((r) => r.length)), pad = (r: string[]) => [...r, ...Array(Math.max(0, n - r.length)).fill("")];
+  const head = pad(rows[0] ?? []), w = (node.attrs.widths as number[] | null) ?? [];
+  while (align.length < n) align.push("");
+  return { head, rows: rows.slice(1).map(pad), align, width: head.map((_, c) => w[c] ?? 0), header: head.some(Boolean) };
 }
 /** A grid made a table node again, as its text reads (formatTable's): written back byte for byte. */
 export function tableNode(t: Table, attrs?: Record<string, unknown>): Node {
