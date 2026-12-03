@@ -503,3 +503,16 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-lpen { all: unset; display: none; margin-left: 2px; padding: 0 3px; font-size: var(--size-2xs); color: var(--text-muted); cursor: pointer; border-radius: var(--radius-sm); }
 .pm-doc .cm-lp-wiki:hover .pm-lpen { display: inline; }
 .pm-doc .pm-lpen:hover { color: var(--text); background: var(--line); }
+/* Blocks' handles (option B): the block's kind glyph in the margin is its handle; picked up, a small raised plate */
+.pm-editor { position: relative; }
+.pm-handle { all: unset; position: absolute; z-index: 5; box-sizing: border-box; min-width: 26px; height: 22px; padding: 0 3px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--text-muted); cursor: grab; touch-action: none; }
+.pm-handle .pb-icon { width: 14px; height: 14px; }
+.pm-handle .pm-glyph { font: 600 10.5px/1 var(--font-mono); letter-spacing: -.02em; }
+.pm-handle:hover, .pm-handle.on { background: var(--surface-sunken); color: var(--text); }
+.pm-handle.lifted { background: var(--surface-raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow-1); color: var(--text); cursor: grabbing; }
+.pm-dropline { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--accent-select, var(--focus)); border-radius: 1px; pointer-events: none; }
+.pm-bmenu { position: absolute; z-index: 20; }
+/* selected blocks (the mockup's B): the accent's soft fill and ring, on --radius-sm; no caret or text highlight while they are */
+.pm-doc .pm-bsel { background: var(--code-selection); box-shadow: 0 0 0 1px var(--accent-select); border-radius: var(--radius-sm); }
+.pm-doc.pm-bsel-on { caret-color: transparent; }
+.pm-doc.pm-bsel-on ::selection { background: transparent; }

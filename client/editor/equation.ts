@@ -101,7 +101,7 @@ export const equationPlugin = new Plugin({
 export const equationKeys = keymap({ Escape: leave(1), ArrowDown: edge(1), ArrowUp: edge(-1) });
 
 registerBlock({
-  id: "math", label: "Equation", group: "Math & code", glyph: "∑", shortcut: "$$", keys: "latex math formula tex",
+  id: "math", label: "Equation", group: "Math & code", icon: "equation", is: (n) => n.type === schema.nodes.math_block, shortcut: "$$", keys: "latex math formula tex",
   insert(view) {
     const { $from } = view.state.selection, para = $from.parent, at = $from.before();
     // the empty line it was asked on becomes the equation; else it goes under the line

@@ -15,6 +15,8 @@ export type BlockKind = {
   shortcut?: string;
   /** More words it is found by (latex, math). */
   keys?: string;
+  /** Whether a block in the note is of this kind (its handle shows this kind's glyph; a Basic one is a Turn into). */
+  is?: (node: import("prosemirror-model").Node) => boolean;
   /** Makes the block where the caret is (the '/' already removed). */
   insert: (view: EditorView) => void;
 };

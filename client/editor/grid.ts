@@ -108,7 +108,7 @@ export class GridView implements NodeView {
 }
 
 registerBlock({
-  id: "table", label: "Table", group: "Insert", icon: "table", shortcut: "|", keys: "grid gfm",
+  id: "table", label: "Table", group: "Insert", icon: "table", is: (n) => n.type === S.table, shortcut: "|", keys: "grid gfm",
   insert(view) {
     const cells = (header: boolean) => [1, 2, 3].map((c) => (header ? S.table_header.create(null, schema.text(`Column ${c}`)) : S.table_cell.create()));
     const table = S.table.create(null, [S.table_row.create(null, cells(true)), S.table_row.create(null, cells(false)), S.table_row.create(null, cells(false))]);
