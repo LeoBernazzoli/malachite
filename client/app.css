@@ -159,6 +159,16 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .fstub { position: absolute; transform: translateY(-50%); font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
 .ftools { display: flex; justify-content: flex-end; align-items: center; gap: 2px; margin-top: 2px; }
 .fzoom { padding: 0 6px 0 2px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+/* a subsystem file (.pss, simplicial#235): its block from outside, and its parameters */
+.pss-block { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 16px 12px; }
+.pss-plate { display: flex; flex-direction: column; align-items: center; min-width: 120px; padding: 14px 16px; background: var(--surface-raised); border: 1.5px solid var(--line-ink); border-radius: var(--radius-md); box-shadow: 3px 3px 0 -1px var(--surface-raised), 3px 3px 0 0 var(--line-strong); }
+.pss-plate small { color: var(--text-muted); font-size: var(--size-2xs); }
+.pss-ports { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+.pss-ports.in { align-items: flex-end; } .pss-ports.in li::after { content: " ●"; } .pss-ports.out li::before { content: "● "; }
+.doc .flowcard table.pss-mask, table.pss-mask { margin: 0 12px 8px; border-collapse: collapse; font-size: var(--size-2xs); }
+.doc .flowcard .pss-mask th, .pss-mask th { border: 0; text-align: left; padding: 6px 12px 2px 0; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+.doc .flowcard .pss-mask td, .pss-mask td { border: 0; padding: 2px 16px 2px 0; } .pss-mask small { color: var(--text-muted); }
+.ofoot .key { margin-left: 8px; }
 .fmeta { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0 12px 8px; font-size: var(--size-2xs); color: var(--text-muted); }
 .fmeta b { margin-right: 4px; font-weight: 500; color: var(--text); }
 .fmeta code { font: var(--size-3xs) var(--font-mono); color: var(--text); }

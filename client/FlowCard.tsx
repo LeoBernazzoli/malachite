@@ -1,13 +1,14 @@
 // A linked Simplicial file drawn in a note, read-only (malachite#103): `![[flows/x.psf]]` its flow, `![[x.pst]]` the
-// station package (what it holds, its starter flow), `#name` one group, subsystem or story of either. Opened fitted
+// station package (what it holds, its starter flow), `![[x.pss]]` a subsystem or story file as its block with its
+// parameters (its mask), Expand to see inside (simplicial#235); `#name` one group, subsystem or story of any. Opened fitted
 // to the card; zoom and drag to look closer. Nothing runs or changes here: Open in Simplicial does that.
 import { Icon, Key } from "@paperboatlab/ui";
 import { graphProblem, parseFlow, type FlowFile, type FlowFileGraph } from "@paperboatlab/ui/flowfile";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Station } from "./api.ts";
 import { FileGlyph } from "./files.tsx";
-import { findPart, KIND, layout, partName, portY, trail, type Group } from "./flow.ts";
+import { blockOf, findPart, KIND, layout, parseSubsystem, partName, portY, trail, type Group, type SubsystemFile } from "./flow.ts";
 import { MenuChip } from "./MenuChip.tsx";
 
 export type FlowActs = {
@@ -20,29 +21,30 @@ export type FlowActs = {
 
 const FLOW_MAX = 1 << 20;
 const num = (v: unknown) => (typeof v === "number" ? String(+v.toFixed(4)) : JSON.stringify(v));
-type Loaded = { kind: "psf"; file: FlowFile } | { kind: "pst"; station: Station; problem: string | null } | { kind: "error"; why: string };
+type Loaded = { kind: "psf"; file: FlowFile } | { kind: "pss"; file: SubsystemFile } | { kind: "pst"; station: Station; problem: string | null } | { kind: "error"; why: string };
 
 /** The card for `path` (a .psf or .pst), or for its part `part`; `version` reloads it when the file changes. */
 export function FlowCard({ path, part, version, size, example, acts }: { path: string; part?: string; version?: number; size?: number; example: boolean; acts: FlowActs }) {
   const [got, setGot] = useState<Loaded | null>(null);
-  const pst = path.toLowerCase().endsWith(".pst");
+  const [inside, setInside] = useState(false);  // a .pss: its inside, else its block
+  const pst = path.toLowerCase().endsWith(".pst"), pss = path.toLowerCase().endsWith(".pss");
   useEffect(() => {
     let live = true;
     const load: Promise<Loaded> = pst
       ? api.station(path).then((station) => ({ kind: "pst" as const, station, problem: station.graph === undefined ? null : graphProblem(station.graph) }))
       // as a run card: a flow file over 1 MB is named, never fetched or parsed (the size is the file listing's)
       : size !== undefined && size > FLOW_MAX ? Promise.reject(new Error(`it is ${(size / 1e6).toFixed(1)} MB; a note draws flow files up to 1 MB`))
-      : fetch(api.raw(path, version)).then(async (r) => {
+      : fetch(api.raw(path, version)).then(async (r): Promise<Loaded> => {
         if (!r.ok) throw new Error(`it can't be read (${r.status})`);
         const text = await r.text();
         if (text.length > FLOW_MAX) throw new Error(`it is ${(text.length / 1e6).toFixed(1)} MB; a note draws flow files up to 1 MB`);
-        return { kind: "psf" as const, file: parseFlow(text) };
+        return pss ? { kind: "pss" as const, file: parseSubsystem(text) } : { kind: "psf" as const, file: parseFlow<FlowFile>(text) };
       });
     load.then((x) => live && setGot(x), (e: Error) => live && setGot({ kind: "error", why: e.message }));
     return () => { live = false; };
-  }, [path, pst, version, size]);
+  }, [path, pst, pss, version, size]);
 
-  const graph: FlowFileGraph | undefined = got?.kind === "psf" ? got.file.flow : got?.kind === "pst" && !got.problem ? got.station.graph as FlowFileGraph | undefined : undefined;
+  const graph: FlowFileGraph | undefined = got?.kind === "psf" || got?.kind === "pss" ? got.file.flow : got?.kind === "pst" && !got.problem ? got.station.graph as FlowFileGraph | undefined : undefined;
   const found = part && graph ? findPart(graph, part) : part ? null : undefined;
   const scope = found && !Array.isArray(found) ? found : undefined;
   const name = part ? `${path}#${part}` : path;
@@ -93,8 +95,20 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
     const secs = scope.kind === "story" ? scope.params?.seconds : undefined;
     return card(<>
       <FlowView graph={graph!} scope={scope} />
-      <div className="ofoot">{got.kind === "psf" ? `on ${stationOf(got.file)} · ` : `${got.kind === "pst" ? `${got.station.name} · ` : ""}`}{scope.nodes.length} of {graph!.nodes.length} blocks · dashed: wires to the rest of the flow · read-only</div>
+      <div className="ofoot">{got.kind === "psf" ? `on ${stationOf(got.file)} · ` : got.kind === "pss" ? `${got.file.name} · ` : `${got.kind === "pst" ? `${got.station.name} · ` : ""}`}{scope.nodes.length} of {graph!.nodes.length} blocks · dashed: wires to the rest of the flow · read-only</div>
     </>, `${KIND[scope.kind]}${typeof secs === "number" ? ` · ${secs ? `${secs} s` : "once"}` : ""}`);
+  }
+
+  if (got.kind === "pss") {
+    const f = got.file, needs = (f.toolkits ?? []).map((t) => `${t.name}${t.version ? ` ${t.version}` : ""}`);
+    return card(<>
+      {inside ? <FlowView graph={f.flow} /> : <SubsystemBlock file={f} />}
+      {(f.params?.length ?? 0) > 0 && <Mask params={f.params!} />}
+      <div className="ofoot">
+        {f.note ? `${f.note} · ` : ""}{f.flow.nodes.length} blocks inside{needs.length ? ` · needs ${needs.join(", ")}` : ""} · read-only
+        <Key size="sm" kind="quiet" onClick={() => setInside((x) => !x)}>{inside ? "Collapse" : "Expand"}</Key>
+      </div>
+    </>, `${KIND[f.kind]}${f.version ? ` · ${f.version}` : ""}`);
   }
 
   if (got.kind === "psf") {
@@ -117,6 +131,36 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
     {s.flows.length > 0 && !graph && <div className="fflows">{s.flows.map((p) => <button key={p} type="button" className="link" onClick={() => acts.open(p)}><FileGlyph path={p} size={12} /> {p}</button>)}</div>}
     <div className="ofoot">{graph ? `${graph.nodes.length} blocks · ` : ""}read from the package, nothing runs</div>
   </>, "station");
+}
+
+/** A subsystem file from outside, as a flow shows its block: its name, its ports by name. */
+function SubsystemBlock({ file }: { file: SubsystemFile }) {
+  const { ins, outs } = blockOf(file);
+  return (
+    <div className="pss-block" aria-label={`${file.label ?? file.name}: ${KIND[file.kind]}`}>
+      <ul className="pss-ports in">{ins.map((p) => <li key={p}>{p}</li>)}</ul>
+      <div className="pss-plate"><b>{file.label ?? file.name}</b><small>{KIND[file.kind]}</small></div>
+      <ul className="pss-ports out">{outs.map((p) => <li key={p}>{p}</li>)}</ul>
+    </div>
+  );
+}
+
+/** Its parameters, as an instance's card in Simplicial lists them: under their headings, a default, unit and limits. */
+function Mask({ params }: { params: NonNullable<SubsystemFile["params"]> }) {
+  return (
+    <table className="pss-mask" aria-label="Its parameters">
+      <tbody>
+        {params.map((p, i) => <Fragment key={p.name}>
+          {p.group && p.group !== params[i - 1]?.group && <tr><th colSpan={3}>{p.group}</th></tr>}
+          <tr title={p.note}>
+            <td>{p.label ?? p.name}{p.label && <small> {p.name}</small>}</td>
+            <td><code>{p.expr ?? num(p.value)}</code>{p.unit ? ` ${p.unit}` : ""}</td>
+            <td>{p.min !== undefined || p.max !== undefined ? `${p.min ?? "−∞"} … ${p.max ?? "∞"}` : p.options ? p.options.join(" · ") : ""}</td>
+          </tr>
+        </Fragment>)}
+      </tbody>
+    </table>
+  );
 }
 
 const stationOf = (f: FlowFile) => (typeof f.station === "string" ? f.station : `${f.station.name}${f.station.version ? ` ${f.station.version}` : ""}`);

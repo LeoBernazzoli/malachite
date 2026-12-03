@@ -1,6 +1,7 @@
 // End to end in a browser: a note's `![[x.psf]]` and `![[x.pst]]` draw the flow read-only (malachite#103): its
 // blocks by type and id, a part by `#name` with a breadcrumb and stubs, a name that isn't there listing the parts,
-// a damaged file in Simplicial's words, a station package with its starter flow; a link names its part; Open in
+// a damaged file in Simplicial's words, a station package with its starter flow, a subsystem file (.pss) as its block
+// with its parameters, Expand for its inside; a link names its part; Open in
 // Simplicial; Live draws them too; an example offers Copy. Needs the built page and a Chrome, as keys.test.ts.
 // PB_SHOTS=<dir> keeps screenshots, light and dark.
 import assert from "node:assert/strict";
@@ -44,7 +45,15 @@ const MIX = {
 };
 const DESCRIPTOR = `domain = "barista"\nimport = ["base", "step"]\n[station]\nobjects = [{ id = "bar", type = "barista" }]\n[graph]\nnodes = [\n  { id = "start-1", type = "start", pos = [0, 0] },\n  { id = "pour-1", type = "dispense", pos = [200, 0] },\n]\nedges = [{ from = ["start-1", "next"], to = ["pour-1", "in"] }]\n`;
 const FILES = {
-  "a.md": "# Bar\n\nThe mixer is [[flows/mix.psf#Shake & Chill]].\n\n![[flows/mix.psf]]\n\n![[flows/mix.psf#shake & chill]]\n\n![[flows/mix.psf#Nope]]\n\n![[flows/broken.psf]]\n\n![[stations/bar.pst]]\n\n![the big one](flows/big.psf)\n",
+  "a.md": "# Bar\n\nThe mixer is [[flows/mix.psf#Shake & Chill]].\n\n![[flows/mix.psf]]\n\n![[flows/mix.psf#shake & chill]]\n\n![[flows/mix.psf#Nope]]\n\n![[flows/broken.psf]]\n\n![[stations/bar.pst]]\n\n![the big one](flows/big.psf)\n\n![[parts/pid.pss]]\n",
+  "parts/pid.pss": JSON.stringify({
+    paperboat: 1, kind: "subsystem", name: "pid", version: "0.1.0", label: "PID", toolkits: [{ name: "control", version: "^0.3.1" }],
+    params: [{ name: "kp", type: "number", label: "Gain", value: 2.4, min: 0, max: 50, group: "Controller" }, { name: "ti", type: "number", value: 1, unit: "s", group: "Controller" }],
+    flow: {
+      nodes: [{ id: "in1", type: "inport", params: { name: "error" }, pos: [0, 0] }, { id: "k", type: "pid", params: { kp: { var: "kp" } }, pos: [120, 0] }, { id: "out1", type: "outport", pos: [240, 0] }],
+      edges: [{ from: ["in1", "y"], to: ["k", "u"] }, { from: ["k", "y"], to: ["out1", "u"] }],
+    },
+  }, null, 2),
   "flows/mix.psf": JSON.stringify(MIX, null, 2),
   "flows/broken.psf": JSON.stringify({ paperboat: 1, station: { name: "barista" }, flow: { nodes: [{ id: "a", type: "t" }, { id: "b" }], edges: [] } }),
   "flows/big.psf": JSON.stringify({ ...MIX, pad: "x".repeat(1_100_000) }),
@@ -123,6 +132,21 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     // ![](x.psf) draws a card as ![[x.psf]] does; one over 1 MB says so and is never fetched
     assert.match(await card(one, "flows/big.psf").innerText(), /can't read[\s\S]*it is 1\.1 MB; a note draws flow files up to 1 MB/);
     assert.equal(raws.filter((u) => u.includes("big.psf")).length, 0, "the big flow file isn't fetched");
+
+    // a subsystem file (simplicial#235): its block with its ports and its parameters; Expand draws its inside
+    const pss = card(one, "parts/pid.pss");
+    await pss.locator(".pss-block").waitFor();
+    assert.match(await pss.locator(".chd").innerText(), /subsystem · 0\.1\.0/);
+    assert.deepEqual([await pss.locator(".pss-ports.in li").allInnerTexts(), await pss.locator(".pss-ports.out li").allInnerTexts()], [["error"], ["Out 1"]]);
+    assert.deepEqual(await pss.locator(".pss-mask tr").evaluateAll((rows) => rows.map((r) => [...r.children].map((c) => c.textContent))),
+      [["Controller"], ["Gain kp", "2.4", "0 … 50"], ["ti", "1 s", ""]]);
+    assert.match(await pss.locator(".ofoot").innerText(), /3 blocks inside · needs control \^0\.3\.1 · read-only/);
+    await shoot(one, "parts/pid.pss", "subsystem-block");
+    await pss.getByRole("button", { name: "Expand" }).click();
+    assert.deepEqual(await blocks(one, "parts/pid.pss"), ["in1: inport", "k: pid", "out1: outport"]);
+    await shoot(one, "parts/pid.pss", "subsystem-inside");
+    await pss.getByRole("button", { name: "Collapse" }).click();
+    await pss.locator(".pss-block").waitFor();
 
     // a link stays a link and names its part
     assert.equal(await one.locator(".pm-doc .cm-lp-wiki").first().innerText(), "flows/mix.psf › Shake & Chill");

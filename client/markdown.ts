@@ -23,7 +23,7 @@ export const icon = (name: IconName, cls = "") => {
 const normal = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
 
 /** The files an embed draws as a card of their own (FlowCard, Embeds), from `![[x]]` or `![](x)` alike. */
-const CARD = /\.(ps[ft]|md|csv|mo)$/i;
+const CARD = /\.(ps[fst]|md|csv|mo)$/i;
 type Wiki = Tokens.Generic & { embed: boolean; target: string; part: string; label: string };
 type Math = Tokens.Generic & { tex: string };
 const INLINE = new RegExp(`^${INLINE_MATH.source}`);
