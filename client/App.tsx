@@ -576,7 +576,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const app = appFor(p), item = items.find((i) => i.path === p);
     const acts = { app, onApp: (copy: boolean) => { if (app) void openApp(app.name, p, copy); }, open: (x: string) => open(x) };
     const t = typeOf(p), common = { path: p, version: item?.mtime, size: item?.size, example: ro, acts };
-    return t === "psf" || t === "pst" ? <FlowCard path={p} part={part} version={item?.mtime} size={item?.size} example={ro} acts={acts} />
+    return t === "psf" || t === "pst" || t === "pss" ? <FlowCard path={p} part={part} version={item?.mtime} size={item?.size} example={ro} acts={acts} />
       : t === "md" ? <NoteEmbed {...common} part={part} resolve={resolve} />
       : t === "csv" ? <CsvEmbed {...common} />
       : <ModelicaEmbed {...common} />;
@@ -748,7 +748,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const p = embedPath(e.target, e.wiki), c = p ? note.cells.find((x) => x.file === p) : undefined, to = p ? "" : createPath(e.target, e.wiki, note.path);
     if (to && startable(to) && !ro) return <button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}><b>{e.target}</b><small>not written yet · click to create {to}</small></button>;
     return c ? <RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run, stop: stopCell }} />
-      : p && /\.(ps[ft]|md|csv|mo)$/i.test(p) ? embedFor(p, e.part)
+      : p && /\.(ps[fst]|md|csv|mo)$/i.test(p) ? embedFor(p, e.part)
       : p && isDiagram(p)
       ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
         load={() => api.text(p)} backup={keepBackup(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />

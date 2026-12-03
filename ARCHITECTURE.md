@@ -181,7 +181,9 @@ flowchart LR
   check), so a damaged file says what Simplicial says. A `.pst` is a zip: `server/station.ts` reads its PACKAGE.json
   and descriptor.toml (a small zip reader, and a TOML reader for what descriptors use) for `GET /api/station`: name,
   version, language, objects, toolkits, the starter `[graph]` (checked by the page with the kit's `graphProblem`) and
-  the hub's `.psf` files on that station. `client/flow.ts` (pure, tested) is what the card draws: blocks at their
+  the hub's `.psf` files on that station. A `.pss` (a subsystem or story file, simplicial#235) draws as its block
+  from outside (its In and Out blocks as ports, `blockOf`) with its parameters (its mask), and Expand draws its inside;
+  `parseSubsystem` says what Simplicial says of a damaged one. `client/flow.ts` (pure, tested) is what the card draws: blocks at their
   places, ports from the wires (a flow file has no catalog), subsystems and stories as one block, frames, and a part
   (`#name`: a group's label when one group has it, else its id) with stubs for the wires leaving it. The `#part` comes
   from the link parsers, which already split it off before resolving (Read: `markdown.ts`; Live: the kit's embed

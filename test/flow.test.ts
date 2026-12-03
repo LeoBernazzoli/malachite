@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FlowFileGraph } from "@paperboatlab/ui/flowfile";
-import { findPart, layout, partName, trail } from "../client/flow.ts";
+import { blockOf, findPart, layout, parseSubsystem, partName, trail } from "../client/flow.ts";
 
 // a recipe as a Step flow: start → a frame of two pours → a Shake subsystem (its two blocks inside) → a story; a monitor
 const g: FlowFileGraph = {
@@ -65,4 +65,31 @@ test("a part: only its blocks, its own subsystem opened, wires to the rest as st
 test("a starter flow without places still draws: in rows", () => {
   const l = layout({ nodes: Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, type: "t" })), edges: [] });
   assert.deepEqual(l.plates.map((p) => [p.x, p.y]).slice(5, 7), [[800, 0], [0, 120]]);
+});
+
+// a subsystem file (simplicial#235): its block from outside and its parameters
+const pss = {
+  paperboat: 1, kind: "subsystem", name: "pid", version: "0.1.0",
+  params: [{ name: "kp", type: "number", label: "Gain", value: 2, min: 0, max: 50, group: "Controller" }],
+  flow: {
+    nodes: [{ id: "b", type: "inport", params: { name: "" }, pos: [0, 80] }, { id: "a", type: "inport", params: { name: "setpoint" }, pos: [0, 0] },
+      { id: "k", type: "pid", params: { kp: { var: "kp" } }, pos: [100, 40] }, { id: "o", type: "outport", pos: [200, 40] }],
+    edges: [{ from: ["a", "y"], to: ["k", "r"] }],
+  },
+};
+
+test("a .pss reads as Simplicial reads it, and says why it can't", () => {
+  const f = parseSubsystem(JSON.stringify(pss));
+  assert.equal(f.params?.[0].label, "Gain");
+  const why = (d: unknown) => { try { parseSubsystem(typeof d === "string" ? d : JSON.stringify(d)); } catch (e) { return (e as Error).message; } return ""; };
+  assert.match(why("{"), /not JSON/);
+  assert.match(why({ ...pss, paperboat: 2 }), /newer Simplicial/);
+  assert.match(why({ ...pss, kind: "frame" }), /kind must be/);
+  assert.match(why({ ...pss, flow: { nodes: [] } }), /damaged: flow.edges/);
+});
+
+test("its block from outside: its In and Out blocks top to bottom, named or numbered; a story's step ports first", () => {
+  const f = parseSubsystem(JSON.stringify(pss));
+  assert.deepEqual(blockOf(f), { ins: ["setpoint", "In 2"], outs: ["Out 1"] });
+  assert.deepEqual(blockOf({ ...f, kind: "story" }), { ins: ["in", "setpoint", "In 2"], outs: ["next", "Out 1"] });
 });
