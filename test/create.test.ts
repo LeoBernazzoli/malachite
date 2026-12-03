@@ -122,11 +122,10 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
       const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
       await page.goto(url);
       await page.getByRole("treeitem", { name: /^a\.md/ }).click();
-      await page.getByRole("radio", { name: "Read" }).click();
-      await page.locator("article.doc h1").waitFor();
+      await page.locator(".pm-doc h1").waitFor();
       return page;
     };
-    const doc = (page: Page) => page.locator("article.doc");
+    const doc = (page: Page) => page.locator(".pm-doc");
     const noteMenu = async (page: Page) => { await page.getByRole("menubar").getByRole("menuitem", { name: "Note", exact: true }).click(); };
 
     const one = await open();
@@ -134,7 +133,9 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
     one.on("pageerror", (e) => errors.push(e.message));
     // a % that isn't an escape ([the 50 % run](results-50%.csv)) is a link like any other: the page stays up (it blanked)
     assert.equal(await doc(one).getByText("the 50 % run").getAttribute("title"), "Not written yet: click to create results-50%.csv");
-    for (const mode of ["Live", "Edit", "Read"]) { await one.getByRole("radio", { name: mode }).click(); await one.locator(".crumb").getByText("a.md").waitFor(); }
+    // to its source and back (Ctrl K › Edit source, Back to the note): the page stays up
+    for (const cmd of ["Edit source", "Back to the note"]) { await one.keyboard.press("Control+k"); await one.keyboard.type(cmd); await one.keyboard.press("Enter"); await one.locator(".crumb").getByText("a.md").waitFor(); }
+    await doc(one).locator("h1").waitFor();
     // what isn't ours to start says so, and offers nothing
     assert.equal(await doc(one).getByText("sheet.xlsx").getAttribute("title"), "Not written yet");
     if (shots) await doc(one).screenshot({ path: path.join(shots, "create-missing.png") });
@@ -154,7 +155,7 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
     await one.getByRole("button", { name: "Undo" }).last().click();
     await waitFor(() => !has("pump check.md"));
     await one.getByRole("treeitem", { name: /^a\.md/ }).click();
-    await one.getByRole("radio", { name: "Read" }).click();
+    await doc(one).locator("h1").waitFor();
 
     // a link: created beside the note, and opened
     await doc(one).getByText("pump check").click();
@@ -163,12 +164,12 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
 
     // Note › Create all missing: the rest, in one go (not the .xlsx)
     await one.getByRole("treeitem", { name: /^a\.md/ }).click();
-    await one.getByRole("radio", { name: "Read" }).click();
+    await doc(one).locator("h1").waitFor();
     await noteMenu(one);
     await one.getByRole("menuitem", { name: /^Create all missing/ }).click();
     await waitFor(() => has("models/plant.jl") && has("data/run.csv") && has("diagrams/loop.diagram.svg") && has("results-50%.csv"));
     await one.getByRole("group", { name: "Run card models/plant.jl" }).waitFor();
-    await doc(one).locator('.media-slot[data-path="diagrams/loop.diagram.svg"] img').waitFor();
+    await doc(one).locator(".pm-embed .dg-fig img").waitFor();
     assert.ok(!has("sheet.xlsx"));
     if (shots) await doc(one).screenshot({ path: path.join(shots, "create-created.png") });
     await noteMenu(one);

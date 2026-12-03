@@ -25,7 +25,7 @@ const FILES: Record<string, string> = {
   "model/Rig.mo": 'within Furuta;\nmodel Rig "The rig as the lab has it"\n  model Arm end Arm;\nend Rig;\n',
 };
 
-test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and rows, a Modelica class; links stay links; Live", { skip, timeout: 120_000 }, async () => {
+test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and rows, a Modelica class; links stay links", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-embeds-")));
   const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, bin = path.join(tmp, "paperboat");
   for (const [f, t] of Object.entries({ ".malachite/hub.toml": 'id = "h_embedstest"\nname = "embeds"\nschema = 3\n', ...FILES })) { fs.mkdirSync(path.dirname(path.join(hub, f)), { recursive: true }); fs.writeFileSync(path.join(hub, f), t); }
@@ -41,7 +41,7 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
     page.on("request", (r) => { if (r.url().includes("/api/raw")) raws.push(decodeURIComponent(r.url())); });
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     await page.getByRole("treeitem", { name: /^a\.md/ }).click();
-    await page.getByRole("radio", { name: "Read" }).click();
+    await page.locator(".pm-doc > h1", { hasText: "Report" }).waitFor();
     const card = (name: string) => page.getByRole("group", { name: `Embed ${name}`, exact: true });
     const shoot = async (name: string, which: string) => {
       if (!shots) return;
@@ -67,7 +67,7 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
     await sec.locator(".notebody a.wl").first().click();
     await page.locator(".crumb").getByText("a.md").waitFor();
     await page.getByRole("treeitem", { name: /^a\.md/ }).click();
-    await page.getByRole("radio", { name: "Read" }).click();
+    await page.locator(".pm-doc > h1", { hasText: "Report" }).waitFor();
 
     // a CSV: numbers plot; names show their first rows
     await card("runs/run.csv").locator(".csvplot canvas, .csvplot svg").first().waitFor();
@@ -86,12 +86,7 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
     await shoot("model/Rig.mo", "modelica");
 
     // the links stay links, the part in their text
-    assert.deepEqual(await page.locator("article.doc > div > p > a.wl").allInnerTexts(), ["e1 › Result", "runs/run.csv"]);
-
-    // Live draws them too
-    await page.getByRole("radio", { name: "Live" }).click();
-    await card("e1.md#result").locator(".notebody").waitFor();
-    await card("model/Rig.mo").getByText("Furuta.Rig").waitFor();
+    assert.deepEqual(await page.locator(".pm-doc p .cm-lp-wiki").allInnerTexts(), ["e1 › Result", "runs/run.csv"]);
   } catch (e) {
     if (shots) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, `embeds-failed-${i}.png`) }).catch(() => {});
     throw e;

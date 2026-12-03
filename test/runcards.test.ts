@@ -29,7 +29,7 @@ const FILES = {
 };
 const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
 
-test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, source, Open, Live; an example writes nothing", { skip, timeout: 120_000 }, async () => {
+test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, source, Open; an example writes nothing", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-cards-")));
   const hub = path.join(tmp, "hub"), ipc = path.join(tmp, "ipc"), shots = process.env.PB_SHOTS, evals: string[] = [];
   write(hub, { ".malachite/hub.toml": 'id = "h_cardstest"\nname = "cards"\nschema = 3\n', ...FILES });
@@ -50,7 +50,7 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
       const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
       await page.goto(url);
       await page.getByRole("treeitem", { name: /^a\.md/ }).click();
-      await page.getByRole("radio", { name: "Read" }).click();
+      await page.locator(".pm-doc").waitFor();
       return page;
     };
     const card = (page: Page, file: string) => page.getByRole("group", { name: `Run card ${file}` });
@@ -60,7 +60,7 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         await page.waitForTimeout(300);
-        await page.locator("article.doc").screenshot({ path: path.join(shots, `runcards-${name}-${scheme}.png`) });
+        await page.locator(".pm-doc").screenshot({ path: path.join(shots, `runcards-${name}-${scheme}.png`) });
       }
     };
 
@@ -130,9 +130,7 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     const sealed = await fetch(`${url}api/clear`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: "sealed.md", file: "fit.py" }) });
     assert.equal(sealed.status, 409);
 
-    // Live draws them too; Open opens the file in a tab
-    await one.getByRole("radio", { name: "Live" }).click();
-    await card(one, "models/step.jl").waitFor();
+    // Open opens the file in a tab
     await card(one, "models/step.jl").getByRole("button", { name: "Open the file" }).first().click();
     await one.locator(".crumb").getByText("step.jl").waitFor();
 

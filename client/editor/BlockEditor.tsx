@@ -4,9 +4,9 @@
 import { Search, loadMath, mathHtml, mathLoaded, pageZoom, useDismiss, type SearchItem } from "@paperboatlab/ui";
 import { DOMSerializer, type Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
-import { EditorState, NodeSelection, Selection, TextSelection, type Transaction } from "prosemirror-state";
+import { EditorState, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from "prosemirror-state";
 import { keymap } from "prosemirror-keymap";
-import { EditorView, type Decoration, type NodeView } from "prosemirror-view";
+import { Decoration, DecorationSet, EditorView, type NodeView } from "prosemirror-view";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
@@ -37,6 +37,28 @@ const ownCopies = Object.assign(Object.create(plain) as DOMSerializer, {
     return out;
   },
 });
+/** Links not written yet, drawn dashed with what a click does (a [[link]] and a Markdown link alike): looked at again
+ *  as the note changes and when the hub's files do (a `missingKey` meta). */
+const missingKey = new PluginKey<DecorationSet>("missing-links");
+function missingLinks(look: (target: string, wiki: boolean) => string | undefined) {
+  const find = (doc: Node) => {
+    const out: Decoration[] = [], link = schema.marks.link;
+    doc.descendants((n, pos) => {
+      if (n.type === schema.nodes.lit && n.attrs.kind === "wiki" && !(n.attrs.src as string).startsWith("!")) {
+        const m = /^\[\[([^\]|#]*)/.exec(n.attrs.src as string), title = m ? look(m[1].trim(), true) : undefined;
+        if (title) out.push(Decoration.node(pos, pos + n.nodeSize, { class: "miss", title }));
+      }
+      const mk = n.isText ? n.marks.find((x) => x.type === link) : undefined, title = mk && look(mk.attrs.href as string, false);
+      if (title) out.push(Decoration.inline(pos, pos + n.nodeSize, { class: "miss", title }));
+    });
+    return DecorationSet.create(doc, out);
+  };
+  return new Plugin<DecorationSet>({
+    key: missingKey,
+    state: { init: (_, st) => find(st.doc), apply: (tr, set, _, st) => (tr.docChanged || tr.getMeta(missingKey) ? find(st.doc) : set) },
+    props: { decorations: (st) => missingKey.getState(st) },
+  });
+}
 type Rect = { top: number; bottom: number; left: number; limit?: number };
 /** Where a popover opens at the caret: its line's top and bottom, the caret's left, the pane's bottom. */
 function caretAt(v: EditorView, pos: number): Rect {
@@ -131,7 +153,7 @@ function math(el: HTMLElement, tex: string, display: boolean) {
   if (!mathLoaded()) void loadMath().then(() => { if (el.isConnected) math(el, tex, display); }, () => {});   // drawn again, from the cache
 }
 /** What a click on inline math or a link does: the formula's popover, the link's picker (to edit it), follow it. */
-type InlineActs = { math: (pos: number) => void; link: (pos: number) => void; follow: (target: string, part: string) => void };
+type InlineActs = { math: (pos: number) => void; link: (pos: number) => void; follow: (target: string, part: string, wiki?: boolean) => void };
 /** What a lit node shows: a link's words, the drawn math, the escaped character, a to-do's box; never its syntax. */
 function litView(node: Node, view: EditorView, getPos: () => number | undefined, act?: InlineActs): NodeView {
   const src = node.attrs.src as string, kind = node.attrs.kind as string;
@@ -175,7 +197,7 @@ const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs) => ({
     const el = document.createElement("div");
     el.className = "pm-raw"; el.contentEditable = "false";
     el.innerHTML = `<span class="pm-raw-tag">kept as written</span><pre>${esc(node.attrs.src as string)}</pre>`;
-    el.title = "Malachite doesn't draw this block yet: it is kept exactly as written (change it in the Edit view)";
+    el.title = "Malachite doesn't draw this block yet: it is kept exactly as written (change it in its source: Ctrl K › Edit source)";
     return { dom: el };
   },
   math_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) => new EquationView(node, view, getPos, decorations),
@@ -193,8 +215,9 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string; targets?: (e: EmbedSlot) => Promise<EmbedTarget[]>; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null>; upload?: (files: File[]) => Promise<Dropped[]> };
   /** What [[ offers (the embed picker's notes, sections and files), Create “…”, and where a click on a link goes. */
   /** The editor's own changes from outside it: the properties table's (the front matter), a step that undoes. */
-  onReady?: (api: { setFront: (front: string) => void }) => void;
-  links?: { targets: () => Promise<EmbedTarget[]>; follow: (target: string, part: string) => void; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null> };
+  onReady?: (api: { setFront: (front: string) => void; insert: (kind: string) => void; refresh: () => void }) => void;
+  /** `look`: a link not written yet, what its hover says (else undefined): drawn dashed, as Read drew it. */
+  links?: { targets: () => Promise<EmbedTarget[]>; follow: (target: string, part: string, wiki?: boolean) => void; look?: (target: string, wiki: boolean) => string | undefined; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null> };
 }) {
   // inline: '$' opens the formula's popover at the caret; '[[' the link picker (the kit's Search, at the caret)
   const [mathPop, setMathPop] = useState<{ pos: number; has: boolean; tex: string; at: Rect } | null>(null);
@@ -208,11 +231,12 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   act.current = {
     math: (pos) => { const v = viewRef.current, n = v?.state.doc.nodeAt(pos); if (v && n) setMathPop({ pos, has: true, tex: (n.attrs.src as string).slice(1, -1), at: caretAt(v, pos) }); },
     link: (pos) => { const v = viewRef.current; if (v && linksRef.current) openLink(v, pos, pos + 1, true); },
-    follow: (t, part) => linksRef.current?.follow(t, part),
+    follow: (t, part, wiki) => linksRef.current?.follow(t, part, wiki),
   };
   // the embed picker: under the block, the hub's notes, their sections and files, Create “…” for a name nothing has
   const [pick, setPick] = useState<{ e: EmbedSlot; line: ReturnType<typeof lineAt>; targets: EmbedTarget[] } | null>(null);
   const embedsRef = useRef(embeds); embedsRef.current = embeds;
+  const kindsRef = useRef<BlockKind[]>([]);   // what '/' offers now: the Note menu's Insert … makes one by its id
   const choosing = useRef(false);   // a Create on its way: the picker has closed, the block waits for the file
   const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
   const [slots, setSlots] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
@@ -229,7 +253,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs,
@@ -242,7 +266,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
           const r = el.getBoundingClientRect(), limit = (el.closest(".edit") ?? el).getBoundingClientRect().bottom;
           void (embedsRef.current?.targets?.(e) ?? Promise.resolve([])).then((targets) => setPick({ e, targets, line: { top: r.top, bottom: r.bottom, left: r.left, limit } }));
         },
-      }, { math: (p) => act.current.math(p), link: (p) => act.current.link(p), follow: (t, part) => act.current.follow(t, part) }),
+      }, { math: (p) => act.current.math(p), link: (p) => act.current.link(p), follow: (t, part, wiki) => act.current.follow(t, part, wiki) }),
       // a long note (hundreds of blocks) draws only what is on screen (app.css .pm-long)
       attributes: (st) => ({ class: `pm-doc doc${st.doc.childCount > 400 ? " pm-long" : ""}`, "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" }),
       handleTextInput(v, from, _to, text) {
@@ -262,6 +286,15 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       clipboardSerializer: ownCopies,
       clipboardTextParser: (text, $at, plain) => (plain || $at.parent.type.spec.code ? null! : textSlice(text)),
       // files pasted or dropped anywhere in the note: copied in beside it, each a block under the line where they fell
+      // a click on a Markdown link follows it, as on a [[link]] (its text is edited by the keys)
+      handleDOMEvents: {
+        mousedown: (v, e) => {
+          const a = (e.target as Element).closest?.("a[href]");
+          if (!a || e.button !== 0 || !v.dom.contains(a) || a.closest('[contenteditable="false"]')) return false;
+          e.preventDefault(); act.current.follow(a.getAttribute("href")!, "", false);
+          return true;
+        },
+      },
       handlePaste: (v, e) => {
         if (drop(v, [...(e.clipboardData?.files ?? [])], null)) return true;
         // a Malachite copy: its Markdown. This page's own (by its nonce) comes back byte for byte; another tab's (or one
@@ -280,7 +313,13 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       },
     });
     viewRef.current = view; setView(view);
-    onReady?.({ setFront: (front) => { if (front !== view.state.doc.attrs.front) view.dispatch(view.state.tr.setDocAttribute("front", front)); view.focus(); } });
+    onReady?.({
+      // (each a no-op once the note is closed: the app may still hold this api a moment)
+      setFront: (front) => { if (view.isDestroyed) return; if (front !== view.state.doc.attrs.front) view.dispatch(view.state.tr.setDocAttribute("front", front)); view.focus(); },
+      // a kind made where the caret is, as its '/' item makes it (the Note menu's Insert …): one undo step
+      insert: (id) => { const k = kindsRef.current.find((x) => x.id === id); if (k && !view.isDestroyed && view.editable) oneStep(view, k.insert); },
+      refresh: () => { if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(missingKey, true)); },   // the hub's files changed: links looked at again
+    });
     return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it
   // a snippet in each language the hub runs, by its name (not its other names: jl is julia)
@@ -295,7 +334,9 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
     insert: (v) => insertEmbed(v, { wiki: true, target: "", draft: true }) }] : [];
   const media: BlockKind[] = embeds?.targets ? ([["image", "Image", "file-media", "picture photo png jpg"], ["video", "Video", "file-media", "movie clip mp4 webm"], ["audio", "Audio", "volume", "sound wav mp3 ogg"]] as const)
     .map(([accept, label, icon, keys]) => ({ id: accept, label, group: "Insert", icon, keys, insert: (v: EditorView) => insertEmbed(v, { wiki: false, target: "", draft: true, accept }) })) : [];
-  const items: SearchItem[] = [...blockKinds(), ...embed, ...media, ...diagram, ...runnable].map((k: BlockKind) => ({
+  const kinds: BlockKind[] = [...blockKinds(), ...embed, ...media, ...diagram, ...runnable];
+  kindsRef.current = kinds;
+  const items: SearchItem[] = kinds.map((k: BlockKind) => ({
     id: k.id, label: k.label, group: k.group, icon: k.icon, shortcut: k.shortcut,
     glyph: k.glyph ? <span className="pm-glyph">{k.glyph}</span> : undefined,
     run: () => {

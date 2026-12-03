@@ -1,5 +1,5 @@
 // End to end in a browser: in a note longer than its pane, Vim's mode line stays at the bottom of the pane while
-// editing mid-note (Live and Edit), `:` opens there without scrolling the note, and Esc leaves no `:` line or scroll
+// editing mid-note (its source, Ctrl K › Edit source), `:` opens there without scrolling the note, and Esc leaves no `:` line or scroll
 // behind. A cell's own mode line stays under its code. Needs the built page (npm run build) and a Chrome or
 // Chromium: set CHROME, or have one where Linux keeps it. Skipped without either.
 import assert from "node:assert/strict";
@@ -40,12 +40,13 @@ test("a long note: the mode line stays at the pane's bottom while editing mid-no
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     await page.getByRole("treeitem", { name: /^long/ }).first().click();
 
-    for (const view of ["Live", "Edit"]) {
-      await page.getByRole("radio", { name: view, exact: true }).click();
-      // the note's own editor: in Live inside the column, in Edit the pane's
-      const note = view === "Live" ? ".note .edit .livecol > .pb-editor > .cm-editor" : ".note .edit > .pb-editor > .cm-editor";
+    // the note's source (Ctrl K › Edit source): Vim's mode line held at the pane's bottom
+    await page.locator(".pm-doc").waitFor();
+    await page.keyboard.press("Control+k"); await page.keyboard.type("Edit source"); await page.keyboard.press("Enter");
+    {
+      const view = "Edit source", note = ".note .edit > .pb-editor > .cm-editor";
       await page.locator(`${note} > .cm-panels-bottom .cm-vim-panel`).waitFor();
-      // to the note's middle (Live scrolls the pane, Edit the editor), then a click in the pane's middle: a line there
+      // to the note's middle (the source scrolls its editor), then a click in the pane's middle: a line there
       await page.evaluate((sel) => { for (const e of [document.querySelector(".note .edit")!, document.querySelector(sel)!.querySelector(":scope > .cm-scroller")!]) e.scrollTop = (e.scrollHeight - e.clientHeight) / 2; }, note);
       await page.waitForTimeout(300);
       const box = (await page.locator(".note .edit").boundingBox())!;
@@ -83,14 +84,6 @@ test("a long note: the mode line stays at the pane's bottom while editing mid-no
       assert.deepEqual(after.scroll, mid.scroll, say("no scroll left behind", after));
     }
 
-    // Live: the cell's own mode line is under its code, not held at the pane's bottom
-    await page.getByRole("radio", { name: "Live", exact: true }).click();
-    await page.evaluate(() => { document.querySelector(".note .edit")!.scrollTop = 0; });   // the cell near the top, drawn
-    await page.waitForTimeout(500);
-    const cell = page.locator(".note .edit .cell .cm-editor .cm-panels-bottom").first();
-    await cell.waitFor({ state: "attached" });
-    await cell.scrollIntoViewIfNeeded();
-    assert.equal(await cell.evaluate((e) => getComputedStyle(e).position), "relative");
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));

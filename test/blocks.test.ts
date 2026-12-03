@@ -16,8 +16,6 @@ import { fromSvg, toSvg } from "../server/diagram.ts";
 const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
 const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
-/** Settings › Malachite › Blocks view on (it is off by default: malachite#141, until it does all Read, Live and Edit do). */
-function blocksOn(tmp: string) { fs.mkdirSync(path.join(tmp, "home"), { recursive: true }); fs.writeFileSync(path.join(tmp, "home", "settings.json"), JSON.stringify({ version: 1, "malachite.blocks": true })); }
 const NOTE = "---\ntags: [tank]\n---\n# Tank fill\n\nThe level follows $\\dot h = q/A$, see [[Pump notes]].\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
 
 test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and the file stays Markdown", { skip, timeout: 120_000 }, async () => {
@@ -28,7 +26,6 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
   fs.writeFileSync(file, NOTE); fs.writeFileSync(path.join(hub, "notes", "Pump notes.md"), "# Pump notes\n");
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -94,7 +91,6 @@ test("Blocks: '/' opens the menu on its line, below it or above it, and the fiel
   fs.writeFileSync(file, body);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -160,7 +156,6 @@ test("Blocks: a '/' pick is one step: one undo after each kind gives the line ba
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_undotest"\nname = "undo"\nschema = 3\n');
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -197,7 +192,6 @@ test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' make
   fs.writeFileSync(file, NOTE_EQ);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -254,7 +248,6 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
   for (const [f, t] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), t);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -310,7 +303,6 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
   fs.writeFileSync(file, NOTE_C);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -371,7 +363,6 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
   fs.writeFileSync(file, NOTE_T);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -429,7 +420,6 @@ test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draw
   fs.writeFileSync(file, NOTE_D);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -500,7 +490,6 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
   fs.writeFileSync(file, NOTE_E);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -597,7 +586,6 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
   fs.writeFileSync(file, NOTE_M);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -663,15 +651,15 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
       el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }));
     }, { x: h.x + 20, y: h.y + h.height / 2 });
     await saved(now2.replace("# Photos\n", "# Photos\n\n[[notes/log.csv]]\n"));
-    // Live's paste shares the upload: still a ![[…]] line of its own
+    // the source's paste (an old ?mode=edit link opens it) shares the upload: a ![[…]] line of its own
     const before = read();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/photos.md&mode=live`);
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/photos.md&mode=edit`);
     await page.locator(".cm-line", { hasText: "The rig." }).click();
     await page.locator(".cm-content").evaluate((el, b64) => {
       const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], "rig.png", { type: "image/png" }));
       el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
     }, png.toString("base64"));
-    await saved(before.replace("The rig.\n", "The rig.\n![[rig.png]]\n\n"));   // Live's line, as it always wrote it
+    await saved(before.replace("The rig.\n", "The rig.\n![[rig.png]]\n\n"));   // the source's line, as Live always wrote it
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();
@@ -691,7 +679,6 @@ test("Blocks: '$' opens a formula popover at the caret, '[[' the link picker; af
   fs.writeFileSync(file, NOTE_I);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -780,7 +767,6 @@ test("Blocks: over the line, the formula popover's field sits at the bottom touc
   fs.writeFileSync(file, NOTE_L);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -832,7 +818,6 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
   fs.writeFileSync(file, NOTE_H);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -924,7 +909,6 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
   fs.writeFileSync(file, NOTE_C);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -987,7 +971,6 @@ test("Blocks: one history: typing, a property, a '/' pick, a move, a paste, a ta
   fs.writeFileSync(file, NOTE_U);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -1051,7 +1034,6 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
   fs.writeFileSync(file, NOTE_S);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -1116,25 +1098,42 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
   }
 });
 
-test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
-  const hub = path.join(tmp, "hub");
+test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl K › Edit source and back, no view switch", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-onemode-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "tank.md");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_noblocks"\nname = "noblocks"\nschema = 3\n');
-  fs.writeFileSync(path.join(hub, "notes", "tank.md"), NOTE);
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_onemode"\nname = "onemode"\nschema = 3\n');
+  fs.writeFileSync(file, NOTE);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md`;
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
-    await page.locator(".cm-editor").first().waitFor();
-    await page.waitForTimeout(500);
-    assert.equal(await page.locator(".pm-doc").count(), 0, "no Blocks editor");
-    assert.deepEqual(await page.locator('.efoot [role="radio"]').allInnerTexts(), ["Read", "Live", "Edit"], "three views in the foot");
-    assert.equal(await page.locator('.efoot [role="radio"][aria-checked="true"]').innerText(), "Live");
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    // Read's, Live's and Blocks' links open the note in Blocks; no Read, Live or Edit switch in its foot
+    for (const m of ["", "&mode=read", "&mode=live", "&mode=blocks"]) {
+      await page.goto(base + m);
+      await page.locator(".pm-doc h1", { hasText: "Tank fill" }).waitFor();
+      assert.equal(await page.locator(".note .cm-editor").count(), 0, `${m || "no mode"}: no Markdown editor`);
+    }
+    assert.equal(await page.locator('.efoot [role="radio"]').count(), 0, "no view switch");
+    // Ctrl K › Edit source: the Markdown, raw, as it is on disk; back to the note
+    const command = async (name: string) => { await page.keyboard.press("Control+k"); await page.keyboard.type(name); await page.keyboard.press("Enter"); };
+    await command("Edit source");
+    await page.locator(".note .cm-content", { hasText: "tags: [tank]" }).waitFor();
+    assert.equal(await page.locator(".pm-doc").count(), 0);
+    await page.locator(".efoot").getByRole("button", { name: "Back to the note" }).click();
+    await page.locator(".pm-doc h1", { hasText: "Tank fill" }).waitFor();
+    await command("Edit source"); await page.locator(".note .cm-content").waitFor();
+    await command("Back to the note"); await page.locator(".pm-doc h1").waitFor();
+    // an old Edit link opens the source
+    await page.goto(base + "&mode=edit");
+    await page.locator(".note .cm-content", { hasText: "# Tank fill" }).waitFor();
+    assert.equal(fs.readFileSync(file, "utf8"), NOTE, "nothing written");
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();
     Object.assign(process.env, env);
@@ -1151,7 +1150,6 @@ test("Blocks: read-only (a sealed note, as an example's): a snippet's language f
   fs.writeFileSync(file, SEALED);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  blocksOn(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });

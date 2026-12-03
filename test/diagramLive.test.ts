@@ -1,8 +1,8 @@
-// End to end in a browser: a note's quick diagram (malachite#45). The line's + › Insert diagram opens the surface
-// under the line: Esc on an empty one writes nothing; Three steps, a box typed, an arrow from a port, align and Ctrl Z,
-// Done writes diagrams/<note>-1.diagram.svg (byte-stable, a picture any browser draws) and one image line. Edit on the
-// figure opens it again. The .diagram.svg opened from the tree is the editor; a plain SVG is a picture. A Mermaid fence
-// converts. A note moved takes its diagram along. An example's diagram opens view-only. Needs the built page and a
+// End to end in a browser: a note's quick diagram (malachite#45, #148). '/' Diagram opens the surface under the line:
+// Esc on an empty one writes nothing; Three steps, a box typed, an arrow from a port, align and Ctrl Z, Done writes
+// diagrams/<note>-1.diagram.svg (byte-stable, a picture any browser draws) and one image line. Edit on the figure
+// opens it again. The .diagram.svg opened from the tree is the editor; a plain SVG is a picture. A note moved takes
+// its diagram along. An example's diagram opens view-only. Needs the built page and a
 // Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots, light and dark.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -28,7 +28,7 @@ const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); }
 };
 
-test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, edited again; Mermaid converts; an example's is view-only", { skip, timeout: 180_000 }, async () => {
+test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, edited again; an example's is view-only", { skip, timeout: 180_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-diagram-")));
   const hub = path.join(tmp, "hub"), conf = path.join(tmp, "config"), shots = process.env.PB_SHOTS;
   write(hub, { ".malachite/hub.toml": 'id = "h_diagramtest"\nname = "diagrams"\nschema = 3\n', "notes/tank.md": NOTE, "pic.svg": PLAIN,
@@ -54,19 +54,25 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     }
     await page.emulateMedia({ colorScheme: "light" });
   };
+  const pageErrors: string[] = [];
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(String(e)));
+    const errors: string[] = pageErrors;
+    page.on("pageerror", (e) => errors.push(String(e) + "\n" + ((e as Error).stack ?? "")));
     await page.goto(url);
     await openIn(page, /^notes/, /^tank/);
-    const line = page.locator(".cm-line", { hasText: "The steps, in order." });
+    const line = page.locator(".pm-doc p", { hasText: "The steps, in order." });
     await line.waitFor();
-    const plus = async () => { await line.hover(); await page.locator(".cm-plus.on").click(); await page.getByRole("menuitem", { name: "Insert diagram" }).click(); };
+    // '/' Diagram on a new line under it
+    const slashDiagram = async (under: typeof line) => {
+      await under.click({ position: { x: 4, y: 8 } }); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+      await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("diagram"); await page.keyboard.press("Enter");
+    };
+    const plus = () => slashDiagram(line);
 
-    // the line's +: an empty surface under the line; Esc writes nothing
+    // '/' Diagram: an empty surface under the line; Esc writes nothing
     await plus();
-    const surf = page.locator(".cm-draw .dg-surf");
+    const surf = page.locator(".pm-embed .dg-surf");
     await surf.getByText("Start a diagram").waitFor();
     assert.equal(await surf.getByRole("button", { name: /^Done/ }).count(), 0, "nothing drawn: Cancel, not Done");
     await surf.getByRole("button", { name: /^Cancel/ }).waitFor();
@@ -133,13 +139,13 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await page.keyboard.press("Escape");
 
     // the figure: the picture, and Edit opens it again; Done without a change writes the same bytes
-    const fig = page.locator(".cm-lp-embed .dg-fig");
+    const fig = page.locator(".pm-embed .dg-fig");
     await fig.locator("img").waitFor();
     await waitFor(() => true, "");
     assert.ok(await fig.locator("img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 100), "the picture draws");
     await shoot(page, "figure");
     await fig.getByRole("button", { name: "Edit" }).click();
-    const again = page.locator(".cm-lp-embed .dg-surf");
+    const again = page.locator(".pm-embed .dg-surf");
     await again.getByText("4 shapes · 4 arrows").waitFor();
     await again.getByRole("button", { name: /^Done/ }).click();
     await fig.locator("img").waitFor();
@@ -163,20 +169,6 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await bare.emulateMedia({ colorScheme: "light" });
     assert.notEqual(await fill("light"), dark, "its own style follows dark mode");
 
-    // Mermaid: the fence shows its source, and Convert writes the next diagram in its place
-    await page.locator(".cm-convert").click();
-    await page.getByText("Converted to notes/diagrams/tank-2.diagram.svg").waitFor();
-    await waitFor(() => read(note).includes("After.\n\n![Diagram](diagrams/tank-2.diagram.svg)\n\nEnd.") && !read(note).includes("```"), "the fence converted", () => read(note));
-    assert.equal(fromSvg(read(path.join(hub, "notes", "diagrams", "tank-2.diagram.svg")))!.shapes.length, 4);
-    // the line's + › Table: its size picked on the grid
-    const end = page.locator(".cm-line", { hasText: "End." });
-    await end.hover();
-    await page.locator(".cm-plus.on").click();
-    await page.locator(".tsize").getByRole("button", { name: "2 × 4 table" }).hover();
-    await page.locator(".tsize").getByText("2 × 4").waitFor();
-    await shoot(page, "plus", ".ctxmenu");
-    await page.locator(".tsize").getByRole("button", { name: "2 × 4 table" }).click();
-    await waitFor(() => /End\.\n\n\| Column 1 \| Column 2 \| Column 3 \| Column 4 \|\n\| -+ \| -+ \| -+ \| -+ \|\n\| +\| +\| +\| +\|\n$/.test(read(note)), "a 2 × 4 table: its header and a row", () => read(note), 15_000);
     assert.deepEqual(errors, []);
 
     // the .diagram.svg from the tree: the editor, Save writes it back; a plain SVG is a picture
@@ -200,14 +192,14 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await page.locator(".fileview img").waitFor();
     await page.locator(".dg-file").getByRole("alert").getByText(/can't read a drawing/).waitFor();
     await openIn(page, /^notes/, /^broken\.md/);
-    const bfig = page.locator(".cm-lp-embed .dg-fig");
+    const bfig = page.locator(".pm-embed .dg-fig");
     await bfig.getByRole("button", { name: "Edit" }).click();
     await bfig.getByRole("alert").getByText(/can't read a drawing/).waitFor();
     assert.equal(await page.locator(".dg-surf").count(), 0, "no surface on a drawing it can't read");
     assert.equal(read(brokenSvg), BROKEN, "Edit changed nothing");
     await shoot(page, "unreadable");
     await bfig.getByRole("button", { name: /Start over/ }).click();
-    const bsurf = page.locator(".cm-lp-embed .dg-surf");
+    const bsurf = page.locator(".pm-embed .dg-surf");
     await bsurf.getByText("Start a diagram").waitFor();
     const backups = fs.readdirSync(path.join(hub, "notes", "diagrams")).filter((f) => /^broken-1\.backup-\d{8}-\d{6}\.svg$/.test(f));
     assert.equal(backups.length, 1, "a backup beside it");
@@ -217,19 +209,21 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await bsurf.getByRole("button", { name: /^Done/ }).click();
     await waitFor(() => fromSvg(read(brokenSvg))?.shapes.length === 3, "Done writes the new drawing");
 
-    // a note named with spaces and parentheses: its diagram's line is a link every reader parses, and Live draws it
+    // a note named with spaces and parentheses: its diagram's line is a link every reader parses, and it is drawn
     await openIn(page, /^notes/, /^Tank run/);
-    await page.locator(".cm-convert").click();
+    await slashDiagram(page.locator(".pm-doc h1", { hasText: "Run" }));
+    await page.locator(".pm-embed .dg-surf").getByRole("button", { name: "Three steps" }).click();
+    await page.locator(".pm-embed .dg-surf").getByRole("button", { name: /^Done/ }).click();
     const spaced = path.join(hub, "notes", "Tank run (v2).md");
     await waitFor(() => read(spaced).includes("![Diagram](diagrams/Tank%20run%20%28v2%29-1.diagram.svg)"), "an encoded line", () => read(spaced));
     assert.ok(fs.existsSync(path.join(hub, "notes", "diagrams", "Tank run (v2)-1.diagram.svg")));
-    await page.locator(".cm-lp-embed .dg-fig img").waitFor();
-    assert.ok(await page.locator(".cm-lp-embed .dg-fig img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 100), "Live draws it");
+    await page.locator(".pm-embed .dg-fig img").waitFor();
+    assert.ok(await page.locator(".pm-embed .dg-fig img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 100), "drawn");
 
     // the note moved: its diagrams go with it, its lines still right
     const r = await fetch(`${url}api/move`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ from: "notes/tank.md", to: "archive/tank.md" }) });
     assert.equal(r.status, 200, await r.text());
-    assert.ok(fs.existsSync(path.join(hub, "archive", "diagrams", "tank-1.diagram.svg")) && fs.existsSync(path.join(hub, "archive", "diagrams", "tank-2.diagram.svg")));
+    assert.ok(fs.existsSync(path.join(hub, "archive", "diagrams", "tank-1.diagram.svg")));
     assert.ok(!fs.existsSync(svg1));
 
     // an example: the figure has no Edit; its .diagram.svg opens view-only
@@ -238,7 +232,7 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     const three = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     await three.goto(url);
     await three.getByRole("treeitem", { name: /^flow\.md/ }).click();
-    await three.locator(".cm-lp-embed .dg-fig img").waitFor();
+    await three.locator(".pm-embed .dg-fig img").waitFor();
     assert.equal(await three.locator(".dg-fig").getByRole("button", { name: "Edit" }).count(), 0);
     await openIn(three, /^diagrams/, /^flow-1/);
     const ro = three.locator(".dg-file .dg-surf.ro");
@@ -247,6 +241,10 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     assert.equal(await ro.locator(".react-flow__edge-path").first().getAttribute("d"), "M120 22H176", "its arrow drawn");
     await shoot(three, "example", ".dg-file");
     assert.equal(fs.readFileSync(path.join(ex, "diagrams", "flow-1.diagram.svg"), "utf8"), DIA, "the example as it was");
+  } catch (e) {
+    console.log("PAGE ERRORS", JSON.stringify(pageErrors));
+    if (shots) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, `diagram-failed-${i}.png`) }).catch(() => {});
+    throw e;
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));

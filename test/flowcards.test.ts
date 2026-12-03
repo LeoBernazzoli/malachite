@@ -51,7 +51,7 @@ const FILES = {
   "stations/bar.pst": zip({ "PACKAGE.json": JSON.stringify({ format: 0, name: "barista", version: "0.2.0", language: "python" }), "descriptor.toml": DESCRIPTOR }),
 };
 
-test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the link; Open in Simplicial; Live; an example", { skip, timeout: 120_000 }, async () => {
+test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the link; Open in Simplicial; an example", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-flows-")));
   const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, bin = path.join(tmp, "paperboat");
   write(hub, { ".malachite/hub.toml": 'id = "h_flowstest"\nname = "flows"\nschema = 3\n', ...FILES });
@@ -74,7 +74,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
       page.on("request", (r) => { if (r.url().includes("/api/raw")) raws.push(decodeURIComponent(r.url())); });
       await page.goto(url);
       await page.getByRole("treeitem", { name: /^a\.md/ }).click();
-      await page.getByRole("radio", { name: "Read" }).click();
+      await page.locator(".pm-doc").waitFor();
       return page;
     };
     const card = (page: Page, name: string) => page.getByRole("group", { name: `Flow ${name}`, exact: true });
@@ -125,7 +125,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     assert.equal(raws.filter((u) => u.includes("big.psf")).length, 0, "the big flow file isn't fetched");
 
     // a link stays a link and names its part
-    assert.equal(await one.locator("article.doc a.wl").first().innerText(), "flows/mix.psf › Shake & Chill");
+    assert.equal(await one.locator(".pm-doc .cm-lp-wiki").first().innerText(), "flows/mix.psf › Shake & Chill");
 
     // zoom: the keys change the scale, Fit goes back
     const zoom = card(one, "flows/mix.psf").locator(".fzoom");
@@ -140,10 +140,6 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     await card(one, "flows/mix.psf").getByRole("button", { name: "Open in Simplicial" }).click();
     assert.deepEqual(JSON.parse((await asked).postData()!), { app: "simplicial", path: "flows/mix.psf", copy: false });
 
-    // Live draws them too, the part as well
-    await one.getByRole("radio", { name: "Live" }).click();
-    await card(one, "flows/mix.psf#shake & chill").locator(".fblock").first().waitFor();
-    assert.deepEqual(await blocks(one, "flows/mix.psf#shake & chill"), ["ice: constant", "shake: shake_chill"]);
 
     // an example: read-only, Copy to Simplicial instead of Open
     const r = await fetch(`${url}api/workspace`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: ex }) });
