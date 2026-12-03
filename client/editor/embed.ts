@@ -9,7 +9,8 @@ import { schema } from "./markdown.ts";
 /** `accept`: a new media embed's kind ("image", "video", "audio"), what its picker offers; never written. */
 export type EmbedAttrs = { wiki: boolean; target: string; part: string; alt: string; title: string | null; draft: boolean; accept: string | null };
 /** What the app draws: the embed's parts, and how it changes it (a draft written, a caption) or takes it out. */
-export type EmbedSlot = EmbedAttrs & { set: (attrs: Partial<EmbedAttrs>) => void; remove: () => void };
+/** `inline`: a picture, a video or a sound embedded mid-sentence (drawn in its line, as Read drew it; no caption field). */
+export type EmbedSlot = EmbedAttrs & { set: (attrs: Partial<EmbedAttrs>) => void; remove: () => void; inline?: boolean };
 /** `pick`: the picker opened under the block (a new embed from '/', or a click on one that links a note or a file). */
 export type EmbedSlots = { mount: (el: HTMLElement, e: EmbedSlot) => void; unmount: (el: HTMLElement) => void; pick?: (el: HTMLElement, e: EmbedSlot) => void };
 
@@ -61,4 +62,12 @@ export function insertEmbed(view: EditorView, attrs: Partial<EmbedAttrs>) {
   const after = (empty ? at : $from.after()) + node.nodeSize + 1;
   view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after)));
   view.focus();
+}
+
+/** A media file a line names mid-sentence (`![[pic.png]]`, `![alt](clip.mp4)`): drawn there by the app, as Read drew it. */
+export function inlineMedia(slots: EmbedSlots | undefined, e: { wiki: boolean; target: string; alt: string }): NodeView {
+  const dom = document.createElement("span");
+  dom.className = "pm-inline-embed"; dom.contentEditable = "false";
+  slots?.mount(dom, { wiki: e.wiki, target: e.target, part: "", alt: e.alt, title: null, draft: false, accept: null, set: () => {}, remove: () => {}, inline: true });
+  return { dom, stopEvent: () => true, ignoreMutation: () => true, destroy: () => slots?.unmount(dom) };
 }

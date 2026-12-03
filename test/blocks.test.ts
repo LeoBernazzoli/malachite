@@ -1328,6 +1328,44 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
   }
 });
 
+test("Blocks: a picture embedded mid-sentence is drawn in its line, as Read drew it; a note embedded so stays a link", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-binl-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "i.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes", "media"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_binltest"\nname = "binl"\nschema = 3\n');
+  const probe = await chromium.launch({ executablePath: chrome });
+  const png = Buffer.from(await (await probe.newPage()).evaluate(() => { const c = document.createElement("canvas"); c.width = 48; c.height = 24; const g = c.getContext("2d")!; g.fillStyle = "#37a"; g.fillRect(0, 0, 48, 24); return c.toDataURL("image/png").split(",")[1]; }), "base64");
+  await probe.close();
+  fs.writeFileSync(path.join(hub, "notes", "pic.png"), png); fs.writeFileSync(path.join(hub, "notes", "media", "b.png"), png);
+  fs.writeFileSync(path.join(hub, "notes", "Other.md"), "# Other\n");
+  const NOTE_I = "# Inline\n\nHere ![[pic.png]] sits mid-sentence, ![the b](media/b.png) too, and ![[Other]] is a note.\n";
+  fs.writeFileSync(file, NOTE_I);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/i.md`);
+    const line = page.locator(".pm-doc p").first(), pics = line.locator(".pm-inline-embed img");
+    await pics.nth(1).waitFor();
+    for (const i of [0, 1]) assert.ok(await pics.nth(i).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth === 48), `picture ${i} drawn from the hub`);
+    const words = await line.evaluate((p) => { const c = p.cloneNode(true) as HTMLElement; c.querySelectorAll(".pm-inline-embed").forEach((e) => e.remove()); return c.textContent!.replace(/\s+/g, " ").trim(); });
+    assert.equal(words, "Here sits mid-sentence, too, and Other is a note.", "the words around them, no syntax, the note a link");
+    assert.equal(await line.locator(".pm-embed-link", { hasText: "Other" }).count(), 1);
+    if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "inline-media.png") });
+    await page.waitForTimeout(800);
+    assert.equal(fs.readFileSync(file, "utf8"), NOTE_I, "nothing written");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl K › Edit source and back, no view switch", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-onemode-")));
   const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "tank.md");

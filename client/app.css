@@ -543,3 +543,6 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-find .pm-find-count { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); min-width: 4ch; }
 .pm-doc .pm-match { background: var(--code-match); border-radius: 2px; }
 .pm-doc .pm-match-on { outline: 1px solid var(--text); }
+/* a picture, a video or a sound embedded mid-sentence: drawn in its line (editor/embed.ts inlineMedia), as Read drew it */
+.pm-doc .pm-inline-embed { display: inline-block; vertical-align: middle; max-width: 100%; }
+.pm-doc .pm-inline-embed figure.media { margin: 0; }
