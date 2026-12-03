@@ -36,10 +36,10 @@ body { background: var(--surface-ground); color: var(--text); font: var(--size-s
 /* a note's text takes --note-scale (the status bar's size, client/noteSize.ts): its type in Read and Live, never the
    chrome (its properties table keeps the interface's size, as in Live) */
 .doc { width: 100%; max-width: 760px; margin: 0 auto; padding: 22px 40px 60px; box-sizing: border-box; line-height: 1.6; font-size: calc(var(--size-sm) * var(--note-scale, 1)); }
-/* one type for a note in Read and Live, so switching doesn't move the text */
-.doc h1, .livecol .cm-live .cm-lp-h1 { font: 600 calc(var(--size-xl) * var(--note-scale, 1))/1.15 var(--font-display); letter-spacing: -0.015em; }
-.doc h2, .livecol .cm-live .cm-lp-h2 { font: 600 calc(19px * var(--note-scale, 1))/1.3 var(--font-display); }
-.doc h3, .livecol .cm-live .cm-lp-h3 { font: 600 calc(var(--size-md) * var(--note-scale, 1))/1.3 var(--font-display); }
+/* one type for a note in Read and Live, so switching doesn't move the text; H1-H3 take the brand face, the only UI that does */
+.doc h1, .livecol .cm-live .cm-lp-h1 { font: 600 calc(var(--size-xl) * var(--note-scale, 1))/1.15 var(--font-brand); letter-spacing: -0.015em; }
+.doc h2, .livecol .cm-live .cm-lp-h2 { font: 600 calc(19px * var(--note-scale, 1))/1.3 var(--font-brand); }
+.doc h3, .livecol .cm-live .cm-lp-h3 { font: 600 calc(var(--size-md) * var(--note-scale, 1))/1.3 var(--font-brand); }
 .doc h1 { margin: 0 0 14px; } .doc h2 { margin: 26px 0 8px; } .doc h3 { margin: 20px 0 6px; }
 .doc p { margin: 0 0 10px; } .doc ul, .doc ol { margin: 0 0 10px; padding-left: 22px; } .doc li { margin: 3px 0; }
 .doc code { font: calc(var(--size-xs) * var(--note-scale, 1)) var(--font-mono); background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 4px; }
