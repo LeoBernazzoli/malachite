@@ -6,8 +6,11 @@ import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import { EditorState, Selection, type Transaction } from "prosemirror-state";
 import { EditorView, type Decoration, type NodeView } from "prosemirror-view";
-import { useEffect, useRef, useState } from "react";
-import { blockKinds } from "./blocks.ts";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ICONS, type IconName } from "@paperboatlab/ui";
+import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snippet.ts";
+import { blockKinds, type BlockKind } from "./blocks.ts";
 import { parse, serialize } from "./markdown.ts";
 import { plugins } from "./rules.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
@@ -67,7 +70,7 @@ function litView(node: Node, view: EditorView, getPos: () => number | undefined)
   else { el.className = "pm-bracket"; el.textContent = src; }
   return { dom: el };
 }
-const views = {
+const views = (cells?: CellSlots) => ({
   lit: (node: Node, view: EditorView, getPos: () => number | undefined) => litView(node, view, getPos),
   raw: (node: Node): NodeView => {
     const el = document.createElement("div");
@@ -77,10 +80,16 @@ const views = {
     return { dom: el };
   },
   math_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) => new EquationView(node, view, getPos, decorations),
-};
+  code_block: (node: Node, view: EditorView, getPos: () => number | undefined) => new SnippetView(node, view, getPos, cells),
+});
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
-export function BlockEditor({ text, readOnly, ariaLabel, onChange }: { text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void }) {
+/** `cells`: the languages the hub runs, and how a snippet in one draws its cell (Run, output) under its code. */
+export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells }: {
+  text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
+  cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode };
+}) {
+  const [slots, setSlots] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const host = useRef<HTMLDivElement>(null), change = useRef(onChange), viewRef = useRef<EditorView | null>(null);
   change.current = onChange;
   // the '/' menu: typed at a line's start or after a space, it opens on the line; a pick removes the '/' and makes the
@@ -88,13 +97,18 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange }: { text: str
   const [slash, setSlash] = useState<{ at: number; line: ReturnType<typeof lineAt> } | null>(null);
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [equationKeys, equationPlugin, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [snippetKeys, equationKeys, equationPlugin, ...plugins()] }),
       editable: () => !readOnly,
-      nodeViews: views,
+      nodeViews: views(cells && {
+        langs: cells.langs,
+        mount: (el, c) => setSlots((l) => [...l.filter((x) => x.el !== el), { el, ...c }]),
+        unmount: (el) => setSlots((l) => l.filter((x) => x.el !== el)),
+      }),
       attributes: { class: "pm-doc doc", "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" },
       handleTextInput(v, from, _to, text) {
         if (text !== "/" || readOnly) return false;
         const $from = v.state.doc.resolve(from), before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
+        if ($from.parent.type.spec.code || v.state.storedMarks?.some((m) => m.type.spec.code) || $from.marks().some((m) => m.type.spec.code)) return false;   // in code or an equation: a slash
         if (before && !/\s$/.test(before)) return false;   // a/b, a URL: just a slash
         setTimeout(() => { if (viewRef.current) setSlash({ at: from, line: lineAt(viewRef.current, from) }); });
         return false;
@@ -108,7 +122,12 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange }: { text: str
     viewRef.current = view;
     return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it
-  const items: SearchItem[] = blockKinds().map((k) => ({
+  // a snippet in each language the hub runs, by its name (not its other names: jl is julia)
+  const runnable = (cells?.names ?? []).map((l) => ({
+    id: `snippet-${l}`, label: `${l[0].toUpperCase()}${l.slice(1)} snippet`, group: "Math & code", shortcut: "```" + l, keys: "code cell run",
+    icon: (`lang-${l}` in ICONS ? `lang-${l}` : "file-code") as IconName, insert: (v: EditorView) => insertSnippet(v, l),
+  }));
+  const items: SearchItem[] = [...blockKinds(), ...runnable].map((k: BlockKind) => ({
     id: k.id, label: k.label, group: k.group, icon: k.icon, shortcut: k.shortcut,
     glyph: k.glyph ? <span className="pm-glyph">{k.glyph}</span> : undefined,
     run: () => {
@@ -126,6 +145,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange }: { text: str
   }));
   return <>
     <div ref={host} className="pm-editor" />
+    {slots.map((s) => cells && createPortal(cells.render(s.lang, s.code), s.el, `cell-${slots.indexOf(s)}`))}
     {slash && <Search items={items} line={slash.line} action="insert" placeholder="Type to filter blocks" onClose={() => { setSlash(null); viewRef.current?.focus(); }} />}
   </>;
 }

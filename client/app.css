@@ -469,3 +469,12 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-math.pm-editing .pm-math-src code { background: none; border: 0; padding: 0; font: inherit; }
 .pm-doc .pm-math.pm-editing .pm-math-block { padding: 8px 12px; cursor: default; }
 .pm-doc .pm-math-empty { color: var(--text-muted); font: var(--size-xs) var(--font-sans); }
+/* a snippet in place (malachite#146): its language, its code edited where it is, and a cell's Run and output below */
+.pm-doc .pm-code { margin: 10px 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); overflow: hidden; }
+.pm-doc .pm-code-head { display: flex; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--surface-panel); }
+.pm-doc .pm-lang { all: unset; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); min-width: 8ch; }
+.pm-doc .pm-lang:focus { color: var(--text); }
+.pm-doc .pm-code-src { margin: 0; padding: 8px 12px; background: var(--surface-well); font: var(--size-xs)/1.55 var(--font-mono); white-space: pre-wrap; }
+.pm-doc .pm-code-src code { background: none; border: 0; padding: 0; font: inherit; }
+.pm-doc .pm-code-out .cell { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.pm-doc .pm-code-out .cell > .code { display: none; }   /* the code is the block's own, above */

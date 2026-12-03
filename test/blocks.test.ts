@@ -300,6 +300,67 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
   }
 });
 
+test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Enter, after a save) and its cell below", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-code-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "fit.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_codetest"\nname = "code"\nschema = 3\n');
+  const NOTE_C = "# Fit\n\n```julia\nh = [0.42, 0.57]\n```\n\n```toml\ntolerance = 1e-6\n```\n\nEnd.\n";
+  fs.writeFileSync(file, NOTE_C);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    const runs: { hash: string; text: string }[] = [];
+    // the manifest has a julia session and no python one (runtimes.list): '/' offers a Julia snippet only
+    await page.route("**/api/runtimes", (route) => route.fulfill({ json: { sessions: [], runtimes: [{ name: "julia", version: "1.11.9" }, { name: "modelica", version: "4.0" }] } }));
+    await page.route("**/api/run", async (route) => { runs.push({ hash: JSON.parse(route.request().postData()!).hash, text: read() }); await route.fulfill({ json: { state: "queued", outputs: [] } }); });
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/fit.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), jl = doc.locator(".pm-code").first(), toml = doc.locator(".pm-code").nth(1);
+    await jl.locator(".pm-code-out .chd").waitFor();
+    assert.equal(await jl.locator(".pm-code-src").innerText(), "h = [0.42, 0.57]");
+    assert.equal(await jl.locator(".pm-lang").inputValue(), "julia");
+    assert.equal(await toml.locator(".pm-code-out").count(), 0, "a toml block isn't run: no cell");
+    // the code edited in place
+    await jl.locator(".pm-code-src").click(); await page.keyboard.press("End"); await page.keyboard.press("Enter"); await page.keyboard.type("sum(h) / length(h)");
+    const after = NOTE_C.replace("h = [0.42, 0.57]\n", "h = [0.42, 0.57]\nsum(h) / length(h)\n");
+    assert.equal(await page.locator(".search.line").count(), 0, "a '/' in code is a slash, not the menu");
+    // Ctrl Enter: saved first, then run, by the code's hash
+    await page.keyboard.press("Control+Enter");
+    const end = Date.now() + 8000; while (!runs.length && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+    const crypto = await import("node:crypto");
+    assert.equal(runs[0]?.hash, crypto.createHash("sha256").update("julia\nh = [0.42, 0.57]\nsum(h) / length(h)").digest("hex").slice(0, 16));
+    assert.equal(runs[0].text, after, "the note was saved before the run");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `snippet-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    // the language: toml → python makes it a cell
+    await toml.locator(".pm-lang").fill("python"); await page.keyboard.press("Enter");
+    await toml.locator(".pm-code-out .chd").waitFor();
+    await saved(after.replace("```toml", "```python"));
+    // '/' Julia snippet: a fence with its language, the caret in it
+    await doc.locator("p", { hasText: "End." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("snippet");
+    await page.getByRole("option", { name: /Julia snippet/ }).waitFor();
+    assert.deepEqual(await page.getByRole("option", { name: /snippet/i }).allInnerTexts().then((l) => l.filter((t) => /python|modelica/i.test(t))), [], "no snippet in a runtime the manifest hasn't");
+    for (let i = 0; i < "snippet".length; i++) await page.keyboard.press("Backspace");
+    await page.keyboard.type("julia snip"); await page.keyboard.press("Enter");
+    await page.keyboard.type("x = 1");
+    await saved(after.replace("```toml", "```python").replace("End.\n", "End.\n\n```julia\nx = 1\n```\n"));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
   const hub = path.join(tmp, "hub");
@@ -319,6 +380,41 @@ test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no f
     assert.equal(await page.locator(".pm-doc").count(), 0, "no Blocks editor");
     assert.deepEqual(await page.locator('.efoot [role="radio"]').allInnerTexts(), ["Read", "Live", "Edit"], "three views in the foot");
     assert.equal(await page.locator('.efoot [role="radio"][aria-checked="true"]').innerText(), "Live");
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: read-only (a sealed note, as an example's): a snippet's language field can't change, and nothing is saved", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-rocode-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "s.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_rocode"\nname = "rocode"\nschema = 3\n');
+  const SEALED = "---\nid: n_s\nsealed: 2026-11-29T10:00:00Z\n---\n```toml\nx = 1\n```\n";
+  fs.writeFileSync(file, SEALED);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    const writes: string[] = [];
+    page.on("request", (r) => { if (r.method() === "PUT" && r.url().includes("/api/note")) writes.push(r.url()); });
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/s.md&mode=blocks`);
+    const lang = page.locator(".pm-doc .pm-lang");
+    await lang.waitFor();
+    assert.equal(await lang.getAttribute("readonly"), "", "the language field is read-only");
+    await lang.click(); await page.keyboard.press("End"); await page.keyboard.type("x"); await page.keyboard.press("Enter");
+    await page.waitForTimeout(1200);
+    assert.equal(await lang.inputValue(), "toml");
+    assert.deepEqual(writes, [], "no save asked for");
+    assert.equal(fs.readFileSync(file, "utf8"), SEALED);
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();
     Object.assign(process.env, env);

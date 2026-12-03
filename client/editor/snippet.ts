@@ -1,0 +1,84 @@
+// A snippet in place (malachite#146): a fenced block's code edited where it is, its language in a small field above
+// it, and for a language the hub runs (the app's list, the one Live uses) the cell below: Run (Ctrl Enter) and the
+// output, as Malachite draws a cell today (the app portals it into `out`). On disk: the fence and its language.
+import type { Node } from "prosemirror-model";
+import { keymap } from "prosemirror-keymap";
+import { TextSelection } from "prosemirror-state";
+import type { EditorView, NodeView } from "prosemirror-view";
+import { registerBlock } from "./blocks.ts";
+import { schema } from "./markdown.ts";
+
+/** Where a runnable snippet's cell is drawn: `mount` on making, `unmount` on going (the app portals into `el`). */
+export type CellSlots = {
+  langs: readonly string[];
+  mount: (el: HTMLElement, cell: { lang: string; code: string }) => void;
+  unmount: (el: HTMLElement) => void;
+};
+
+export class SnippetView implements NodeView {
+  dom: HTMLElement; contentDOM: HTMLElement; lang: HTMLInputElement; out: HTMLElement | null = null; node: Node;
+  view: EditorView; getPos: () => number | undefined; cells?: CellSlots;
+  constructor(node: Node, view: EditorView, getPos: () => number | undefined, cells?: CellSlots) {
+    this.node = node; this.view = view; this.getPos = getPos; this.cells = cells;
+    this.dom = document.createElement("div"); this.dom.className = "pm-code";
+    const head = document.createElement("div"); head.className = "pm-code-head"; head.contentEditable = "false";
+    this.lang = document.createElement("input");
+    this.lang.className = "pm-lang"; this.lang.placeholder = "language"; this.lang.spellcheck = false; this.lang.setAttribute("aria-label", "Language");
+    this.lang.value = node.attrs.params as string;
+    this.lang.readOnly = !view.editable;   // read-only (an example, a sealed note): shown, never changed
+    this.lang.addEventListener("change", () => this.setLang(this.lang.value.trim()));
+    this.lang.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); this.setLang(this.lang.value.trim()); this.view.focus(); } });
+    head.appendChild(this.lang);
+    const pre = document.createElement("pre"); pre.className = "pm-code-src";
+    this.contentDOM = document.createElement("code"); pre.appendChild(this.contentDOM);
+    this.dom.append(head, pre);
+    this.place();
+  }
+  runs() { return !!this.cells && this.cells.langs.includes((this.node.attrs.params as string).split(/\s/)[0].toLowerCase()); }
+  /** The cell below the code, while the language is one the hub runs. */
+  place() {
+    if (this.runs() && !this.out) {
+      this.out = document.createElement("div"); this.out.className = "pm-code-out"; this.out.contentEditable = "false";
+      this.dom.appendChild(this.out);
+    } else if (!this.runs() && this.out) { this.cells!.unmount(this.out); this.out.remove(); this.out = null; return; }
+    if (this.out) this.cells!.mount(this.out, { lang: (this.node.attrs.params as string).split(/\s/)[0], code: this.node.textContent });
+  }
+  setLang(lang: string) {
+    const at = this.getPos();
+    if (at === undefined || !this.view.editable || lang === this.node.attrs.params) return;
+    this.view.dispatch(this.view.state.tr.setNodeMarkup(at, undefined, { ...this.node.attrs, params: lang }));
+  }
+  update(node: Node) {
+    if (node.type !== schema.nodes.code_block) return false;
+    const was = this.node;
+    this.node = node;
+    if (document.activeElement !== this.lang) this.lang.value = node.attrs.params as string;
+    this.lang.readOnly = !this.view.editable;
+    if (node.attrs.params !== was.attrs.params || node.textContent !== was.textContent) this.place();
+    return true;
+  }
+  stopEvent(e: Event) { return !this.contentDOM.contains(e.target as globalThis.Node) && e.type !== "dragstart"; }
+  ignoreMutation(m: { target: globalThis.Node; type: string }) { return !this.contentDOM.contains(m.target) && m.type !== "selection"; }
+  destroy() { if (this.out) this.cells?.unmount(this.out); }
+}
+
+/** A code block with the caret in it, in place of the empty line (else under the line). */
+export function insertSnippet(view: EditorView, lang: string) {
+  const C = schema.nodes.code_block, { $from } = view.state.selection, para = $from.parent, at = $from.before();
+  const tr = para.content.size ? view.state.tr.insert($from.after(), C.create({ params: lang })) : view.state.tr.replaceWith(at, at + para.nodeSize, C.create({ params: lang }));
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, (para.content.size ? $from.after() : at) + 1)));
+  view.focus();
+}
+registerBlock({ id: "code", label: "Code block", group: "Math & code", icon: "file-code", shortcut: "```", keys: "snippet fence pre", insert: (view) => insertSnippet(view, "") });
+
+/** Ctrl Enter in a snippet that runs: its cell's Run (the cell saves the note first). */
+export const snippetKeys = keymap({
+  "Mod-Enter": (state, _dispatch, view) => {
+    const $f = state.selection.$from;
+    if ($f.parent.type !== schema.nodes.code_block || !view) return false;
+    const run = (view.nodeDOM($f.before()) as HTMLElement | null)?.querySelector<HTMLButtonElement>(".pm-code-out .chd button:not(:disabled)");
+    if (!run) return false;
+    run.click();
+    return true;
+  },
+});

@@ -34,6 +34,7 @@ import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
 import { BlockEditor } from "./editor/BlockEditor.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
+import { LANGS } from "../server/langs.ts";
 import { CsvEmbed, CsvPlot, ModelicaEmbed, NoteEmbed } from "./Embeds.tsx";
 import { FlowCard } from "./FlowCard.tsx";
 import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "../server/diagram.ts";
@@ -46,6 +47,10 @@ const CREDITS: Credit[] = [["marked", "Markdown", "MIT", "https://marked.js.org"
 type Page = "notes" | "views" | "graph" | "log";
 /** The note's view. Blocks is the one-mode editor (malachite#141), in preview beside Read, Live and Edit until it does all they do. */
 type Mode = "read" | "live" | "edit" | "blocks";
+/** The fences that are cells (run in the hub's session), in Live and in Blocks: each language by its name, and the
+ *  other names a fence may give it. */
+/** The fence languages a cell runs in, as the server reads them (its short names too). */
+const CELL_LANGS = Object.keys(LANGS);
 
 /** A cell drawn into Live: Read's cell, known by its hash as the server knows it (the code may be unsaved). */
 function LiveCell({ lang, code, note, runs, look, onRun, onStop }: {
@@ -150,6 +155,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   noteRef.current = note;
   const [plain, setPlain] = useState<string | null>(null);   // a text file that isn't a note
   const [mode, setMode] = useState<Mode>("live");
+  // the runtimes the manifest has a session for (runtimes.list): '/' offers a snippet in each, no other
+  const [installed, setInstalled] = useState<string[]>([]);
+  useEffect(() => { if (mode === "blocks") api.runtimes().then((p) => setInstalled(p.runtimes.map((r) => r.name).filter((n) => n in LANGS)), () => setInstalled([])); }, [mode]);
   useEffect(() => { if (mode === "blocks" && !blocksOn) setMode("live"); }, [mode, blocksOn]);   // the setting off: Live
   const [cellEls, setCellEls] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const [embedEls, setEmbedEls] = useState<{ el: HTMLElement; target: string; part?: string; alt: string; wiki: boolean }[]>([]);
@@ -563,7 +571,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const live = useMemo(() => livePreview({
     onLink: (t, w) => liveAct.current.link(t, w), frontMatter: "hide",
     cells: {
-      langs: ["julia", "jl", "python", "py"],
+      langs: CELL_LANGS,
       mount: (el, c) => setCellEls((l) => [...l, { el, ...c }]),
       unmount: (el) => setCellEls((l) => l.filter((x) => x.el !== el)),
     },
@@ -946,7 +954,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                   <BlockEditor key={`${note.path}:${note.sealed}:${restored}:${blocksGen}`} text={draft.current?.path === note.path ? draft.current.text : note.text}
-                    readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)} />
+                    readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
+                    cells={{ langs: CELL_LANGS, names: installed, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
+                      onRun={async (c) => { if (draft.current) await flush.current(); runCell(c); }} /> }} />
                 </div></div>}
                 {note && mode !== "read" && !(mode === "blocks" && blocksOn) && (() => {
                   const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
