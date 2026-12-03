@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { EditorState } from "prosemirror-state";
 import { history, undo } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
-import { mathSrc, parse, schema, serialize, sourceOf } from "../client/editor/markdown.ts";
+import { blocksText, mathSrc, parse, schema, serialize, sliceText, sourceOf, textSlice } from "../client/editor/markdown.ts";
 
 const mdFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   if (e.name === ".git" || e.name === "node_modules") return [];
@@ -249,6 +249,27 @@ test("typed LaTeX is written as inline math that reads back as the same math", (
     const lits = [...Array(p.childCount).keys()].map((i) => p.child(i)).filter((n) => n.type.name === "lit");
     assert.deepEqual(lits.map((n) => [n.attrs.kind, n.attrs.src]), [["math", src]], JSON.stringify(tex));
   }
+});
+
+test("the clipboard: copied blocks as written, a part of a line as Markdown, pasted Markdown read back into blocks", () => {
+  const text = "Setext\n======\n\nThe level follows $\\dot h$, see [[Pump notes|the pump]] *now*.\n\n| a |b|\n|-|-|\n| 1 | 2|\n\n$$\nx^2\n$$\n";
+  const doc = parse(text), blocks = doc.content.content;
+  assert.equal(blocksText(blocks) + "\n", text, "whole blocks: byte for byte, their blank lines kept");
+  assert.equal(blocksText(blocks.slice(2, 4)), "| a |b|\n|-|-|\n| 1 | 2|\n\n$$\nx^2\n$$");
+  // a part of the line: from "follows" to the end of "now"
+  const p = doc.child(1), start = doc.child(0).nodeSize + 1 + p.textContent.indexOf("follows");
+  let end = 0; doc.descendants((n, pos) => { if (n.isText && n.text === "now") end = pos + 3; });
+  assert.equal(sliceText(doc.slice(start, end).content), "follows $\\dot h$, see [[Pump notes|the pump]] *now*");
+  // pasted: a line merges into the caret's line, blocks stay blocks
+  const inline = textSlice("see [[Valve log]] and $x$");
+  assert.deepEqual([inline.openStart, inline.openEnd, inline.content.childCount], [1, 1, 1]);
+  assert.deepEqual(inline.content.firstChild!.content.content.filter((n) => n.type.name === "lit").map((n) => n.attrs.src), ["[[Valve log]]", "$x$"]);
+  const mixed = textSlice("# Head\n\n- one\n- two\n\nlast words");
+  assert.deepEqual([mixed.openStart, mixed.openEnd], [0, 1]);
+  assert.deepEqual(mixed.content.content.map((n) => n.type.name), ["heading", "bullet_list", "paragraph"]);
+  // pasted into a note, written back as it was pasted
+  const into = parse("A.\n\nB.\n"), tr = EditorState.create({ schema, doc: into }).tr.replace(into.child(0).nodeSize, into.child(0).nodeSize, textSlice("| a |b|\n|-|-|\n| 1 | 2|"));
+  assert.equal(serialize(tr.doc), "A.\n\n| a |b|\n|-|-|\n| 1 | 2|\n\nB.\n");
 });
 
 test("property: every block written by the serializer reads back as the same document", () => {

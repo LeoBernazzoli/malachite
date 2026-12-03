@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
 import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
-import { mathSrc, parse, schema, serialize } from "./markdown.ts";
+import { litWords, mathSrc, parse, schema, serialize, sliceText, textSlice } from "./markdown.ts";
 import { plugins } from "./rules.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPlugins } from "./grid.ts";
@@ -134,7 +134,7 @@ function litView(node: Node, view: EditorView, getPos: () => number | undefined,
   if (kind === "wiki") {
     const m = /^(!?)\[\[([^\]|#]*)(#[^\]|]*)?(?:\|([^\]]*))?\]\]$/.exec(src);
     el.className = m?.[1] ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
-    el.textContent = m ? (m[4] ?? (m[3] ? `${m[2]} › ${m[3].slice(1)}` : m[2])).trim() : src;
+    el.textContent = litWords(src, kind);
     if (!m || m[1] || !act) return { dom: el };
     // a click follows the link; Alt-click or the pen on hover edits it in the picker
     const edit = (e: MouseEvent) => { const p = at(); e.preventDefault(); e.stopPropagation(); if (p !== undefined) act.link(p); };
@@ -235,8 +235,18 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
         setTimeout(() => { if (viewRef.current) setSlash({ at: from, line: lineAt(viewRef.current, from) }); });
         return false;
       },
+      // copied: Markdown as the text (HTML as ProseMirror writes it); pasted text is read as Markdown, outside code
+      clipboardTextSerializer: (slice) => sliceText(slice.content),
+      clipboardTextParser: (text, $at, plain) => (plain || $at.parent.type.spec.code ? null! : textSlice(text)),
       // files pasted or dropped anywhere in the note: copied in beside it, each a block under the line where they fell
-      handlePaste: (v, e) => drop(v, [...(e.clipboardData?.files ?? [])], null),
+      handlePaste: (v, e) => {
+        if (drop(v, [...(e.clipboardData?.files ?? [])], null)) return true;
+        // our own copy (ProseMirror's, or selected blocks'): its Markdown, so every block comes back as it was written
+        const html = e.clipboardData?.getData("text/html") ?? "", text = e.clipboardData?.getData("text/plain") ?? "";
+        if (!text || !/data-pm-slice|data-malachite-blocks/.test(html) || v.state.selection.$from.parent.type.spec.code) return false;
+        v.dispatch(v.state.tr.replaceSelection(textSlice(text)).scrollIntoView());
+        return true;
+      },
       handleDrop: (v, e) => drop(v, [...((e as DragEvent).dataTransfer?.files ?? [])], v.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos ?? null),
       dispatchTransaction(tr) {
         const was = view.state.doc, next = view.state.apply(tr);

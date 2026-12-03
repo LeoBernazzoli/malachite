@@ -5,12 +5,12 @@
 import { Icon, Menu, type IconName, type MenuEntry } from "@paperboatlab/ui";
 import { fileIconFor } from "@paperboatlab/ui/files";
 import { keymap } from "prosemirror-keymap";
-import type { Node } from "prosemirror-model";
+import { DOMSerializer, Fragment, type Node } from "prosemirror-model";
 import { Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { blockKinds, type BlockKind } from "./blocks.ts";
-import { schema } from "./markdown.ts";
+import { blocksText, schema } from "./markdown.ts";
 
 /** Selected blocks: from the start of the first to the end of the last, always whole top-level blocks. */
 export type Range = { from: number; to: number };
@@ -44,8 +44,24 @@ export const blockSelection = new Plugin<Range | null>({
       return DecorationSet.create(state.doc, ds);
     },
     attributes: (state): Record<string, string> => (key.getState(state) ? { class: "pm-bsel-on" } : {}),
+    // Ctrl C / Ctrl X on selected blocks: them, whole (Markdown, each untouched one byte for byte; and HTML)
+    handleDOMEvents: { copy: (view, e) => copyBlocks(view, e, false), cut: (view, e) => copyBlocks(view, e, true) },
   },
 });
+function copyBlocks(view: EditorView, e: ClipboardEvent, cut: boolean) {
+  const r = key.getState(view.state);
+  if (!r || !e.clipboardData) return false;
+  const blocks: Node[] = [];
+  view.state.doc.nodesBetween(r.from, r.to, (n, pos) => { if (pos >= r.from) blocks.push(n); return false; });
+  const html = document.createElement("div");
+  html.setAttribute("data-malachite-blocks", "");   // ours: a paste here reads the Markdown
+  html.append(DOMSerializer.fromSchema(schema).serializeFragment(Fragment.from(blocks)));
+  e.clipboardData.setData("text/plain", blocksText(blocks));
+  e.clipboardData.setData("text/html", html.outerHTML);
+  e.preventDefault();
+  if (cut) view.dispatch(deleteBlocks(view.state, r));
+  return true;
+}
 
 /** The caret into the first block of `r`, its selection ended. */
 const into = (tr: Transaction, at: number) => tr.setSelection(Selection.near(tr.doc.resolve(Math.min(at + 1, tr.doc.content.size)))).setMeta(key, null);

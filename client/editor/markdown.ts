@@ -6,7 +6,7 @@
 // block, what the serializer would escape or change ([[links]], ![[embeds]], $math$, footnotes [^1], task boxes,
 // reference links, a backslash escape) is a `lit` node holding its text, written back as it was even in an edited block.
 import MarkdownIt from "markdown-it";
-import { Schema, type Node, type NodeSpec } from "prosemirror-model";
+import { Fragment, Schema, Slice, type Node, type NodeSpec } from "prosemirror-model";
 import { MarkdownParser, MarkdownSerializer, MarkdownSerializerState, defaultMarkdownSerializer, schema as base } from "prosemirror-markdown";
 import { tableNodes } from "prosemirror-tables";
 import { split } from "../../server/frontmatter.ts";
@@ -24,7 +24,16 @@ let nodes = base.spec.nodes
   // `draft`: one being made (a new diagram), which writes nothing until it is
   .addBefore("image", "embed", { group: "block", atom: true, attrs: { wiki: { default: true }, target: { default: "" }, part: { default: "" }, alt: { default: "" }, title: { default: null }, draft: { default: false }, accept: { default: null } },
     toDOM: (n) => ["div", { class: "embed" }, n.attrs.target as string] })
-  .addBefore("image", "lit", { group: "inline", inline: true, atom: true, attrs: { src: { default: "" }, kind: { default: "text" } }, toDOM: (n) => ["span", { class: `lit ${n.attrs.kind}` }, n.attrs.src as string] });
+  .addBefore("image", "lit", { group: "inline", inline: true, atom: true, attrs: { src: { default: "" }, kind: { default: "text" } },
+    // copied as HTML: what it shows (a link's words, the escaped character), its syntax kept for a paste back
+    toDOM: (n) => [n.attrs.kind === "wiki" ? "a" : "span", { "data-lit": n.attrs.kind as string, "data-src": n.attrs.src as string }, litWords(n.attrs.src as string, n.attrs.kind as string)],
+    parseDOM: [{ tag: "[data-lit]", getAttrs: (el) => ({ src: (el as HTMLElement).getAttribute("data-src") ?? "", kind: (el as HTMLElement).getAttribute("data-lit") ?? "text" }) }] });
+/** What an inline literal reads as: a link's words (its alias, or the note › its section), an escape's character. */
+export function litWords(src: string, kind: string) {
+  if (kind === "escape") return src.slice(1);
+  const m = kind === "wiki" && /^(!?)\[\[([^\]|#]*)(#[^\]|]*)?(?:\|([^\]]*))?\]\]$/.exec(src);
+  return m ? (m[4] ?? (m[3] ? `${m[2]} › ${m[3].slice(1)}` : m[2])).trim() : src;
+}
 nodes = nodes.update("doc", { ...nodes.get("doc")!, attrs: { front: { default: "" }, lead: { default: "" }, tail: { default: null }, eol: { default: "\n" }, orig: { default: null } } });
 // a list keeps its marker: - * + or . ), as the author wrote it
 nodes = nodes.update("bullet_list", { ...nodes.get("bullet_list")!, attrs: { ...nodes.get("bullet_list")!.attrs, bullet: { default: "-" } } });
@@ -347,4 +356,21 @@ export function serialize(doc: Node): string {
     out += blockText(n, eol, orig) + (i === blocks.length - 1 ? ((doc.attrs.tail as string | null) ?? own) : ((n.attrs.gap as string | null) ?? own + own));
   });
   return out;
+}
+
+// ── the clipboard (malachite#153): Markdown as text/plain, both ways ──
+/** A copied slice as Markdown: whole untouched blocks byte for byte, a part of one written by the serializer. */
+export function sliceText(content: Fragment): string {
+  const blocks = content.firstChild?.isInline ? Fragment.from(schema.nodes.paragraph.create(null, content)) : content;   // a part of one line
+  try { return serialize(schema.nodes.doc.create(null, blocks)).replace(/\r?\n$/, ""); }
+  catch { return content.textBetween(0, content.size, "\n\n", "\ufffc"); }   // a slice that isn't whole blocks (list items)
+}
+/** Whole blocks as Markdown, each with the blank lines it had after it. */
+export function blocksText(blocks: readonly Node[]): string {
+  return blocks.map((n, i) => blockText(n) + (i < blocks.length - 1 ? ((n.attrs.gap as string | null) ?? "\n\n") : "")).join("");
+}
+/** Pasted Markdown as a slice: its blocks, a paragraph at either end merged into the line the caret is on. */
+export function textSlice(text: string): Slice {
+  const doc = parse(text), first = doc.firstChild, last = doc.lastChild, P = schema.nodes.paragraph;
+  return new Slice(doc.content, first?.type === P ? 1 : 0, last?.type === P ? 1 : 0);
 }
