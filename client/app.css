@@ -457,6 +457,9 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-raw pre { margin: 0; font: var(--size-2xs)/1.5 var(--font-mono); white-space: pre-wrap; }
 .pm-doc .pm-raw-tag { float: right; font: 500 var(--size-3xs, 10px) var(--font-mono); text-transform: uppercase; letter-spacing: .05em; }
 .pm-doc .pm-embed { margin: 0 0 10px; white-space: normal; }   /* drawn whole by the app (App renderEmbed) */
+.pm-doc .pm-media .media { margin-bottom: 2px; }
+.pm-doc .pm-caption { display: block; width: 100%; border: 0; background: none; padding: 2px 0; font: inherit; font-size: var(--size-2xs); color: var(--text-muted); text-align: center; outline: none; }   /* where Live draws its figcaption */
+.pm-doc .pm-caption:focus { color: var(--text); }
 .pm-doc .ProseMirror-selectednode { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .pm-doc li > p { margin: 0; }
 .pm-doc .pm-raw pre { background: none; box-shadow: none; padding: 0; }

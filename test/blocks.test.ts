@@ -581,6 +581,95 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
   }
 });
 
+test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with a caption under it; a file pasted or dropped becomes a block", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bmedia-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "photos.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes")); fs.mkdirSync(path.join(hub, "media"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bmediatest"\nname = "bmedia"\nschema = 3\n');
+  // a 64 × 40 PNG, drawn by the browser itself
+  const probe = await chromium.launch({ executablePath: chrome });
+  const png = Buffer.from(await (await probe.newPage()).evaluate(() => { const c = document.createElement("canvas"); c.width = 64; c.height = 40; const g = c.getContext("2d")!; g.fillStyle = "#3a7"; g.fillRect(0, 0, 64, 40); return c.toDataURL("image/png").split(",")[1]; }), "base64");
+  await probe.close();
+  fs.writeFileSync(path.join(hub, "media", "tank.png"), png);
+  const NOTE_M = "# Photos\n\nThe rig.\n";
+  fs.writeFileSync(file, NOTE_M);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/photos.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), picker = page.locator(".search.line");
+    await doc.locator("p", { hasText: "The rig." }).waitFor();
+    const slashImage = async () => {
+      const last = doc.locator("p").last();
+      await last.click(); if (await last.innerText().then((t) => t.trim() !== "")) { await page.keyboard.press("End"); await page.keyboard.press("Enter"); }
+      await page.keyboard.type("/"); await picker.waitFor(); await page.keyboard.type("image"); await page.keyboard.press("Enter");
+      await picker.locator("input[placeholder='Pick image']").waitFor();
+    };
+    // the hub's picture, from the note's folder; drawn, its caption typed in the field under it
+    await slashImage();
+    assert.deepEqual(await picker.getByRole("option").evaluateAll((rows) => rows.map((r) => r.querySelector("span")?.firstChild?.textContent)), ["From this computer…", "tank.png"], "images only: no note, no other file");
+    await page.keyboard.type("tank"); await page.keyboard.press("Enter");
+    await saved(NOTE_M + "\n![](../media/tank.png)\n");
+    const fig = doc.locator(".pm-embed .pm-media").first();
+    await fig.locator("img").waitFor();
+    await fig.locator(".pm-caption").click(); await page.keyboard.type("The tank [at] 0.42 m");
+    await saved(NOTE_M + "\n![The tank \\[at\\] 0.42 m](../media/tank.png)\n");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `media-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    // From this computer…: copied in beside the note
+    await slashImage();
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.type("computer"); await page.keyboard.press("Enter");
+    await (await chooser).setFiles({ name: "valve.png", mimeType: "image/png", buffer: png });
+    await saved(NOTE_M + "\n![The tank \\[at\\] 0.42 m](../media/tank.png)\n\n![](valve.png)\n");
+    assert.ok(fs.existsSync(path.join(hub, "notes", "valve.png")));
+    // a click on the picture: the picker again; a pick changes the file, the caption kept
+    const img = (await fig.locator("img").boundingBox())!;
+    await page.mouse.click(img.x + 3, img.y + img.height - 3);   // off its keys (a small picture: they cover its middle)
+    await picker.waitFor(); await page.keyboard.type("valve"); await page.keyboard.press("Enter");
+    await saved(NOTE_M + "\n![The tank \\[at\\] 0.42 m](valve.png)\n\n![](valve.png)\n");
+    // a picture pasted: under the caret's block; a CSV dropped on the first line: a link under it
+    const now = read();
+    await doc.locator("p", { hasText: "The rig." }).click();
+    await doc.evaluate((el, b64) => {
+      const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], "image.png", { type: "image/png" }));
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, png.toString("base64"));
+    { const end = Date.now() + 8000; while (!/!\[\]\(pasted-[\d-]+\.png\)/.test(read()) && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); }
+    const pasted = /!\[\]\((pasted-[\d-]+\.png)\)/.exec(read())![1];
+    assert.equal(read(), now.replace("The rig.\n", `The rig.\n\n![](${pasted})\n`));
+    assert.ok(fs.existsSync(path.join(hub, "notes", pasted)));
+    const h = (await doc.locator("h1").boundingBox())!;
+    await doc.evaluate((el, at) => {
+      const dt = new DataTransfer(); dt.items.add(new File(["a,b\n1,2\n"], "data.csv", { type: "text/csv" }));
+      el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }));
+    }, { x: h.x + 20, y: h.y + h.height / 2 });
+    await saved(now.replace("# Photos\n", "# Photos\n\n[[data.csv]]\n").replace("The rig.\n", `The rig.\n\n![](${pasted})\n`));
+    // Live's paste shares the upload: still a ![[…]] line of its own
+    const before = read();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/photos.md&mode=live`);
+    await page.locator(".cm-line", { hasText: "The rig." }).click();
+    await page.locator(".cm-content").evaluate((el, b64) => {
+      const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], "rig.png", { type: "image/png" }));
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, png.toString("base64"));
+    await saved(before.replace("The rig.\n", "The rig.\n![[rig.png]]\n\n"));   // Live's line, as it always wrote it
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
   const hub = path.join(tmp, "hub");
