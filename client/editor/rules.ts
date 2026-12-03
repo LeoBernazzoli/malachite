@@ -53,7 +53,7 @@ export function plugins(): Plugin[] {
     keymap({
       "Mod-z": undo, "Mod-Shift-z": redo, "Mod-y": redo,
       Backspace: chainCommands(undoInputRule, deleteSelection, toText, joinBackward, selectNodeBackward),
-      Enter: splitListItem(s.list_item),
+      Enter: splitListItem(s.list_item, { number: null }),   // a new item counts on: it has no number of its own
       Tab: sinkListItem(s.list_item),
       "Shift-Tab": liftListItem(s.list_item),
     }),
