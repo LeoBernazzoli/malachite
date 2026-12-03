@@ -16,6 +16,7 @@ import { mathSrc, parse, schema, serialize } from "./markdown.ts";
 import { plugins } from "./rules.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPlugins } from "./grid.ts";
+import { Handles, blockEscape, blockKeys, blockSelection } from "./handles.tsx";
 import { EmbedView, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embed.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
@@ -194,7 +195,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   const choosing = useRef(false);   // a Create on its way: the picker has closed, the block waits for the file
   const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
   const [slots, setSlots] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
-  const host = useRef<HTMLDivElement>(null), change = useRef(onChange), viewRef = useRef<EditorView | null>(null);
+  const host = useRef<HTMLDivElement>(null), change = useRef(onChange), viewRef = useRef<EditorView | null>(null), [view, setView] = useState<EditorView | null>(null);
   change.current = onChange;
   // the '/' menu: typed at a line's start or after a space, it opens on the line; a pick removes the '/' and makes the
   // block; Esc keeps the '/' as typed
@@ -207,7 +208,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [inlineKeys(act), snippetKeys, gridKeys, ...gridPlugins, equationKeys, equationPlugin, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs,
@@ -243,7 +244,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
         if (next.doc !== was) change.current(serialize(next.doc));   // a plugin's appended change counts too
       },
     });
-    viewRef.current = view;
+    viewRef.current = view; setView(view);
     return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it
   // a snippet in each language the hub runs, by its name (not its other names: jl is julia)
@@ -287,6 +288,13 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   const restore = (l = linkPop) => { const v = viewRef.current; if (v && l && !l.edit) { const tr = v.state.tr.insertText("[", l.to); v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.to + 1))); } };
   return <>
     <div ref={host} className="pm-editor" />
+    {view && createPortal(<Handles view={view} readOnly={readOnly}
+      addBelow={(end) => {   // an empty line under the block, the '/' menu open on it
+        const tr = view.state.tr.insert(end, schema.nodes.paragraph.create(null, schema.text("/")));
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, end + 2))); view.focus();
+        setSlash({ at: end + 1, line: lineAt(view, end + 1) });
+      }}
+      turn={(pos, k) => { view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(pos + 1)))); oneStep(view, k.insert); }} />, host.current!)}
     {slots.map((s) => cells && createPortal(cells.render(s.lang, s.code), s.el, `cell-${slots.indexOf(s)}`))}
     {embedSlots.map((s, i) => embeds && createPortal(embeds.render(s.e), s.el, `embed-${i}`))}
     {pick && <Search line={pick.line} action="embed" placeholder={pick.e.wiki ? "A note, a section, a flow, a file…" : `Pick ${pick.e.accept ?? "a picture, a video or a sound"}`}

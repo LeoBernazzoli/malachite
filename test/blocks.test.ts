@@ -823,6 +823,98 @@ test("Blocks: over the line, the formula popover's field sits at the bottom touc
   }
 });
 
+test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc / Shift click / the margin select blocks, the keys move, delete and duplicate them", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bhandle-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "h.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bhandletest"\nname = "bhandle"\nschema = 3\n');
+  const NOTE_H = "# Tank\n\nFirst.\n\nSecond.\n\n$$\nx^2\n$$\n\n- a\n- b\n";
+  fs.writeFileSync(file, NOTE_H);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/h.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), handle = page.locator(".pm-handle");
+    // the note's blocks by their place: Tank, First., Second., the equation, the list
+    const NAMES = ["Tank", "First.", "Second.", "x", "a"];
+    const block = (t: string) => doc.locator("> *").nth(NAMES.indexOf(t));
+    await block("Second.").waitFor();
+    const hover = async (t: string) => { const b = (await block(t).boundingBox())!; await page.mouse.move(b.x + 30, b.y + 6); await handle.waitFor(); return b; };
+    // the glyph is the block's kind, on its first line, in the margin before it
+    for (const [t, kind] of [["Tank", "Heading 1"], ["Second.", "Text"], ["x", "Equation"], ["a", "Bulleted list"]] as const) {
+      const b = await hover(t);
+      assert.match((await handle.getAttribute("aria-label"))!, new RegExp(`^${kind}:`), t);
+      const h = (await handle.boundingBox())!;
+      assert.ok(h.x + h.width <= b.x && h.y >= b.y - 4 && h.y < b.y + 24, `${t}: the handle before its first line ${JSON.stringify({ h, b })}`);
+    }
+    // a click: the block's menu (the block selected); Move up
+    await hover("Second."); await handle.click();
+    const menu = page.locator(".pm-bmenu .menu");
+    await menu.waitFor();
+    assert.equal(await doc.locator(".pm-bsel").count(), 1);
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `handle-menu-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    await menu.getByRole("menuitem", { name: /Move up/ }).click();
+    await saved("# Tank\n\nSecond.\n\nFirst.\n\n$$\nx^2\n$$\n\n- a\n- b\n");
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_H);
+    // Turn into: Heading 2, its words kept
+    await hover("Second."); await handle.click();
+    await menu.getByRole("menuitem", { name: /Turn into/ }).hover();   // the kit opens a submenu on hover
+    await page.locator(".menu-sub").getByText("Heading 2", { exact: true }).click();
+    await saved(NOTE_H.replace("Second.", "## Second."));
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_H);
+    // a drag: Second. under the equation, one undo step
+    const from = (await hover("Second.")), h = (await handle.boundingBox())!, list = (await block("a").boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down();
+    await page.mouse.move(h.x + 5, from.y + 40, { steps: 4 }); await page.mouse.move(h.x + 5, list.y + 3, { steps: 6 });
+    await page.locator(".pm-dropline").waitFor();
+    if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "handle-drag.png") });
+    await page.mouse.up();
+    await saved("# Tank\n\nFirst.\n\n$$\nx^2\n$$\n\nSecond.\n\n- a\n- b\n");
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_H);
+    // Esc selects the caret's block, Shift ↓ one more, Alt Shift ↓ moves them, Backspace deletes them
+    await block("First.").click({ position: { x: 4, y: 8 } });
+    await page.keyboard.press("Escape"); await page.keyboard.press("Shift+ArrowDown");
+    assert.equal(await doc.locator(".pm-bsel").count(), 2);
+    await page.keyboard.press("Alt+Shift+ArrowDown");
+    await saved("# Tank\n\n$$\nx^2\n$$\n\nFirst.\n\nSecond.\n\n- a\n- b\n");
+    assert.equal(await doc.locator(".pm-bsel").count(), 2, "still selected after the move");
+    await page.keyboard.press("Backspace");
+    await saved("# Tank\n\n$$\nx^2\n$$\n\n- a\n- b\n");
+    await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z");
+    await saved(NOTE_H);
+    // Ctrl D at the caret: the block again, under it
+    await block("Second.").click({ position: { x: 4, y: 8 } });
+    await page.keyboard.press("Control+d");
+    await saved(NOTE_H.replace("Second.\n\n", "Second.\n\nSecond.\n\n"));
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_H);
+    // Shift click on a handle grows the selection to its block; a drag down the margin selects what it crosses
+    await block("First.").click({ position: { x: 4, y: 8 } }); await page.keyboard.press("Escape");
+    await hover("x"); await handle.click({ modifiers: ["Shift"] });
+    assert.equal(await doc.locator(".pm-bsel").count(), 3, "First, Second and the equation");
+    const t1 = (await block("Tank").boundingBox())!, s2 = (await block("Second.").boundingBox())!;
+    await page.mouse.move(t1.x - 50, t1.y + 10); await page.mouse.down(); await page.mouse.move(t1.x - 50, s2.y + 8, { steps: 6 }); await page.mouse.up();
+    assert.equal(await doc.locator(".pm-bsel").count(), 3, "Tank, First and Second");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
   const hub = path.join(tmp, "hub");

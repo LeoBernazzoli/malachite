@@ -83,17 +83,18 @@ const toKind = (make: Command) => (view: EditorView) => {
   make(view.state, (tr) => view.dispatch(tr), view);
   view.focus();
 };
+const firstIsBox = (n: import("prosemirror-model").Node) => { const c = n.firstChild?.firstChild?.firstChild; return !!c && c.type === s.lit && /^\[[ xX]\]$/.test(c.attrs.src as string); };
 registerBlock(
-  { id: "text", label: "Text", group: "Basic", glyph: "¶", insert: toKind(setBlockType(s.paragraph)) },
-  { id: "h1", label: "Heading 1", group: "Basic", glyph: "H1", shortcut: "#", keys: "title", insert: toKind(setBlockType(s.heading, { level: 1 })) },
-  { id: "h2", label: "Heading 2", group: "Basic", glyph: "H2", shortcut: "##", keys: "subtitle", insert: toKind(setBlockType(s.heading, { level: 2 })) },
-  { id: "h3", label: "Heading 3", group: "Basic", glyph: "H3", shortcut: "###", insert: toKind(setBlockType(s.heading, { level: 3 })) },
-  { id: "ul", label: "Bulleted list", group: "Basic", icon: "list-unordered", shortcut: "-", keys: "bullet", insert: toKind(wrapIn(s.bullet_list, { tight: true, bullet: "-" })) },
-  { id: "ol", label: "Numbered list", group: "Basic", glyph: "1.", shortcut: "1.", keys: "ordered", insert: toKind(wrapIn(s.ordered_list, { tight: true, order: 1, delim: "." })) },
-  { id: "todo", label: "To-do", group: "Basic", icon: "tasklist", shortcut: "[]", keys: "task check", insert: (view) => {
+  { id: "text", label: "Text", group: "Basic", glyph: "¶", is: (n) => n.type === s.paragraph, insert: toKind(setBlockType(s.paragraph)) },
+  { id: "h1", label: "Heading 1", group: "Basic", icon: "heading-1", is: (n) => n.type === s.heading && n.attrs.level === 1, shortcut: "#", keys: "title", insert: toKind(setBlockType(s.heading, { level: 1 })) },
+  { id: "h2", label: "Heading 2", group: "Basic", icon: "heading-2", is: (n) => n.type === s.heading && n.attrs.level === 2, shortcut: "##", keys: "subtitle", insert: toKind(setBlockType(s.heading, { level: 2 })) },
+  { id: "h3", label: "Heading 3", group: "Basic", icon: "heading-3", is: (n) => n.type === s.heading && (n.attrs.level as number) >= 3, shortcut: "###", insert: toKind(setBlockType(s.heading, { level: 3 })) },
+  { id: "ul", label: "Bulleted list", group: "Basic", icon: "list-unordered", is: (n) => n.type === s.bullet_list && !firstIsBox(n), shortcut: "-", keys: "bullet", insert: toKind(wrapIn(s.bullet_list, { tight: true, bullet: "-" })) },
+  { id: "ol", label: "Numbered list", group: "Basic", glyph: "1.", is: (n) => n.type === s.ordered_list, shortcut: "1.", keys: "ordered", insert: toKind(wrapIn(s.ordered_list, { tight: true, order: 1, delim: "." })) },
+  { id: "todo", label: "To-do", group: "Basic", icon: "tasklist", is: (n) => n.type === s.bullet_list && firstIsBox(n), shortcut: "[]", keys: "task check", insert: (view) => {
     toKind(wrapIn(s.bullet_list, { tight: true, bullet: "-" }))(view);
     const st = view.state;
     view.dispatch(st.tr.insert(st.selection.$from.start(), [s.lit.create({ src: "[ ]", kind: "bracket" }), schema.text(" ")]));
   } },
-  { id: "quote", label: "Quote", group: "Basic", icon: "quote", shortcut: ">", insert: toKind(wrapIn(s.blockquote)) },
+  { id: "quote", label: "Quote", group: "Basic", icon: "quote", is: (n) => n.type === s.blockquote, shortcut: ">", insert: toKind(wrapIn(s.blockquote)) },
 );

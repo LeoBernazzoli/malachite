@@ -69,7 +69,7 @@ export function insertSnippet(view: EditorView, lang: string) {
   view.dispatch(tr.setSelection(TextSelection.create(tr.doc, (para.content.size ? $from.after() : at) + 1)));
   view.focus();
 }
-registerBlock({ id: "code", label: "Code block", group: "Math & code", icon: "file-code", shortcut: "```", keys: "snippet fence pre", insert: (view) => insertSnippet(view, "") });
+registerBlock({ id: "code", label: "Code block", group: "Math & code", icon: "snippet", is: (n) => n.type === schema.nodes.code_block, shortcut: "```", keys: "snippet fence pre", insert: (view) => insertSnippet(view, "") });
 
 /** Ctrl Enter in a snippet that runs: its cell's Run (the cell saves the note first). */
 export const snippetKeys = keymap({
