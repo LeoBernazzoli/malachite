@@ -59,6 +59,12 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
     const searched = async (page: Page, q: string) => {   // what Ctrl K offers for q, in its Files and Notes
       await page.keyboard.press("Control+k");
       await page.keyboard.type(q);
+      // read the list once it is q's (the whole query typed, and its hits' letters marked, or Nothing matches “q”), never
+      // the one drawn before it (a slow machine reads that one: the flake)
+      await page.waitForFunction((q) => {
+        const field = document.querySelector<HTMLInputElement>(".search-field input"), list = document.querySelector("#pb-search-list");
+        return field?.value === q && !!list && (!!list.querySelector(".search-row mark") || (list.querySelector(".search-empty")?.textContent ?? "").includes(q));
+      }, q);
       const got = await page.getByRole("option").allInnerTexts();
       await page.keyboard.press("Escape");
       return got.join("\n");
@@ -75,9 +81,8 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
 
     // All: every file, kept in settings.json (every Malachite window's)
     await toggle(one).click();
-    await one.getByRole("treeitem", { name: /^Project\.toml/ }).waitFor();
-    shown = await rows(one);
-    for (const r of ["Project.toml", ".malachite", "sim", "views"]) assert.ok(shown.includes(r), `${r} shown in All: ${shown}`);
+    // each row waited for (the tree may draw them over more than one paint), not one snapshot
+    for (const r of ["Project.toml", ".malachite", "sim", "views"]) await one.getByRole("treeitem", { name: new RegExp(`^${r.replace(".", "\\.")}`) }).first().waitFor();
     assert.match(await searched(one, "Project"), /Project\.toml/);
     await waitFor(() => shownIn() === "all");
     await one.getByRole("treeitem", { name: /^build/ }).waitFor();   // sim/, of a build only, shows with it
