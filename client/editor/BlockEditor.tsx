@@ -20,6 +20,7 @@ import { calloutKind } from "../callouts.ts";
 import { icon } from "../markdown.ts";
 import { COPY_NONCE, isOwnCopy, litWords, mathSrc, parse, schema, serialize, sliceText, textSlice } from "./markdown.ts";
 import { plugins } from "./rules.ts";
+import { GapCursor, gapKeys, gapPlugins } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./grid.tsx";
 import { Handles, blockEscape, blockKeys, blockSelection } from "./handles.tsx";
@@ -302,7 +303,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, ...gapPlugins, gapKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs, convert: (src) => cellsRef.current?.convert?.(src) ?? Promise.resolve(null),   // the app's now (its files)
@@ -319,7 +320,14 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       // a long note (hundreds of blocks) draws only what is on screen (app.css .pm-long)
       attributes: (st) => ({ class: `pm-doc doc${st.doc.childCount > 400 ? " pm-long" : ""}`, "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" }),
       handleTextInput(v, from, _to, text) {
-        if (readOnly || !"/$[".includes(text)) return false;
+        if (readOnly) return false;
+        // at the gap cursor: a line there, the text typed in it ('/', '$' and '[[' as on any line)
+        if (v.state.selection instanceof GapCursor) {
+          const tr = v.state.tr.insert(from, schema.nodes.paragraph.create());
+          v.dispatch(tr.setSelection(TextSelection.create(tr.doc, ++from)));
+          if (!"/$[".includes(text)) { v.dispatch(v.state.tr.insertText(text).scrollIntoView()); return true; }
+        }
+        if (!"/$[".includes(text)) return false;
         const $from = v.state.doc.resolve(from), before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
         if ($from.parent.type.spec.code || v.state.storedMarks?.some((m) => m.type.spec.code) || $from.marks().some((m) => m.type.spec.code)) return false;   // in code or an equation: as typed
         // '$' (not escaped, not a second one): the formula's popover, the '$' not typed

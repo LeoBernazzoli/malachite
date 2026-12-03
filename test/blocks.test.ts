@@ -259,7 +259,7 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
     const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     const open = async (f: string) => { await page.goto(`${base}?open=notes/${f}&mode=blocks`); await page.locator(".pm-doc").waitFor(); await page.waitForTimeout(300); };
     const doc = page.locator(".pm-doc");
-    // Esc on the note's last block: the caret after it, on a line that writes nothing unless typed in
+    // Esc on the note's last block: the gap cursor after it, which writes nothing unless typed at
     await open("last.md");
     await doc.locator(".pm-math .pm-math-block").click(); await doc.locator(".pm-math.pm-editing").waitFor();
     await page.keyboard.press("Escape");
@@ -419,6 +419,11 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     const grip = grid.locator(".pm-grips .rsz").first();
     await grip.waitFor();
     const g = (await grip.boundingBox())!;
+    // a click on it, no drag: nothing written, the column as drawn (malachite#187)
+    const was = read();
+    await page.mouse.click(g.x + 3, g.y + 10); await page.waitForTimeout(1200);
+    assert.equal(read(), was, "a click on the grip writes nothing");
+    assert.equal(await grid.locator("col").first().evaluate((c) => (c as HTMLElement).style.width), "", "nor sets a width");
     await page.mouse.move(g.x + 3, g.y + 10); await page.mouse.down(); await page.mouse.move(g.x + 90, g.y + 10, { steps: 5 }); await page.mouse.up();
     await until((t) => /\n<!-- table widths: \d+ auto -->$/.test(t), "the step column's width kept");
     assert.ok(await grid.locator("col").first().evaluate((c) => (c as HTMLElement).style.width.endsWith("ch")), "drawn that wide");
@@ -922,8 +927,11 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
     await hover("x"); await handle.click({ modifiers: ["Shift"] });
     assert.equal(await doc.locator(".pm-bsel").count(), 3, "First, Second and the equation");
     const t1 = (await block("Tank").boundingBox())!, s2 = (await block("Second.").boundingBox())!;
-    await page.mouse.move(t1.x - 50, t1.y + 10); await page.mouse.down(); await page.mouse.move(t1.x - 50, s2.y + 8, { steps: 6 }); await page.mouse.up();
+    // (in the margin: left of the handles, inside the note's column)
+    const mx = (await page.locator(".livecol").boundingBox())!.x + 3;
+    await page.mouse.move(mx, t1.y + 10); await page.mouse.down(); await page.mouse.move(mx, s2.y + 8, { steps: 6 }); await page.mouse.up();
     assert.equal(await doc.locator(".pm-bsel").count(), 3, "Tank, First and Second");
+    assert.equal(await doc.locator("h1.pm-bsel").count(), 1, "from Tank (not the Shift click's three)");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();
@@ -1530,4 +1538,214 @@ test("Blocks: read-only (a sealed note, as an example's): a snippet's language f
     Object.assign(process.env, env);
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+// The gap cursor (prosemirror-gapcursor): a place with no line to click, after a note's final table, equation, embed,
+// diagram or snippet, or between two of them. A click there or the arrows past a block's edge put it there; typing,
+// Enter or '/' makes the line; nothing typed writes nothing. One hub for the three tests below.
+const GAP_NOTES: Record<string, string> = {
+  "table.md": "# T\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",
+  "equation.md": "# T\n\n$$\nx\n$$\n",
+  "embed.md": "# T\n\n![[Pump notes]]\n",
+  "diagram.md": "# T\n\n![The loop](diagrams/loop.diagram.svg)\n",
+  "snippet.md": "# T\n\n```toml\nx = 1\n```\n",
+  "gap.md": "# T\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n$$\nx\n$$\n\n```toml\nx = 1\n```\n\nEnd.\n",
+  "sealed.md": "---\nid: n_s\nsealed: 2026-11-29T10:00:00Z\n---\n# T\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",
+};
+async function gapHub(name: string, body: (h: { page: import("playwright-core").Page; base: string; dir: string; ex: string; open: (f: string) => Promise<void>; saved: (f: string, want: string) => Promise<void>; writes: string[] }) => Promise<void>, touch = false) {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `malachite-${name}-`)));
+  const hub = path.join(tmp, "hub"), dir = path.join(hub, "notes");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(dir, "diagrams"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), `id = "h_${name}test"\nname = "${name}"\nschema = 3\n`);
+  for (const [f, t] of Object.entries(GAP_NOTES)) fs.writeFileSync(path.join(dir, f), t);
+  fs.writeFileSync(path.join(dir, "Pump notes.md"), "# Pump notes\n\nThe head falls with flow.\n");
+  fs.writeFileSync(path.join(dir, "diagrams", "loop.diagram.svg"), toSvg({ shapes: [{ id: "n1", kind: "box", text: "Fill", x: 0, y: 0, w: 120, h: 48 }], arrows: [] }));
+  // an example (read-only), as the Launcher lists one
+  const ex = path.join(tmp, "examples", "malachite", "lab"), bin = path.join(tmp, "paperboat");
+  fs.mkdirSync(path.join(ex, ".malachite"), { recursive: true });
+  fs.writeFileSync(path.join(ex, "example.toml"), 'app = "malachite"\nname = "Lab"\n'); fs.writeFileSync(path.join(ex, ".malachite", "hub.toml"), `id = "h_${name}example"\nname = "lab"\nschema = 3\n`);
+  fs.writeFileSync(path.join(ex, "table.md"), GAP_NOTES["table.md"]);
+  fs.writeFileSync(bin, `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }])}'\n`, { mode: 0o755 });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
+  const saved = async (f: string, want: string) => { const end = Date.now() + 8000; while (read(f) !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(f), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 }, hasTouch: touch })).newPage();
+    const errors: string[] = [], writes: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    page.on("request", (r) => { if (r.method() === "PUT" && r.url().includes("/api/note")) writes.push(r.url()); });
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const open = async (f: string) => { await page.goto(`${base}?open=notes/${f}&mode=blocks`); await page.locator(".pm-doc > h1").waitFor(); await page.waitForTimeout(500); };
+    await body({ page, base, dir, ex, open, saved, writes });
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+/** The gap cursor's neighbours: the classes of the blocks before and after it ("" at the note's end), or null: none. */
+const gapAt = (page: import("playwright-core").Page) => page.locator(".pm-doc .ProseMirror-gapcursor").evaluateAll((l) => {
+  if (l.length !== 1) return null;
+  const side = (e: Element | null, dir: "previousElementSibling" | "nextElementSibling") => { while (e && /pm-gap-hover/.test(e.className)) e = e[dir]; return e?.className ?? ""; };
+  return [side(l[0].previousElementSibling, "previousElementSibling"), side(l[0].nextElementSibling, "nextElementSibling")] as [string, string];
+});
+
+test("Blocks: a click under a final table, equation, embed, diagram or snippet puts the gap cursor there; typing makes the line; else nothing is written", { skip, timeout: 180_000 }, async () => {
+  await gapHub("gapend", async ({ page, open, saved, dir }) => {
+    const doc = page.locator(".pm-doc");
+    for (const [f, last, far] of [["table.md", /pm-grid/, true], ["equation.md", /pm-math/, false], ["embed.md", /pm-embed/, false], ["diagram.md", /pm-embed/, false], ["snippet.md", /pm-code/, true]] as const) {
+      await open(f);
+      if (f === "diagram.md") await doc.locator(".dg-fig img").waitFor();
+      if (f === "embed.md") await doc.getByText("The head falls with flow.").waitFor();
+      const box = (await doc.locator(":scope > *").last().boundingBox())!;
+      // the space under it: just under it (in the note), or far under it (the pane below the note's text)
+      const pane = (await page.locator(".note .edit.blocks").boundingBox())!;
+      const at = { x: box.x + 40, y: far ? pane.y + pane.height - 16 : box.y + box.height + 24 };
+      await page.mouse.move(at.x, at.y);
+      assert.equal(await doc.locator(".pm-gap-hover").count(), 1, `${f}: the space is tinted under the pointer`);
+      await page.mouse.click(at.x, at.y);
+      const g = await gapAt(page);
+      assert.ok(g && last.test(g[0]) && g[1] === "", `${f}: the gap cursor after the last block (${JSON.stringify(g)})`);
+      assert.equal(await doc.locator(":scope > p").count(), 0, `${f}: no line made`);
+      await page.waitForTimeout(1000);
+      assert.equal(fs.readFileSync(path.join(dir, f), "utf8"), GAP_NOTES[f], `${f}: clicked, nothing typed: byte for byte`);
+      await page.keyboard.type("After it");
+      await saved(f, `${GAP_NOTES[f]}\nAfter it\n`);
+    }
+  });
+});
+
+test("Blocks: the gap cursor between two blocks: a click in the gap, the arrows in and out; a letter, Enter, '/' and Backspace there", { skip, timeout: 180_000 }, async () => {
+  await gapHub("gapmid", async ({ page, open, saved, dir }) => {
+    const doc = page.locator(".pm-doc"), f = "gap.md", NOTE_G = GAP_NOTES[f], read = () => fs.readFileSync(path.join(dir, f), "utf8");
+    await open(f);
+    const tb = (await doc.locator(".pm-grid").boundingBox())!, mb = (await doc.locator(".pm-math").boundingBox())!;
+    const gap = { x: tb.x + 60, y: (tb.y + tb.height + mb.y) / 2 };
+    // a click in the gap between the table and the equation (no line there to click)
+    await page.mouse.move(gap.x, gap.y);
+    assert.equal(await doc.locator(".pm-gap-hover").count(), 1, "the gap is tinted under the pointer");
+    await page.mouse.click(gap.x, gap.y);
+    let g = await gapAt(page);
+    assert.ok(g && /pm-grid/.test(g[0]) && /pm-math/.test(g[1]), `between the table and the equation: ${JSON.stringify(g)}`);
+    // the arrows: ↓ into the equation, ↓ out of it to the gap before the snippet, ↓ into the snippet; ← back to the gap,
+    // ↑ into the equation, ↑ out to the first gap, ↑ into the table; ↓ from the table's last row back to the gap
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await doc.locator(".pm-math.pm-editing").count(), 1, "↓: in the equation");
+    await page.keyboard.press("ArrowDown");
+    g = await gapAt(page);
+    assert.ok(g && /pm-math/.test(g[0]) && /pm-code/.test(g[1]), `↓ out of the equation: the gap before the snippet: ${JSON.stringify(g)}`);
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await gapAt(page), null, "↓: in the snippet");
+    assert.equal(await page.evaluate(() => document.getSelection()?.anchorNode?.parentElement?.closest(".pm-code") != null), true, "the caret in the snippet's code");
+    await page.keyboard.press("ArrowLeft");
+    g = await gapAt(page);
+    assert.ok(g && /pm-math/.test(g[0]) && /pm-code/.test(g[1]), `← from the snippet's start: the gap: ${JSON.stringify(g)}`);
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await gapAt(page), null, "→: back in the snippet");
+    await page.keyboard.press("ArrowUp");
+    g = await gapAt(page);
+    assert.ok(g && /pm-math/.test(g[0]) && /pm-code/.test(g[1]), `↑ from the snippet: the gap: ${JSON.stringify(g)}`);
+    await page.keyboard.press("ArrowUp"); await page.keyboard.press("ArrowUp");
+    g = await gapAt(page);
+    assert.ok(g && /pm-grid/.test(g[0]) && /pm-math/.test(g[1]), `↑ ↑ (through the equation): the gap after the table: ${JSON.stringify(g)}`);
+    await page.keyboard.press("ArrowUp");
+    assert.equal(await gapAt(page), null, "↑: in the table");
+    await doc.locator("td", { hasText: "2" }).click(); await page.keyboard.press("End"); await page.keyboard.press("ArrowDown");
+    g = await gapAt(page);
+    assert.ok(g && /pm-grid/.test(g[0]) && /pm-math/.test(g[1]), `↓ from the table's last row: the gap: ${JSON.stringify(g)}`);
+    await page.waitForTimeout(1000);
+    assert.equal(read(), NOTE_G, "the gap cursor alone writes nothing");
+    // Enter: an empty line there, which writes nothing; Backspace: the gap cursor again
+    const lines = await doc.locator(":scope > p").count();
+    await page.keyboard.press("Enter");
+    assert.equal(await doc.locator(":scope > p").count(), lines + 1, "Enter: an empty line");
+    assert.equal(await gapAt(page), null);
+    await page.keyboard.press("Backspace");
+    assert.equal(await doc.locator(":scope > p").count(), lines, "Backspace: the line goes");
+    g = await gapAt(page);
+    assert.ok(g && /pm-grid/.test(g[0]) && /pm-math/.test(g[1]), `Backspace: the gap cursor again: ${JSON.stringify(g)}`);
+    await page.waitForTimeout(1000);
+    assert.equal(read(), NOTE_G, "an empty line left: nothing written");
+    // '/': the menu, on the line it made there
+    await page.keyboard.type("/");
+    const menu = page.locator(".search.line");
+    await menu.waitFor();
+    await page.locator(".search.line .search-box").waitFor(); await page.waitForTimeout(400);   // the kit's rise in
+    const line = (await doc.locator(":scope > p", { hasText: "/" }).boundingBox())!, mbox = (await page.locator(".search.line .search-box").boundingBox())!;
+    assert.ok(Math.abs(mbox.y - (line.y + line.height + 4)) <= 2 && Math.abs(mbox.x - line.x) <= 2, `the menu anchored under the new line (${JSON.stringify([mbox, line])})`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Backspace"); await page.keyboard.press("Backspace");
+    g = await gapAt(page);
+    assert.ok(g && /pm-grid/.test(g[0]) && /pm-math/.test(g[1]), `'/' taken back, Backspace: the gap cursor: ${JSON.stringify(g)}`);
+    // a letter: the line, holding it
+    await page.keyboard.type("Between them");
+    await saved(f, NOTE_G.replace("| 1 | 2 |\n\n", "| 1 | 2 |\n\nBetween them\n\n"));
+    // the gap before the snippet, clicked; '/' Heading 1 there
+    const mb2 = (await doc.locator(".pm-math").boundingBox())!, cb = (await doc.locator(".pm-code").boundingBox())!;
+    await page.mouse.click(cb.x + 60, (mb2.y + mb2.height + cb.y) / 2);
+    g = await gapAt(page);
+    assert.ok(g && /pm-math/.test(g[0]) && /pm-code/.test(g[1]), `a click between the equation and the snippet: ${JSON.stringify(g)}`);
+    await page.keyboard.type("/"); await menu.waitFor(); await page.keyboard.type("heading 1"); await page.keyboard.press("Enter");
+    await page.keyboard.type("Code");
+    await saved(f, read().replace("$$\n\n```toml", () => "$$\n\n# Code\n\n```toml"));
+  });
+});
+
+test("Blocks: read-only (a sealed note, an example): a click under the last block or a key there never makes a line", { skip, timeout: 120_000 }, async () => {
+  await gapHub("gapro", async ({ page, base, dir, ex, open, writes }) => {
+    const doc = page.locator(".pm-doc");
+    const tryIt = async () => {
+      const box = (await doc.locator(".pm-grid").boundingBox())!;
+      await page.mouse.click(box.x + 40, box.y + box.height + 24);
+      const pane = (await page.locator(".note .edit.blocks").boundingBox())!;
+      await page.mouse.click(box.x + 40, pane.y + pane.height - 16);
+      await page.keyboard.type("x/"); await page.keyboard.press("Enter"); await page.keyboard.press("ArrowDown");
+      assert.equal(await gapAt(page), null, "no gap cursor");
+      assert.equal(await doc.locator(":scope > p").count(), 0, "no line");
+      assert.equal(await page.locator(".search.line").count(), 0, "no '/' menu");
+    };
+    await open("sealed.md");
+    await tryIt();
+    await page.waitForTimeout(1200);
+    assert.equal(fs.readFileSync(path.join(dir, "sealed.md"), "utf8"), GAP_NOTES["sealed.md"]);
+    const w = await fetch(`${base}api/workspace`, { method: "POST", headers: { "content-type": "application/json", origin: base.slice(0, -1) }, body: JSON.stringify({ path: ex }) });
+    assert.equal(w.status, 200, await w.text());
+    await page.goto(base); await page.getByRole("treeitem", { name: /^table/ }).click(); await doc.locator("h1").waitFor();
+    assert.equal(await doc.getAttribute("contenteditable"), "false");
+    await tryIt();
+    await page.waitForTimeout(1200);
+    assert.equal(fs.readFileSync(path.join(ex, "table.md"), "utf8"), GAP_NOTES["table.md"], "the example as it was");
+    assert.deepEqual(writes, [], "no save asked for");
+  });
+});
+
+test("Blocks: a tap (touch) under a final table or in the gap puts the gap cursor there, as a click does; a tap in a cell keeps the caret there", { skip, timeout: 120_000 }, async () => {
+  await gapHub("gaptap", async ({ page, open, saved, dir }) => {
+    const doc = page.locator(".pm-doc");
+    await open("table.md");
+    const tb = (await doc.locator(".pm-grid").boundingBox())!;
+    await page.touchscreen.tap(tb.x + 40, tb.y + tb.height + 24);
+    const g = await gapAt(page);
+    assert.ok(g && /pm-grid/.test(g[0]) && g[1] === "", `a tap under the table: the gap cursor after it (${JSON.stringify(g)})`);
+    await page.waitForTimeout(1000);
+    assert.equal(fs.readFileSync(path.join(dir, "table.md"), "utf8"), GAP_NOTES["table.md"], "tapped, nothing typed: byte for byte");
+    await page.keyboard.type("After it");
+    await saved("table.md", `${GAP_NOTES["table.md"]}\nAfter it\n`);
+    await open("gap.md");
+    const t0 = (await doc.locator(".pm-grid").boundingBox())!, mb = (await doc.locator(".pm-math").boundingBox())!;
+    await page.touchscreen.tap(t0.x + 60, (t0.y + t0.height + mb.y) / 2);
+    const g2 = await gapAt(page);
+    assert.ok(g2 && /pm-grid/.test(g2[0]) && /pm-math/.test(g2[1]), `a tap in the gap: the gap cursor there (${JSON.stringify(g2)})`);
+    await page.keyboard.type("Tapped");
+    await saved("gap.md", GAP_NOTES["gap.md"].replace("| 1 | 2 |\n\n", "| 1 | 2 |\n\nTapped\n\n"));
+    const cell = (await doc.locator("td", { hasText: "2" }).boundingBox())!;
+    await page.touchscreen.tap(cell.x + cell.width / 2, cell.y + cell.height / 2);
+    assert.equal(await gapAt(page), null, "a tap in a cell: no gap cursor");
+    assert.ok(await page.evaluate(() => !!document.getSelection()?.anchorNode?.parentElement?.closest("td")), "the caret in the cell");
+  }, true);
 });

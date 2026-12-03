@@ -7,6 +7,7 @@ import type { Node } from "prosemirror-model";
 import { Plugin, TextSelection, type Command, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "prosemirror-view";
 import { registerBlock } from "./blocks.ts";
+import { GapCursor, gapValid } from "./gap.ts";
 import { schema } from "./markdown.ts";
 
 const M = schema.nodes.math_block;
@@ -57,8 +58,8 @@ export class EquationView implements NodeView {
   ignoreMutation(m: { target: globalThis.Node; type: string }) { return !this.contentDOM.contains(m.target) && m.type !== "selection"; }
 }
 
-/** Out of the equation: the caret on the line after it (or before it), a new empty one when it ends (or starts)
- *  the note; an empty paragraph made here writes nothing unless typed in. */
+/** Out of the equation: the caret on the line after it (or before it), else the gap cursor there (no line before a
+ *  table, a snippet, an embed, or at the note's end); else a new empty line, which writes nothing unless typed in. */
 const leave = (dir: 1 | -1): Command => (state, dispatch) => {
   const at = editingIn(state);
   if (!at) return false;
@@ -67,6 +68,7 @@ const leave = (dir: 1 | -1): Command => (state, dispatch) => {
     let pos = dir > 0 ? from + node.nodeSize : from;
     const next = dir > 0 ? state.doc.resolve(pos).nodeAfter : state.doc.resolve(pos).nodeBefore;
     // a line to land on (an empty one writes nothing), no undo step of its own: Ctrl Z then takes back what was typed
+    if (!next?.isTextblock && gapValid(state.doc.resolve(pos))) { dispatch(tr.setSelection(new GapCursor(state.doc.resolve(pos))).scrollIntoView()); return true; }
     if (!next?.isTextblock) { tr.insert(pos, schema.nodes.paragraph.create()).setMeta("addToHistory", false); pos += 1; }
     else pos = dir > 0 ? pos + 1 : pos - 1;
     dispatch(tr.setSelection(TextSelection.create(tr.doc, pos)).scrollIntoView());

@@ -135,9 +135,10 @@ export class GridView implements NodeView {
     const ch = m.getBoundingClientRect().width / 20; m.remove();
     const x0 = e.clientX, w0 = cell.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const t = this.model(), col = this.cols.children[c] as HTMLElement;
-    let w = t.width[c] || Math.round(w0 / ch);
-    const mv = (ev: PointerEvent) => { w = Math.max(3, Math.round((w0 + ev.clientX - x0) / ch)); col.style.width = `${w}ch`; };
-    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); this.commit(T.setWidth(t, c, w), curOf(this.view.state)); };
+    let w = t.width[c], moved = false;
+    // a press that doesn't move (4 px, as a handle's drag) is a click: nothing changes (malachite#187)
+    const mv = (ev: PointerEvent) => { if (!moved && Math.abs(ev.clientX - x0) < 4) return; moved = true; w = Math.max(3, Math.round((w0 + ev.clientX - x0) / ch)); col.style.width = `${w}ch`; };
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); if (moved && w !== t.width[c]) this.commit(T.setWidth(t, c, w), curOf(this.view.state)); };
     addEventListener("pointermove", mv); addEventListener("pointerup", up);
   }
   update(node: Node, decorations: readonly Decoration[]) {

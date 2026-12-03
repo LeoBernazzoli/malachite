@@ -517,6 +517,18 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-handle.lifted { background: var(--surface-raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow-1); color: var(--text); cursor: grabbing; }
 .pm-dropline { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--accent-select, var(--focus)); border-radius: 1px; pointer-events: none; }
 .pm-bmenu { position: absolute; z-index: 20; }
+/* the gap cursor (gap.ts, prosemirror-gapcursor's): a short blinking line in a gap between blocks or under the last;
+   the note fills the pane, so a click anywhere under its last block is in it; a hover there tints the gap lightly */
+.note .edit.blocks .livecol { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding-bottom: 0; }
+.note .edit.blocks .livecol > .pm-editor { flex: 1; display: flex; flex-direction: column; }
+.pm-editor > .pm-doc.doc { flex: 1; padding-bottom: 60px; }
+.pm-doc .ProseMirror-gapcursor { display: none; position: relative; height: 0; pointer-events: none; }
+.pm-doc.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+.pm-doc .ProseMirror-gapcursor::after { content: ""; position: absolute; left: 0; top: -1px; width: 20px; border-top: 2px solid var(--text); animation: pm-gap-blink 1.1s steps(2, start) infinite; }
+@keyframes pm-gap-blink { to { visibility: hidden; } }
+.pm-doc .pm-gap-hover { position: relative; height: 0; pointer-events: none; }
+.pm-doc .pm-gap-hover::before { content: ""; position: absolute; left: -6px; right: -6px; top: -7px; height: 14px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.pm-doc .pm-gap-hover.end::before { top: 2px; height: 26px; }
 /* selected blocks (the mockup's B): the accent's soft fill and ring, on --radius-sm; no caret or text highlight while they are */
 .pm-doc .pm-bsel { background: var(--code-selection); box-shadow: 0 0 0 1px var(--accent-select); border-radius: var(--radius-sm); }
 .pm-doc.pm-bsel-on { caret-color: transparent; }

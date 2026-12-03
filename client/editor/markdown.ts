@@ -50,6 +50,10 @@ nodes = nodes.update("ordered_list", { ...nodes.get("ordered_list")!, attrs: { .
 // would fail to build, and the parser falls back to an empty document)
 nodes = nodes.update("heading", { ...nodes.get("heading")!, content: "inline*" });
 nodes = nodes.update("table", { ...nodes.get("table")!, attrs: { ...nodes.get("table")!.attrs, widths: { default: null } } });   // its columns' widths (ch), or none
+// a snippet and an equation are blocks with no line of their own around them: the gap cursor goes beside them (gap.ts)
+for (const n of ["code_block", "math_block"]) nodes = nodes.update(n, { ...nodes.get(n)!, createGapCursor: true });
+// none inside a table: between its rows or after a row's last cell (its cells are lines of their own)
+for (const n of ["table", "table_row"]) nodes = nodes.update(n, { ...nodes.get(n)!, allowGapCursor: false });
 nodes = nodes.update("list_item", { ...nodes.get("list_item")!, attrs: { number: { default: null } } });   // an ordered item's own number, as written
 nodes.forEach((name, spec: NodeSpec) => {
   if (!(spec.group ?? "").split(" ").includes("block")) return;
