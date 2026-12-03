@@ -34,6 +34,7 @@ import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
 import { BlockEditor } from "./editor/BlockEditor.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
+import { LANGS } from "../server/langs.ts";
 import { CsvEmbed, CsvPlot, ModelicaEmbed, NoteEmbed } from "./Embeds.tsx";
 import { FlowCard } from "./FlowCard.tsx";
 import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "../server/diagram.ts";
@@ -48,8 +49,8 @@ type Page = "notes" | "views" | "graph" | "log";
 type Mode = "read" | "live" | "edit" | "blocks";
 /** The fences that are cells (run in the hub's session), in Live and in Blocks: each language by its name, and the
  *  other names a fence may give it. */
-const CELL_LANGUAGES: Record<string, readonly string[]> = { julia: ["jl"], python: ["py"] };
-const CELL_NAMES = Object.keys(CELL_LANGUAGES), CELL_LANGS = Object.entries(CELL_LANGUAGES).flatMap(([name, also]) => [name, ...also]);
+/** The fence languages a cell runs in, as the server reads them (its short names too). */
+const CELL_LANGS = Object.keys(LANGS);
 
 /** A cell drawn into Live: Read's cell, known by its hash as the server knows it (the code may be unsaved). */
 function LiveCell({ lang, code, note, runs, look, onRun, onStop }: {
@@ -154,6 +155,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   noteRef.current = note;
   const [plain, setPlain] = useState<string | null>(null);   // a text file that isn't a note
   const [mode, setMode] = useState<Mode>("live");
+  // the runtimes the manifest has a session for (runtimes.list): '/' offers a snippet in each, no other
+  const [installed, setInstalled] = useState<string[]>([]);
+  useEffect(() => { if (mode === "blocks") api.runtimes().then((p) => setInstalled(p.runtimes.map((r) => r.name).filter((n) => n in LANGS)), () => setInstalled([])); }, [mode]);
   useEffect(() => { if (mode === "blocks" && !blocksOn) setMode("live"); }, [mode, blocksOn]);   // the setting off: Live
   const [cellEls, setCellEls] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const [embedEls, setEmbedEls] = useState<{ el: HTMLElement; target: string; part?: string; alt: string; wiki: boolean }[]>([]);
@@ -974,7 +978,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   <BlockEditor key={`${note.path}:${note.sealed}:${restored}:${blocksGen}`} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
                     embeds={{ render: (e) => renderEmbed(e, blockRun), newDiagram: () => { const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)), dir = folderOf(note.path); return linkPath(dir ? p.slice(dir.length + 1) : p); } }}
-                    cells={{ langs: CELL_LANGS, names: CELL_NAMES, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
+                    cells={{ langs: CELL_LANGS, names: installed, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
                       onRun={blockRun} /> }} />
                 </div></div>}
                 {note && mode !== "read" && !(mode === "blocks" && blocksOn) && (() => {
