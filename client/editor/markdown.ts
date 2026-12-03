@@ -273,9 +273,11 @@ export function blockText(n: Node, eol = "\n"): string {
 export function serialize(doc: Node): string {
   let out = (doc.attrs.front as string) + (doc.attrs.lead as string);
   const eol = doc.attrs.eol as string;
-  doc.forEach((n, _, i) => {
+  // an empty paragraph made in the editor (a finished list, Enter on an empty line) has no Markdown: nothing is written
+  const blocks = doc.content.content.filter((n) => !(doc.childCount > 1 && n.type === schema.nodes.paragraph && !n.content.size && !source.has(n)));
+  blocks.forEach((n, i) => {
     const own = (n.attrs.eol as string | null) ?? eol;
-    out += blockText(n, eol) + (i === doc.childCount - 1 ? ((doc.attrs.tail as string | null) ?? own) : ((n.attrs.gap as string | null) ?? own + own));
+    out += blockText(n, eol) + (i === blocks.length - 1 ? ((doc.attrs.tail as string | null) ?? own) : ((n.attrs.gap as string | null) ?? own + own));
   });
   return out;
 }
