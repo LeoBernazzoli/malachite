@@ -7,7 +7,10 @@ import { history, redo, undo } from "prosemirror-history";
 import { baseKeymap, chainCommands, joinBackward, lift, selectNodeBackward, deleteSelection, setBlockType } from "prosemirror-commands";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { TextSelection, type Command, type Plugin } from "prosemirror-state";
+import type { EditorView } from "prosemirror-view";
+import { wrapIn } from "prosemirror-commands";
 import { schema } from "./markdown.ts";
+import { registerBlock } from "./blocks.ts";
 
 const s = schema.nodes;
 /** `[] ` at a line's start: a to-do, a bulleted list whose item opens with the `[ ]` box (a lit node, a checkbox). */
@@ -60,3 +63,26 @@ export function plugins(): Plugin[] {
     keymap(baseKeymap),
   ];
 }
+
+// the line kinds in the '/' menu: the line where the caret is becomes the kind (its words kept)
+const toKind = (make: Command) => (view: EditorView) => {
+  let st = view.state;
+  // out of any list or quote first, so a heading isn't left inside a list
+  while (liftListItem(s.list_item)(st, (tr) => view.dispatch(tr)) || lift(st, (tr) => view.dispatch(tr))) st = view.state;
+  make(view.state, (tr) => view.dispatch(tr), view);
+  view.focus();
+};
+registerBlock(
+  { id: "text", label: "Text", group: "Basic", glyph: "¶", insert: toKind(setBlockType(s.paragraph)) },
+  { id: "h1", label: "Heading 1", group: "Basic", glyph: "H1", shortcut: "#", keys: "title", insert: toKind(setBlockType(s.heading, { level: 1 })) },
+  { id: "h2", label: "Heading 2", group: "Basic", glyph: "H2", shortcut: "##", keys: "subtitle", insert: toKind(setBlockType(s.heading, { level: 2 })) },
+  { id: "h3", label: "Heading 3", group: "Basic", glyph: "H3", shortcut: "###", insert: toKind(setBlockType(s.heading, { level: 3 })) },
+  { id: "ul", label: "Bulleted list", group: "Basic", icon: "list-unordered", shortcut: "-", keys: "bullet", insert: toKind(wrapIn(s.bullet_list, { tight: true, bullet: "-" })) },
+  { id: "ol", label: "Numbered list", group: "Basic", glyph: "1.", shortcut: "1.", keys: "ordered", insert: toKind(wrapIn(s.ordered_list, { tight: true, order: 1, delim: "." })) },
+  { id: "todo", label: "To-do", group: "Basic", icon: "tasklist", shortcut: "[]", keys: "task check", insert: (view) => {
+    toKind(wrapIn(s.bullet_list, { tight: true, bullet: "-" }))(view);
+    const st = view.state;
+    view.dispatch(st.tr.insert(st.selection.$from.start(), [s.lit.create({ src: "[ ]", kind: "bracket" }), schema.text(" ")]));
+  } },
+  { id: "quote", label: "Quote", group: "Basic", icon: "quote", shortcut: ">", insert: toKind(wrapIn(s.blockquote)) },
+);
