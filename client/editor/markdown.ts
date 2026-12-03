@@ -57,7 +57,8 @@ export const schema = new Schema({
   marks: base.spec.marks.update("link", {
     ...base.spec.marks.get("link")!,
     // a link only to the web, mail, or a relative (hub) path: never javascript: or the like, from pasted HTML or drawn live
-    parseDOM: [{ tag: "a[href]", getAttrs: (el) => { const href = (el as HTMLElement).getAttribute("href") ?? ""; return safeHref(href) ? { href, title: (el as HTMLElement).getAttribute("title") } : false; } }],
+    // (tabs and newlines in it dropped, as a browser drops them from a URL)
+    parseDOM: [{ tag: "a[href]", getAttrs: (el) => { const href = ((el as HTMLElement).getAttribute("href") ?? "").replace(/[\t\n\r]/g, "").trim(); return safeHref(href) ? { href, title: (el as HTMLElement).getAttribute("title") } : false; } }],
     toDOM: (m) => ["a", safeHref(m.attrs.href as string) ? { href: m.attrs.href as string, title: m.attrs.title as string | null } : { title: m.attrs.title as string | null }],
   }).addToEnd("strike", { parseDOM: [{ tag: "s" }, { tag: "del" }], toDOM: () => ["s", 0] }),
 });
@@ -317,19 +318,24 @@ const serializer = new MarkdownSerializer({
   },
 }, {
   ...defaultMarkdownSerializer.marks,
+  // a link's target with whitespace in it (a space, a newline) written encoded: one link, one paragraph, read back
+  link: { ...defaultMarkdownSerializer.marks.link, close: (state, mark, parent, index) => (defaultMarkdownSerializer.marks.link.close as (...a: unknown[]) => string)(state,
+    mark.type.create({ ...mark.attrs, href: (mark.attrs.href as string).replace(/\s/g, (c) => encodeURIComponent(c)) }), parent, index) },
   strike: { open: "~~", close: "~~", mixable: true, expelEnclosingWhitespace: true },
 });
 
 /** Text is written as it was read: a character that stands unescaped in a text node didn't make syntax where it was
  *  written (an escaped one is a `lit`), so escaping it would change bytes the user didn't touch. Only what would turn
  *  a line into a block (# - + * > 1. at its start) is escaped: that text can only have been typed in the editor. */
+/** A < that starts raw HTML where CommonMark reads it (an open or closing tag, a comment, <?…, <!X, CDATA): a<b doesn't. */
+const TAG_START = /<(?=[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|\/[A-Za-z][A-Za-z0-9-]*\s*>|!--|\?|![A-Za-z]|!\[CDATA\[)/g;
 class Writer extends MarkdownSerializerState {
   declare delim: string;
   declare out: string;
   cell = false;
   esc(str: string, startOfLine = false) {
     // a typed tag (<b>, </i>, <!--) anywhere is text, not HTML: written \<, it reads back as the < it shows
-    const s = str.replace(/<(?=[A-Za-z/!?])/g, "\\<");
+    const s = str.replace(TAG_START, "\\<");
     if (this.cell) return s;   // a table cell's text starts no block: # or 1. there is just text
     const lineStart = startOfLine || this.out === this.delim || this.out.endsWith("\n" + this.delim);
     return lineStart ? escLine(s, startOfLine) : s;

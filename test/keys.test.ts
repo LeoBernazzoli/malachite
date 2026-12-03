@@ -49,7 +49,9 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
       page.on("request", (q) => { if (new URL(q.url()).pathname === "/events") streams++; });
       await page.goto(url);
       await page.getByRole("treeitem", { name: /^a/ }).first().click();
-      await page.getByRole("radio", { name: "Edit" }).click();   // the Markdown as it is: the cell is text the cursor goes in
+      // the Markdown as it is (Ctrl K › Edit source): the cell is text the cursor goes in
+      await page.locator(".pm-doc").waitFor();
+      await page.keyboard.press("Control+k"); await page.keyboard.type("Edit source"); await page.keyboard.press("Enter");
       await page.locator(".cm-content").waitFor();
       assert.equal(streams, 1, "one /events stream per page, however many listen");
       return page;

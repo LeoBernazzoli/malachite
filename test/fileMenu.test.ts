@@ -31,9 +31,9 @@ test("the Files menu: a mouse press on Open opens the file", { skip, timeout: 60
     const page = await (await browser.newContext()).newPage();
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     await page.getByRole("treeitem", { name: /^pump/ }).click({ button: "right" });
-    assert.equal(await page.locator(".cm-content", { hasText: "own words" }).count(), 0, "not open before the press");
+    assert.equal(await page.locator(".pm-doc", { hasText: "own words" }).count(), 0, "not open before the press");
     await page.locator(".file-menu").getByRole("menuitem", { name: /^Open\b/ }).first().click();   // the mouse: pointerdown, then click
-    await page.locator(".cm-content", { hasText: "The pump's own words." }).first().waitFor({ timeout: 5000 });
+    await page.locator(".pm-doc", { hasText: "The pump's own words." }).first().waitFor({ timeout: 5000 });
     assert.equal(await page.locator(".file-menu").count(), 0, "the menu closed after its item ran");
   } finally {
     await browser.close();

@@ -5,24 +5,23 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, AppSettings, GeneralSettings, Dialog, Select, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, Segmented, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AppSettings, GeneralSettings, Dialog, Select, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
-import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, livePreview, markdown, orderTabs, tabMenu, editorOf, editorPatch, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
+import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, markdown, orderTabs, tabMenu, editorOf, editorPatch, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, fileIconFor, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
 import { AppSwitcher, Morph, NotAHub, useSettings, Start, focusFiles, hubCommands, openElsewhere, switchItems, type SwitchItem, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { join, patch, split } from "../server/frontmatter.ts";
 import { api, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
 import { fileMenu, type FileActions } from "./fileMenu.ts";
 import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, typeOf, type RegistryApp } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
-import { CellView, PropsEditor, ReadView, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
+import { CellView, PropsEditor, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
 import { createIn, createPath, decoded, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
 import { headings } from "./embeds.ts";
@@ -32,15 +31,14 @@ import { ViewsPage } from "./Views.tsx";
 import { TrashList } from "./Trash.tsx";
 import { NOTE_SIZES, noteSizeKeys } from "./noteSize.ts";
 import { renderer } from "./markdown.ts";
-import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
+import { insertTable } from "./TableGrid.tsx";
 import { BlockEditor, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
 import { LANGS } from "../server/langs.ts";
 import { CsvEmbed, CsvPlot, ModelicaEmbed, NoteEmbed } from "./Embeds.tsx";
 import { FlowCard } from "./FlowCard.tsx";
-import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "../server/diagram.ts";
-import { drawAt, drawPos, lineKeys } from "./lineKeys.ts";
+import { backupPath, diagramPath, isDiagram, linkPath, toSvg } from "../server/diagram.ts";
 
 declare const __VERSION__: string, __COMMIT__: string;   // scripts/build.ts
 /** What Malachite ships beyond the kit (the kit names its own: React, CodeMirror, the canvas…). */
@@ -48,8 +46,9 @@ const CREDITS: Credit[] = [["marked", "Markdown", "MIT", "https://marked.js.org"
 
 type Page = "notes" | "views" | "graph" | "log";
 /** The note's view. Blocks is the one-mode editor (malachite#141), in preview beside Read, Live and Edit until it does all they do. */
-type Mode = "read" | "live" | "edit" | "blocks";
-/** The fences that are cells (run in the hub's session), in Live and in Blocks: each language by its name, and the
+/** A note is edited in Blocks (malachite#141); its Markdown, raw, only from Ctrl K › Edit source. */
+type Mode = "blocks" | "source";
+/** The fences that are cells (run in the hub's session), in the note and its source: each language by its name, and the
  *  other names a fence may give it. */
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
 const CELL_LANGS = Object.keys(LANGS);
@@ -115,7 +114,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // every app's settings ($PAPERBOAT_HOME/settings.json through the kit's schema), live: a change anywhere shows here
   const [shared, set] = useSettings(settingsIO, loaded);
   // Blocks, the one-mode editor in the making (malachite#141), only when Settings › Malachite › Preview asks for it
-  const blocksOn = shared["malachite.blocks"] === true;
   const theme = shared.theme;
   const shown = useTheme(theme);
   useScale(shared.scale);
@@ -156,15 +154,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const noteRef = useRef(note);   // for the files event: a run card's file changed
   noteRef.current = note;
   const [plain, setPlain] = useState<string | null>(null);   // a text file that isn't a note
-  const [mode, setMode] = useState<Mode>("live");
+  const [mode, setMode] = useState<Mode>("blocks");
   // the runtimes the manifest has a session for (runtimes.list): '/' offers a snippet in each, no other
   const [installed, setInstalled] = useState<string[]>([]);
   useEffect(() => { if (mode === "blocks") api.runtimes().then((p) => setInstalled(p.runtimes.map((r) => r.name).filter((n) => n in LANGS)), () => setInstalled([])); }, [mode]);
-  useEffect(() => { if (mode === "blocks" && !blocksOn) setMode("live"); }, [mode, blocksOn]);   // the setting off: Live
-  const [cellEls, setCellEls] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
-  const [embedEls, setEmbedEls] = useState<{ el: HTMLElement; target: string; part?: string; alt: string; wiki: boolean }[]>([]);
-  const [drawEls, setDrawEls] = useState<HTMLElement[]>([]);   // a new diagram's surface, under its line (Live)
-  const [ctx, setCtx] = useState<{ x: number; y: number; at: number | null; plus?: boolean } | null>(null);
+  const [ctx, setCtx] = useState<{ x: number; y: number; at: number | null } | null>(null);
   // what is typed and not yet saved, and in which file: kept out of React state, so a key redraws the editor
   // only (not the whole page); the page hears that there is some (`dirty`), and saves 700 ms after the last key
   const draft = useRef<{ path: string; text: string } | null>(null);
@@ -229,7 +223,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // a file to open once its hub is open: a deep link (/?open=<path in the hub>&mode=edit), a file opened from outside
   const pending = useRef<{ path: string; mode: Mode } | null>((() => {
     const u = new URLSearchParams(location.search), p = u.get("open"), m = u.get("mode");
-    return p ? { path: p, mode: m === "edit" || m === "read" || m === "blocks" ? m : "live" } : null;
+    return p ? { path: p, mode: m === "edit" || m === "source" ? "source" : "blocks" } : null;   // ?mode=edit, as links said it
   })());
   // a hub opens: its tabs, its files, its settings; none: the Start page
   useEffect(() => {
@@ -311,8 +305,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   }), [reload, load, show, loadWs]);
   useEffect(() => { if (page === "log") api.log().then(setLog, fail); }, [page, fail]);
 
-  /** Opens a file in a tab (to the side: behind the current one); a note opens in Read unless asked. */
-  const open = useCallback((p: string, side = false, view: Mode = "live") => {
+  /** Opens a file in a tab (to the side: behind the current one); a note opens in Blocks unless asked (its source). */
+  const open = useCallback((p: string, side = false, view: Mode = "blocks") => {
     setPage("notes");
     if (!side) { setMode(view); api.opened(p).then(loadRecent, () => {}); }   // Open recent's files
     setTabs((t) => (t.includes(p) ? t : side ? [...t, p] : [p, ...t].slice(0, 12)));
@@ -400,7 +394,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     title: "New file", label: "Name", ok: "Create",
     choices: { label: "Type", options: newFileTypes(apps), value: type },
     run: (name, ext = ".md") => (ext === ".md" ? api.create(dir, name) : api.createFile(newFilePath(dir, name, ext)))
-      .then((r) => { reload(); open(r.path, false, "live"); }, fail),
+      .then((r) => { reload(); open(r.path); }, fail),
   }), [current, open, reload, fail, apps]);
 
   // .malachite/ (All files shows hub.toml): opened to read only; the server refuses a change there too
@@ -554,44 +548,23 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   ], []);
   const fileKeys = useMemo<KeyBinding[]>(() => [noteKeys[0]], [noteKeys]);
 
-  // Live: the editor with the kit's live preview; its links open like Read's, its cells are Read's cells
-  // (drawn into the editor, run after a save), its properties the table above it
+  // Edit source: the note's Markdown in CodeMirror; Ctrl Enter runs the cell at the caret, after a save
   const liveView = useRef<EditorView | null>(null);
-  const liveAct = useRef({ link: (_t: string, _w: boolean) => {}, run: (_c: Cell) => {} });
+  const liveAct = useRef({ run: (_c: Cell) => {} });
   liveAct.current = {
-    link: (t, wiki) => {
-      if (/^[a-z]+:/i.test(t)) { window.open(t, "_blank", "noopener"); return; }
-      const p = wiki ? resolve(t) : resolve(normalise(current ? `${folderOf(current)}/${t}` : t));
-      onLink(p ?? (current ? createPath(t, wiki, current) : t), !p);
-    },
     run: async (cell) => {
-      const v = liveView.current;
       if (!current || !cell.hash) return;
-      if (v && draft.current) await flush.current();
+      if (liveView.current && draft.current) await flush.current();
       runCell(cell);
     },
   };
-  const live = useMemo(() => livePreview({
-    onLink: (t, w) => liveAct.current.link(t, w), frontMatter: "hide",
-    cells: {
-      langs: CELL_LANGS,
-      mount: (el, c) => setCellEls((l) => [...l, { el, ...c }]),
-      unmount: (el) => setCellEls((l) => l.filter((x) => x.el !== el)),
-    },
-    embeds: {
-      mount: (el, e) => setEmbedEls((l) => [...l, { el, ...e }]),
-      unmount: (el) => setEmbedEls((l) => l.filter((x) => x.el !== el)),
-    },
-  }), []);
-
-  // Live's tables: grids edited in place, the source kept an aligned pipe table (malachite#64)
+  // the source's tables: a pipe table kept aligned as it is typed in (malachite#64)
   const tableAct = useRef({ inline: (_s: string): string => "", say: (_t: string, _d?: string) => {}, locked: (): string | undefined => undefined });
   const inline = useMemo(() => renderer(resolve, current ?? "").inline, [resolve, current]);
   tableAct.current = { inline, say: (title, detail) => show({ title, detail }), locked: () => lockedRef.current };
-  const tables = useMemo(() => tableGrid({ inline: (s) => tableAct.current.inline(s), say: (t, d) => tableAct.current.say(t, d), locked: () => tableAct.current.locked() }), []);
   const editTables = useMemo(() => tableEdit({ inline: (s) => tableAct.current.inline(s), say: (t, d) => tableAct.current.say(t, d), locked: () => tableAct.current.locked() }), []);
 
-  /** A picture, a video or a sound, wherever a note embeds one (Read, Live) and in the file view. */
+  /** A picture, a video or a sound, wherever a note embeds one and in the file view. */
   const mediaFor = (path: string | null, alt: string) => (
     <MediaEmbed path={path} alt={alt} version={path ? items.find((i) => i.path === path)?.mtime : undefined} fail={fail} readOnly={ro}
       onSaved={(p) => { reload(); show({ title: "Saved", detail: `${p} · the original is in the trash`, state: "done" }); }} />
@@ -657,51 +630,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       return true;
     },
   }), []);
-  // a note's quick diagrams (malachite#45): the line's +, a new one drawn under its line and written on Done, a
-  // Mermaid fence converted; each a .diagram.svg beside the note (diagram.ts), shown by one image line
-  const diagramAct = useRef({ insert: async (_d: Diagram) => {}, convert: async (_f: number, _t: number, _src: string) => {} });
   /** A diagram Malachite can't read, kept beside itself before Start over (Diagram.tsx `Unreadable`). */
   const keepBackup = (p: string) => (text: string) => {
     const b = backupPath(p);
     return api.save(b, text).then(() => { reload(); show({ title: `Kept the old drawing as ${b}`, detail: "Done writes the new one", state: "done" }); }, (e) => { fail(e); throw e; });
   };
-  /** The new diagram written beside the note; its image line (from the note's folder) put at `from`–`to`. */
-  const writeDiagram = async (v: EditorView, d: Diagram, from: number, to: number, line: (link: string) => string) => {
-    const p = diagramPath(current!, (x) => items.some((i) => i.path === x)), dir = folderOf(current!);
-    await api.save(p, toSvg(d));
-    v.dispatch({ changes: { from, to, insert: line(linkPath(dir ? p.slice(dir.length + 1) : p)) }, effects: drawAt.of(null) });
-    reload();
-    return p;
-  };
-  diagramAct.current = {
-    insert: async (d) => {
-      const v = liveView.current, at = v && drawPos(v.state);
-      if (!v || at === null || !current) return;
-      if (!d.shapes.length) { v.dispatch({ effects: drawAt.of(null) }); show({ title: "Nothing drawn", detail: "no file written, the note unchanged" }); return; }
-      const line = v.state.doc.lineAt(at), blank = !line.text.trim();
-      try {
-        const p = await writeDiagram(v, d, blank ? line.from : line.to, line.to, (l) => `${blank ? "" : "\n\n"}![Diagram](${l})`);
-        show({ title: `Saved ${p}`, detail: `${d.shapes.length} shapes, ${d.arrows.length} arrows · Edit on its picture changes it`, state: "done" });
-      } catch (e) { fail(e); }
-    },
-    convert: async (from, to, src) => {
-      const v = liveView.current;
-      if (!v || !current) return;
-      if (lockedRef.current || note?.sealed) { show({ title: "Not converted", detail: lockedRef.current ?? "the note is sealed", state: "failed" }); return; }
-      const d = fromMermaid(src);
-      if (!d) { show({ title: "Not converted", detail: "only a Mermaid flowchart (flowchart or graph) converts to a drawing", state: "failed" }); return; }
-      try {
-        const p = await writeDiagram(v, d, from, to, (l) => `![Diagram](${l})`);
-        show({ title: `Converted to ${p}`, detail: `${d.shapes.length} shapes, ${d.arrows.length} arrows · Ctrl Z brings the fence back`, state: "done" });
-      } catch (e) { fail(e); }
-    },
-  };
-  const lines = useMemo(() => lineKeys({
-    plus: (pos, at) => setCtx({ x: at.left, y: Math.max(8, Math.min(at.bottom + 4, window.innerHeight - 340)), at: pos, plus: true }),   // in the window: the menu is about 330 px
-    draw: { mount: (el) => setDrawEls((l) => [...l, el]), unmount: (el) => setDrawEls((l) => l.filter((x) => x !== el)) },
-    convert: (f, t, src) => { void diagramAct.current.convert(f, t, src); },
-  }), []);
-  const liveExt = useMemo(() => [live, tables, lines, dropExt], [live, tables, lines, dropExt]);
   const fixed = !!note?.sealed || ro;
   /** What Blocks' embed picker offers: the hub's notes (by name, as a wikilink finds them), their sections, its other
    *  files (a flow, a run card's .jl, a table); not this note, and not diagrams ('/' Diagram draws those). */
@@ -762,6 +695,26 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const short = nameOf(made[0]).replace(/\.md$/i, "");
     return items.some((x) => x.path !== made[0] && nameOf(x.path).replace(/\.md$/i, "").toLowerCase() === short.toLowerCase()) ? made[0].replace(/\.md$/i, "") : short;
   };
+  /** A link in the note, as Read drew it: where it goes, or what a click would create (null: nothing, a web or mail link). */
+  const linkTarget = (t: string, wiki: boolean): { path: string } | { create: string } | null => {
+    if (!current || (!wiki && /^[a-z][\w+.-]*:/i.test(t))) return null;
+    const p = wiki ? resolve(t) : resolve(createPath(t, false, current));
+    return p ? { path: p } : { create: createPath(t, wiki, current) };
+  };
+  /** What a link not written yet says on hover (a Markdown link only when it names a file Malachite starts). */
+  const linkLook = (t: string, wiki: boolean) => {
+    const to = linkTarget(t, wiki);
+    if (!to || "path" in to || (!wiki && !startable(to.create))) return undefined;
+    return startable(to.create) && !locked ? `Not written yet: click to create ${to.create}` : "Not written yet";
+  };
+  /** A click on a link: the web in a new tab, a note or file opened, one not written yet created (and opened). */
+  const followLink = (t: string, _part: string, wiki = true) => {
+    if (!wiki && /^(https?:|mailto:)/i.test(t)) { window.open(t, "_blank", "noopener"); return; }
+    const to = linkTarget(t, wiki);
+    if (!to) return;
+    if ("path" in to) open(to.path); else onLink(to.create, true);
+  };
+  useEffect(() => { blocksApi.current?.refresh(); }, [items]);   // a file made or gone: links looked at again
   /** A run from Blocks: the note as typed is saved first, so the cell runs what shows. */
   const blockRun = async (c: Cell) => { if (draft.current) await flush.current(); runCell(c); };
   /** An embed in a note, as Live and Blocks draw it: a cell's run card, a flow card, a note's section, a diagram
@@ -772,7 +725,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (e.draft && !e.target) return <div className="embed-card pick"><b>{e.accept ? `Add ${e.accept === "image" ? "an image" : e.accept === "audio" ? "a sound" : "a video"}` : "Embed a note or a file"}</b><small>pick one below{e.accept ? ", or drop a file here" : ""} · a click on an embed picks another</small></div>;
     if (e.draft && current) {
       const dir = folderOf(current), p = normalise(dir ? `${dir}/${decoded(e.target)}` : decoded(e.target));
-      return <DiagramSurface diagram={{ shapes: [], arrows: [] }} path={p} done="Done" onCancel={() => e.remove?.()}
+      return <DiagramSurface diagram={{ shapes: [], arrows: [] }} path={p} done="Done" onCancel={() => { e.remove?.(); show({ title: "Nothing drawn", detail: "no file written, the note unchanged" }); }}
         onDone={(d) => { if (!d.shapes.length) { e.remove?.(); show({ title: "Nothing drawn", detail: "no file written, the note unchanged" }); return; }
           void api.save(p, toSvg(d)).then(() => { reload(); e.set?.({ draft: false }); show({ title: `Saved ${p}`, detail: `${d.shapes.length} shapes, ${d.arrows.length} arrows · Edit on its picture changes it`, state: "done" }); }, fail); }} />;
     }
@@ -789,9 +742,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       : mediaFor(p, e.alt || (p ? "" : e.target));
   };
   const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
-  const noteExt = useMemo(() => [mode === "live" ? liveExt : mode === "edit" ? editExt : dropExt, fixed ? FOCUSABLE : []], [mode, liveExt, editExt, dropExt, fixed]);
+  const noteExt = useMemo(() => [editExt, fixed ? FOCUSABLE : []], [editExt, fixed]);
   /** The properties table's change, made in the editor (so it undoes, and saves like typing). */
-  const blocksApi = useRef<{ setFront: (front: string) => void } | null>(null);
+  const blocksApi = useRef<{ setFront: (front: string) => void; insert: (kind: string) => void; refresh: () => void } | null>(null);
   const setProps = (next: Props) => {
     if (mode === "blocks" && note) {   // a step in Blocks' own history: Ctrl Z takes it back like typing
       const text = draft.current?.path === note.path ? draft.current.text : note.text, joined = patch(text, next);
@@ -804,10 +757,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     v.dispatch({ changes: { from: 0, to: text.length - body.length, insert: joined.slice(0, joined.length - body.length) } });
   };
   /** A new cell below the line at `at` (where the menu was opened; else the caret), the caret in it; never
-   *  inside the front matter (hidden in Live, and the caret starts there). */
+   *  inside the front matter (the caret starts there). */
   const insertCell = (lang: Lang, at?: number | null) => {
+    if (mode === "blocks") { blocksApi.current?.insert(`snippet-${lang}`); return; }   // the '/' menu's, where the caret is
     const v = liveView.current;
-    if (!v || mode === "read" || ro) return;
+    if (!v || ro) return;
     const text0 = v.state.doc.toString(), front = text0.length - split(text0).body.length;
     const want = at ?? v.state.selection.main.head, pos = want < front ? v.state.doc.length : want;   // no caret in the text yet: at its end
     const line = v.state.doc.lineAt(pos), blank = !line.text.trim();
@@ -815,23 +769,19 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     v.dispatch({ changes: { from, to: blank ? line.to : from, insert: text }, selection: { anchor: from + lead.length + 4 + lang.length } });
     v.focus();
   };
-  /** A table of `rows` (its header row counted) × `cols` on the line at `at` (else the caret's), in Live. */
+  /** A table of `rows` (its header row counted) × `cols` on the line at `at` (else the caret's); in Blocks, '/' Table's. */
   const tableHere = (at?: number | null, rows = 3, cols = 3) => {
+    if (mode === "blocks") { blocksApi.current?.insert("table"); return; }
     const v = liveView.current;
-    if (!v || mode !== "live" || ro || note?.sealed) return;
+    if (!v || ro || note?.sealed) return;
     const text0 = v.state.doc.toString(), front = text0.length - split(text0).body.length, want = at ?? v.state.selection.main.head;
     insertTable(v, want < front ? v.state.doc.length : want, rows, cols);   // never inside the (hidden) front matter
   };
   const noteMenu = (at?: number | null): MenuEntry[] => [
     { id: "jl", label: "Insert Julia cell", icon: "add", disabled: !!note?.sealed || ro, why: locked ?? "It is sealed", run: () => insertCell("julia", at) },
     { id: "py", label: "Insert Python cell", icon: "add", disabled: !!note?.sealed || ro, why: locked ?? "It is sealed", run: () => insertCell("python", at) },
-    { id: "table", label: "Insert table", icon: "table", disabled: !!note?.sealed || ro || mode !== "live", why: locked ?? (note?.sealed ? "It is sealed" : "In Live"), run: () => tableHere(at) },
-    { id: "diagram", label: "Insert diagram", icon: "edit", disabled: !!note?.sealed || ro || mode !== "live", why: locked ?? (note?.sealed ? "It is sealed" : "In Live"), run: () => {
-      const v = liveView.current;
-      if (!v || mode !== "live") return;
-      const text0 = v.state.doc.toString(), front = text0.length - split(text0).body.length, want = at ?? v.state.selection.main.head;
-      v.dispatch({ effects: drawAt.of(v.state.doc.lineAt(want < front ? v.state.doc.length : want).to) });
-    } },
+    { id: "table", label: "Insert table", icon: "table", disabled: !!note?.sealed || ro, why: locked ?? "It is sealed", run: () => tableHere(at) },
+    { id: "diagram", label: "Insert diagram", icon: "edit", disabled: !!note?.sealed || ro || mode !== "blocks", why: locked ?? (note?.sealed ? "It is sealed" : "In the note, not its source"), run: () => blocksApi.current?.insert("diagram") },
   ];
 
   // About asks the server for the hub format and Paperboat's version as it opens
@@ -841,7 +791,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   /** A hub opened (or none): its file, when one was asked for, opens in it. */
   const enter = (r: Entered) => {
     // the hub may be open here already (this hub, or the server's event came first): then the file opens now
-    if (r.open) { if ((r.workspace?.hub ?? null) === wsRef.current) open(r.open); else pending.current = { path: r.open, mode: "live" }; }
+    if (r.open) { if ((r.workspace?.hub ?? null) === wsRef.current) open(r.open); else pending.current = { path: r.open, mode: "blocks" }; }
     setWs(r.workspace);
     setDlg("");
     loadRecent();
@@ -894,7 +844,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const MENUS: CommandMenu[] = [{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }, { id: "note", label: "Note" }, { id: "help", label: "Help" }];
   const noHub = ws ? {} : { enabled: false, why: "no hub open" };
   const needNote = (more = true) => (note && more ? {} : { enabled: false, why: note ? "not here" : "open a note first" });
-  const editing = () => !ro && !!note && !note.sealed && mode !== "read" && !!liveView.current;
+  const editing = () => !ro && !!note && !note.sealed && mode === "source" && !!liveView.current;
   const noChange = locked ? { enabled: false, why: locked } : {};   // an example: what would change it, greyed with why
   const commands: Command[] = [
     ...fileCommands({
@@ -914,14 +864,15 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "view.files", label: "Files", menu: "view", group: "panels", shortcut: "Ctrl B", chord: { key: "b", ctrl: true }, checked: !!ws && !hideL, ...noHub, run: () => setHideL((h) => !h) },
     { id: "view.links", label: "Links", menu: "view", group: "panels", shortcut: "Ctrl Alt B", chord: { key: "b", ctrl: true, alt: true }, checked: !!ws && !hideR, ...noHub, run: () => setHideR((h) => !h) },
     ...(["important", "all"] as const).map((v): Command => ({ id: `view.${v}Files`, label: `Show ${v} files`, menu: "view", group: "files", checked: !!ws && shownFiles === v, ...noHub, run: () => setShownFiles(v) })),
-    ...(["read", "live", "edit", ...(blocksOn ? ["blocks"] : [])] as Mode[]).map((m): Command => ({ id: `view.${m}`, label: m === "edit" ? "Edit the Markdown" : m === "blocks" ? "Blocks (the new editor, preview)" : m[0].toUpperCase() + m.slice(1), menu: "view", group: "mode", checked: !!note && mode === m, ...needNote(), run: () => setMode(m) })),
+    // the note's Markdown, raw (CodeMirror), and back: the one way to the source (malachite#141)
+    { id: "view.source", label: mode === "source" ? "Back to the note" : "Edit source", menu: "view", group: "note", checked: mode === "source", ...needNote(), run: () => setMode((m) => (m === "source" ? "blocks" : "source")) },
     { id: "view.bigger", label: "Bigger note text", menu: "view", group: "size", shortcut: "Ctrl =", chord: { key: "=", ctrl: true }, run: noteSize.bigger },
     { id: "view.bigger+", label: "Bigger note text", menu: "keys", group: "size", chord: { key: "+", ctrl: true, shift: true }, quiet: true, run: noteSize.bigger },   // Ctrl + (a shifted =)
     { id: "view.smaller", label: "Smaller note text", menu: "view", group: "size", shortcut: "Ctrl -", chord: { key: "-", ctrl: true }, run: noteSize.smaller },
     { id: "view.usual", label: "Note text at its usual size", menu: "view", group: "size", shortcut: "Ctrl 0", chord: { key: "0", ctrl: true }, run: noteSize.usual },
     { id: "view.theme", label: "Theme", menu: "view", group: "theme", quiet: true, run: () => {},
       sub: THEMES.map((t): MenuEntry => ({ id: `theme.${t}`, label: t[0].toUpperCase() + t.slice(1), checked: theme === t, run: () => changeTheme(t) })) },
-    ...noteMenu().flatMap((m): Command[] => (typeof m === "object" && "run" in m ? [{ id: `note.${m.id}`, label: m.label, menu: "note", group: "cells", ...needNote(mode !== "read" && !m.disabled), run: m.run }] : [])),
+    ...noteMenu().flatMap((m): Command[] => (typeof m === "object" && "run" in m ? [{ id: `note.${m.id}`, label: m.label, menu: "note", group: "cells", ...needNote(!m.disabled), run: m.run }] : [])),
     // drafting: every file the note links that isn't written yet (malachite#98); an example never offers it
     ...(locked ? [] : [{ id: "note.createmissing", label: "Create all missing", icon: "new-file", menu: "note", group: "note", ...needNote(!!missing.length), meta: missing.length ? String(missing.length) : undefined, run: () => { createFiles(missing, false); } } as Command]),
     { id: "note.runall", label: "Run all cells", icon: "play", menu: "note", group: "run", shortcut: "Ctrl Shift Enter", ...needNote(!!note?.cells.length && !note.sealed), run: () => { runAll(); } },
@@ -1043,38 +994,27 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               )}
               <div className="body">
                 {!current && <div className="empty"><AppMark app="malachite" size={72} idle label="" />{ro ? <p>Open a note from the example.</p> : <><p>Open a note from the hub, or make one.</p><Key kind="primary" icon="new-file" onClick={() => newNote("")}>New note</Key></>}</div>}
-                {note && mode === "read" && <ReadView note={note} runs={runs} resolve={resolve} look={look} onLink={onLink} onRun={runCell} onStop={stopCell} media={mediaFor} embed={embedFor} card={card} create={!ro} />}
-                {note && mode === "blocks" && blocksOn && <div className="edit blocks"><div className="livecol">
+                {note && mode === "blocks" && <div className="edit blocks"><div className="livecol">
                   <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                   <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} onReady={(a) => { blocksApi.current = a; }} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
                     links={{ targets: () => embedTargets({ wiki: true, target: "", accept: null }), creatable: embedCreatable, create: embedCreate,
-                      follow: (t) => { const p = resolve(t); if (p) open(p); else onLink(createPath(t, true, note.path), true); } }}
+                      look: linkLook, follow: followLink }}
                     embeds={{ render: (e) => renderEmbed(e, blockRun), targets: embedTargets, creatable: embedCreatable, create: embedCreate, upload: dropBlocks, newDiagram: () => { const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)), dir = folderOf(note.path); return linkPath(dir ? p.slice(dir.length + 1) : p); } }}
                     cells={{ langs: CELL_LANGS, names: installed, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
                       onRun={blockRun} /> }} />
                 </div></div>}
-                {note && mode !== "read" && !(mode === "blocks" && blocksOn) && (() => {
+                {note && mode === "source" && (() => {
                   const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, Markdown`} keys={noteKeys} onChange={(text) => typed(note.path, text)}
                     extra={noteExt} onView={(v) => { liveView.current = v; }} />;
                   return (
                     <div className={`edit ${mode}`} onContextMenu={(e) => { if ((e.target as HTMLElement).closest(".cm-editor")) { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, at: liveView.current?.posAtCoords({ x: e.clientX, y: e.clientY }) ?? null }); } }}>
-                      {mode === "live" ? <div className="livecol">
-                        <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
-                          choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
-                          ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
-                        {editor}
-                      </div> : editor}
-                      {mode === "live" && embedEls.map((e) => createPortal(renderEmbed(e, (x) => liveAct.current.run(x)), e.el))}
-                      {mode === "live" && current && drawEls.map((el) => createPortal(<DiagramSurface diagram={{ shapes: [], arrows: [] }} path={diagramPath(current, (x) => items.some((i) => i.path === x))} done="Done"
-                        onDone={(d) => { void diagramAct.current.insert(d); }} onCancel={() => { void diagramAct.current.insert({ shapes: [], arrows: [] }); }} />, el))}
-                      {mode === "live" && cellEls.map((c) => createPortal(
-                        <LiveCell key="cell" lang={c.lang} code={c.code} note={note} runs={runs} look={look} onRun={(cell) => liveAct.current.run(cell)} onStop={stopCell} />, c.el))}
+                      {editor}
                       {ctx && <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}><Menu label="Note" items={noteMenu(ctx.at)} onClose={() => setCtx(null)}
-                        head={ctx.plus && mode === "live" && !fixed ? <TableSize onPick={(r, c) => { setCtx(null); tableHere(ctx.at, r, c); }} /> : undefined} /></div>}
+                        /></div>}
                     </div>
                   );
                 })()}
@@ -1085,7 +1025,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   onApp={(app, copy) => openApp(app, current, copy)} />}
               </div>
               {note && <div className="efoot"><span>markdown · {note.body.split(/\s+/).filter(Boolean).length} words · {note.cells.length} cells</span>
-                <Segmented label="View" value={mode} onChange={setMode} options={[{ value: "read", label: "Read" }, { value: "live", label: "Live" }, { value: "edit", label: "Edit" }, ...(blocksOn ? [{ value: "blocks" as const, label: "Blocks" }] : [])]} /><span className="efoot-end">
+                {mode === "source" && <Key size="sm" kind="quiet" onClick={() => setMode("blocks")} title="Back to the note (Ctrl K › Back to the note)">Back to the note</Key>}<span className="efoot-end">
                   <span className="note-size" role="group" aria-label="Note text size">
                     <Key size="sm" kind="quiet" onClick={noteSize.smaller} disabled={noteSize.size === NOTE_SIZES[0]} title="Smaller note text (Ctrl -)" aria-label="Smaller note text">−</Key>
                     <button type="button" className="note-size-now" onClick={noteSize.usual} title="Note text at its usual size (Ctrl 0)">{Math.round(noteSize.size * 100)} %</button>

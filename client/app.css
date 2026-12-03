@@ -519,3 +519,5 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 /* a long note: blocks off screen skip layout, paint and hit testing (the browser's own, after every change under a
    still pointer), so a keystroke costs what is on screen, not the whole note; their place is kept by their last size */
 .pm-doc.pm-long > * { content-visibility: auto; contain-intrinsic-size: auto 1.6em; }   /* a long note only (its containment clips) */
+/* a link not written yet (a click creates it), as Read drew it: muted, dashed */
+.pm-doc .miss, .pm-doc .miss a { color: var(--text-muted); text-decoration-style: dashed; }

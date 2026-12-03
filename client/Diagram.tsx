@@ -219,7 +219,7 @@ function Unreadable({ path, start }: { path: string; start?: () => void }) {
 }
 const EMPTY: Diagram = { shapes: [], arrows: [] };
 
-/** A note's diagram in Live: the picture, its alt text and file, and Edit, which opens the surface in its place. */
+/** A note's diagram, as the note draws it: the picture, its alt text and file, and Edit, which opens the surface in its place. */
 export function DiagramEmbed({ path, alt, src, readOnly, load, save, backup, why }: { path: string; alt: string; src: string; readOnly: boolean; load: () => Promise<string>; save: (d: Diagram) => Promise<unknown>; backup: (text: string) => Promise<unknown>; why?: string }): ReactNode {
   const [d, setD] = useState<Diagram | null>(null);
   const [broken, setBroken] = useState<string | null>(null);

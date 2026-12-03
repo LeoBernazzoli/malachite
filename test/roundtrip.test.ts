@@ -306,6 +306,20 @@ test("typed text: a tag is text, a line break at a paragraph's edge writes nothi
   assert.equal(serialize(S.doc.create(null, rep.copy(Fragment.from([rep.child(0), rep.child(1), rep.child(1)])))), "1. a\n1. b\n1. b\n");
 });
 
+test("only a < that starts a tag is escaped; a link's target with whitespace in it stays one link in one paragraph", () => {
+  const typed = (words: string) => { const p = parse("Plain.\n"); return serialize(EditorState.create({ schema, doc: p }).tr.insertText(` ${words}`, p.firstChild!.nodeSize - 1).doc); };
+  assert.equal(typed("a<b and x < y and 1<2"), "Plain. a<b and x < y and 1<2\n", "not a tag: as typed");
+  assert.equal(typed("<b>bold</b>, <br/>, <a href=\"x\">, <!-- c -->, <?php"), "Plain. \\<b>bold\\</b>, \\<br/>, \\<a href=\"x\">, \\<!-- c -->, \\<?php\n");
+  for (const t of ["a<b and x < y", "<b>bold</b> <!-- c -->"]) assert.equal(parse(typed(t)).firstChild!.type.name, "paragraph", t);
+  // a link made with whitespace in its target (pasted HTML): written so it reads back as that one link
+  const link = schema.marks.link.create({ href: "https://a.org/x y\n\nz", title: null });
+  const doc = schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, [schema.text("see "), schema.text("it", [link]), schema.text(" now")]));
+  const out = serialize(doc), back = parse(out);
+  assert.equal(back.childCount, 1, out);
+  const marks: string[] = []; back.descendants((n) => { if (n.isText) for (const m of n.marks) if (m.type === schema.marks.link) marks.push(m.attrs.href as string); });
+  assert.deepEqual(marks, ["https://a.org/x%20y%0A%0Az"], out);
+});
+
 test("property: every block written by the serializer reads back as the same document", () => {
   const strip = (j: unknown): unknown => Array.isArray(j) ? j.map(strip) : j && typeof j === "object"
     ? Object.fromEntries(Object.entries(j as Record<string, unknown>).filter(([k]) => k !== "gap" && k !== "eol").map(([k, v]) => [k, k === "attrs" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([a]) => a !== "gap" && a !== "number")) : strip(v)])) : j;
