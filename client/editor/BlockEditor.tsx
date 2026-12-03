@@ -23,7 +23,8 @@ import { plugins } from "./rules.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./grid.tsx";
 import { Handles, blockEscape, blockKeys, blockSelection } from "./handles.tsx";
-import { EmbedView, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embed.ts";
+import { mediaOf } from "../files.tsx";
+import { EmbedView, inlineMedia, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embed.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
 /** `choose`: a file from elsewhere (From this computer…), its target once it is in the hub, null when none was. */
@@ -168,7 +169,7 @@ function math(el: HTMLElement, tex: string, display: boolean) {
 /** What a click on inline math or a link does: the formula's popover, the link's picker (to edit it), follow it. */
 type InlineActs = { math: (pos: number) => void; link: (pos: number) => void; follow: (target: string, part: string, wiki?: boolean) => void };
 /** What a lit node shows: a link's words, the drawn math, the escaped character, a to-do's box; never its syntax. */
-function litView(node: Node, view: EditorView, getPos: () => number | undefined, act?: InlineActs): NodeView {
+function litView(node: Node, view: EditorView, getPos: () => number | undefined, act?: InlineActs, embeds?: EmbedSlots): NodeView {
   const src = node.attrs.src as string, kind = node.attrs.kind as string;
   if (kind === "bracket" && /^\[[ xX]\]$/.test(src)) {
     const box = document.createElement("input");
@@ -203,6 +204,8 @@ function litView(node: Node, view: EditorView, getPos: () => number | undefined,
   }
   if (kind === "wiki") {
     const m = /^(!?)\[\[([^\]|#]*)(#[^\]|]*)?(?:\|([^\]]*))?\]\]$/.exec(src);
+    // a picture, a video or a sound embedded mid-sentence: drawn in its line (a note or a file embedded so: its link)
+    if (m?.[1] && embeds && mediaOf(m[2].trim())) return inlineMedia(embeds, { wiki: true, target: m[2].trim(), alt: (m[4] ?? "").trim() });
     el.className = m?.[1] ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
     el.textContent = litWords(src, kind);
     if (!m || m[1] || !act) return { dom: el };
@@ -221,7 +224,9 @@ function litView(node: Node, view: EditorView, getPos: () => number | undefined,
   return { dom: el };
 }
 const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs) => ({
-  lit: (node: Node, view: EditorView, getPos: () => number | undefined) => litView(node, view, getPos, act),
+  lit: (node: Node, view: EditorView, getPos: () => number | undefined) => litView(node, view, getPos, act, embeds),
+  // a Markdown picture mid-sentence (![alt](path)): the file drawn there, from the hub, as Read drew it
+  image: (node: Node) => inlineMedia(embeds, { wiki: false, target: node.attrs.src as string, alt: (node.attrs.alt as string) ?? "" }),
   raw: (node: Node): NodeView => {
     const el = document.createElement("div");
     el.className = "pm-raw"; el.contentEditable = "false";

@@ -736,7 +736,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   /** An embed in a note, as Live and Blocks draw it: a cell's run card, a flow card, a note's section, a diagram
    *  (Edit opens its surface), media; a file not written yet, a card that creates it; a draft (Blocks' new diagram),
    *  the drawing surface until Done writes it. */
-  const renderEmbed = (e: { target: string; part?: string; alt: string; wiki: boolean; draft?: boolean; accept?: string | null; set?: (a: { draft?: boolean; alt?: string }) => void; remove?: () => void }, run: (c: Cell) => void): ReactNode => {
+  const renderEmbed = (e: { target: string; part?: string; alt: string; wiki: boolean; draft?: boolean; accept?: string | null; inline?: boolean; set?: (a: { draft?: boolean; alt?: string }) => void; remove?: () => void }, run: (c: Cell) => void): ReactNode => {
     if (!note) return null;
     if (e.draft && !e.target) return <div className="embed-card pick"><b>{e.accept ? `Add ${e.accept === "image" ? "an image" : e.accept === "audio" ? "a sound" : "a video"}` : "Embed a note or a file"}</b><small>pick one below{e.accept ? ", or drop a file here" : ""} · a click on an embed picks another</small></div>;
     if (e.draft && current) {
@@ -753,7 +753,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
         load={() => api.text(p)} backup={keepBackup(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />
       // in Blocks, a picture, a video or a sound has its caption (the alt text) as a field right under it
-      : e.set && !e.wiki && p && mediaOf(p) && !fixed
+      : e.set && !e.wiki && !e.inline && p && mediaOf(p) && !fixed
       ? <div className="pm-media">{mediaFor(p, "")}<input className="pm-caption" placeholder="Write a caption…" aria-label="Caption" value={e.alt} onChange={(ev) => e.set!({ alt: ev.target.value })} /></div>
       : mediaFor(p, e.alt || (p ? "" : e.target));
   };
