@@ -13,6 +13,8 @@ import { ICONS, type IconName } from "@paperboatlab/ui";
 import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
 import { MARKER, calloutOf, callouts, toggleFold } from "./callouts.ts";
+import { codeHighlight, highlightKey } from "./highlight.ts";
+import type { EditorPalette } from "@paperboatlab/ui/editor";
 import { calloutKind } from "../callouts.ts";
 import { icon } from "../markdown.ts";
 import { COPY_NONCE, isOwnCopy, litWords, mathSrc, parse, schema, serialize, sliceText, textSlice } from "./markdown.ts";
@@ -227,13 +229,15 @@ const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs) => ({
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
 /** `cells`: the languages the hub runs, and how a snippet in one draws its cell (Run, output) under its code. */
-export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds, links, onReady, say }: {
+export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds, links, onReady, say, palette }: {
   text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
   cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode; convert?: (src: string) => Promise<string | null> };
   /** How a line that is only an embed is drawn (as Live draws it), and where a new diagram goes ('/' Diagram). */
   embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string; targets?: (e: EmbedSlot) => Promise<EmbedTarget[]>; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null>; upload?: (files: File[]) => Promise<Dropped[]> };
   /** What [[ offers (the embed picker's notes, sections and files), Create “…”, and where a click on a link goes. */
   /** The editor's own changes from outside it: the properties table's (the front matter), a step that undoes. */
+  /** The editor theme's colours (Settings › Editor › Theme, light or dark as the app): a snippet's code in them. */
+  palette?: EditorPalette;
   /** A toast from a part of the note (a table's copy or delete). */
   say?: (title: string, detail?: string) => void;
   onReady?: (api: { setFront: (front: string) => void; insert: (kind: string) => void; refresh: () => void }) => void;
@@ -258,6 +262,9 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   const [pick, setPick] = useState<{ e: EmbedSlot; line: ReturnType<typeof lineAt>; targets: EmbedTarget[] } | null>(null);
   const embedsRef = useRef(embeds); embedsRef.current = embeds;
   const cellsRef = useRef(cells); cellsRef.current = cells;
+  // the theme changed (Settings, or the app's light and dark): the code coloured again
+  const paletteRef = useRef(palette); paletteRef.current = palette;
+  useEffect(() => { const v = viewRef.current; if (v && !v.isDestroyed) v.dispatch(v.state.tr.setMeta(highlightKey, true)); }, [palette]);
   useEffect(() => { if (say) setGridSay(say); }, [say]);
   const kindsRef = useRef<BlockKind[]>([]);   // what '/' offers now: the Note menu's Insert … makes one by its id
   const choosing = useRef(false);   // a Create on its way: the picker has closed, the block waits for the file
@@ -276,7 +283,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs, convert: (src) => cellsRef.current?.convert?.(src) ?? Promise.resolve(null),   // the app's now (its files)

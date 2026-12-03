@@ -1174,6 +1174,47 @@ test("Blocks: a callout is drawn as Read drew it: its kind's icon and colour, th
   }
 });
 
+test("Blocks: a snippet's code is coloured as the editor colours it (Live's fence), in the theme, light and dark", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bhl-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "h.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bhltest"\nname = "bhl"\nschema = 3\n');
+  fs.writeFileSync(file, "# Code\n\n```python\nx = 42  # the answer\n```\n\n```julia\nf(x) = 2x + 1\n```\n\n```nolang\nplain words 42\n```\n");
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/h.md`);
+    const code = (i: number) => page.locator(".pm-doc .pm-code-src").nth(i);
+    await code(0).waitFor();
+    const colour = (i: number, text: string) => code(i).evaluate((el, t) => {
+      const span = [...el.querySelectorAll("span")].find((s) => s.textContent === t);
+      return span ? getComputedStyle(span).color : null;
+    }, text);
+    const plain = await code(0).evaluate((el) => getComputedStyle(el).color);
+    const num = await colour(0, "42"), comment = await colour(0, "# the answer");
+    assert.ok(num && comment && num !== plain && comment !== plain && num !== comment, `python: ${JSON.stringify({ plain, num, comment })}`);
+    assert.ok(await code(1).locator("span").count() > 0, "julia too");
+    assert.equal(await code(2).locator("span").count(), 0, "a language Malachite doesn't know: plain");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `highlight-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "dark" }); await page.waitForTimeout(300);
+    assert.notEqual(await colour(0, "42"), num, "dark: the theme's dark colours");
+    await page.emulateMedia({ colorScheme: "light" });
+    // typed in: coloured as it is typed
+    await code(0).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter"); await page.keyboard.type("y = 'hi'");
+    await page.waitForFunction(() => [...document.querySelectorAll(".pm-code-src")][0].querySelectorAll("span").length > 0 && [...[...document.querySelectorAll(".pm-code-src")][0].querySelectorAll("span")].some((s) => s.textContent === "'hi'"));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl K › Edit source and back, no view switch", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-onemode-")));
   const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "tank.md");
