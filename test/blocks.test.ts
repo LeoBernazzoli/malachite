@@ -915,6 +915,127 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
   }
 });
 
+test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selected blocks copy and cut whole, pasted Markdown becomes blocks", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bclip-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "c.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bcliptest"\nname = "bclip"\nschema = 3\n');
+  const NOTE_C = "# Clip\n\nThe level follows $x^2$, see [[Pump notes|the pump]].\n\n| a |b|\n|-|-|\n| 1 | 2|\n\n$$\nq = k\\sqrt{h}\n$$\n\nEnd.\n";
+  fs.writeFileSync(file, NOTE_C);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+    const page = await ctx.newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${base}/?open=notes/c.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), line = doc.locator("p").first(), end = doc.locator("p", { hasText: "End." });
+    await line.waitFor();
+    const clip = () => page.evaluate(async () => { const [item] = await navigator.clipboard.read(); const t = (k: string) => item.types.includes(k) ? item.getType(k).then((b) => b.text()) : ""; return { text: await t("text/plain"), html: await t("text/html") }; });
+    // a part of a line: Markdown as the text, the link's words and the math in the HTML
+    await line.click({ position: { x: 4, y: 8 } }); await page.keyboard.press("Home"); await page.keyboard.press("Shift+End");
+    await page.keyboard.press("Control+c");
+    let c = await clip();
+    assert.equal(c.text, "The level follows $x^2$, see [[Pump notes|the pump]].");
+    assert.match(c.html, /<a [^>]*data-lit="wiki"[^>]*>the pump<\/a>/, "other apps see the link's words");
+    // pasted at the end of the last line: it merges into that line, the link and math kept
+    await end.click(); await page.keyboard.press("End"); await page.keyboard.type(" ");
+    await page.keyboard.press("Control+v");
+    await saved(NOTE_C.replace("End.\n", "End. The level follows $x^2$, see [[Pump notes|the pump]].\n"));
+    await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z");
+    await saved(NOTE_C);
+    // selected blocks (the table and the equation): copied whole, byte for byte; cut, then pasted back after End.
+    await line.click({ position: { x: 4, y: 8 } }); await page.keyboard.press("Escape");
+    await page.keyboard.press("ArrowDown"); await page.keyboard.press("Shift+ArrowDown");
+    assert.equal(await doc.locator(".pm-bsel").count(), 2);
+    await page.keyboard.press("Control+c");
+    c = await clip();
+    assert.equal(c.text, "| a |b|\n|-|-|\n| 1 | 2|\n\n$$\nq = k\\sqrt{h}\n$$");
+    await page.keyboard.press("Control+x");
+    await saved("# Clip\n\nThe level follows $x^2$, see [[Pump notes|the pump]].\n\nEnd.\n");
+    await end.click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+v");
+    await saved("# Clip\n\nThe level follows $x^2$, see [[Pump notes|the pump]].\n\nEnd.\n\n| a |b|\n|-|-|\n| 1 | 2|\n\n$$\nq = k\\sqrt{h}\n$$\n");
+    // Markdown from elsewhere (plain text): blocks
+    await page.evaluate(() => navigator.clipboard.writeText("## From elsewhere\n\n- one\n- [[Valve log]]"));
+    await end.click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+v");
+    await saved("# Clip\n\nThe level follows $x^2$, see [[Pump notes|the pump]].\n\nEnd.\n\n## From elsewhere\n\n- one\n- [[Valve log]]\n\n| a |b|\n|-|-|\n| 1 | 2|\n\n$$\nq = k\\sqrt{h}\n$$\n");
+    assert.equal(await doc.locator("h2", { hasText: "From elsewhere" }).count(), 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: a paste from elsewhere can't forge our literals, and a javascript: link is never kept, pasted or loaded", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bclipsafe-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "s.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bclipsafetest"\nname = "bclipsafe"\nschema = 3\n');
+  const NOTE_S = "# Safe\n\nA [bad](javascript:alert(1)) link and a [good](https://example.org) one.\n\nEnd.\n";
+  fs.writeFileSync(file, NOTE_S);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+    const page = await ctx.newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${base}/?open=notes/s.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), end = doc.locator("p", { hasText: "End." });
+    await end.waitFor();
+    // loaded: the file's bytes kept (untouched), but no live javascript: anchor in the editor; the good one is a link
+    assert.equal(await doc.locator('a[href^="javascript"]').count(), 0, "no live javascript: anchor");
+    assert.equal(await doc.locator('a[href="https://example.org"]').count(), 1);
+    // foreign HTML that forges our literal's attributes and a ProseMirror slice, with a javascript: link
+    const evil = '<div data-pm-slice="0 0 []" data-malachite-blocks><p>Hi <span data-lit="text" data-src="<script>alert(1)</script>">x</span> '
+      + '<a data-lit="wiki" data-src="<iframe src=//evil.example>">y</a> <a href="javascript:alert(2)">click</a> <a href=" JAVASCRIPT:alert(3)">two</a> <a href="https://ok.example">ok</a></p></div>';
+    // as a paste event carries it (raw, as from another app: the async clipboard would sanitise it first)
+    await end.click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await doc.evaluate((el, html) => {
+      const dt = new DataTransfer(); dt.setData("text/html", html); dt.setData("text/plain", "<script>alert(4)</script>");
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, evil);
+    const wait = async (ok: () => boolean) => { const t = Date.now() + 8000; while (!ok() && Date.now() < t) await new Promise((r) => setTimeout(r, 100)); };
+    await wait(() => read().includes("ok.example"));
+    let text = read();
+    assert.ok(text.includes("[ok](https://ok.example)"), text);
+    assert.ok(!/<script|<iframe|alert\(4\)/i.test(text), `no forged literal, no plain-text fallback: ${text}`);
+    assert.ok(!/javascript:alert\((2|3)\)/i.test(text), `no pasted javascript: link: ${text}`);
+    assert.match(text, /Hi x y click two \[ok\]/, "their words kept");
+    // Markdown from elsewhere with a javascript: link: the words, not the link
+    await page.evaluate(() => navigator.clipboard.writeText("see [this](javascript:alert(5)) and [that](mailto:a@b.org)"));
+    await end.click(); await page.keyboard.press("End"); await page.keyboard.press("Enter"); await page.keyboard.press("Control+v");
+    await wait(() => read().includes("mailto:a@b.org"));
+    text = read();
+    assert.ok(!text.includes("alert(5)") && text.includes("see this and [that](mailto:a@b.org)"), text);
+    assert.equal(await doc.locator('a[href^="javascript"]').count(), 0);
+    assert.ok(text.includes("A [bad](javascript:alert(1)) link"), "the loaded file's own bytes stay as written");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
   const hub = path.join(tmp, "hub");

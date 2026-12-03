@@ -5,12 +5,12 @@
 import { Icon, Menu, type IconName, type MenuEntry } from "@paperboatlab/ui";
 import { fileIconFor } from "@paperboatlab/ui/files";
 import { keymap } from "prosemirror-keymap";
-import type { Node } from "prosemirror-model";
+import { DOMSerializer, Fragment, type Node } from "prosemirror-model";
 import { Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { blockKinds, type BlockKind } from "./blocks.ts";
-import { schema } from "./markdown.ts";
+import { COPY_NONCE, blocksText, schema } from "./markdown.ts";
 
 /** Selected blocks: from the start of the first to the end of the last, always whole top-level blocks. */
 export type Range = { from: number; to: number };
@@ -44,8 +44,24 @@ export const blockSelection = new Plugin<Range | null>({
       return DecorationSet.create(state.doc, ds);
     },
     attributes: (state): Record<string, string> => (key.getState(state) ? { class: "pm-bsel-on" } : {}),
+    // Ctrl C / Ctrl X on selected blocks: them, whole (Markdown, each untouched one byte for byte; and HTML)
+    handleDOMEvents: { copy: (view, e) => copyBlocks(view, e, false), cut: (view, e) => copyBlocks(view, e, true) },
   },
 });
+function copyBlocks(view: EditorView, e: ClipboardEvent, cut: boolean) {
+  const r = key.getState(view.state);
+  if (!r || !e.clipboardData) return false;
+  const blocks: Node[] = [];
+  view.state.doc.nodesBetween(r.from, r.to, (n, pos) => { if (pos >= r.from) blocks.push(n); return false; });
+  const html = document.createElement("div");
+  html.setAttribute("data-malachite-copy", COPY_NONCE);   // ours: a paste here reads the Markdown
+  html.append(DOMSerializer.fromSchema(schema).serializeFragment(Fragment.from(blocks)));
+  e.clipboardData.setData("text/plain", blocksText(blocks));
+  e.clipboardData.setData("text/html", html.outerHTML);
+  e.preventDefault();
+  if (cut) view.dispatch(deleteBlocks(view.state, r));
+  return true;
+}
 
 /** The caret into the first block of `r`, its selection ended. */
 const into = (tr: Transaction, at: number) => tr.setSelection(Selection.near(tr.doc.resolve(Math.min(at + 1, tr.doc.content.size)))).setMeta(key, null);
@@ -123,7 +139,7 @@ export function Handles({ view, readOnly, addBelow, turn }: {
   turn: (pos: number, k: BlockKind) => void;
 }) {
   const [shown, setShown] = useState<Shown | null>(null), [menu, setMenu] = useState<Shown | null>(null);
-  const [drop, setDrop] = useState<number | null>(null), [, redraw] = useState(0);
+  const [drop, setDrop] = useState<number | null>(null);
   const host = view.dom.parentElement!;
   // where block `pos`'s handle sits: on its first line, in the margin before it
   const place = (pos: number): Shown | null => {
@@ -134,24 +150,44 @@ export function Handles({ view, readOnly, addBelow, turn }: {
     if (first && first.from < pos + n.nodeSize && n.type !== schema.nodes.table) { const c = view.coordsAtPos(first.from); mid = (c.top + c.bottom) / 2; }
     return { pos, top: mid - h.top - 11, left: r.left - h.left - 34 };
   };
-  const blockAtY = (y: number) => { for (const t of tops(view.state.doc)) { const el = view.nodeDOM(t.pos) as HTMLElement | null, r = el?.getBoundingClientRect?.(); if (r && y >= r.top - 6 && y < r.bottom + 6) return t.pos; } return null; };
+  // the block at a height: a binary search over the blocks (in order down the page), a few rects read, not every one
+  const rectOf = (pos: number) => (view.nodeDOM(pos) as HTMLElement | null)?.getBoundingClientRect?.();
+  const blockAtY = (y: number) => {
+    const t = tops(view.state.doc);
+    let lo = 0, hi = t.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1, r = rectOf(t[mid].pos);
+      if (!r) return null;
+      if (y < r.top - 6) hi = mid - 1; else if (y >= r.bottom + 6) lo = mid + 1; else return t[mid].pos;
+    }
+    return null;
+  };
   useEffect(() => {
     const zone = host.closest(".livecol") ?? host.parentElement ?? host;
-    const move = (e: MouseEvent) => { if (drag.current) return; const p = blockAtY(e.clientY); setShown(p === null ? null : place(p)); };
+    // a move that didn't move (the browser's own, after the page changed under a still pointer) changes nothing
+    let last = "";
+    const move = (e: MouseEvent) => {
+      const at = `${e.clientX},${e.clientY}`;
+      if (drag.current || at === last) return;
+      last = at;
+      const p = blockAtY(e.clientY); setShown(p === null ? null : place(p));
+    };
     const leave = () => { if (!drag.current) setShown(null); };
     zone.addEventListener("mousemove", move as EventListener); zone.addEventListener("mouseleave", leave);
-    // the selection's outline follows the note as it changes
-    const tick = () => redraw((n) => n + 1);
-    view.dom.addEventListener("input", tick);
-    return () => { zone.removeEventListener("mousemove", move as EventListener); zone.removeEventListener("mouseleave", leave); view.dom.removeEventListener("input", tick); };
+    // typing hides the handle (Notion's), and draws nothing else: no re-render, no measuring, per keystroke
+    const typing = (e: KeyboardEvent) => { if (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete" || e.key === "Enter") setShown((v) => (v ? null : v)); };   // not Shift for a Shift click
+    view.dom.addEventListener("keydown", typing);
+    return () => { zone.removeEventListener("mousemove", move as EventListener); zone.removeEventListener("mouseleave", leave); view.dom.removeEventListener("keydown", typing); };
   }, [view]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // a press on a handle: a click opens the menu (Shift: grows the selection to it); a drag moves the blocks
   const drag = useRef<{ x: number; y: number; pos: number; moving: boolean } | null>(null);
+  /** Where a drop at height `y` lands: before the first block whose middle is under it (a binary search). */
   const boundary = (y: number) => {
     const t = tops(view.state.doc);
-    for (let k = 0; k < t.length; k++) { const r = (view.nodeDOM(t[k].pos) as HTMLElement).getBoundingClientRect(); if (y < r.top + r.height / 2) return k; }
-    return t.length;
+    let lo = 0, hi = t.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1, r = rectOf(t[mid].pos)!; if (y < r.top + r.height / 2) hi = mid; else lo = mid + 1; }
+    return lo;
   };
   const lineY = (k: number) => {
     const t = tops(view.state.doc), h = host.getBoundingClientRect();
