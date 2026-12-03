@@ -768,6 +768,60 @@ test("Blocks: '$' opens a formula popover at the caret, '[[' the link picker; af
   }
 });
 
+test("Blocks: over the line, the formula popover's field sits at the bottom touching the line and never moves; a re-picked link keeps its words", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bmathup-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "long.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bmathuptest"\nname = "bmathup"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "notes", "Valve log.md"), "# Valve log\n");
+  const NOTE_L = "# Long\n\n" + Array.from({ length: 30 }, (_, i) => `Line ${i + 1}.`).join("\n\n") + "\n\nSee [[Pump notes|the pump]].\n\nLast\n";
+  fs.writeFileSync(file, NOTE_L);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 700 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/long.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), pop = page.locator(".pm-mathpop"), last = doc.locator("p", { hasText: "Last" });
+    await last.scrollIntoViewIfNeeded();
+    await last.click({ position: { x: 4, y: 8 } }); await page.keyboard.press("End"); await page.keyboard.type(" ");
+    const caret = await doc.evaluate(() => { const r = getSelection()!.getRangeAt(0).getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+    await page.keyboard.type("$"); await pop.waitFor(); await page.waitForTimeout(150);
+    assert.match((await pop.getAttribute("class"))!, /\babove\b/, "no room under the last line: over it");
+    const field = () => pop.locator("input").boundingBox().then((b) => b!);
+    const f0 = await field();
+    assert.ok(Math.abs(f0.y + f0.height - caret.top) <= 8, `the field touches the line: ${JSON.stringify({ f0, caret })}`);
+    const p0 = (await pop.locator(".pm-mathout").boundingBox())!;
+    assert.ok(p0.y + p0.height <= f0.y + 1, "the drawn formula over the field");
+    for (const tex of ["x", "\\frac{a}{b}", "\\frac{a}{\\frac{b}{\\frac{c}{\\sum_{i=1}^{n} d_i}}}"]) {
+      await pop.locator("input").fill(tex); await page.waitForTimeout(250);
+      const f = await field();
+      assert.ok(Math.abs(f.y - f0.y) <= 1 && Math.abs(f.x - f0.x) <= 1, `the field never moves (${tex}): ${f.y} vs ${f0.y}`);
+    }
+    const p1 = (await pop.locator(".pm-mathout").boundingBox())!;
+    assert.ok(p1.height > p0.height + 10 && p1.y < p0.y - 10, "the formula grew upward");
+    await page.keyboard.press("Enter");
+    // a re-picked link keeps its words (its |alias)
+    await doc.locator(".cm-lp-wiki").click({ modifiers: ["Alt"] });
+    const picker = page.locator(".search.line");
+    await picker.waitFor(); await page.keyboard.type("valve"); await page.keyboard.press("Enter");
+    { const end = Date.now() + 8000; while (!read().includes("[[Valve log") && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); }
+    assert.match(read(), /See \[\[Valve log\|the pump\]\]\./);
+    assert.equal(await doc.locator(".cm-lp-wiki").evaluate((e) => e.firstChild!.textContent), "the pump");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
   const hub = path.join(tmp, "hub");

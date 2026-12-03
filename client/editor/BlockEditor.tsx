@@ -56,8 +56,10 @@ function MathPop({ at, tex, onTex, onClose }: { at: Rect; tex: string; onTex: (t
   const box = useRef<HTMLDivElement>(null), out = useRef<HTMLDivElement>(null), z = pageZoom();
   useDismiss(box, (r) => onClose(r === "escape" ? "escape" : "done"));
   useEffect(() => { if (out.current) math(out.current, tex.trim() || "\\square", false); }, [tex]);
-  const below = (at.limit ?? window.innerHeight) - at.bottom > 120;
-  return <div ref={box} className="pm-mathpop" data-own-keys style={below ? { left: at.left / z, top: (at.bottom + 4) / z } : { left: at.left / z, bottom: (window.innerHeight - at.top + 4) / z }}>
+  // the side is chosen once, as it opens: over the line, the field is at the bottom touching it and the drawn formula
+  // grows upward (column-reverse), so typing never moves the field (the kit Search's rule)
+  const [below] = useState(() => (at.limit ?? window.innerHeight) - at.bottom > 120);
+  return <div ref={box} className={`pm-mathpop ${below ? "below" : "above"}`} data-own-keys style={below ? { left: at.left / z, top: (at.bottom + 4) / z } : { left: at.left / z, bottom: (window.innerHeight - at.top + 4) / z }}>
     <input autoFocus className="pm-mathin" aria-label="LaTeX" placeholder="LaTeX, e.g. \frac{a}{b}" value={tex} spellCheck={false}
       onChange={(e) => onTex(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onClose("done"); } }} />
     <div ref={out} className="pm-mathout" aria-live="polite" />
@@ -276,7 +278,8 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   const linkTo = (target: string | null) => {
     const v = viewRef.current, l = linkPop; linked.current = true; if (!v || !l) return;
     const old = l.edit ? v.state.doc.nodeAt(l.from) : null, words = old ? (v.nodeDOM(l.from) as HTMLElement | null)?.firstChild?.textContent ?? "" : "";
-    const node = target ? schema.nodes.lit.create({ src: `[[${target}]]`, kind: "wiki" }) : words ? schema.text(words) : null;
+    const alias = old ? /\|([^\]]*)\]\]$/.exec(old.attrs.src as string)?.[1] : undefined;   // a re-picked link keeps its words
+    const node = target ? schema.nodes.lit.create({ src: `[[${target}${alias !== undefined ? `|${alias}` : ""}]]`, kind: "wiki" }) : words ? schema.text(words) : null;
     const tr = node ? v.state.tr.replaceWith(l.from, l.to, node) : v.state.tr.delete(l.from, l.to);
     v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.from + (node?.nodeSize ?? 0)))); v.focus();
   };
