@@ -42,6 +42,8 @@ export function TableBar({ t, cur, commit, remove, say, hint }: { t: T.Table; cu
     { id: "left", label: "Insert a column left", icon: "add", run: () => commit(T.insertCol(t, col), { r: r0, c: col }) },
     { id: "right", label: "Insert a column right", icon: "add", run: () => commit(T.insertCol(t, col + 1), { r: r0, c: col + 1 }) },
     { id: "delcol", label: "Delete the column", icon: "trash", disabled: C < 2, why: "The only column", run: () => commit(T.deleteCol(t, col), { r: r0, c: Math.min(col, C - 2) }) },
+    // a column given a width (its edge dragged): back to fitting its text, as Live's column menu had it
+    ...(t.width[col] ? [{ id: "fit", label: "Width: fit the text", run: () => commit(T.setWidth(t, col, 0), { r: r0, c: col }) }] : []),
     "-",
     { id: "tsv", label: "Copy as tab-separated", icon: "copy", run: () => { void navigator.clipboard?.writeText(T.toTsv(t)).then(() => say(`Copied ${R + (t.header ? 1 : 0)} rows as tab-separated`, "paste them into a spreadsheet"), () => say("Couldn't copy")); } },
     { id: "deltable", label: "Delete the table", icon: "trash", run: () => { remove(); say("Deleted the table", "Ctrl Z brings it back"); } },

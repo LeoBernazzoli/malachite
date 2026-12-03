@@ -391,9 +391,10 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n");
     if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `table-${scheme}.png`) }); }
     await page.emulateMedia({ colorScheme: "light" });
-    await grid.locator(".tbar button", { hasText: "+ Column" }).click();
+    const bar = grid.locator(".tbar"), more = async (item: string) => { await bar.getByRole("button", { name: "More" }).click(); await page.getByRole("menuitem", { name: item }).click(); };
+    await bar.getByRole("button", { name: "Column", exact: true }).click();
     assert.equal(await grid.locator("tr").first().locator("th").count(), 3);
-    await grid.locator(".tbar button", { hasText: "× Column" }).click();
+    await more("Delete the column");
     assert.equal(await grid.locator("tr").first().locator("th").count(), 2);
     await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n");
     // '/' Table: a 3 × 3 grid, its first header selected to type over
@@ -401,6 +402,36 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("table"); await page.keyboard.press("Enter");
     await page.keyboard.type("h");
     await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n\n| h   | Column 2 | Column 3 |\n| --- | -------- | -------- |\n|     |          |          |\n|     |          |          |\n");
+    const second = "\n\nEnd.\n\n| h   | Column 2 | Column 3 |\n| --- | -------- | -------- |\n|     |          |          |\n|     |          |          |\n";
+    const first = () => read().slice(0, read().indexOf(second));
+    const until = async (ok: (t: string) => boolean, what: string) => { const end = Date.now() + 8000; while (!ok(first()) && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.ok(ok(first()), `${what}: ${first()}`); };
+    // what Live's grid had (its toolbar, TableBar): sort, the header off and on, a column's width, a spreadsheet's paste
+    await grid.locator("td", { hasText: "0.425" }).click();
+    await bar.getByRole("button", { name: /^Sort/ }).click();   // sorted A–Z already: Z–A
+    await until((t) => /\|  2   \|  0\.57 \|\n\|  1   \| 0\.425 \|$/.test(t), "sorted Z–A by the level");
+    await bar.getByRole("button", { name: "Header" }).click();
+    await until((t) => /^## Readings\n\n\| +\| +\|\n\| :-+: \| -+: \|\n\| step \| level \|\n/.test(t), "the header off: a blank one, its words a row");
+    assert.equal(await grid.locator("table.pm-nohead").count(), 1, "no header row drawn");
+    await bar.getByRole("button", { name: "Header" }).click();
+    await until((t) => t.startsWith("## Readings\n\n| step | level |\n"), "the header on again");
+    // a column's edge dragged: its width, in the comment after the table; Width: fit the text takes it away
+    const grip = grid.locator(".pm-grips .rsz").first();
+    await grip.waitFor();
+    const g = (await grip.boundingBox())!;
+    await page.mouse.move(g.x + 3, g.y + 10); await page.mouse.down(); await page.mouse.move(g.x + 90, g.y + 10, { steps: 5 }); await page.mouse.up();
+    await until((t) => /\n<!-- table widths: \d+ auto -->$/.test(t), "the step column's width kept");
+    assert.ok(await grid.locator("col").first().evaluate((c) => (c as HTMLElement).style.width.endsWith("ch")), "drawn that wide");
+    await grid.locator("td", { hasText: "0.425" }).click();
+    await grid.locator("td").first().click();
+    await more("Width: fit the text");
+    await until((t) => !t.includes("table widths"), "the width gone");
+    // a spreadsheet's rows pasted in a cell: filled from it, a column added to hold them
+    await grid.locator("td").first().click();
+    await doc.evaluate((el) => { const dt = new DataTransfer(); dt.setData("text/plain", "7\t0.1\tok\n8\t0.2\tok\n"); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); });
+    await until((t) => /\| step \| level \| Column 3 \|\n[^\n]*\n\| +7 +\| +0\.1 \| ok +\|\n\| +8 +\| +0\.2 \| ok +\|$/.test(t), "pasted, a column more");
+    await page.getByText("Pasted 2 × 3").waitFor();
+    await page.keyboard.press("Control+z");
+    await until((t) => !t.includes("ok"), "one undo takes the paste back");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();
@@ -1090,6 +1121,50 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
     text = read();
     assert.ok(text.includes("\\<script>alert(6)\\</script>") && text.includes("and \\<img src=x onerror=alert(7)>"), text);
     assert.ok(!/(?<!\\)<(script|img)/.test(text), text);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: a callout is drawn as Read drew it: its kind's icon and colour, the title line; a folding one opens and shuts; nothing written", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bcallout-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "c.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bcallouttest"\nname = "bcallout"\nschema = 3\n');
+  const NOTE_C = "# Callouts\n\n> [!tip] Remember the valve\n> Close it before the run.\n\n> [!warning]- Folded\n> The hidden words.\n\n> [!note]\n> No title of its own.\n\n> A plain quote.\n";
+  fs.writeFileSync(file, NOTE_C);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/c.md`);
+    const doc = page.locator(".pm-doc"), tip = doc.locator('blockquote[data-callout="tip"]');
+    await tip.waitFor();
+    assert.match((await tip.getAttribute("class"))!, /\bcallout accent\b/, "the tip's colour, as Read's");
+    assert.equal(await tip.locator(".pm-callout-first .callout-icon").count(), 1, "its icon on the title line");
+    assert.equal((await tip.locator(".callout-title-text").innerText()).trim(), "Remember the valve", "the title, its first line");
+    assert.ok(!(await tip.innerText()).includes("[!tip]"), "no [!tip] showing");
+    // folded at first (-): the title only; a click on its icon opens it, again shuts it
+    const warn = doc.locator('blockquote[data-callout="warning"]');
+    assert.equal(await warn.getByText("The hidden words.").isVisible(), false, "folded");
+    assert.equal((await warn.innerText()).trim(), "Folded", "the title only, no - showing");
+    await warn.locator(".pm-callout-mark").click();
+    await warn.getByText("The hidden words.").waitFor();
+    await warn.locator(".pm-callout-mark").click();
+    await warn.getByText("The hidden words.").waitFor({ state: "hidden" });
+    // no title: its kind's name; a plain quote stays a quote
+    assert.equal((await doc.locator('blockquote[data-callout="note"] .pm-callout-first').innerText()).split("\n")[0].trim(), "Note");
+    assert.equal(await doc.locator("blockquote:not([data-callout])").count(), 1);
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `callouts-${scheme}.png`) }); }
+    await page.waitForTimeout(800);
+    assert.equal(fs.readFileSync(file, "utf8"), NOTE_C, "nothing written");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();

@@ -1,9 +1,9 @@
 // End to end in a browser: a note's quick diagram (malachite#45, #148). '/' Diagram opens the surface under the line:
 // Esc on an empty one writes nothing; Three steps, a box typed, an arrow from a port, align and Ctrl Z, Done writes
 // diagrams/<note>-1.diagram.svg (byte-stable, a picture any browser draws) and one image line. Edit on the figure
-// opens it again. The .diagram.svg opened from the tree is the editor; a plain SVG is a picture. A note moved takes
-// its diagram along. An example's diagram opens view-only. Needs the built page and a
-// Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots, light and dark.
+// opens it again. A Mermaid fence converts to a drawing. The .diagram.svg opened from the tree is the editor; a plain
+// SVG is a picture. A note moved takes its diagram along. An example's diagram opens view-only. Needs the built page
+// and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots, light and dark.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -28,7 +28,7 @@ const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); }
 };
 
-test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, edited again; an example's is view-only", { skip, timeout: 180_000 }, async () => {
+test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, edited again; Mermaid converts; an example's is view-only", { skip, timeout: 180_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-diagram-")));
   const hub = path.join(tmp, "hub"), conf = path.join(tmp, "config"), shots = process.env.PB_SHOTS;
   write(hub, { ".malachite/hub.toml": 'id = "h_diagramtest"\nname = "diagrams"\nschema = 3\n', "notes/tank.md": NOTE, "pic.svg": PLAIN,
@@ -169,6 +169,17 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await bare.emulateMedia({ colorScheme: "light" });
     assert.notEqual(await fill("light"), dark, "its own style follows dark mode");
 
+    // Mermaid: the fence shows its source, and Convert to a drawing writes the next diagram in its place; Ctrl Z brings
+    // the fence back (the file stays, as a written diagram does)
+    const convert = page.locator(".pm-code .pm-convert");
+    await convert.click();
+    await page.getByText("Converted to notes/diagrams/tank-2.diagram.svg").waitFor();
+    await waitFor(() => read(note).includes("After.\n\n![Diagram](diagrams/tank-2.diagram.svg)\n\nEnd.") && !read(note).includes("```"), "the fence converted", () => read(note));
+    assert.equal(fromSvg(read(path.join(hub, "notes", "diagrams", "tank-2.diagram.svg")))!.shapes.length, 4);
+    await page.locator(".pm-embed .dg-fig img").nth(1).waitFor();
+    await page.keyboard.press("Control+z");
+    await waitFor(() => read(note).includes("```mermaid"), "Ctrl Z: the fence again", () => read(note));
+
     assert.deepEqual(errors, []);
 
     // the .diagram.svg from the tree: the editor, Save writes it back; a plain SVG is a picture
@@ -223,6 +234,7 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     // the note moved: its diagrams go with it, its lines still right
     const r = await fetch(`${url}api/move`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ from: "notes/tank.md", to: "archive/tank.md" }) });
     assert.equal(r.status, 200, await r.text());
+    // (tank-2 was undone above: the note no longer shows it, so it stays where it is)
     assert.ok(fs.existsSync(path.join(hub, "archive", "diagrams", "tank-1.diagram.svg")));
     assert.ok(!fs.existsSync(svg1));
 

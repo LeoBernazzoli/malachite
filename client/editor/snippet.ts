@@ -13,10 +13,12 @@ export type CellSlots = {
   langs: readonly string[];
   mount: (el: HTMLElement, cell: { lang: string; code: string }) => void;
   unmount: (el: HTMLElement) => void;
+  /** A Mermaid fence's Convert to a drawing: its diagram written beside the note, then the link to it (null: none). */
+  convert?: (src: string) => Promise<string | null>;
 };
 
 export class SnippetView implements NodeView {
-  dom: HTMLElement; contentDOM: HTMLElement; lang: HTMLInputElement; out: HTMLElement | null = null; node: Node;
+  dom: HTMLElement; contentDOM: HTMLElement; lang: HTMLInputElement; convert: HTMLButtonElement; out: HTMLElement | null = null; node: Node;
   view: EditorView; getPos: () => number | undefined; cells?: CellSlots;
   constructor(node: Node, view: EditorView, getPos: () => number | undefined, cells?: CellSlots) {
     this.node = node; this.view = view; this.getPos = getPos; this.cells = cells;
@@ -29,10 +31,27 @@ export class SnippetView implements NodeView {
     this.lang.addEventListener("change", () => this.setLang(this.lang.value.trim()));
     this.lang.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); this.setLang(this.lang.value.trim()); this.view.focus(); } });
     head.appendChild(this.lang);
+    // a ```mermaid fence (Malachite draws no Mermaid: its source shows): Convert to a drawing, as Live had it
+    this.convert = document.createElement("button");
+    this.convert.type = "button"; this.convert.className = "key quiet sm pm-convert"; this.convert.textContent = "Convert to a drawing";
+    this.convert.title = "A .diagram.svg beside the note, drawn from this flowchart; the fence becomes its image line";
+    this.convert.onclick = () => void this.toDrawing();
+    head.appendChild(this.convert);
     const pre = document.createElement("pre"); pre.className = "pm-code-src";
     this.contentDOM = document.createElement("code"); pre.appendChild(this.contentDOM);
     this.dom.append(head, pre);
-    this.place();
+    this.place(); this.shown();
+  }
+  /** Convert shows on a Mermaid fence the note can change, when the app converts. */
+  shown() { this.convert.hidden = !(this.mermaid() && this.view.editable && this.cells?.convert); }   // (the app's, when it converts)
+  mermaid() { return (this.node.attrs.params as string).split(/\s/)[0].toLowerCase() === "mermaid"; }
+  /** The fence in place of its drawing's image line, once the app has written the drawing (one undo step). */
+  async toDrawing() {
+    const target = await this.cells?.convert?.(this.node.textContent);
+    const at = this.getPos();
+    if (!target || at === undefined || this.view.isDestroyed) return;
+    const node = schema.nodes.embed.create({ wiki: false, target, alt: "Diagram", gap: this.node.attrs.gap, eol: this.node.attrs.eol });
+    this.view.dispatch(this.view.state.tr.replaceWith(at, at + this.node.nodeSize, node));
   }
   runs() { return !!this.cells && this.cells.langs.includes((this.node.attrs.params as string).split(/\s/)[0].toLowerCase()); }
   /** The cell below the code, while the language is one the hub runs. */
@@ -55,6 +74,7 @@ export class SnippetView implements NodeView {
     if (document.activeElement !== this.lang) this.lang.value = node.attrs.params as string;
     this.lang.readOnly = !this.view.editable;
     if (node.attrs.params !== was.attrs.params || node.textContent !== was.textContent) this.place();
+    this.shown();
     return true;
   }
   stopEvent(e: Event) { return !this.contentDOM.contains(e.target as globalThis.Node) && e.type !== "dragstart"; }

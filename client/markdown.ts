@@ -14,7 +14,8 @@ const raw = (p: string) => `/api/raw?path=${encodeURIComponent(p)}`;
 /** Where a picture, a video or a sound goes: ReadView draws the kit's player or the picture into it. */
 const slot = (p: string, alt: string) => `<span class="media-slot" data-path="${esc(p)}" data-alt="${esc(alt)}"></span>`;
 /** A registered icon as markup (the kit's <Icon>, for HTML made outside React). */
-const icon = (name: IconName, cls = "") => {
+/** A kit icon as HTML (Read's callouts, and Blocks' callout marker). */
+export const icon = (name: IconName, cls = "") => {
   const [box, body, line] = ICONS[name] as readonly [string, string, true?];
   return `<svg class="pb-icon${line ? " line" : ""}${cls ? ` ${cls}` : ""}" viewBox="${box}" aria-hidden="true">${body}</svg>`;
 };

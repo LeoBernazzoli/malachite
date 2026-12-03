@@ -38,7 +38,7 @@ import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
 import { LANGS } from "../server/langs.ts";
 import { CsvEmbed, CsvPlot, ModelicaEmbed, NoteEmbed } from "./Embeds.tsx";
 import { FlowCard } from "./FlowCard.tsx";
-import { backupPath, diagramPath, isDiagram, linkPath, toSvg } from "../server/diagram.ts";
+import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg } from "../server/diagram.ts";
 
 declare const __VERSION__: string, __COMMIT__: string;   // scripts/build.ts
 /** What Malachite ships beyond the kit (the kit names its own: React, CodeMirror, the canvas…). */
@@ -715,6 +715,19 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if ("path" in to) open(to.path); else onLink(to.create, true);
   };
   useEffect(() => { blocksApi.current?.refresh(); }, [items]);   // a file made or gone: links looked at again
+  /** A Mermaid fence's Convert to a drawing (malachite#45, as Live had it): its flowchart a .diagram.svg beside the
+   *  note; the link to put in the fence's place, or null (refused, or not a flowchart). */
+  const mermaidToDrawing = async (src: string): Promise<string | null> => {
+    if (!current) return null;
+    if (lockedRef.current || note?.sealed) { show({ title: "Not converted", detail: lockedRef.current ?? "the note is sealed", state: "failed" }); return null; }
+    const d = fromMermaid(src);
+    if (!d) { show({ title: "Not converted", detail: "only a Mermaid flowchart (flowchart or graph) converts to a drawing", state: "failed" }); return null; }
+    const p = diagramPath(current, (x) => items.some((i) => i.path === x)), dir = folderOf(current);
+    try { await api.save(p, toSvg(d)); } catch (e) { fail(e); return null; }
+    reload();
+    show({ title: `Converted to ${p}`, detail: `${d.shapes.length} shapes, ${d.arrows.length} arrows · Ctrl Z brings the fence back`, state: "done" });
+    return linkPath(dir ? p.slice(dir.length + 1) : p);
+  };
   /** A run from Blocks: the note as typed is saved first, so the cell runs what shows. */
   const blockRun = async (c: Cell) => { if (draft.current) await flush.current(); runCell(c); };
   /** An embed in a note, as Live and Blocks draw it: a cell's run card, a flow card, a note's section, a diagram
@@ -998,12 +1011,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
-                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} onReady={(a) => { blocksApi.current = a; }} text={draft.current?.path === note.path ? draft.current.text : note.text}
+                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} onReady={(a) => { blocksApi.current = a; }} say={(title, detail) => show({ title, detail })} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
                     links={{ targets: () => embedTargets({ wiki: true, target: "", accept: null }), creatable: embedCreatable, create: embedCreate,
                       look: linkLook, follow: followLink }}
                     embeds={{ render: (e) => renderEmbed(e, blockRun), targets: embedTargets, creatable: embedCreatable, create: embedCreate, upload: dropBlocks, newDiagram: () => { const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)), dir = folderOf(note.path); return linkPath(dir ? p.slice(dir.length + 1) : p); } }}
-                    cells={{ langs: CELL_LANGS, names: installed, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
+                    cells={{ langs: CELL_LANGS, names: installed, convert: mermaidToDrawing, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
                       onRun={blockRun} /> }} />
                 </div></div>}
                 {note && mode === "source" && (() => {
