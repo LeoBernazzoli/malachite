@@ -187,6 +187,119 @@ test("Blocks: a '/' pick is one step: one undo after each kind gives the line ba
   }
 });
 
+test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' makes one; left empty it goes", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-eq-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "tank.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_eqtest"\nname = "eq"\nschema = 3\n');
+  const NOTE_EQ = "# Tank fill\n\nThe level falls as\n\n$$\nh(t) = h_0 - k t\n$$\n\nEnd.\n";
+  fs.writeFileSync(file, NOTE_EQ);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), eq = doc.locator(".pm-math").first();
+    await eq.locator(".katex").waitFor();
+    assert.equal(await eq.locator(".pm-math-src").isVisible(), false, "drawn: no LaTeX showing");
+    // a click opens it in place: the LaTeX on top, the drawn equation below, redrawn as you type
+    await eq.locator(".pm-math-block").click();
+    await doc.locator(".pm-math.pm-editing").waitFor();
+    assert.equal(await eq.locator(".pm-math-src").innerText(), "h(t) = h_0 - k t");
+    await page.keyboard.type(" + c");
+    await page.waitForFunction(() => document.querySelector(".pm-math.pm-editing .pm-math-block .katex")?.textContent?.includes("c"));
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `equation-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    // Esc closes it: drawn again, the file plain Markdown
+    await page.keyboard.press("Escape");
+    assert.equal(await doc.locator(".pm-math.pm-editing").count(), 0);
+    await saved(NOTE_EQ.replace("h_0 - k t\n", "h_0 - k t + c\n"));
+    // '/' makes one on an empty line; a click away closes it
+    await doc.locator("p", { hasText: "End." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("equation"); await page.keyboard.press("Enter");
+    await doc.locator(".pm-math.pm-editing").waitFor();
+    await page.keyboard.type("q = k \\sqrt{h}");
+    await doc.locator("h1").click();
+    await saved(NOTE_EQ.replace("h_0 - k t\n", "h_0 - k t + c\n").replace("End.\n", () => "End.\n\n$$\nq = k \\sqrt{h}\n$$\n"));
+    // one left empty goes
+    await doc.locator("p", { hasText: "End." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("equation"); await page.keyboard.press("Enter");
+    await doc.locator(".pm-math.pm-editing").waitFor();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(1200);
+    assert.equal(await doc.locator(".pm-math").count(), 2, "the empty one is gone");
+    assert.doesNotMatch(read(), /\$\$\n\n\$\$/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: out of an equation that ends (or starts) the note; read-only never opens it; Ctrl A takes the block first", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-eq2-")));
+  const hub = path.join(tmp, "hub"), dir = path.join(hub, "notes");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_eq2test"\nname = "eq2"\nschema = 3\n');
+  const files: Record<string, string> = { "last.md": "Text\n\n$$\nx\n$$\n", "first.md": "$$\ny\n$$\n\nText\n", "sealed.md": "---\nid: n_s\nsealed: 2026-11-29T10:00:00Z\n---\n$$\nz\n$$\n", "all.md": "# T\n\nOne two.\n\nThree.\n" };
+  for (const [f, t] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), t);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
+  const saved = async (f: string, want: string) => { const end = Date.now() + 8000; while (read(f) !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(f), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const open = async (f: string) => { await page.goto(`${base}?open=notes/${f}&mode=blocks`); await page.locator(".pm-doc").waitFor(); await page.waitForTimeout(300); };
+    const doc = page.locator(".pm-doc");
+    // Esc on the note's last block: the caret after it, on a line that writes nothing unless typed in
+    await open("last.md");
+    await doc.locator(".pm-math .pm-math-block").click(); await doc.locator(".pm-math.pm-editing").waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await doc.locator(".pm-math.pm-editing").count(), 0, "closed");
+    await page.waitForTimeout(1000);
+    assert.equal(read("last.md"), files["last.md"], "the empty line after it writes nothing");
+    await page.keyboard.type("after");
+    await saved("last.md", "Text\n\n$$\nx\n$$\n\nafter\n");
+    // ↓ from its last line leaves it too
+    await doc.locator(".pm-math .pm-math-block").click(); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown");
+    assert.equal(await doc.locator(".pm-math.pm-editing").count(), 0);
+    // ↑ from the first block's first line: a line above it
+    await open("first.md");
+    await doc.locator(".pm-math .pm-math-block").click(); await page.keyboard.press("Home"); await page.keyboard.press("ArrowUp");
+    assert.equal(await doc.locator(".pm-math.pm-editing").count(), 0);
+    await page.keyboard.type("above");
+    await saved("first.md", "above\n\n$$\ny\n$$\n\nText\n");
+    // read-only (a sealed note, as an example's): drawn only, a click opens nothing
+    await open("sealed.md");
+    await doc.locator(".pm-math .pm-math-block").click(); await page.waitForTimeout(300);
+    assert.equal(await doc.locator(".pm-math.pm-editing").count(), 0, "read-only: never an editor");
+    // Ctrl A: the block first, then the note
+    await open("all.md");
+    await doc.locator("p", { hasText: "One two." }).click();
+    await page.keyboard.press("Control+a"); await page.keyboard.type("X");
+    await saved("all.md", "# T\n\nX\n\nThree.\n");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
   const hub = path.join(tmp, "hub");

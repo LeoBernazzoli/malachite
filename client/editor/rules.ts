@@ -25,6 +25,16 @@ const todo = new InputRule(/^\[\]\s$/, (state, _m, start, end) => {
   return tr.setSelection(TextSelection.create(tr.doc, from + 5));   // after the box and its space
 });
 
+/** Ctrl A: the block's text first (Notion's), then, pressed again, the whole note. */
+const blockFirst: Command = (state, dispatch) => {
+  const { $from, $to } = state.selection;
+  if (!$from.sameParent($to) || !$from.parent.isTextblock) return false;
+  const a = $from.start(), b = $from.end();
+  if ($from.pos === a && $to.pos === b) return false;   // the block already: the note (baseKeymap's selectAll)
+  if (dispatch) dispatch(state.tr.setSelection(TextSelection.create(state.doc, a, b)));
+  return true;
+};
+
 /** Backspace at the start of a heading, a list item or a quote: its kind goes, its words stay (Notion's). */
 const toText: Command = (state, dispatch) => {
   const { $cursor } = state.selection as { $cursor?: import("prosemirror-model").ResolvedPos };
@@ -55,6 +65,7 @@ export function plugins(): Plugin[] {
     history(),
     keymap({
       "Mod-z": undo, "Mod-Shift-z": redo, "Mod-y": redo,
+      "Mod-a": blockFirst,
       Backspace: chainCommands(undoInputRule, deleteSelection, toText, joinBackward, selectNodeBackward),
       Enter: splitListItem(s.list_item, { number: null }),   // a new item counts on: it has no number of its own
       Tab: sinkListItem(s.list_item),
