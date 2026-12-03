@@ -145,6 +145,14 @@ flowchart LR
   editor; Read draws them into `.media-slot`s, Live through the kit's `embeds`), `Views.tsx` and `views.ts`
   (board, list, timeline over `views/*.toml`), `Side.tsx` (the Links card, the
   rows for the kit's runtimes key from `GET /api/runtimes`; Note › Manage runtimes…: `POST /api/launcher`, `paperboat launcher --page runtimes`, the Launcher on its Runtimes page, paperboat#69), `markdown.ts` (marked with wikilinks, embeds and callouts), `callouts.ts` (the callout kinds: aliases, icon, colour role), `noteSize.ts` (the note text's size: the foot's − size +, Ctrl = and Ctrl -, `--note-scale` on the note card), `files.tsx`, `api.ts`.
+- **The one-mode editor's document** (malachite#141, #142): `client/editor/markdown.ts` reads a note into a
+  ProseMirror document (prosemirror-markdown's schema plus a `$$` math block and a `raw` block) and writes it back
+  with block-level write-back: each top-level block keeps the exact text it was read from (by node, so an edit
+  that replaces the node drops it) and an untouched block is written as it was; only an edited block goes through
+  the serializer. The blank lines after a block are its `gap`; the front matter and what precedes the first block
+  are the document's. What the schema can't hold (a table, HTML, a link reference definition) is a `raw` block kept
+  as written. The golden rule, `test/roundtrip.test.ts`: every `.md` in paperboat-examples (and `test/roundtrip/`)
+  opened and saved unchanged is byte-identical.
 - **Tables** (malachite#64): `client/table.ts` reads a GFM pipe table (outside code fences) into a grid and writes it
   back aligned (padded columns, the delimiter row's colons, `\|` in a cell; a blank header row is "no header"; widths
   in one `<!-- table widths: … -->` comment after it, which Read hides); `client/TableGrid.tsx` draws each table in Live
