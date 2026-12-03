@@ -37,6 +37,7 @@
     "playwright-core": "^1.65.1",
     "prosemirror-markdown": "^1.14.0",
     "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-list": "^1.6.1",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.7",
     "prosemirror-view": "^1.44.0",

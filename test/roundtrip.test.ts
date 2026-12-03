@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { EditorState } from "prosemirror-state";
+import type { Node } from "prosemirror-model";
 import { parse, schema, serialize, sourceOf } from "../client/editor/markdown.ts";
 
 const mdFiles = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -95,6 +96,87 @@ test("an edited block changes only what was typed: code spans with $, brackets i
     ["8. a\n9. b\n10. c\n", "8. a\n9. b\n10. c More.\n"],
   ];
   for (const [text, want] of cases) assert.equal(typeInto(text, 0), want, JSON.stringify(text));
+});
+
+const S = schema.nodes;
+/** The note's text after `edit` changed its document (a transaction on it). */
+function edited(text: string, edit: (doc: Node, tr: import("prosemirror-state").Transaction) => void) {
+  const state = EditorState.create({ schema, doc: parse(text) }), tr = state.tr;
+  edit(state.doc, tr);
+  return serialize(state.apply(tr).doc);
+}
+/** The end of block k's last textblock. */
+function endOf(doc: Node, k: number) { let end = 0; doc.forEach((n, off, i) => { if (i === k) end = off + n.nodeSize - 1; }); let pos = end; while (!doc.resolve(pos).parent.inlineContent) pos--; return pos; }
+
+test("typed text can't become syntax: every line start of an edited block is escaped against CommonMark's block starts", () => {
+  // after a line break: what can interrupt a paragraph (a setext underline, a list, a heading, a fence, a quote, HTML)
+  const after = (typed: string) => edited("first line\n", (doc, tr) => tr.insert(endOf(doc, 0), [S.hard_break.create(), schema.text(typed)]));
+  assert.equal(after("==="), "first line\\\n\\===\n");
+  assert.equal(after("---"), "first line\\\n\\---\n");
+  assert.equal(after("- item"), "first line\\\n\\- item\n");
+  assert.equal(after("# h"), "first line\\\n\\# h\n");
+  assert.equal(after("```js"), "first line\\\n\\```js\n");
+  assert.equal(after("~~~"), "first line\\\n\\~~~\n");
+  assert.equal(after("> q"), "first line\\\n\\> q\n");
+  assert.equal(after("<div>x"), "first line\\\n\\<div>x\n");
+  assert.equal(after("1) one"), "first line\\\n1\\) one\n");
+  assert.equal(after("2) two"), "first line\\\n2) two\n", "an ordered item not at 1 can't interrupt a paragraph: left as typed");
+  assert.equal(after("$$"), "first line\\\n\\$$\n");
+  // at a block's start: every block start
+  const start = (typed: string) => edited("# T\n", (doc, tr) => tr.insert(doc.content.size, S.paragraph.create(null, schema.text(typed))));
+  assert.equal(start("```js"), "# T\n\n\\```js\n");
+  assert.equal(start("[x]: https://a.b"), "# T\n\n\\[x]: https://a.b\n");
+  assert.equal(start("<div>"), "# T\n\n\\<div>\n");
+  assert.equal(start("2) two"), "# T\n\n2\\) two\n");
+  assert.equal(start("    indented"), "# T\n\nindented\n", "Markdown can't hold a paragraph's leading spaces: never an indented code block");
+  // every output reads back as the same text
+  for (const t of ["===", "---", "- item", "# h", "```js", "~~~", "> q", "<div>x", "1) one", "$$"]) {
+    const d = parse(after(t));
+    assert.equal(d.childCount, 1, t); assert.equal(d.firstChild!.type.name, "paragraph", t);
+  }
+});
+
+test("a block keeps its own line ending in a mixed file", () => {
+  const text = "a\r\n\r\nb\nc\n\nd\r\n";
+  assert.equal(edited(text, (doc, tr) => tr.insertText("!", endOf(doc, 1))), "a\r\n\r\nb\nc!\n\nd\r\n");
+  assert.equal(edited(text, (doc, tr) => tr.insertText("!", endOf(doc, 2))), "a\r\n\r\nb\nc\n\nd!\r\n");
+});
+
+test("a new ordered item continues the list's numbering", () => {
+  const add = (text: string, after: number) => edited(text, (doc, tr) => {
+    let pos = 1; doc.firstChild!.forEach((it, off, i) => { if (i === after) pos = 1 + off + it.nodeSize; });
+    tr.insert(pos, S.list_item.create(null, S.paragraph.create(null, schema.text("new"))));
+  });
+  assert.equal(add("7. a\n8. b\n9. c\n", 1), "7. a\n8. b\n9. new\n10. c\n");
+  assert.equal(add("7. a\n8. b\n9. c\n", 2), "7. a\n8. b\n9. c\n10. new\n");
+  assert.equal(add("1. a\n1. b\n", 1), "1. a\n1. b\n1. new\n", "a list that repeats its number repeats it");
+  assert.equal(add("3. a\n7. b\n", 1), "3. a\n7. b\n8. new\n", "irregular numbers stay; a new one counts on");
+});
+
+test("a loose list stays loose and a tight one tight, without gaining blank lines", () => {
+  assert.equal(typeInto("- a\n\n- b\n", 0), "- a\n\n- b More.\n");
+  assert.equal(typeInto("- a:\n  $$x^2$$\n  where x\n- b\n", 0), "- a:\n  $$x^2$$\n  where x\n- b More.\n", "a math line inside a tight item stays tight");
+  assert.equal(typeInto("- a\n  ```\n  code\n  ```\n- b\n", 0), "- a\n  ```\n  code\n  ```\n- b More.\n");
+  assert.equal(typeInto("1. a\n\n   more a\n\n2. b\n", 0), "1. a\n\n   more a\n\n2. b More.\n");
+});
+
+test("a heading holds links, math and brackets: it is a heading, not an empty paragraph", () => {
+  const h = parse("# [RFC] Tank [[Pump notes]] $x$\n").firstChild!;
+  assert.equal(h.type.name, "heading");
+  assert.equal(typeInto("# [RFC] Tank [[Pump notes]] $x$\n", 0), "# [RFC] Tank [[Pump notes]] $x$ More.\n");
+});
+
+test("property: every block written by the serializer reads back as the same document", () => {
+  const strip = (j: unknown): unknown => Array.isArray(j) ? j.map(strip) : j && typeof j === "object"
+    ? Object.fromEntries(Object.entries(j as Record<string, unknown>).filter(([k]) => k !== "gap" && k !== "eol").map(([k, v]) => [k, k === "attrs" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([a]) => a !== "gap" && a !== "number")) : strip(v)])) : j;
+  const files = [...mdFiles(new URL("roundtrip", import.meta.url).pathname), ...(examples ? mdFiles(examples) : [])];
+  for (const f of files) {
+    const doc = parse(fs.readFileSync(f, "utf8"));
+    // a copy of every block: none is untouched, so each goes through the serializer
+    const all = doc.type.create(doc.attrs, doc.content.content.map((n) => n.type.create(n.attrs, n.content, n.marks)));
+    const again = parse(serialize(all));
+    assert.deepEqual(strip(again.toJSON()), strip(doc.toJSON()), f);
+  }
 });
 
 test("a lone \\r ends a line, as markdown-it counts it: no throw, the same bytes", () => {
