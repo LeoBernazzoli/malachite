@@ -264,6 +264,10 @@ test("the clipboard: copied blocks as written, a part of a line as Markdown, pas
   const inline = textSlice("see [[Valve log]] and $x$");
   assert.deepEqual([inline.openStart, inline.openEnd, inline.content.childCount], [1, 1, 1]);
   assert.deepEqual(inline.content.firstChild!.content.content.filter((n) => n.type.name === "lit").map((n) => n.attrs.src), ["[[Valve log]]", "$x$"]);
+  // a pasted link to something unsafe: its words only (the file never says javascript:)
+  for (const md of ["[x](javascript:alert(1))", "[x]( JaVaScRiPt:alert(1))", "[x](<javascript:alert(1)>)", "<javascript:alert(1)>", "[x](data:text/html,hi)"])
+    assert.equal(sliceText(textSlice(`see ${md} now`).content), md.startsWith("<") ? "see alert(1) now" : "see x now", md);
+  assert.equal(sliceText(textSlice("see [x](https://a.org) and [y](notes/b.md)").content), "see [x](https://a.org) and [y](notes/b.md)", "safe links kept");
   const mixed = textSlice("# Head\n\n- one\n- two\n\nlast words");
   assert.deepEqual([mixed.openStart, mixed.openEnd], [0, 1]);
   assert.deepEqual(mixed.content.content.map((n) => n.type.name), ["heading", "bullet_list", "paragraph"]);

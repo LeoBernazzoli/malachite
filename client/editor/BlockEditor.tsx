@@ -2,7 +2,7 @@
 // ProseMirror over the document of markdown.ts: every change is the note's text again (`serialize`), untouched
 // blocks byte for byte. Blocks Malachite can't draw yet are `raw`, a quiet card kept as written.
 import { Search, loadMath, mathHtml, mathLoaded, pageZoom, useDismiss, type SearchItem } from "@paperboatlab/ui";
-import type { Node } from "prosemirror-model";
+import { DOMSerializer, type Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import { EditorState, NodeSelection, Selection, TextSelection, type Transaction } from "prosemirror-state";
 import { keymap } from "prosemirror-keymap";
@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
 import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
-import { litWords, mathSrc, parse, schema, serialize, sliceText, textSlice } from "./markdown.ts";
+import { COPY_NONCE, isOwnCopy, litWords, mathSrc, parse, schema, serialize, sliceText, textSlice } from "./markdown.ts";
 import { plugins } from "./rules.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPlugins } from "./grid.ts";
@@ -27,6 +27,16 @@ export type Dropped = { target: string; embed: boolean };
 /** Still an embed with nothing picked in the note: the picker closed without a pick takes it away. */
 const pickedNothing = (v: EditorView) => { let left = false; v.state.doc.forEach((n) => { if (n.type.name === "embed" && n.attrs.draft && !n.attrs.target && (n.attrs.wiki || n.attrs.accept)) left = true; }); return left; };
 
+/** ProseMirror's clipboard HTML, marked as this page's own copy (a hidden span with the nonce, after the content). */
+const plain = DOMSerializer.fromSchema(schema);
+const ownCopies = Object.assign(Object.create(plain) as DOMSerializer, {
+  serializeFragment(...a: Parameters<DOMSerializer["serializeFragment"]>) {
+    const out = plain.serializeFragment(...a), doc = a[1]?.document ?? document, mark = doc.createElement("span");
+    mark.setAttribute("data-malachite-copy", COPY_NONCE);
+    out.appendChild(mark);
+    return out;
+  },
+});
 type Rect = { top: number; bottom: number; left: number; limit?: number };
 /** Where a popover opens at the caret: its line's top and bottom, the caret's left, the pane's bottom. */
 function caretAt(v: EditorView, pos: number): Rect {
@@ -107,9 +117,18 @@ export function lineAt(view: EditorView, pos: number) {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 /** KaTeX into `el`, now or once it has loaded (the kit loads it with the first math). */
+// a note repeats its formulas: each drawn and parsed once, then cloned (KaTeX's markup is the slow part of a long paste)
+const drawn = new Map<string, DocumentFragment>();
 function math(el: HTMLElement, tex: string, display: boolean) {
-  el.innerHTML = mathHtml(tex, display);
-  if (!mathLoaded()) void loadMath().then((r) => { if (el.isConnected) el.innerHTML = r(tex, display); }, () => {});
+  const key = `${display ? "D" : "I"}${tex}`;
+  let made = drawn.get(key);
+  if (!made) {
+    const t = document.createElement("template");
+    t.innerHTML = mathHtml(tex, display); made = t.content;
+    if (mathLoaded()) { if (drawn.size > 4000) drawn.clear(); drawn.set(key, made); }
+  }
+  el.replaceChildren(made.cloneNode(true));
+  if (!mathLoaded()) void loadMath().then(() => { if (el.isConnected) math(el, tex, display); }, () => {});   // drawn again, from the cache
 }
 /** What a click on inline math or a link does: the formula's popover, the link's picker (to edit it), follow it. */
 type InlineActs = { math: (pos: number) => void; link: (pos: number) => void; follow: (target: string, part: string) => void };
@@ -222,7 +241,8 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
           void (embedsRef.current?.targets?.(e) ?? Promise.resolve([])).then((targets) => setPick({ e, targets, line: { top: r.top, bottom: r.bottom, left: r.left, limit } }));
         },
       }, { math: (p) => act.current.math(p), link: (p) => act.current.link(p), follow: (t, part) => act.current.follow(t, part) }),
-      attributes: { class: "pm-doc doc", "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" },
+      // a long note (hundreds of blocks) draws only what is on screen (app.css .pm-long)
+      attributes: (st) => ({ class: `pm-doc doc${st.doc.childCount > 400 ? " pm-long" : ""}`, "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" }),
       handleTextInput(v, from, _to, text) {
         if (readOnly || !"/$[".includes(text)) return false;
         const $from = v.state.doc.resolve(from), before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
@@ -237,13 +257,15 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       },
       // copied: Markdown as the text (HTML as ProseMirror writes it); pasted text is read as Markdown, outside code
       clipboardTextSerializer: (slice) => sliceText(slice.content),
+      clipboardSerializer: ownCopies,
       clipboardTextParser: (text, $at, plain) => (plain || $at.parent.type.spec.code ? null! : textSlice(text)),
       // files pasted or dropped anywhere in the note: copied in beside it, each a block under the line where they fell
       handlePaste: (v, e) => {
         if (drop(v, [...(e.clipboardData?.files ?? [])], null)) return true;
-        // our own copy (ProseMirror's, or selected blocks'): its Markdown, so every block comes back as it was written
+        // our own copy (this page's, by its nonce): its Markdown, so every block comes back as it was written; anyone
+        // else's HTML is read by the schema, which keeps no literal and no unsafe link from it
         const html = e.clipboardData?.getData("text/html") ?? "", text = e.clipboardData?.getData("text/plain") ?? "";
-        if (!text || !/data-pm-slice|data-malachite-blocks/.test(html) || v.state.selection.$from.parent.type.spec.code) return false;
+        if (!text || !isOwnCopy(html) || v.state.selection.$from.parent.type.spec.code) return false;
         v.dispatch(v.state.tr.replaceSelection(textSlice(text)).scrollIntoView());
         return true;
       },

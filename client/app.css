@@ -516,3 +516,6 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-bsel { background: var(--code-selection); box-shadow: 0 0 0 1px var(--accent-select); border-radius: var(--radius-sm); }
 .pm-doc.pm-bsel-on { caret-color: transparent; }
 .pm-doc.pm-bsel-on ::selection { background: transparent; }
+/* a long note: blocks off screen skip layout, paint and hit testing (the browser's own, after every change under a
+   still pointer), so a keystroke costs what is on screen, not the whole note; their place is kept by their last size */
+.pm-doc.pm-long > * { content-visibility: auto; contain-intrinsic-size: auto 1.6em; }   /* a long note only (its containment clips) */

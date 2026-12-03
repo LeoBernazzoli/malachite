@@ -26,8 +26,14 @@ let nodes = base.spec.nodes
     toDOM: (n) => ["div", { class: "embed" }, n.attrs.target as string] })
   .addBefore("image", "lit", { group: "inline", inline: true, atom: true, attrs: { src: { default: "" }, kind: { default: "text" } },
     // copied as HTML: what it shows (a link's words, the escaped character), its syntax kept for a paste back
-    toDOM: (n) => [n.attrs.kind === "wiki" ? "a" : "span", { "data-lit": n.attrs.kind as string, "data-src": n.attrs.src as string }, litWords(n.attrs.src as string, n.attrs.kind as string)],
-    parseDOM: [{ tag: "[data-lit]", getAttrs: (el) => ({ src: (el as HTMLElement).getAttribute("data-src") ?? "", kind: (el as HTMLElement).getAttribute("data-lit") ?? "text" }) }] });
+    // never read back from HTML: anyone's HTML could say anything there (our own copies paste as their Markdown)
+    toDOM: (n) => [n.attrs.kind === "wiki" ? "a" : "span", { "data-lit": n.attrs.kind as string }, litWords(n.attrs.src as string, n.attrs.kind as string)] });
+/** A link Malachite follows or keeps: http(s), mailto, or a relative path (a note, a hub file). */
+export function safeHref(href: string): boolean {
+  const h = href.replace(/[\u0000-\u0020\u007f-\u009f]/g, "");   // what a browser ignores in a scheme (" JAVASCRIPT:")
+  const scheme = /^([a-z][a-z\d+.-]*):/i.exec(h)?.[1].toLowerCase();
+  return !scheme || scheme === "http" || scheme === "https" || scheme === "mailto";
+}
 /** What an inline literal reads as: a link's words (its alias, or the note › its section), an escape's character. */
 export function litWords(src: string, kind: string) {
   if (kind === "escape") return src.slice(1);
@@ -48,7 +54,12 @@ nodes.forEach((name, spec: NodeSpec) => {
 });
 export const schema = new Schema({
   nodes,
-  marks: base.spec.marks.addToEnd("strike", { parseDOM: [{ tag: "s" }, { tag: "del" }], toDOM: () => ["s", 0] }),
+  marks: base.spec.marks.update("link", {
+    ...base.spec.marks.get("link")!,
+    // a link only to the web, mail, or a relative (hub) path: never javascript: or the like, from pasted HTML or drawn live
+    parseDOM: [{ tag: "a[href]", getAttrs: (el) => { const href = (el as HTMLElement).getAttribute("href") ?? ""; return safeHref(href) ? { href, title: (el as HTMLElement).getAttribute("title") } : false; } }],
+    toDOM: (m) => ["a", safeHref(m.attrs.href as string) ? { href: m.attrs.href as string, title: m.attrs.title as string | null } : { title: m.attrs.title as string | null }],
+  }).addToEnd("strike", { parseDOM: [{ tag: "s" }, { tag: "del" }], toDOM: () => ["s", 0] }),
 });
 
 // ── reading ──
@@ -359,6 +370,10 @@ export function serialize(doc: Node): string {
 }
 
 // ── the clipboard (malachite#153): Markdown as text/plain, both ways ──
+/** What marks a copy as this page's own (its HTML says data-malachite-copy="<this>"): unguessable, so no one else's
+ *  HTML can claim to be ours and have its text/plain read as our Markdown. */
+export const COPY_NONCE = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Math.random()}${Date.now()}`;
+export const isOwnCopy = (html: string) => html.includes(`data-malachite-copy="${COPY_NONCE}"`);
 /** A copied slice as Markdown: whole untouched blocks byte for byte, a part of one written by the serializer. */
 export function sliceText(content: Fragment): string {
   const blocks = content.firstChild?.isInline ? Fragment.from(schema.nodes.paragraph.create(null, content)) : content;   // a part of one line
@@ -371,6 +386,12 @@ export function blocksText(blocks: readonly Node[]): string {
 }
 /** Pasted Markdown as a slice: its blocks, a paragraph at either end merged into the line the caret is on. */
 export function textSlice(text: string): Slice {
+  // a link to anything but the web, mail or a path ([x](javascript:…), <javascript:…>) pasted: its words only, as
+  // other readers of the file would make it a link
+  // (a destination may hold balanced parentheses, or be in <>; a title may follow it)
+  text = text.replace(/(!?)\[((?:\\.|[^\]\\])*)\]\(\s*(<[^>\n]*>|(?:[^()\s]|\([^()\s]*\))*)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g,
+    (all, bang: string, words: string, href: string) => (bang || safeHref(href.replace(/^<|>$/g, "")) ? all : words))
+    .replace(/<([a-z][a-z\d+.-]*:[^>\s]*)>/gi, (all, href: string) => (safeHref(href) ? all : href.replace(/^[^:]*:/, "")));
   const doc = parse(text), first = doc.firstChild, last = doc.lastChild, P = schema.nodes.paragraph;
   return new Slice(doc.content, first?.type === P ? 1 : 0, last?.type === P ? 1 : 0);
 }
