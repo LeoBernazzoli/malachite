@@ -318,6 +318,7 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/fit.md&mode=blocks`);
     const doc = page.locator(".pm-doc"), jl = doc.locator(".pm-code").first(), toml = doc.locator(".pm-code").nth(1);
     await jl.locator(".pm-code-out .chd").waitFor();
+    assert.equal(await doc.locator(".pm-convert:visible").count(), 0, "Convert to a drawing is a Mermaid fence's only");
     assert.equal(await jl.locator(".pm-code-src").innerText(), "h = [0.42, 0.57]");
     assert.equal(await jl.locator(".pm-lang").inputValue(), "julia");
     assert.equal(await toml.locator(".pm-code-out").count(), 0, "a toml block isn't run: no cell");

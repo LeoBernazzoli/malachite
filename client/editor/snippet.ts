@@ -43,7 +43,8 @@ export class SnippetView implements NodeView {
     this.place(); this.shown();
   }
   /** Convert shows on a Mermaid fence the note can change, when the app converts. */
-  shown() { this.convert.hidden = !(this.mermaid() && this.view.editable && this.cells?.convert); }   // (the app's, when it converts)
+  // (style, not `hidden`: the kit's .key sets its own display)
+  shown() { this.convert.style.display = this.mermaid() && this.view.editable && this.cells?.convert ? "" : "none"; }
   mermaid() { return (this.node.attrs.params as string).split(/\s/)[0].toLowerCase() === "mermaid"; }
   /** The fence in place of its drawing's image line, once the app has written the drawing (one undo step). */
   async toDrawing() {

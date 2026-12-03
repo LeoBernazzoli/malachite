@@ -171,7 +171,8 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
 
     // Mermaid: the fence shows its source, and Convert to a drawing writes the next diagram in its place; Ctrl Z brings
     // the fence back (the file stays, as a written diagram does)
-    const convert = page.locator(".pm-code .pm-convert");
+    const convert = page.locator(".pm-code .pm-convert:visible");
+    assert.equal(await convert.count(), 1, "Convert on the Mermaid fence only");
     await convert.click();
     await page.getByText("Converted to notes/diagrams/tank-2.diagram.svg").waitFor();
     await waitFor(() => read(note).includes("After.\n\n![Diagram](diagrams/tank-2.diagram.svg)\n\nEnd.") && !read(note).includes("```"), "the fence converted", () => read(note));
