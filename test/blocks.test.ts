@@ -39,7 +39,7 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
     // drawn, no syntax: the heading, the link's words, the math drawn, the table kept as written
     await doc.locator("h1", { hasText: "Tank fill" }).waitFor();
     assert.equal(await doc.locator(".cm-lp-wiki").innerText(), "Pump notes");
-    assert.equal(await doc.locator(".pm-raw").count(), 1, "the table, not drawn yet, kept as written");
+    assert.equal(await doc.locator(".pm-grid").count(), 1, "the table drawn as a grid (#147)");
     assert.doesNotMatch(await doc.locator("p").first().innerText(), /\[\[|\$/, "no [[ or $ showing");
     await page.waitForTimeout(1200);
     assert.equal(read(), NOTE, "opened, nothing typed: nothing written");
@@ -339,6 +339,61 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
     await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("julia snip"); await page.keyboard.press("Enter");
     await page.keyboard.type("x = 1");
     await saved(after.replace("```toml", "```python").replace("End.\n", "End.\n\n```julia\nx = 1\n```\n"));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the toolbar's column, alignment and delete; '/' Table", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-grid-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "r.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_gridtest"\nname = "grid"\nschema = 3\n');
+  const NOTE_T = "## Readings\n\n| step | level |\n| ---- | ----: |\n| 1    |  0.42 |\n\nEnd.\n";
+  fs.writeFileSync(file, NOTE_T);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/r.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), grid = doc.locator(".pm-grid").first();
+    await grid.locator("td", { hasText: "0.42" }).waitFor();
+    assert.equal(await grid.locator(".tbw.on").count(), 0, "no toolbar until the caret is in it");
+    assert.equal(await grid.locator("td").nth(1).evaluate((e) => getComputedStyle(e).textAlign), "right", "the level column is right-aligned, as its ----:");
+    // type in a cell: the table rewritten aligned, the toolbar shown
+    await grid.locator("td", { hasText: "0.42" }).click(); await page.keyboard.press("End"); await page.keyboard.type("5");
+    await grid.locator(".tbw.on .tbar").waitFor();
+    await saved(NOTE_T.replace("| 1    |  0.42 |", "| 1    | 0.425 |"));
+    // Enter on the last row: a new row, the caret in it, same column
+    await page.keyboard.press("Enter"); await page.keyboard.type("0.57");
+    await saved(NOTE_T.replace("| 1    |  0.42 |", "| 1    | 0.425 |\n|      |  0.57 |"));
+    // Shift Tab back to the step column: the new row's
+    await page.keyboard.press("Shift+Tab"); await page.keyboard.type("2");
+    await saved(NOTE_T.replace("| 1    |  0.42 |", "| 1    | 0.425 |\n| 2    |  0.57 |"));
+    // the toolbar: center the column, add a column, delete it again
+    await grid.locator(".tbar button", { hasText: "Center" }).click();
+    await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `table-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    await grid.locator(".tbar button", { hasText: "+ Column" }).click();
+    assert.equal(await grid.locator("tr").first().locator("th").count(), 3);
+    await grid.locator(".tbar button", { hasText: "× Column" }).click();
+    assert.equal(await grid.locator("tr").first().locator("th").count(), 2);
+    await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n");
+    // '/' Table: a 3 × 3 grid, its first header selected to type over
+    await doc.locator("p", { hasText: "End." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("table"); await page.keyboard.press("Enter");
+    await page.keyboard.type("h");
+    await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n\n| h   | Column 2 | Column 3 |\n| --- | -------- | -------- |\n|     |          |          |\n|     |          |          |\n");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();

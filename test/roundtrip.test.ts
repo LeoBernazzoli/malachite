@@ -36,7 +36,7 @@ test("what the schema can't hold is a raw block, kept as written", () => {
   const text = "# T\n\n| a | b |\n| - | -: |\n| 1 | 2 |\n<!-- table widths: 4 auto -->\n\n<div>x</div>\n\n[ref]: https://example.com\n";
   const doc = parse(text), kinds: string[] = [];
   doc.forEach((n) => kinds.push(n.type.name));
-  assert.deepEqual(kinds, ["heading", "raw", "raw", "raw", "raw"]);
+  assert.deepEqual(kinds, ["heading", "table", "raw", "raw", "raw"], "a table is a table (#147); its widths comment, HTML and a reference definition are raw");
   assert.equal(serialize(doc), text);
 });
 
@@ -164,6 +164,17 @@ test("a heading holds links, math and brackets: it is a heading, not an empty pa
   const h = parse("# [RFC] Tank [[Pump notes]] $x$\n").firstChild!;
   assert.equal(h.type.name, "heading");
   assert.equal(typeInto("# [RFC] Tank [[Pump notes]] $x$\n", 0), "# [RFC] Tank [[Pump notes]] $x$ More.\n");
+});
+
+test("a table is a table: an edited cell rewrites it as Malachite's aligned pipe table, pipes and links kept", () => {
+  const text = "| step | level |\n| :--- | ----: |\n| 1 | 0.42 |\n| [[Pump notes\\|pump]] | a \\| b |\n";
+  const doc = parse(text);
+  assert.equal(doc.firstChild!.type.name, "table");
+  assert.equal(serialize(doc), text, "untouched: as written, unaligned");
+  // type into the cell "0.42"
+  let at = 0; doc.descendants((n, pos) => { if (n.isText && n.text === "0.42") at = pos + 4; });
+  const out = serialize(EditorState.create({ schema, doc }).apply(EditorState.create({ schema, doc }).tr.insertText("5", at)).doc);
+  assert.equal(out, "| step                 |  level |\n| :------------------- | -----: |\n| 1                    |  0.425 |\n| [[Pump notes\\|pump]] | a \\| b |\n");
 });
 
 test("property: every block written by the serializer reads back as the same document", () => {
