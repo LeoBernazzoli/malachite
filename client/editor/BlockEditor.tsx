@@ -5,11 +5,12 @@ import { Search, loadMath, mathHtml, mathLoaded, type SearchItem } from "@paperb
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import { EditorState, Selection, type Transaction } from "prosemirror-state";
-import { EditorView, type NodeView } from "prosemirror-view";
+import { EditorView, type Decoration, type NodeView } from "prosemirror-view";
 import { useEffect, useRef, useState } from "react";
 import { blockKinds } from "./blocks.ts";
 import { parse, serialize } from "./markdown.ts";
 import { plugins } from "./rules.ts";
+import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 
 /** `fn` run against a stand-in for the view whose dispatches are gathered into one transaction: a '/' pick (the '/'
  *  removed, the kind made, in as many steps as it takes) is one change, so one undo takes it back. */
@@ -57,7 +58,7 @@ function litView(node: Node, view: EditorView, getPos: () => number | undefined)
     return { dom: box, stopEvent: () => true };
   }
   const el = document.createElement("span");
-  if (kind === "math") { el.className = "pm-math"; math(el, src.slice(1, -1), false); }
+  if (kind === "math") { el.className = "pm-imath"; math(el, src.slice(1, -1), false); }
   else if (kind === "wiki") {
     const m = /^(!?)\[\[([^\]|#]*)(#[^\]|]*)?(?:\|([^\]]*))?\]\]$/.exec(src);
     el.className = m?.[1] ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
@@ -72,15 +73,10 @@ const views = {
     const el = document.createElement("div");
     el.className = "pm-raw"; el.contentEditable = "false";
     el.innerHTML = `<span class="pm-raw-tag">kept as written</span><pre>${esc(node.attrs.src as string)}</pre>`;
-    el.title = "Malachite doesn't draw this block yet: it is kept exactly as written (Ctrl K › Edit source to change it)";
+    el.title = "Malachite doesn't draw this block yet: it is kept exactly as written (change it in the Edit view)";
     return { dom: el };
   },
-  math_block: (node: Node): NodeView => {
-    const el = document.createElement("div");
-    el.className = "pm-math-block"; el.contentEditable = "false";
-    math(el, node.textContent, true);
-    return { dom: el };
-  },
+  math_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) => new EquationView(node, view, getPos, decorations),
 };
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
@@ -92,7 +88,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange }: { text: str
   const [slash, setSlash] = useState<{ at: number; line: ReturnType<typeof lineAt> } | null>(null);
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: plugins() }),
+      state: EditorState.create({ doc: parse(text), plugins: [equationKeys, equationPlugin, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views,
       attributes: { class: "pm-doc doc", "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" },
@@ -104,9 +100,9 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange }: { text: str
         return false;
       },
       dispatchTransaction(tr) {
-        const next = view.state.apply(tr);
+        const was = view.state.doc, next = view.state.apply(tr);
         view.updateState(next);
-        if (tr.docChanged) change.current(serialize(next.doc));
+        if (next.doc !== was) change.current(serialize(next.doc));   // a plugin's appended change counts too
       },
     });
     viewRef.current = view;

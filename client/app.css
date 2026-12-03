@@ -460,3 +460,12 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-raw pre { background: none; box-shadow: none; padding: 0; }
 .search .pm-glyph { display: inline-grid; place-items: center; width: 16px; height: 16px; font: 600 10px var(--font-mono); color: var(--text-muted); }
 .search-row[aria-selected="true"] .pm-glyph { color: var(--accent-text); }
+/* the equation in place (malachite#145): its LaTeX on top, the drawn equation below, while the caret is in it */
+.pm-doc .pm-math { margin: 12px 0; border-radius: var(--radius-sm); }
+.pm-doc .pm-math .pm-math-block { margin: 0; cursor: pointer; }
+.pm-doc .pm-math:not(.pm-editing) .pm-math-src { height: 0; overflow: hidden; }   /* collapsed, not undisplayed: the caret can still go into it */
+.pm-doc .pm-math.pm-editing { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); background: var(--surface-raised); overflow: hidden; }
+.pm-doc .pm-math.pm-editing .pm-math-src { display: block; padding: 8px 10px; background: var(--surface-well); border-bottom: 1px solid var(--line); font: var(--size-xs)/1.55 var(--font-mono); white-space: pre-wrap; }
+.pm-doc .pm-math.pm-editing .pm-math-src code { background: none; border: 0; padding: 0; font: inherit; }
+.pm-doc .pm-math.pm-editing .pm-math-block { padding: 8px 12px; cursor: default; }
+.pm-doc .pm-math-empty { color: var(--text-muted); font: var(--size-xs) var(--font-sans); }

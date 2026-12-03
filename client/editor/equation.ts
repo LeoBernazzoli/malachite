@@ -1,0 +1,97 @@
+// The equation block in place (malachite#145): drawn while the caret is elsewhere; a click (or the caret arriving)
+// opens it where it is, its LaTeX on top and the drawn equation below, redrawn as you type. Esc, a click away or
+// the arrows out close it; one left empty goes. The TeX is the block's own text, so typing in it undoes as typing.
+import { loadMath, mathHtml, mathLoaded } from "@paperboatlab/ui";
+import { keymap } from "prosemirror-keymap";
+import type { Node } from "prosemirror-model";
+import { Plugin, TextSelection, type Command, type EditorState } from "prosemirror-state";
+import { Decoration, DecorationSet, type EditorView, type NodeView } from "prosemirror-view";
+import { registerBlock } from "./blocks.ts";
+import { schema } from "./markdown.ts";
+
+const M = schema.nodes.math_block;
+/** KaTeX into `el`, now or once it has loaded. */
+export function drawMath(el: HTMLElement, tex: string, display: boolean) {
+  el.innerHTML = tex.trim() ? mathHtml(tex, display) : '<span class="pm-math-empty">An equation: type its LaTeX</span>';
+  if (tex.trim() && !mathLoaded()) void loadMath().then((r) => { if (el.isConnected) el.innerHTML = r(tex, display); }, () => {});
+}
+/** The equation block the selection is in, as [from, node], or null. */
+const editingIn = (state: EditorState): [number, Node] | null => {
+  const $f = state.selection.$from;
+  return $f.parent.type === M ? [$f.before(), $f.parent] : null;
+};
+
+const editing = (decorations: readonly Decoration[]) => decorations.some((d) => (d.spec as { editing?: boolean }).editing);
+
+export class EquationView implements NodeView {
+  dom: HTMLElement; contentDOM: HTMLElement; preview: HTMLElement; node: Node;
+  constructor(node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[] = []) {
+    this.node = node;
+    this.dom = document.createElement("div"); this.dom.className = "pm-math";
+    const src = document.createElement("div"); src.className = "pm-math-src"; src.setAttribute("aria-label", "LaTeX");
+    this.contentDOM = document.createElement("code"); src.appendChild(this.contentDOM);
+    this.preview = document.createElement("div"); this.preview.className = "pm-math-block"; this.preview.contentEditable = "false";
+    this.dom.append(src, this.preview);
+    drawMath(this.preview, node.textContent, true);
+    this.dom.classList.toggle("pm-editing", editing(decorations));   // made with the caret in it ('/' Equation)
+    // a click on the drawn equation opens it: the caret into its TeX, at the end
+    this.preview.addEventListener("mousedown", (e) => {
+      const at = getPos();
+      if (at === undefined || this.dom.classList.contains("pm-editing")) return;
+      e.preventDefault();
+      this.dom.classList.add("pm-editing");
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at + 1 + this.node.content.size)));
+      view.focus();
+    });
+  }
+  update(node: Node, decorations: readonly Decoration[]) {
+    if (node.type !== M) return false;
+    if (node.textContent !== this.node.textContent) drawMath(this.preview, node.textContent, true);
+    this.node = node;
+    this.dom.classList.toggle("pm-editing", editing(decorations));
+    return true;
+  }
+  /** A press on the drawn equation is ours (it opens it), not ProseMirror's (which would select the node). */
+  stopEvent(e: Event) { return e.type === "mousedown" && this.preview.contains(e.target as globalThis.Node) && !this.dom.classList.contains("pm-editing"); }
+  ignoreMutation(m: { target: globalThis.Node; type: string }) { return !this.contentDOM.contains(m.target) && m.type !== "selection"; }
+}
+
+/** Esc in an equation: out of it, the caret after it. */
+const leave: Command = (state, dispatch) => {
+  const at = editingIn(state);
+  if (!at) return false;
+  const after = at[0] + at[1].nodeSize;
+  if (dispatch) dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(after))));
+  return true;
+};
+
+/** The equation being edited is marked (its source shows); one left empty, the caret gone, is removed. */
+export const equationPlugin = new Plugin({
+  props: {
+    decorations(state) {
+      const at = editingIn(state);
+      return at ? DecorationSet.create(state.doc, [Decoration.node(at[0], at[0] + at[1].nodeSize, {}, { editing: true })]) : DecorationSet.empty;
+    },
+  },
+  appendTransaction(trs, old, state) {
+    if (!trs.some((t) => t.selectionSet || t.docChanged)) return null;
+    const was = editingIn(old);
+    if (!was || editingIn(state)?.[1] === state.doc.nodeAt(trs.reduce((p, t) => t.mapping.map(p), was[0]))) return null;
+    const pos = trs.reduce((p, t) => t.mapping.map(p), was[0]), n = state.doc.nodeAt(pos);
+    if (n?.type === M && !n.textContent.trim()) return state.tr.delete(pos, pos + n.nodeSize);
+    return null;
+  },
+});
+export const equationKeys = keymap({ Escape: leave });
+
+registerBlock({
+  id: "math", label: "Equation", group: "Math & code", glyph: "∑", shortcut: "$$", keys: "latex math formula tex",
+  insert(view) {
+    const { $from } = view.state.selection, para = $from.parent, at = $from.before();
+    // the empty line it was asked on becomes the equation; else it goes under the line
+    const tr = para.content.size ? view.state.tr.insert($from.after(), M.create()) : view.state.tr.replaceWith(at, at + para.nodeSize, M.create());
+    const pos = para.content.size ? $from.after() : at;
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)));
+    view.focus();
+  },
+});
