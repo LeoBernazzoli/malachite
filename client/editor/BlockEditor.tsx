@@ -72,6 +72,8 @@ export type BlockApi = {
   undo: () => void; redo: () => void; canUndo: () => boolean; canRedo: () => boolean;
   /** The caret where the screen point is (a right click's Note menu inserts there). */
   caretAt: (x: number, y: number) => void;
+  /** Ctrl F's bar (Edit › Find and replace, the window's: a read-only note takes no keys of its own). */
+  find: () => void;
 };
 type Rect = { top: number; bottom: number; left: number; limit?: number };
 /** Where a popover opens at the caret: its line's top and bottom, the caret's left, the pane's bottom. */
@@ -300,7 +302,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; }, "Mod-f": () => { setFinding(true); return true; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
+      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs, convert: (src) => cellsRef.current?.convert?.(src) ?? Promise.resolve(null),   // the app's now (its files)
@@ -379,7 +381,8 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
         const p = view.isDestroyed ? null : view.posAtCoords({ left: x, top: y });
         if (p) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(p.pos))));
         view.focus();
-      },   // the hub's files changed: links looked at again
+      },
+      find: () => setFinding(true),
     });
     return () => { viewRef.current = null; view.destroy(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it

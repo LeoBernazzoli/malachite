@@ -23,6 +23,7 @@ import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, typeOf, type RegistryApp }
 import { MediaEmbed } from "./Media.tsx";
 import { CellView, PropsEditor, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
+import { openSearchPanel } from "@codemirror/search";
 import { createIn, createPath, decoded, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
 import { headings } from "./embeds.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
@@ -877,6 +878,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "edit.path", label: "Copy path", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(current, "Path") },
     { id: "edit.trash", label: "Move to trash", menu: "edit", group: "file", ...(current ? (own(current) ? { enabled: false, why: OWN } : noChange) : { enabled: false, why: "no file open" }), run: () => current && actions.trash(current) },
     ...editorKeyCommands(editor, setEditor),  // Editor keys: Standard, Vim, Helix (Settings › Editor › Keys)
+    // Ctrl F: find (and replace) in the note, or in its source; a command of the window's, so a read-only note (which
+    // takes no focus) and a click outside the note still find, as 0.1.7's Live did
+    { id: "edit.find", label: "Find and replace…", menu: "edit", group: "find", shortcut: "Ctrl F", chord: { key: "f", ctrl: true }, ...needNote(),
+      run: () => { if (mode === "blocks") blocksApi.current?.find(); else { const v = liveView.current; if (v) { openSearchPanel(v); } } } },
     { id: "edit.search", label: ws ? `Search ${hub?.name ?? "the hub"}…` : "Run a command…", menu: "edit", group: "find", shortcut: "Ctrl K", chord: { key: "k", ctrl: true }, quiet: true, run: () => setSearch((o) => !o) },
     ...(["notes", "views", "graph", "log"] as Page[]).map((p, i): Command => ({ id: `view.${p}`, label: `${p[0].toUpperCase()}${p.slice(1)}`, menu: "view", group: "pages", shortcut: `Alt ${i + 1}`, checked: !!ws && page === p, ...noHub, run: () => setPage(p) })),
     { id: "view.files", label: "Files", menu: "view", group: "panels", shortcut: "Ctrl B", chord: { key: "b", ctrl: true }, checked: !!ws && !hideL, ...noHub, run: () => setHideL((h) => !h) },
@@ -1015,8 +1020,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                 {note && mode === "blocks" && <div className="edit blocks" onContextMenu={(e) => {
                   // the note's own words (not a card, a cell or a picture in it): the Note menu, the caret where it was opened
                   const t = e.target as HTMLElement;
-                  if (!t.closest(".pm-doc") || t.closest('[contenteditable="false"]') || note.sealed || ro) return;
-                  e.preventDefault(); blocksApi.current?.caretAt(e.clientX, e.clientY); setCtx({ x: e.clientX, y: e.clientY, at: null });
+                  // (a sealed note or an example: the menu all the same, its inserts greyed with why, as 0.1.7's)
+                  const fixedNote = note.sealed || ro;
+                  if (!t.closest(".pm-doc") || (!fixedNote && t.closest('[contenteditable="false"]'))) return;
+                  e.preventDefault(); if (!fixedNote) blocksApi.current?.caretAt(e.clientX, e.clientY); setCtx({ x: e.clientX, y: e.clientY, at: null });
                 }}>{ctx && <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}><Menu label="Note" items={noteMenu(null)} onClose={() => setCtx(null)} /></div>}<div className="livecol">
                   <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}

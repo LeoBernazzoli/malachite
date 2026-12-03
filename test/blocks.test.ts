@@ -1270,8 +1270,14 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bfindtest"\nname = "bfind"\nschema = 3\n');
   const NOTE_F = "# Tank notes\n\nThe tank fills; a Tankard is not a tank.\n\n- tank 2\n\n```python\ntank = 3\n```\n";
   fs.writeFileSync(file, NOTE_F);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  // an example (read-only), as the Launcher lists one
+  const ex = path.join(tmp, "examples", "malachite", "lab"), bin = path.join(tmp, "paperboat");
+  fs.mkdirSync(path.join(ex, ".malachite"), { recursive: true });
+  fs.writeFileSync(path.join(ex, "example.toml"), 'app = "malachite"\nname = "Lab"\n'); fs.writeFileSync(path.join(ex, ".malachite", "hub.toml"), 'id = "h_bfindexample"\nname = "lab"\nschema = 3\n');
+  fs.writeFileSync(path.join(ex, "tank.md"), NOTE_F);
+  fs.writeFileSync(bin, `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }])}'\n`, { mode: 0o755 });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -1321,6 +1327,26 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
     await bar.getByRole("button", { name: "replace all" }).click();
     await saved(NOTE_F.replace("The tank fills", "The vessel fills").replace("tank 2", "tank #2").replace("tank = 3", "tank = #3"));
     assert.deepEqual(errors, []);
+    // a read-only example: Ctrl F finds there too (the window's Edit › Find and replace: its note takes no focus), even
+    // after a click outside the note; no replace, nothing written
+    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const w = await fetch(`${url}api/workspace`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: ex }) });
+    assert.equal(w.status, 200, await w.text());
+    const two = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    await two.goto(url);
+    await two.getByRole("treeitem", { name: /^tank/ }).click();
+    await two.locator(".pm-doc h1").waitFor();
+    assert.equal(await two.locator(".pm-doc").getAttribute("contenteditable"), "false");
+    await two.locator(".crumb").click();   // outside the note
+    await two.keyboard.press("Control+f");
+    const roBar = two.getByRole("search", { name: "Find in the note" });
+    await roBar.waitFor();
+    await two.keyboard.type("tank");
+    await roBar.locator(".pm-find-count").getByText("6").waitFor();
+    await two.keyboard.press("Enter");
+    await roBar.locator(".pm-find-count").getByText("1 of 6").waitFor();
+    assert.equal(await roBar.getByRole("textbox", { name: "Replace" }).count(), 0, "nothing to replace in");
+    assert.equal(fs.readFileSync(path.join(ex, "tank.md"), "utf8"), NOTE_F, "the example as it was");
   } finally {
     await browser.close(); server.close();
     Object.assign(process.env, env);
@@ -1373,6 +1399,8 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bctxtest"\nname = "bctx"\nschema = 3\n');
   const NOTE_X = "# Menu\n\nFirst.\n\nSecond.\n";
   fs.writeFileSync(file, NOTE_X);
+  const SEALED_X = "---\nid: n_sx\nsealed: 2026-11-29T10:00:00Z\n---\n# Sealed\n\nKept as it is.\n";
+  fs.writeFileSync(path.join(hub, "notes", "s.md"), SEALED_X);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
@@ -1403,6 +1431,15 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
     await doc.locator(".pm-code-head").first().click({ button: "right" });
     await page.waitForTimeout(300);
     assert.equal(await page.locator(".ctxmenu").count(), 0);
+    // a sealed note: the menu all the same, its inserts greyed with why (0.1.7's), nothing written
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/s.md`);
+    const kept = page.locator(".pm-doc p", { hasText: "Kept as it is." });
+    await kept.waitFor();
+    await kept.click({ button: "right" });
+    await menu.waitFor();
+    for (const item of ["Insert Julia cell", "Insert Python cell", "Insert table", "Insert diagram"]) assert.equal(await menu.getByRole("menuitem", { name: item }).getAttribute("aria-disabled"), "true", `${item} greyed`);
+    await page.keyboard.press("Escape");
+    assert.equal(fs.readFileSync(path.join(hub, "notes", "s.md"), "utf8"), SEALED_X);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();
