@@ -73,6 +73,12 @@ const LITERAL: [string, RegExp][] = [
   ["break", /^\\\n[ \t]*/],
   ["escape", /^\\[!-/:-@[-`{-~]/],
 ];
+/** Typed LaTeX as inline math's source, `$…$`, always read back as that math: trimmed, on one line, no backtick, its
+ *  dollars escaped ("" when nothing is left). */
+export function mathSrc(tex: string): string {
+  const t = tex.replace(/[\r\n]+/g, " ").replace(/`/g, "").replace(/(^|[^\\])\$/g, "$1\\$").replace(/(^|[^\\])\$/g, "$1\\$").trim().replace(/\\$/, "");
+  return t ? `$${t}$` : "";
+}
 /** The end of the balanced [ … ] at `at` (nested brackets and escapes inside), or -1. */
 function bracketEnd(src: string, at: number) {
   let depth = 0;
@@ -258,8 +264,9 @@ const serializer = new MarkdownSerializer({
   embed(state, node) {
     const a = node.attrs as { wiki: boolean; target: string; part: string; alt: string; title: string | null };
     // a caption's brackets and a title's quotes escaped, so what was typed reads back as typed
-    const alt = a.alt.replace(/[\\[\]]/g, "\\$&"), title = a.title?.replace(/[\\"]/g, "\\$&");
-    state.write(a.wiki ? `![[${a.target}${a.part ? `#${a.part}` : ""}${a.alt ? `|${a.alt}` : ""}]]` : `![${alt}](${a.target}${title ? ` "${title}"` : ""})`);
+    // a wikilink can't escape a ] (Obsidian's and Live's readers end it there): a wiki alt's ] is left out
+    const alt = a.alt.replace(/[\\[\]]/g, "\\$&"), title = a.title?.replace(/[\\"]/g, "\\$&"), walt = a.alt.replace(/\]/g, "");
+    state.write(a.wiki ? `![[${a.target}${a.part ? `#${a.part}` : ""}${walt ? `|${walt}` : ""}]]` : `![${alt}](${a.target}${title ? ` "${title}"` : ""})`);
     state.closeBlock(node);
   },
   lit(state, node) {

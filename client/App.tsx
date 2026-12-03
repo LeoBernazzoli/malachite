@@ -744,7 +744,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       const paths = await uploadBeside(files);
       reload();
       show({ id, title: `Added ${paths.length === 1 ? "a file" : `${paths.length} files`}`, detail: folderOf(current!) || "the hub's root", state: "done" });
-      return paths.map((p) => (mediaOf(p) ? { target: linkFromNote(p), embed: true } : { target: nameOf(p), embed: false }));
+      // another file: a [[link]] by its name, or its path where another file has that name (as Live writes it)
+      return paths.map((p) => (mediaOf(p) ? { target: linkFromNote(p), embed: true } : { target: items.some((x) => x.path !== p && nameOf(x.path) === nameOf(p)) ? p : nameOf(p), embed: false }));
     } catch (e) { show({ id, title: "Couldn't add it", detail: `${(e as Error).message ?? e} · the note is unchanged`, state: "failed" }); return []; }
   };
   /** Blocks' picker offers Create “name” only for a name no file in the hub has (this note's, a diagram's) that
@@ -1049,6 +1050,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                   <BlockEditor key={`${note.path}:${note.sealed}:${restored}:${blocksGen}`} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
+                    links={{ targets: () => embedTargets({ wiki: true, target: "", accept: null }), creatable: embedCreatable, create: embedCreate,
+                      follow: (t) => { const p = resolve(t); if (p) open(p); else onLink(createPath(t, true, note.path), true); } }}
                     embeds={{ render: (e) => renderEmbed(e, blockRun), targets: embedTargets, creatable: embedCreatable, create: embedCreate, upload: dropBlocks, newDiagram: () => { const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)), dir = folderOf(note.path); return linkPath(dir ? p.slice(dir.length + 1) : p); } }}
                     cells={{ langs: CELL_LANGS, names: installed, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
                       onRun={blockRun} /> }} />

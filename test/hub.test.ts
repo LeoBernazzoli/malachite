@@ -365,6 +365,11 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   assert.deepEqual(hub.trashed().map((t) => t.path), ["media/clip.mp4"]);
   assert.equal((await fetch(`${base}/api/upload?path=.malachite/x.png`, { method: "POST", body: "x", headers: { origin: base } })).status, 400);
   assert.ok(!fs.readdirSync(hub.resolve("media")).some((f) => f.endsWith(".tmp")));
+  // at once, one name: each its own free name and its own bytes (the name is claimed, not only checked)
+  const bodies = ["one", "two", "three", "four"], got = await Promise.all(bodies.map((b) => up("media/pic.png", b)));
+  assert.equal(new Set(got.map((g) => g.path)).size, 4, JSON.stringify(got));
+  got.forEach((g, i) => assert.equal(fs.readFileSync(hub.resolve(g.path), "utf8"), bodies[i], g.path));
+  assert.ok(!fs.readdirSync(hub.resolve("media")).some((f) => f.endsWith(".tmp")));
   server.close();
 });
 
