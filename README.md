@@ -20,7 +20,8 @@ the other apps' embeds when those apps are rebuilt.
 
 **Design:** [ARCHITECTURE.md](ARCHITECTURE.md) · **Spec:** pb#415 (paperboat-legacy) · **Look:**
 [@paperboatlab/ui](https://github.com/paperboatlab/paperboat-ui) and the rebrand mockup
-(`agent-docs/rebrand/apps/malachite`)
+(`UI kit and design system/files/rebrand/apps/malachite` in the
+[design hub](https://github.com/cyyth/paperboat_design_documents))
 
 ## Layout
 
