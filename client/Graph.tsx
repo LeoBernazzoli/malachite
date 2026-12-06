@@ -2,6 +2,7 @@
 // Every node shows its file type (icon and colour, as the file tree); the open note has the ring.
 import { NoteGraph, type GraphNode } from "@paperboatlab/ui/graph";
 import { fileIconFor } from "@paperboatlab/ui/files";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { useMemo } from "react";
 import type { Item } from "./api.ts";
 
@@ -30,7 +31,7 @@ export function HubGraph({ focus, links, items, local = false, hub, onOpen }: {
     const g = local && focus ? around(focus, links)
       : { nodes: [...new Set([...items.filter((i) => i.type === "md").map((i) => i.path), ...links.map((l) => l.to)])], links };
     const nodes: GraphNode[] = g.nodes.map((p) => {
-      const it = byPath.get(p), name = p.slice(p.lastIndexOf("/") + 1);
+      const it = byPath.get(p), name = baseName(p);
       const { icon, tone } = fileIconFor(name, "file");   // as the file tree draws it
       return { id: p, label: it?.type === "md" ? it.title : name, icon, tone, missing: !it };
     });

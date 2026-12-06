@@ -1,17 +1,18 @@
 // The Links card (backlinks with their line, the note's links, its history from the log) and the
 // runtimes key (the kit's RuntimesKey, fed from paperboatd through the server).
 import { Icon, Key, RuntimesKey, sessionRuntime, useRuntimesPeek, type Runtime } from "@paperboatlab/ui";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type LogEvent, type Links, type Version } from "./api.ts";
 import { FileGlyph } from "./files.tsx";
 
 /** A backlink's line, its wikilinks shown as their text, the ones naming this note highlighted. */
 function Context({ text, self }: { text: string; self: string }) {
-  const me = self.slice(self.lastIndexOf("/") + 1).replace(/\.md$/i, "").toLowerCase();
+  const me = baseName(self).replace(/\.md$/i, "").toLowerCase();
   return <p>{text.split(/(\[\[[^\]]+\]\])/).map((part, i) => {
     const m = /^\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]$/.exec(part);
     if (!m) return part.replace(/(\*\*|__|\*|`)(.+?)\1/g, "$2");   // the line as read, not its Markdown marks
-    const target = m[1].slice(m[1].lastIndexOf("/") + 1).replace(/\.md$/i, "").trim().toLowerCase();
+    const target = baseName(m[1]).replace(/\.md$/i, "").trim().toLowerCase();
     return target === me ? <mark key={i} className="me">{m[2] ?? m[1]}</mark> : <b key={i}>{m[2] ?? m[1]}</b>;
   })}</p>;
 }

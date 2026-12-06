@@ -2,6 +2,7 @@
 // cell's run card and output, which Blocks draws under a snippet and for a run card's embed.
 import { Icon, Key, MenuKey, RemoveKey, Spinner, type IconName, type MenuEntry } from "@paperboatlab/ui";
 import { Editor, julia, python, type EditorSettings } from "@paperboatlab/ui/editor";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { useState } from "react";
 import type { Cell, Output, Props, Run } from "./api.ts";
 
@@ -129,7 +130,7 @@ const day = (t?: number | string) => (t === undefined ? "" : new Date(t).toDateS
  *  A file over the server's limit is a card that says so. In an example it runs, and its output stays outside it. */
 export function RunCard({ cell, runs, saved, sealed, look, acts }: { cell: Cell; runs: Record<string, Run>; saved: Record<string, Run>; sealed: boolean; look: CodeLook; acts: CardActs }) {
   const [src, setSrc] = useState(false);
-  const { run, good, state } = cardState(cell, runs, saved), file = cell.file!, name = file.slice(file.lastIndexOf("/") + 1);
+  const { run, good, state } = cardState(cell, runs, saved), file = cell.file!, name = baseName(file);
   const busy = state === "busy", lines = cell.code.replace(/\n$/, "").split("\n").length, again = state === "stale" || state === "error";
   const go = () => { if (!sealed && !cell.big) acts.run(cell); };
   const pill = { fresh: <>cached · {hhmm(run?.ran)}</>, stale: <><Icon name="warning" size={12} />stale · file changed</>, never: <>not run</>,

@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Hub, HubError, KEEP, exampleAbove, peek, type HubKey } from "./hub.ts";
+import { formatBytes } from "./bytes.ts";
 import { History } from "./history.ts";
 import { defaultFolder, find, forget, infos, remember, tilde, type HubInfo, type Place } from "./hubs.ts";
 
@@ -23,7 +24,6 @@ function holds(root: string) {
   const bytes = files.reduce((s, f) => s + fs.statSync(path.join(root, f)).size, 0);
   return { notes: n(/\.md$/), runs: new Set(files.filter((f) => f.startsWith("runs/")).map((f) => f.split("/")[1])).size, models: n(/\.(mo|psf|pst)$/), files: files.length, bytes };
 }
-const size = (b: number) => (b < 1e6 ? `${Math.round(b / 1e3)} kB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(1)} GB`);
 
 /** An example where it is is no hub of the user's: never added to the list, nor made a hub inside. */
 function notExample(dir: string) {
@@ -56,7 +56,7 @@ export function run(argv: string[]): number {
       const c = peek(h.path)!, x = holds(h.path);
       out({ ...h, ...c, holds: x }, () => {
         console.log(`${h.name.padEnd(9)}   ${placeName(h)} · ${tilde(h.path)}`);
-        console.log(`holds       ${x.notes} notes · ${x.runs} runs · ${x.models} models · ${x.files} files · ${size(x.bytes)}`);
+        console.log(`holds       ${x.notes} notes · ${x.runs} runs · ${x.models} models · ${x.files} files · ${formatBytes(x.bytes)}`);
         console.log(`history     ${new History(new Hub(h.path)).versions(".", 100_000).length} versions, kept ${c.keep === "always" ? "always" : c.keep === "1y" ? "1 year" : "90 days"}`);
         console.log(`made        ${String(c.created).slice(0, 10)} by ${c.author} · hub format ${c.schema}`);
         if (h.place !== "local") console.log(`sync        ${state(h)} (Paperboat syncs nothing itself)`);
