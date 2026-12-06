@@ -141,7 +141,7 @@ function SubsystemBlock({ file }: { file: SubsystemFile }) {
 /** Its parameters, as an instance's card in Simplicial lists them: under their headings, a default, unit and limits. */
 function Mask({ params }: { params: NonNullable<SubsystemFile["params"]> }) {
   return (
-    <table className="pss-mask" aria-label="Its parameters">
+    <table className="pss-mask table dense" aria-label="Its parameters">
       <tbody>
         {params.map((p, i) => <Fragment key={p.name}>
           {p.group && p.group !== params[i - 1]?.group && <tr><th colSpan={3}>{p.group}</th></tr>}
