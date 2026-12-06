@@ -99,9 +99,11 @@ node of the graph (the note's or the hub's), a row in Views. The next one opened
 following links leaves one tab, not one per note; with no preview, it opens right of the shown tab. A file
 already open just shows. The preview becomes a normal tab, where it is, when you type in it (or press in a
 diagram), run its cells, double-click its tab or the file in Files, pin it, or choose **Keep open** (the tab's
-menu, :kbd:`Ctrl K`, or :kbd:`Enter` on the shown preview tab). New note, Open… and a file from Switch app…
-open kept. Up to twelve kept tabs stay open; past that the leftmost one that is neither pinned nor shown
-closes. **Settings › Editor › Preview tabs** turns previews off.
+menu, :kbd:`Ctrl K`, or :kbd:`Enter` on the shown preview tab). New note, Open…, a file from Switch app… and
+a file opened from outside Malachite open kept. A renamed preview stays open as a kept tab. Each hub
+remembers its preview, so a reload keeps it. Up to twelve kept tabs stay open (the preview doesn't count);
+past that the leftmost one that is neither pinned nor shown closes. Previews are on by default:
+**Settings › Editor › Preview tabs** turns them off, and then every file opens in a kept tab.
 
 Text size
 ---------
