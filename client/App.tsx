@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { join, patch, split } from "../server/frontmatter.ts";
 import { api, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
 import { fileMenu, type FileActions } from "./fileMenu.ts";
-import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, typeOf, type RegistryApp } from "./files.tsx";
+import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, extOf, type RegistryApp } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
 import { CellView, PropsEditor, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
@@ -95,7 +95,6 @@ const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) =>
 // state stays read-only, so Vim's and Helix's keys move about it and `:w` reaches Malachite's Save, which says why
 // not (the kit's Editor puts `extra` ahead of its read-only: the first editable value wins)
 const FOCUSABLE = EditorView.editable.of(true);
-const nameOf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 // the editor asks the hub's running session (lint, complete): /api/ask answers only while one runs
 const SESSIONS: Record<Lang, Session> = {
   julia: { request: (op, args) => api.ask("julia", op, args) },
@@ -246,7 +245,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   const load = useCallback((p: string | null) => {
     if (!p) { setNote(null); setPlain(null); setLinks(null); return; }
-    const t = typeOf(p);
+    const t = extOf(p);
     if (t === "md") {
       api.note(p).then((n) => { if (currentRef.current === p) { setNote(n); setFront(null); setPlain(null); dropDraft(p); } }, fail);
       api.links(p).then((l) => currentRef.current === p && setLinks(l), () => setLinks(null));
@@ -304,7 +303,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     } else if (e.type === "log") {
       setLog((l) => [e.event, ...l].slice(0, 300));
       const c = currentRef.current;
-      if (c && typeOf(c) === "md") api.links(c).then((l) => currentRef.current === c && setLinks(l), () => {});
+      if (c && extOf(c) === "md") api.links(c).then((l) => currentRef.current === c && setLinks(l), () => {});
     }
   }), [reload, load, show, loadWs]);
   useEffect(() => { if (page === "log") api.log().then(setLog, fail); }, [page, fail]);
@@ -334,7 +333,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const pathList = useMemo(() => items.map((i) => i.path).join("\n"), [items]);
   const resolve = useMemo(() => {
     const paths = pathList ? pathList.split("\n") : [], byName = new Map<string, string>();
-    for (const p of paths) { const n = nameOf(p).toLowerCase(); byName.set(n.replace(/\.md$/, ""), p); byName.set(n, p); }
+    for (const p of paths) { const n = baseName(p).toLowerCase(); byName.set(n.replace(/\.md$/, ""), p); byName.set(n, p); }
     const has = new Set(paths);
     return (l: string) => (has.has(l) ? l : has.has(`${l}.md`) ? `${l}.md` : byName.get(l.toLowerCase()) ?? null);
   }, [pathList]);
@@ -349,11 +348,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       const r = await api.save(p, text);
       saved.current = `${p}:${r.mtime}`;
       if (draft.current?.path === p && draft.current.text === text) dropDraft();   // typed on while it saved: that stays to save next
-      if (typeOf(p) === "md") api.note(p).then((n) => currentRef.current === p && setNote(n), () => {});   // the note as saved (properties, cells)
+      if (extOf(p) === "md") api.note(p).then((n) => currentRef.current === p && setNote(n), () => {});   // the note as saved (properties, cells)
       if (saveNote.current) show({ id: saveNote.current, title: "Saved", detail: p, state: "done" });
       saveNote.current = undefined;
     } catch (e) {
-      saveNote.current = show({ id: saveNote.current, title: `Couldn't save ${nameOf(p)}`, detail: `${(e as Error).message ?? e} · what you typed is still here; Ctrl S tries again`, state: "failed" });
+      saveNote.current = show({ id: saveNote.current, title: `Couldn't save ${baseName(p)}`, detail: `${(e as Error).message ?? e} · what you typed is still here; Ctrl S tries again`, state: "failed" });
     }
   }, [show]);
   // save what is typed after a pause (and on Ctrl+S); the file is the record
@@ -378,7 +377,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const was = draft.current;
     draft.current = { path, text };
     if (!was) setDirty(true);   // no state set on the other keys: not even one that ends up the same redraws
-    if (typeOf(path) === "md") {   // Live's properties follow the front matter: redrawn only when it changes
+    if (extOf(path) === "md") {   // Live's properties follow the front matter: redrawn only when it changes
       const m = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.exec(text), f = m ? m[0] : "", o = frontRef.current;
       if (!o || o.path !== path || o.text !== f) setFront({ path, text: f });
     }
@@ -579,7 +578,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const embedFor = (p: string, part?: string) => {
     const app = appFor(p), item = items.find((i) => i.path === p);
     const acts = { app, onApp: (copy: boolean) => { if (app) void openApp(app.name, p, copy); }, open: (x: string) => open(x) };
-    const t = typeOf(p), common = { path: p, version: item?.mtime, size: item?.size, example: ro, acts };
+    const t = extOf(p), common = { path: p, version: item?.mtime, size: item?.size, example: ro, acts };
     return t === "psf" || t === "pst" || t === "pss" ? <FlowCard path={p} part={part} version={item?.mtime} size={item?.size} example={ro} acts={acts} />
       : t === "md" ? <NoteEmbed {...common} part={part} resolve={resolve} />
       : t === "csv" ? <CsvEmbed {...common} />
@@ -608,7 +607,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const id = show({ title: `Adding ${files.length === 1 ? files[0].name || "a file" : `${files.length} files`}`, state: "working" });
     try {
       for (const p of await uploadBeside(files)) {
-        const short = nameOf(p), clash = items.some((x) => x.path !== p && nameOf(x.path) === short);
+        const short = baseName(p), clash = items.some((x) => x.path !== p && baseName(x.path) === short);
         lines.push(`${mediaOf(p) ? "!" : ""}[[${clash ? p : short}]]`);
       }
       const text0 = v.state.doc.toString(), front = text0.length - split(text0).body.length;
@@ -646,14 +645,14 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const embedTargets = async (e: { wiki: boolean; target: string; accept: string | null }): Promise<EmbedTarget[]> => {
     if (!e.wiki) return mediaTargets(e.accept ?? mediaOf(e.target) ?? "image");
     const here = current, files = items.filter((i) => i.path !== here && !isDiagram(i.path) && !i.path.startsWith("."));
-    const link = (p: string, short: string) => (files.some((x) => x.path !== p && nameOf(x.path).replace(/\.md$/, "") === short) ? p.replace(/\.md$/, "") : short);
+    const link = (p: string, short: string) => (files.some((x) => x.path !== p && baseName(x.path).replace(/\.md$/, "") === short) ? p.replace(/\.md$/, "") : short);
     const notes = files.filter((i) => i.type === "md");
     // a note's sections from its text: fetched as the picker opens (shortcut: every note's text, the first 200; an index of headings when hubs grow)
     const texts = await Promise.all(notes.slice(0, 200).map((n) => api.text(n.path).catch(() => "")));
     const out: EmbedTarget[] = [];
-    notes.forEach((n) => out.push({ id: n.path, label: n.title || nameOf(n.path).replace(/\.md$/, ""), group: "Notes", icon: "note", detail: n.path, target: link(n.path, nameOf(n.path).replace(/\.md$/, "")), part: "", wiki: true }));
-    notes.slice(0, 200).forEach((n, k) => { for (const h of headings(split(texts[k]).body)) out.push({ id: `${n.path}#${h.text}`, label: `${nameOf(n.path).replace(/\.md$/, "")} › ${h.text}`, group: "Sections", icon: "list-flat", detail: n.path, target: link(n.path, nameOf(n.path).replace(/\.md$/, "")), part: h.text, wiki: true }); });
-    files.filter((i) => i.type !== "md").forEach((f) => out.push({ id: f.path, label: nameOf(f.path), group: "Files", icon: fileIconFor(nameOf(f.path), "file", false).icon, detail: f.path, target: link(f.path, nameOf(f.path)), part: "", wiki: true }));
+    notes.forEach((n) => out.push({ id: n.path, label: n.title || baseName(n.path).replace(/\.md$/, ""), group: "Notes", icon: "note", detail: n.path, target: link(n.path, baseName(n.path).replace(/\.md$/, "")), part: "", wiki: true }));
+    notes.slice(0, 200).forEach((n, k) => { for (const h of headings(split(texts[k]).body)) out.push({ id: `${n.path}#${h.text}`, label: `${baseName(n.path).replace(/\.md$/, "")} › ${h.text}`, group: "Sections", icon: "list-flat", detail: n.path, target: link(n.path, baseName(n.path).replace(/\.md$/, "")), part: h.text, wiki: true }); });
+    files.filter((i) => i.type !== "md").forEach((f) => out.push({ id: f.path, label: baseName(f.path), group: "Files", icon: fileIconFor(baseName(f.path), "file", false).icon, detail: f.path, target: link(f.path, baseName(f.path)), part: "", wiki: true }));
     return out;
   };
   /** A hub path as a Markdown link from this note's folder (../ where it is elsewhere), encoded as Live writes one. */
@@ -672,7 +671,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         input.oncancel = () => done(null);
         input.click();
       }) },
-    ...items.filter((i) => mediaOf(i.path) === kind).map((f) => ({ id: f.path, label: nameOf(f.path), group: "Files", icon: (kind === "audio" ? "volume" : "file-media") as IconName, detail: f.path, target: linkFromNote(f.path), part: "", wiki: false })),
+    ...items.filter((i) => mediaOf(i.path) === kind).map((f) => ({ id: f.path, label: baseName(f.path), group: "Files", icon: (kind === "audio" ? "volume" : "file-media") as IconName, detail: f.path, target: linkFromNote(f.path), part: "", wiki: false })),
   ];
   /** Files pasted or dropped into the note in Blocks: copied in beside it; media an embed block, others a link. */
   const dropBlocks = async (files: File[]): Promise<Dropped[]> => {
@@ -683,22 +682,22 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       reload();
       show({ id, title: `Added ${paths.length === 1 ? "a file" : `${paths.length} files`}`, detail: folderOf(current!) || "the hub's root", state: "done" });
       // another file: a [[link]] by its name, or its path where another file has that name (as Live writes it)
-      return paths.map((p) => (mediaOf(p) ? { target: linkFromNote(p), embed: true } : { target: items.some((x) => x.path !== p && nameOf(x.path) === nameOf(p)) ? p : nameOf(p), embed: false }));
+      return paths.map((p) => (mediaOf(p) ? { target: linkFromNote(p), embed: true } : { target: items.some((x) => x.path !== p && baseName(x.path) === baseName(p)) ? p : baseName(p), embed: false }));
     } catch (e) { show({ id, title: "Couldn't add it", detail: `${(e as Error).message ?? e} · the note is unchanged`, state: "failed" }); return []; }
   };
   /** Blocks' picker offers Create “name” only for a name no file in the hub has (this note's, a diagram's) that
    *  stays in the hub (createIn), and not in an example. */
   const embedCreatable = (name: string) => {
-    const p = current && createIn(name, current), n = name.trim().toLowerCase(), stem = (x: string) => nameOf(x).replace(/\.md$/i, "").toLowerCase();
-    return !!p && !locked && !items.some((i) => i.path === p || nameOf(i.path).toLowerCase() === n || stem(i.path) === stem(p));
+    const p = current && createIn(name, current), n = name.trim().toLowerCase(), stem = (x: string) => baseName(x).replace(/\.md$/i, "").toLowerCase();
+    return !!p && !locked && !items.some((i) => i.path === p || baseName(i.path).toLowerCase() === n || stem(i.path) === stem(p));
   };
   /** The file made, then the name its line is written with (resolved: never a path climbing out); null when it wasn't. */
   const embedCreate = async (name: string) => {
     const p = current && embedCreatable(name) ? createIn(name, current) : null;
     const made = p ? await createFiles([p], false) : [];
     if (!made[0]) return null;
-    const short = nameOf(made[0]).replace(/\.md$/i, "");
-    return items.some((x) => x.path !== made[0] && nameOf(x.path).replace(/\.md$/i, "").toLowerCase() === short.toLowerCase()) ? made[0].replace(/\.md$/i, "") : short;
+    const short = baseName(made[0]).replace(/\.md$/i, "");
+    return items.some((x) => x.path !== made[0] && baseName(x.path).replace(/\.md$/i, "").toLowerCase() === short.toLowerCase()) ? made[0].replace(/\.md$/i, "") : short;
   };
   /** A link in the note, as Read drew it: where it goes, or what a click would create (null: nothing, a web or mail link). */
   const linkTarget = (t: string, wiki: boolean): { path: string } | { create: string } | null => {
@@ -855,7 +854,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (locked) { setDlg(""); show({ title: "Not saved", detail: locked, state: "failed" }); return; }
     if (to === current) { setDlg(""); flush.current(); return; }
     let text = draft.current?.text ?? note?.text ?? plain ?? "";
-    if (typeOf(current) === "md") { const { props, body } = split(text); for (const k of ["id", "sealed", "sealed_by", "hash"]) delete props[k]; text = join(props, body); }
+    if (extOf(current) === "md") { const { props, body } = split(text); for (const k of ["id", "sealed", "sealed_by", "hash"]) delete props[k]; text = join(props, body); }
     setDlg("");
     api.save(to, text).then(() => { dropDraft(); reload(); open(to); }, fail);
   };
@@ -878,7 +877,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "edit.redo", label: "Redo", menu: "edit", group: "undo", shortcut: "Ctrl Shift Z", enabled: () => (mode === "blocks" ? !!blocksApi.current?.canRedo() : editing()), why: "nothing to redo here",
       run: () => { if (mode === "blocks") blocksApi.current?.redo(); else { const v = liveView.current; if (v) redo(v); } } },
     { id: "edit.rename", label: "Rename…", menu: "edit", group: "file", ...(current ? (own(current) ? { enabled: false, why: OWN } : noChange) : { enabled: false, why: "no file open" }), run: () => current && actions.rename(current) },
-    { id: "edit.link", label: "Copy link", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(`[[${nameOf(current).replace(/\.md$/, "")}]]`, "Link") },
+    { id: "edit.link", label: "Copy link", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(`[[${baseName(current).replace(/\.md$/, "")}]]`, "Link") },
     { id: "edit.path", label: "Copy path", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(current, "Path") },
     { id: "edit.trash", label: "Move to trash", menu: "edit", group: "file", ...(current ? (own(current) ? { enabled: false, why: OWN } : noChange) : { enabled: false, why: "no file open" }), run: () => current && actions.trash(current) },
     ...editorKeyCommands(editor, setEditor),  // Editor keys: Standard, Vim, Helix (Settings › Editor › Keys)
@@ -922,7 +921,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // what Search offers: built when it opens (every note and file: not on every redraw)
   const searchItems = (): SearchItem[] => [
     ...shownItems.filter((i) => i.type === "md").map((i): SearchItem => ({ id: `n:${i.path}`, label: i.title, detail: i.path, group: "Notes", scope: "Notes", icon: "markdown", run: () => open(i.path) })),
-    ...shownItems.filter((i) => i.type !== "md").map((i): SearchItem => ({ id: `f:${i.path}`, label: nameOf(i.path), detail: folderOf(i.path), group: "Files", scope: "Files", icon: "file", run: () => open(i.path) })),
+    ...shownItems.filter((i) => i.type !== "md").map((i): SearchItem => ({ id: `f:${i.path}`, label: baseName(i.path), detail: folderOf(i.path), group: "Files", scope: "Files", icon: "file", run: () => open(i.path) })),
     // a note's diagrams' labels (malachite#45): "Retune" finds the note whose diagram says it
     ...shownItems.filter((i) => i.diagrams).flatMap((i) => [...new Set(i.diagrams!.flatMap((d) => items.find((x) => x.path === d)?.labels ?? []))]
       .map((l): SearchItem => ({ id: `d:${i.path}:${l}`, label: l, detail: `${i.title} · in its diagram`, group: "Diagrams", scope: "Notes", icon: "markdown", run: () => open(i.path) }))),
@@ -936,7 +935,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const describe = (e: FileEntry) => {
     const it = items.find((i) => i.path === e.path), size = it?.size;
     return it && <>
-      {it.title !== nameOf(e.path) && <small>{it.title}</small>}
+      {it.title !== baseName(e.path) && <small>{it.title}</small>}
       <small>changed {new Date(it.mtime).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}{size === undefined ? "" : ` · ${size < 1e3 ? `${size} B` : size < 1e6 ? `${(size / 1e3).toFixed(1)} kB` : `${(size / 1e6).toFixed(1)} MB`}`}</small>
     </>;
   };
@@ -956,7 +955,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         onMove: (src: FileEntry, target?: FileEntry) => { if (own(src.path) || own(target?.path)) return void refuse(src.path); const to = target ? `${target.path}/${src.name}` : src.name; if (to !== src.path) api.move(src.path, to).then(reload, fail); },
       }),
     }} /></div>, [entries, revealed, current, reload, fail, ro]);
-  const t = current ? typeOf(current) : "";
+  const t = current ? extOf(current) : "";
   const liveProps = useMemo(() => (note ? split(front?.path === note.path ? front.text : note.text).props : {}), [note, front]);
   const nRunning = Object.values(running).filter(Boolean).length;
   const mdCount = items.filter((i) => i.type === "md").length;
@@ -1009,10 +1008,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             <section className="panel note" aria-label="Note" data-focus style={{ "--note-scale": noteSize.size } as React.CSSProperties}>
               <EditorTabs label="Open notes" current={current} onShow={(p) => open(p)} onClose={(p) => closeTabs([p])} menu={tabItems}
                 onUnpin={(p) => setPinned((s) => new Set([...s].filter((x) => x !== p)))}
-                tabs={strip.map((p) => ({ id: p, label: nameOf(p).replace(/\.md$/, ""), pinned: pinned.has(p), dirty: p === current && dirty }))} />
+                tabs={strip.map((p) => ({ id: p, label: baseName(p).replace(/\.md$/, ""), pinned: pinned.has(p), dirty: p === current && dirty }))} />
               {current && (
                 <div className="crumb">
-                  <span>{hub?.name} / {current.split("/").slice(0, -1).map((d) => `${d} / `).join("")}<b>{nameOf(current)}</b></span>
+                  <span>{hub?.name} / {current.split("/").slice(0, -1).map((d) => `${d} / `).join("")}<b>{baseName(current)}</b></span>
                   <span className="row-end">
                     {(note || plain !== null) && <span title={locked}>{ro ? "read-only" : unsaved ? "not saved" : dirty ? "saving…" : note?.sealed ? "sealed" : "saved"}</span>}
                     {note && !note.sealed && !ro && <Key size="sm" icon="lock" onClick={() => actions.seal(note.path)} title="Seal: freeze the body and record its hash">Seal…</Key>}
@@ -1071,7 +1070,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
             <Panel name="Links" side="right" hidden={hideR} onHidden={setHideR} icon="references" width={300}>
               <LinksCard links={links} self={current ?? ""} onOpen={open} onCreate={(n) => onLink(createPath(n, true, current ?? ""), true)}
-                onRestore={(v) => current && setAsk({ title: `Restore ${nameOf(current)} as it was ${v.time.slice(0, 16).replace("T", " ")}?`, note: "The current version stays in its versions; you can come back to it.", ok: "Restore",
+                onRestore={(v) => current && setAsk({ title: `Restore ${baseName(current)} as it was ${v.time.slice(0, 16).replace("T", " ")}?`, note: "The current version stays in its versions; you can come back to it.", ok: "Restore",
                   run: () => api.restoreVersion(v.id, current).then(() => api.note(current)).then((n) => { setNote(n); setFront(null); dropDraft(); setRestored((k) => k + 1); reload(); api.links(current).then(setLinks, () => {}); }, fail) })}
                 graph={current && t === "md" ? <HubGraph focus={current} links={allLinks} items={items} local onOpen={open} /> : undefined} />
             </Panel>
@@ -1137,12 +1136,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       {dlg === "connect" && <ConnectHub app="Malachite" hubOnly hubs={hubs.map(kitHub)} opening={opener.opening} onConnect={switchHub} onNew={newHub} onClose={() => setDlg("")} />}
       {dlg === "open" && ws && <OpenFile what="a note" types={["md"]} kinds="Notes" hub={kitHub(hubs.find((h) => h.id === ws.hub) ?? { id: ws.hub, name: ws.name, shown: ws.root, place: "local" })}
         list={async () => entries} describe={describe} onOpen={(p) => { setDlg(""); open(p); }} onClose={() => setDlg("")} />}
-      {dlg === "save" && ws && current && <SaveFile what={typeOf(current) === "md" ? "the note" : "the file"} types={[typeOf(current)]} name={nameOf(current).replace(/\.[^.]+$/, "")}
+      {dlg === "save" && ws && current && <SaveFile what={extOf(current) === "md" ? "the note" : "the file"} types={[extOf(current)]} name={baseName(current).replace(/\.[^.]+$/, "")}
         hub={kitHub(hubs.find((h) => h.id === ws.hub) ?? { id: ws.hub, name: ws.name, shown: ws.root, place: "local" })} list={async () => entries} onSave={saveAs} onClose={() => setDlg("")} />}
       {(dlg === "folder" || dlg === "file") && <TypedPath title={dlg === "folder" ? "Open folder" : "Open a local file"} what={dlg} onOpen={(p) => openPath(p)} onClose={() => setDlg("")} />}
       {dlg === "copy" && <TypedPath title="Copy the example to a folder" onOpen={(p) => { setDlg(""); copyExample(p); }} onClose={() => setDlg("")} />}
       {notHub && <NotAHub name={notHub.name} onMake={() => { openPath(notHub.path, true); setNotHub(null); }} onOpenHub={() => { setNotHub(null); setDlg("connect"); }} onClose={() => setNotHub(null)} />}
-      {unsaved && current && <Unsaved name={nameOf(current)} closing={unsaved.closing}
+      {unsaved && current && <Unsaved name={baseName(current)} closing={unsaved.closing}
         onSave={() => { const then = unsaved.then; setUnsaved(null); flush.current().then(() => { dropDraft(); then(); }); }}
         onDiscard={() => { const then = unsaved.then; setUnsaved(null); dropDraft(); then(); }} onClose={() => setUnsaved(null)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
@@ -1162,13 +1161,13 @@ const kitHub = (h: { id: string; name: string; shown: string; place: Place; miss
 /** A file that isn't a note: another app's (its name and type), an image, or text in the kit's editor
  *  with its language, linted and completed by the hub's session for Julia and Python. */
 function FileView({ path, text, look, readOnly, keys, onChange, media, apps, onApp }: { path: string; text: string | null; look: CodeLook; readOnly?: boolean; keys: readonly KeyBinding[]; onChange: (t: string) => void; media: (p: string, alt: string) => React.ReactNode; apps: { name: string; label: string }[]; onApp: (app: string, copy: boolean) => void }) {
-  const t = typeOf(path), o = ownerOf(path), owner = o?.label, language = languageFor(path);
+  const t = extOf(path), o = ownerOf(path), owner = o?.label, language = languageFor(path);
   const app = o && apps.find((a) => a.name === o.name);
   const session = language.runtime === "julia" || language.runtime === "python" ? SESSIONS[language.runtime] : undefined;
   return (
     <div className="fileview">
       {(owner || mediaOf(path) || text === null) && (
-        <div className="fcard"><FileGlyph path={path} size={20} /><b>{nameOf(path)}</b>
+        <div className="fcard"><FileGlyph path={path} size={20} /><b>{baseName(path)}</b>
           <small>{app ? `${owner}'s file: open it there on this hub, or copy it out to work on it alone.` : owner ? `${owner} draws this once it is installed (paperboat app install ${owner.toLowerCase()}); until then Malachite shows its text.` : mediaOf(path) ? `a ${mediaOf(path) === "image" ? "picture" : mediaOf(path)} in the hub` : "a file in the hub"}</small>
           {app && <span className="fcard-keys">
             {!readOnly && <Key size="sm" icon="link-external" onClick={() => onApp(app.name, false)} title={`${owner} opens this hub and this file; what you change is in the hub`}>Open in {owner}</Key>}
@@ -1178,7 +1177,7 @@ function FileView({ path, text, look, readOnly, keys, onChange, media, apps, onA
       {mediaOf(path) && media(path, "")}
       {t === "csv" && text !== null && <CsvPlot text={text} />}
       {text !== null && (
-        <div className="fedit"><Editor key={path} value={text} language={language} session={session} settings={look.settings} appTheme={look.appTheme} ariaLabel={`${nameOf(path)}, ${language.label}`} readOnly={readOnly} keys={keys} extra={readOnly ? FOCUSABLE : undefined} onChange={onChange} /></div>
+        <div className="fedit"><Editor key={path} value={text} language={language} session={session} settings={look.settings} appTheme={look.appTheme} ariaLabel={`${baseName(path)}, ${language.label}`} readOnly={readOnly} keys={keys} extra={readOnly ? FOCUSABLE : undefined} onChange={onChange} /></div>
       )}
     </div>
   );

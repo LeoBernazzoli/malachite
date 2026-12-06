@@ -5,7 +5,7 @@ import { ICONS, INLINE_MATH, mathHtml, type IconName } from "@paperboatlab/ui";
 import { calloutKind } from "./callouts.ts";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { Marked, type Tokens } from "marked";
-import { mediaOf, ownerOf, typeOf } from "./files.tsx";
+import { mediaOf, ownerOf, extOf } from "./files.tsx";
 import { createPath, decoded, startable } from "./create.ts";
 
 export type Resolve = (link: string) => string | null;
@@ -76,7 +76,7 @@ export function renderer(resolve: Resolve, here: string, create = false, flat = 
           if (embed) return missCard(to, target);
           return `<a class="wl miss" data-wl="${esc(can(to) ? to : target)}" title="${can(to) ? `Not written yet: click to create ${esc(to)}` : "Not written yet"}">${esc(label)}</a>`;
         }
-        const type = typeOf(p);
+        const type = extOf(p);
         if (embed && flat) return mediaOf(p) === "image" ? `<img src="${raw(p)}" alt="${esc(label === target ? "" : label)}">` : `<a class="wl" data-wl="${esc(p)}">${esc(label)}</a>`;
         if (embed && mediaOf(p)) return slot(p, label === target ? "" : label);   // a picture, a video, a sound: drawn by the page
         if (embed && /\.(jl|py)$/i.test(p)) return `<span class="run-slot" data-path="${esc(p)}"></span>`;   // a run card (Note.tsx RunCard)

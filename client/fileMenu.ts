@@ -3,7 +3,7 @@
 // with why while they aren't installed. No entry: the tree's empty space (new things at the root).
 import type { MenuEntry } from "@paperboatlab/ui";
 import type { FileEntry } from "@paperboatlab/ui/files";
-import { ownerOf, typeOf } from "./files.tsx";
+import { ownerOf, extOf } from "./files.tsx";
 
 export type FileActions = {
   open: (p: string, side?: boolean) => void;
@@ -26,7 +26,7 @@ export type FileActions = {
 export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false): MenuEntry[] {
   const ro = a.locked ? { disabled: true, why: a.locked } : {};   // a change greyed with why
   if (!e) return [{ id: "new", label: "New file…", shortcut: "Ctrl N", icon: "new-file", run: () => a.newNote(""), ...ro }, { id: "folder", label: "New folder", icon: "new-folder", run: () => a.newFolder(""), ...ro }];
-  const dir = e.kind === "folder", t = typeOf(e.path), owner = ownerOf(e.path)?.label, name = e.name.replace(/\.md$/, "");
+  const dir = e.kind === "folder", t = extOf(e.path), owner = ownerOf(e.path)?.label, name = e.name.replace(/\.md$/, "");
   const items: MenuEntry[] = [];
   if (!dir && !tab) {
     items.push({ id: "open", label: "Open", shortcut: "Enter", run: () => a.open(e.path) });

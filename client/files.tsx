@@ -1,5 +1,5 @@
 // What the page knows about file types: their icon (the kit's, brand.html §11), the app that owns them,
-// and which ones show as images or text.
+// and which ones show as text (which are media is the kit's mediaOf).
 import { Icon } from "@paperboatlab/ui";
 import { fileIconFor } from "@paperboatlab/ui/files";
 import { ownerOf as kitOwnerOf, type AppEntry } from "@paperboatlab/ui/workspace";
@@ -11,15 +11,11 @@ let registry: readonly RegistryApp[] = [];
 export const knowApps = (apps: readonly RegistryApp[]) => { registry = apps; };
 /** The other app that opens a file (its manifest says), installed or not. */
 export const ownerOf = (p: string) => kitOwnerOf(p, registry, "malachite");
-export const IMAGE = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "avif", "bmp"]);
-export const VIDEO = new Set(["mp4", "m4v", "webm", "mov", "ogv"]);
-export const AUDIO = new Set(["mp3", "m4a", "wav", "ogg", "oga", "flac"]);
 /** Pictures the image editor writes back in their own type (an SVG or a GIF isn't edited: it would flatten). */
 export const EDITABLE: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
-export const mediaOf = (p: string): "image" | "video" | "audio" | null => { const t = typeOf(p); return IMAGE.has(t) ? "image" : VIDEO.has(t) ? "video" : AUDIO.has(t) ? "audio" : null; };
 export const TEXT = new Set(["md", "txt", "toml", "json", "jsonl", "csv", "tsv", "jl", "py", "mo", "yaml", "yml", "log"]);
-
-export const typeOf = (p: string) => { const n = p.slice(p.lastIndexOf("/") + 1); return n.includes(".") ? n.slice(n.lastIndexOf(".") + 1).toLowerCase() : ""; };
+/** A path's type and whether it is media: the kit's, from the same lists as its icons. */
+export { extOf, mediaOf } from "@paperboatlab/ui/files";
 
 /** A file's or folder's icon in its type's colour. */
 export function FileGlyph({ path, dir, open, size = 16 }: { path: string; dir?: boolean; open?: boolean; size?: number }) {

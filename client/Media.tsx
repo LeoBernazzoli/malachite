@@ -7,7 +7,7 @@ import { baseName } from "@paperboatlab/ui/workspace";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./api.ts";
-import { EDITABLE, FileGlyph, mediaOf, typeOf } from "./files.tsx";
+import { EDITABLE, FileGlyph, mediaOf, extOf } from "./files.tsx";
 
 
 /** `readOnly`: no Edit (an example where it is). */
@@ -20,7 +20,7 @@ export function MediaEmbed({ path, alt, version, onSaved, fail, readOnly }: {
   const kind = mediaOf(path), src = api.raw(path, (version ?? 0) + stamp), name = baseName(path);
   if (kind === "video" || kind === "audio") return <div className="media"><MediaPlayer src={src} kind={kind} title={alt || name} /></div>;
   if (kind !== "image") return <span className="embed-card" data-wl={path}><b>{name}</b><small>a file in the hub</small></span>;
-  const type = readOnly ? undefined : EDITABLE[typeOf(path)];
+  const type = readOnly ? undefined : EDITABLE[extOf(path)];
   return (
     <figure ref={fig} className="media img">
       <img src={src} alt={alt || name} loading="lazy" />
