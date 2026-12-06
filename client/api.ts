@@ -3,7 +3,7 @@ import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
 import type { HubPlace as Place } from "@paperboatlab/ui/hub";
-import type { AppSession, RecentStore, SettingsIO } from "@paperboatlab/ui/workspace";
+import { eventStream, httpSettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };   // minor: All files only (Hub.minor)
 export type Props = Record<string, string | string[]>;
@@ -125,16 +125,12 @@ export const api = {
 
 /** The index with a watcher event's changes: items updated or added, paths gone; the order stays the server's. */
 /** settings.json (every app's settings, the kit's schema), live: the server pushes it as it changes anywhere. */
-export const settingsIO: SettingsIO = {
-  get: () => call("GET", "/api/settings"),
-  put: (patch) => call("PUT", "/api/settings", patch),
-  // the page going (a morph, a close): what is picked and not yet written, in a request that outlives the page
-  flush: (patch) => void fetch("/api/settings", { method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }).catch(() => {}),
-  watch: (on) => listen((e) => { if (e.type === "settings") on(e.settings); }),
+export const settingsIO = httpSettingsIO({
+  listen: (on) => listen(on),
   // malachite.toml's [editor], [themes.*] and [files] show, what the user set there: moved into settings.json once
   legacy: () => api.config().then((c) => ({ ...editorFromToml(c.text), ...(c.text && /^\s*\[files\]/m.test(c.text) ? { "malachite.files": shownIn(c.text) } : {}) })),
   legacyName: "malachite.toml",   // moved once, then never read again
-};
+});
 
 
 export function patchItems(items: Item[], updated: Item[], gone: string[]): Item[] {
@@ -143,14 +139,5 @@ export function patchItems(items: Item[], updated: Item[], gone: string[]): Item
   return upd.size ? [...next, ...upd.values()].sort((a, b) => a.path.localeCompare(b.path)) : next;
 }
 
-/** Server-Sent Events: files, cells, runtimes, the log. Reconnects by itself (EventSource does). */
-export function listen(on: (e: any) => void): () => void {
-  handlers.add(on);
-  if (!source) {   // one stream for the page, however many listen (a browser allows six to a host)
-    source = new EventSource("/events");
-    source.onmessage = (m) => { let e: unknown; try { e = JSON.parse(m.data); } catch { return; /* not ours */ } for (const h of handlers) h(e); };
-  }
-  return () => { handlers.delete(on); if (!handlers.size) { source?.close(); source = undefined; } };
-}
-let source: EventSource | undefined;
-const handlers = new Set<(e: any) => void>();
+/** Server-Sent Events: files, cells, runtimes, the log; one stream for the page (the kit's eventStream). */
+export const listen = eventStream("/events");
