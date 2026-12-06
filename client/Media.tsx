@@ -1,7 +1,7 @@
 // Media in a note (an embed, `![[photo.png]]`) and in the file view: a picture with its keys (Edit opens the
 // kit's image editor, Full screen), a video or a sound in the kit's player. Saving an edited picture writes
 // it over the file and sends the original to the trash, so it can come back.
-import { Key } from "@paperboatlab/ui";
+import { Dialog, Key } from "@paperboatlab/ui";
 import { ImageEditor, MediaPlayer } from "@paperboatlab/ui/media";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useRef, useState } from "react";
@@ -30,11 +30,10 @@ export function MediaEmbed({ path, alt, version, onSaved, fail, readOnly }: {
       </span>
       {alt && <figcaption>{alt}</figcaption>}
       {editing && type && createPortal(
-        <div className="imgedit-overlay" role="dialog" aria-modal="true" aria-label={`Edit ${name}`} onKeyDown={(e) => e.key === "Escape" && setEditing(false)}>
-          <div className="imgedit-head"><FileGlyph path={path} /><b>{name}</b><small>Save writes over the file; the original goes to the trash.</small></div>
+        <Dialog full title={`Edit ${name}`} icon={<FileGlyph path={path} />} aside="Save writes over the file; the original goes to the trash." onClose={() => setEditing(false)}>
           <ImageEditor src={src} type={type} name={name} onCancel={() => setEditing(false)}
             onSave={(blob) => api.upload(path, blob, true).then(() => { setStamp(Date.now()); setEditing(false); onSaved?.(path); }, fail)} />
-        </div>, document.body)}
+        </Dialog>, document.body)}
     </figure>
   );
 }

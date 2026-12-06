@@ -5,8 +5,8 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, AppSettings, GeneralSettings, Dialog, Select, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
-  type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type SearchItem, type Theme,
+  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  type Ask, type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
 import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, markdown, orderTabs, tabMenu, editorOf, editorPatch, paletteOf, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
@@ -88,9 +88,6 @@ function cellAt(text: string, pos: number): { lang: Lang; code: string; line: nu
 }
 /** a/b/../c → a/c */
 const normalise = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
-type Ask = { title: string; label?: string; value?: string; danger?: boolean; note?: string; ok: string; run: (v: string, choice?: string) => void;
-  /** A pick beside the text (New file's type), the first chosen. */
-  choices?: { label: string; options: { value: string; label: string }[]; value?: string } };
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -408,9 +405,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       title: "Rename", label: "Path in the hub", value: p, ok: "Rename",
       run: (to) => to !== p && api.move(p, to).then(() => { reload(); setTabs((t) => t.map((x) => (x === p ? to : x))); setPinned((s) => new Set([...s].map((x) => (x === p ? to : x)))); if (current === p) setCurrent(to); }, fail),
     }),
-    trash: (p) => own(p) ? refuse(p) : setAsk({ title: `Move ${p} to the trash?`, danger: true, ok: "Move to trash", run: () => api.trash(p).then(() => { reload(); closeTabs([p]); setTrashVersion((n) => n + 1); }, fail) }),
+    trash: (p) => own(p) ? refuse(p) : setAsk({ title: `Move ${p} to the trash?`, note: "It goes to the hub's trash, so it can come back.", danger: true, ok: "Move to trash", run: () => api.trash(p).then(() => { reload(); closeTabs([p]); setTrashVersion((n) => n + 1); }, fail) }),
     seal: (p) => setAsk({
       title: `Seal ${p}?`, ok: "Seal", danger: true,
+      note: "Its body is frozen and hashed; afterwards it only takes annotations, and corrections go in a new note.",
       run: () => api.seal(p).then(() => load(p), fail),
     }),
     copy: (text, what) => navigator.clipboard.writeText(text).then(() => show({ title: `${what} copied`, detail: text, state: "done" }), fail),
@@ -1177,18 +1175,5 @@ function FileView({ path, text, look, readOnly, keys, onChange, media, apps, onA
         <div className="fedit"><Editor key={path} value={text} language={language} session={session} settings={look.settings} appTheme={look.appTheme} ariaLabel={`${nameOf(path)}, ${language.label}`} readOnly={readOnly} keys={keys} extra={readOnly ? FOCUSABLE : undefined} onChange={onChange} /></div>
       )}
     </div>
-  );
-}
-
-function AskDialog({ ask, onClose }: { ask: Ask; onClose: () => void }) {
-  const [v, setV] = useState(ask.value ?? "");
-  const [choice, setChoice] = useState(ask.choices?.value ?? ask.choices?.options[0]?.value);
-  const go = () => { if (!ask.label || v.trim()) { ask.run(v.trim(), choice); onClose(); } };
-  return (
-    <Dialog title={ask.title} onClose={onClose} actions={<><Key kind={ask.danger ? "danger" : "primary"} onClick={go}>{ask.ok}</Key><Key onClick={onClose}>Cancel</Key></>}>
-      {(ask.note || !ask.label) && <p>{ask.note ?? (ask.danger && ask.ok === "Seal" ? "Its body is frozen and hashed; afterwards it only takes annotations, and corrections go in a new note." : "It goes to the hub's trash, so it can come back.")}</p>}
-      {ask.label && <label className="well ask"><input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }} aria-label={ask.label} /><em>{ask.label}</em></label>}
-      {ask.choices && choice !== undefined && <div className="ask-choice"><Select label={ask.choices.label} value={choice} options={ask.choices.options} onChange={setChoice} /></div>}
-    </Dialog>
   );
 }

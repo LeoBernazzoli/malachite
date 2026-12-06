@@ -1,9 +1,8 @@
 // The Views page (the mockup's): the hub's notes by their front matter, as Board, List or Timeline. A view
 // is a file (views/<name>.toml, client/views.ts); changing a saved one rewrites it, and moving a card to
 // another column sets that property on the note.
-import { Icon, Key, Panel, Segmented, parseToml, type MenuEntry } from "@paperboatlab/ui";
+import { Icon, Key, MenuKey, Panel, Segmented, parseToml, type MenuEntry } from "@paperboatlab/ui";
 import { useEffect, useMemo, useState } from "react";
-import { MenuChip } from "./MenuChip.tsx";
 import { api, type Item } from "./api.ts";
 import { FileGlyph } from "./files.tsx";
 import { DAY, DEFAULT, NONE, columnsOf, dayOf, first, itemsOf, keysIn, readView, valuesIn, viewPath, viewToml, type Show, type View } from "./views.ts";
@@ -60,18 +59,18 @@ export function ViewsPage({ items, onOpen, ask, fail, readOnly }: { items: Item[
     <Panel name={view.name} count={`${shown.length} notes · ${view.path ?? "not saved"}`} className="views"
       tools={<>
         {!view.path && !readOnly && <Key size="sm" onClick={() => ask("Save view", view.name === DEFAULT.name && views.length ? "" : view.name, "Save", save)}>Save view</Key>}
-        <MenuChip label="Views" menu={picker}>Views<Icon name="chevron-down" size={12} /></MenuChip>
+        <MenuKey plain align="end" menu="Views" className="chip" items={picker}>Views<Icon name="chevron-down" size={12} /></MenuKey>
       </>}>
       <div className="vbar">
         {Object.entries(view.filter).map(([k, v]) => (
-          <MenuChip key={k} label={`Filter ${k}`} className="chip set" menu={[
+          <MenuKey plain align="end" key={k} menu={`Filter ${k}`} className="chip set" items={[
             ...valuesIn(notes, k).map((x): MenuEntry => ({ id: x, label: x, checked: x.toLowerCase() === v.toLowerCase(), run: () => setFilter(k, x) })),
             "-", { id: "rm", label: "Remove filter", run: () => setFilter(k, "") },
-          ]}><em>{k}</em>{v}<Icon name="chevron-down" size={12} /></MenuChip>
+          ]}><em>{k}</em>{v}<Icon name="chevron-down" size={12} /></MenuKey>
         ))}
-        <MenuChip label="Add a filter" className="chip add" menu={keys.filter((k) => !(k in view.filter)).map((k): MenuEntry => ({ id: k, label: k, run: () => { const v = valuesIn(notes, k)[0]; if (v) setFilter(k, v); } }))}>Filter</MenuChip>
+        <MenuKey plain align="end" menu="Add a filter" className="chip add" items={keys.filter((k) => !(k in view.filter)).map((k): MenuEntry => ({ id: k, label: k, run: () => { const v = valuesIn(notes, k)[0]; if (v) setFilter(k, v); } }))}>Filter</MenuKey>
         <span className="row-end">
-          <MenuChip label="Group by" className="chip" menu={keys.map((k): MenuEntry => ({ id: k, label: k, checked: k === view.group, run: () => update({ group: k, columns: [] }) }))}><em>group by</em>{view.group}<Icon name="chevron-down" size={12} /></MenuChip>
+          <MenuKey plain align="end" menu="Group by" className="chip" items={keys.map((k): MenuEntry => ({ id: k, label: k, checked: k === view.group, run: () => update({ group: k, columns: [] }) }))}><em>group by</em>{view.group}<Icon name="chevron-down" size={12} /></MenuKey>
           <Segmented label="Show as" value={view.show} onChange={(show) => update({ show })} options={SHOWS} />
         </span>
       </div>

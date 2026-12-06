@@ -2,7 +2,7 @@
 // station package (what it holds, its starter flow), `![[x.pss]]` a subsystem or story file as its block with its
 // parameters (its mask), Expand to see inside (simplicial#235); `#name` one group, subsystem or story of any. Opened fitted
 // to the card; zoom and drag to look closer. Nothing runs or changes here: Open in Simplicial does that.
-import { Icon, Key } from "@paperboatlab/ui";
+import { Icon, Key, MenuKey } from "@paperboatlab/ui";
 import { FlowPreview, GROUP_KIND as KIND, SubsystemPlate } from "@paperboatlab/ui/canvas";
 import { graphProblem, parseFlow, type FlowFile, type FlowFileGraph, type FlowFileGroup } from "@paperboatlab/ui/flowfile";
 import { baseName } from "@paperboatlab/ui/workspace";
@@ -10,7 +10,6 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { api, type Station } from "./api.ts";
 import { FileGlyph } from "./files.tsx";
 import { blockOf, findPart, parseSubsystem, partName, trail, type SubsystemFile } from "./flow.ts";
-import { MenuChip } from "./MenuChip.tsx";
 
 export type FlowActs = {
   /** Simplicial, when it is installed: Open in it, or (an example) Copy to it. */
@@ -54,10 +53,10 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
       {acts.app && (example
         ? <Key size="sm" icon="copy" onClick={() => acts.onApp(true)} title={`A copy in ${acts.app.label}'s own folder, outside the example`}>Copy to {acts.app.label}</Key>
         : <Key size="sm" icon="link-external" onClick={() => acts.onApp(false)} title={`${acts.app.label} opens this hub and this file`}>Open in {acts.app.label}</Key>)}
-      <MenuChip label={`${baseName(path)} actions`} title={`${baseName(path)} actions`} className="key sm quiet round" menu={[
+      <MenuKey menu={`${baseName(path)} actions`} size="sm" kind="quiet" round icon="kebab-vertical" label={`${baseName(path)} actions`} align="end" items={[
         { id: "open", label: "Open here", icon: "link-external", run: () => acts.open(path) },
         { id: "copy", label: "Copy link", icon: "copy", run: () => { navigator.clipboard?.writeText(`![[${name}]]`).catch(() => {}); } },
-      ]}><Icon name="kebab-vertical" size={14} /></MenuChip>
+      ]} />
     </span>
   );
   const head = (tag: ReactNode, state?: ReactNode) => (

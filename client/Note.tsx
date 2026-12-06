@@ -1,10 +1,9 @@
 // A note's parts around its text: the properties table (the front matter, time and author set by the app) and a
 // cell's run card and output, which Blocks draws under a snippet and for a run card's embed.
-import { Icon, Key, RemoveKey, Spinner, type IconName, type MenuEntry } from "@paperboatlab/ui";
+import { Icon, Key, MenuKey, RemoveKey, Spinner, type IconName, type MenuEntry } from "@paperboatlab/ui";
 import { Editor, julia, python, type EditorSettings } from "@paperboatlab/ui/editor";
 import { useState } from "react";
 import type { Cell, Output, Props, Run } from "./api.ts";
-import { MenuChip } from "./MenuChip.tsx";
 
 const PROPS: Record<string, [IconName, string]> = {
   created: ["calendar", "created"], author: ["person", "author"], project: ["symbol-namespace", "project"], kind: ["symbol-class", "kind"],
@@ -54,10 +53,10 @@ export function PropsEditor({ props, sealed, choices, ask, onChange }: {
                   {v.map((x) => <span key={x} className="tg">{k === "tags" ? `#${x}` : x}<RemoveKey label={`Remove ${x}`} onClick={() => set(k, v.filter((y) => y !== x))} /></span>)}
                   <button type="button" className="tg add" onClick={() => ask(k === "tags" ? "Add a tag" : `Add to ${k}`, "", "Add", (t) => set(k, [...v, t.replace(/^#/, "")]))}>+</button>
                 </>
-              : k === "kind" || k === "status" ? <MenuChip label={`Set ${k}`} className="st pick" menu={[
+              : k === "kind" || k === "status" ? <MenuKey plain menu={`Set ${k}`} className="st pick" items={[
                   ...[...new Set([...choices(k), v])].map((x): MenuEntry => ({ id: x, label: x, checked: x === v, run: () => set(k, x) })),
                   "-", { id: "other", label: "Other…", run: () => ask(`Set ${k}`, v, "Set", (x) => set(k, x)) },
-                ]}>{v}<Icon name="chevron-down" size={10} /></MenuChip>
+                ]}>{v}<Icon name="chevron-down" size={10} /></MenuKey>
               : <input key={v} className="pv" defaultValue={v} aria-label={k} type={/^\d{4}-\d\d-\d\d$/.test(v) ? "date" : "text"}
                   onBlur={(e) => e.target.value !== v && set(k, e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />}
             {k === "created" && <span className="auto">set by Malachite</span>}
@@ -65,10 +64,10 @@ export function PropsEditor({ props, sealed, choices, ask, onChange }: {
           </dd>,
         ];
       })}
-      {!sealed && <dd className="padd"><MenuChip label="Add a property" className="chip add" menu={[
+      {!sealed && <dd className="padd"><MenuKey plain menu="Add a property" className="chip add" items={[
         ...COMMON.filter((k) => !(k in props)).map((k): MenuEntry => ({ id: k, label: k, run: () => add(k) })),
         "-", { id: "other", label: "Other…", run: other },
-      ]}>Add property</MenuChip></dd>}
+      ]}>Add property</MenuKey></dd>}
     </dl>
   );
 }
@@ -147,13 +146,13 @@ export function RunCard({ cell, runs, saved, sealed, look, acts }: { cell: Cell;
         {cell.big ? null : busy ? <Key size="sm" icon="debug-stop" onClick={() => acts.stop(cell)} title="Stop (restarts the session if it doesn't stop)">Stop</Key>
           : <Key size="sm" kind="quiet" icon="play" shortcut="Ctrl Enter" onClick={go} disabled={sealed} title={sealed ? "A sealed note's cards keep their outputs" : "Run the file in the hub's session"}>{again ? "Rerun" : "Run"}</Key>}
         <Key size="sm" kind="quiet" round icon="link-external" label="Open the file" onClick={() => acts.open(file)} />
-        <MenuChip label={`${file} actions`} title={`${file} actions`} className="key sm quiet round" menu={[
+        <MenuKey menu={`${file} actions`} size="sm" kind="quiet" round icon="kebab-vertical" label={`${file} actions`} align="end" items={[
           { id: "open", label: "Open", icon: "link-external", run: () => acts.open(file) },
           { id: "copy", label: "Copy path", icon: "copy", run: () => { navigator.clipboard?.writeText(file).catch(() => {}); } },
           "-",
           { id: "rerun", label: "Rerun", icon: "play", shortcut: "Ctrl Enter", disabled: sealed || busy || !!cell.big, run: go },
           { id: "clear", label: "Clear output", icon: "circle-slash", disabled: sealed || busy || state === "never", run: () => acts.clear(cell) },
-        ]}><Icon name="kebab-vertical" size={14} /></MenuChip>
+        ]} />
       </span>
     </div>
   );

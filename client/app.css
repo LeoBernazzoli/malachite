@@ -122,7 +122,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .rstate.never, .rstate.big { border-style: dashed; }
 .rstate.error { color: var(--danger-text); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
 .rstate.busy { color: var(--accent-text); }
-.runcard .chipw .key { width: 26px; justify-content: center; }
+.runcard .menu-key .key { width: 26px; justify-content: center; }
 .rsrc { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: calc(100% - 16px); margin: 0 8px 8px; padding: 6px 10px; border-radius: var(--radius-md); background: var(--surface-sunken, var(--surface)); font: var(--size-3xs) var(--font-mono); color: var(--text-muted); cursor: pointer; }
 .rsrc b { color: var(--text); font-weight: 500; }
 .rnever { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 8px 8px; padding: 18px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius-md); text-align: center; }
@@ -194,9 +194,6 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .lev time { color: var(--text-muted); } .lev em { font-style: normal; color: var(--text-muted); } .lev .bad { color: var(--danger-text); }
 .lev.big { padding: 14px 16px; font-size: var(--size-xs); grid-template-columns: 56px 1fr; gap: 4px 12px; }
 
-.well.ask { width: 360px; }
-.well.ask input { flex: 1; }
-.ask-choice { width: 360px; margin-top: 8px; }
 
 /* the kit's editor filling the note card, or under a file's card */
 .note .edit { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -231,9 +228,6 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 /* Views (the mockup's): the bar of chips, the board's columns and cards, the list, the timeline */
 .views > :last-child { display: flex; flex-direction: column; min-height: 0; }
 .vbar { display: flex; align-items: center; gap: var(--space-2); padding: 10px var(--panel-pad); border-bottom: 1px solid var(--line); flex: none; flex-wrap: wrap; }
-.chipw { position: relative; display: inline-flex; }
-.chipw > .menu { position: absolute; top: calc(100% + 4px); left: 0; }
-.views .tools .chipw > .menu, .runcard .chipw > .menu { left: auto; right: 0; z-index: 5; }
 .chip { all: unset; box-sizing: border-box; height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface-raised); font: var(--size-2xs) var(--font-sans); color: var(--text); cursor: pointer; white-space: nowrap; }
 .chip:hover { border-color: var(--line-ink); }
 .chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
@@ -313,11 +307,6 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .embed-card.miss { border-style: dashed; cursor: default; }
 .embed-card.pick { border-style: dashed; cursor: pointer; margin: 0; } .embed-card.pick b { font: 500 var(--size-sm) var(--font-sans); }
 .fileview .media { margin: 0; }
-.imgedit-overlay { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: var(--surface-panel); }
-.imgedit-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
-.imgedit-head b { font: 500 var(--size-sm) var(--font-mono); }
-.imgedit-head small { margin-left: auto; color: var(--text-muted); font-size: var(--size-2xs); }
-.imgedit-overlay .pb-imgedit { flex: 1; }
 .vers { padding: 0 var(--panel-pad) 12px; display: flex; flex-direction: column; }
 .ver { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; min-height: 28px; font: var(--size-2xs) var(--font-mono); }
 .ver time { color: var(--text-muted); }
