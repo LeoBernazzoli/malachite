@@ -48,3 +48,12 @@ Launcher's Runtimes page (**Note › Manage runtimes…**); a session that doesn
 restart. A hub's Julia packages are in its ``Project.toml`` and ``Manifest.toml``: when the hub was
 copied, moved or synced from another machine, the first Julia session installs what the Manifest records
 first ("Installing 37 packages from the hub's Manifest.toml") and leaves the Manifest as it is.
+
+A package installed for you while Malachite is open (Paperboat Launcher › **Packages**, ``paperboat package
+install`` in a terminal, another app) is ready in the running sessions with no restart: a notification
+says so, for example *ControlSystems 1.10.2 is ready · from control 0.3.1 · Julia cells can use it now*.
+(For Python, Malachite clears the session's import caches when the news comes, so the next ``import``
+finds it.) An update is different: a session keeps a package it already imported, so the new version
+takes effect after that language's session restarts, and the notification offers **Restart Julia** (or
+Python). A package removed stays loaded in a session that already imported it, until the session restarts. A
+package Malachite installs says *from Malachite* in the Launcher's notifications.

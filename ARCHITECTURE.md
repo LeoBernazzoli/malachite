@@ -89,6 +89,13 @@ flowchart LR
   leases belong to it, so closing it releases them.
 - `server/runtime.ts`: `Runtime`: the framed client of a runtime's socket; requests in order, `stream`
   and `display` notifications by request id.
+- `server/changes.ts` (paperboat#258): paperboatd's `packages.changed` that touch a kind Malachite uses (`PAPERBOAT_USES`,
+  which `paperboat app open` sets from apps.toml; Julia and Python packages otherwise; paperboat's `eventForApp`
+  rule), sent to the page by `Sessions` as `packages` events with the toast's words. No restart for a new package: the
+  runtimes' paths have the user's environment, and for a Python one `Sessions` clears the running session's import
+  caches (`importlib.invalidate_caches()`, queued behind its cells). An update takes effect after a session restart,
+  which the toast offers (`restart`: the languages). The server sets `PAPERBOAT_FROM=malachite` when `app open` didn't, so its own
+  changes reach the Launcher's bell as from Malachite.
 - `server/sessions.ts`: `Sessions`: one session lease per language for the hub; cells queue per
   language, run in their note's folder (a run card in its file's), and their outputs are written to
   `.malachite/out/<note id>/<cell hash>.json` with the runtime, image digest and backend that made them.

@@ -264,3 +264,21 @@ test("a run card's file over the limit is never read: its card says so, Run refu
     assert.deepEqual(r.evals, ["a"]);
   } finally { r.close(); }
 });
+
+// paperboat#258: a Python package installed anywhere imports in the running session: its import caches are cleared
+// (a site-packages that didn't exist when the session started is otherwise never looked in again)
+test("a Python package installed while the Python session runs: its import caches are cleared, behind the cells", async () => {
+  const r = rig([["python", "1"]]);
+  try {
+    const run = r.s.run(r.p, r.hashes[0]);
+    await until(() => settled(run));
+    const event = (kind: string, name: string) => ({ event: "packages.changed", kinds: [kind], from: "launcher", removed: [],
+      added: [{ kind, name, version: "1.0.0", owners: [name] }], packages: [{ name, version: "1.0.0", was: "" }] });
+    const control = (r.s as unknown as { control: Control }).control;
+    control.onEvent(event("julia-package", "Example"));   // Julia finds it through @paperboat: nothing to clear
+    control.onEvent(event("python-package", "pblive"));
+    await until(() => r.evals.some((e) => e.includes("invalidate_caches")));
+    assert.equal(r.evals.filter((e) => e.includes("invalidate_caches")).length, 1);
+    assert.equal(r.evals.at(-1), "import importlib; importlib.invalidate_caches()");
+  } finally { r.close(); }
+});

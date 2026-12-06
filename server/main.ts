@@ -472,6 +472,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
     process.exit(0);
   }
   if (dir) fs.mkdirSync(dir, { recursive: true });
+  // the package changes Malachite makes through paperboat say so in the Launcher's bell (paperboat#258); `app open` sets it
+  process.env.PAPERBOAT_FROM ||= "malachite";
   // `paperboat example open` says the folder is an example (PAPERBOAT_EXAMPLE, pb#91): it opens as the hub, as it
   // is; else a folder in a hub opens that hub, and a plain one is the Start page, asking to make it one
   const root = dir ? (launched(dir) ? path.resolve(dir) : hubAbove(dir)) : null;
