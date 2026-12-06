@@ -74,6 +74,10 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
     assert.match(await card("runs/run.csv").locator(".chd").innerText(), /4 rows · 3 columns/);
     await shoot("runs/run.csv", "csv");
     assert.deepEqual(await card("runs/names.csv").locator("td").allInnerTexts(), ["ada", "bench", "bo", "model"]);
+    // the kit's .table (paperboat-ui#169), as wide as its columns: a small file's two columns stay together
+    const [tw, cw] = await card("runs/names.csv").evaluate((c) => [c.querySelector("table")!.getBoundingClientRect().width, c.getBoundingClientRect().width]);
+    assert.ok(tw < cw / 2, `the table is ${tw}px in a ${cw}px card`);
+    await shoot("runs/names.csv", "csv-rows");
 
     // over 1 MB: named, never fetched or read
     for (const f of ["runs/big.csv", "model/Big.mo"]) assert.match(await card(f).innerText(), new RegExp(`${f.replace(".", "\\.")} is 1\\.\\d MB; an embed reads files up to 1 MB`));

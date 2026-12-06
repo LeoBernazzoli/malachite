@@ -142,6 +142,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 /* a subsystem file (.pss, simplicial#235): its parameters; its block and the flows are the kit's (FlowPreview) */
 /* its parameters: the kit's .table, dense (FlowCard's Mask) */
 .pss-mask.table { width: auto; margin: 0 12px 8px; } .pss-mask small { color: var(--text-muted); }
+.pss-mask.table :is(th, td):first-child { padding-left: 0; }   /* its names line up with the card's foot (.ofoot) */
 .ofoot .key { margin-left: 8px; }
 .fmeta { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0 12px 8px; font-size: var(--size-2xs); color: var(--text-muted); }
 .fmeta b { margin-right: 4px; font-weight: 500; color: var(--text); }
@@ -160,6 +161,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .notebody img { max-width: 100%; }
 .csvplot { margin: 0 8px 8px; }
 .csvrows { margin: 0 8px 8px; overflow-x: auto; }
+.csvrows .table { width: auto; }   /* as wide as its columns: a small file's columns stay together */
 .csvrows .ofoot { padding: 6px 0 0; }
 .mocard { padding: 0 4px 2px; }
 .moname { display: flex; flex-direction: column; gap: 2px; padding: 2px 8px 8px; }
