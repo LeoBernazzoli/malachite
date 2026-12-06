@@ -72,7 +72,7 @@ Settings (File › Settings…, the rail's Settings, Ctrl ,) is one window with 
 General (the theme, Light, Dark or System, and the interface scale, Compact (75 %), Default or Large (125 %), which sizes text, icons and keys alike;
 both apply to every Paperboat app; View › Theme sets the theme too), Malachite (how notes open and where cells run), Editor (the code's colours, font,
 size, tabs, wrapping, completion and lint, for notes, cells and other files; a note's text always
-wraps; and the Keys, Standard, Vim or Helix), Hub (the open hub's name, author, history and folder; with no hub open, Connect to a hub…)
+wraps; Preview tabs; and the Keys, Standard, Vim or Helix), Hub (the open hub's name, author, history and folder; with no hub open, Connect to a hub…)
 and Shortcuts.
 
 The Editor settings are kept in ``malachite.toml`` (``~/.config/paperboat/``), so every Malachite window

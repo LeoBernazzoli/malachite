@@ -90,6 +90,19 @@ the rest in grey.
 The title is optional: without one, the kind's name is the title. A ``+`` or ``-`` after the brackets
 makes the callout fold: ``+`` starts open, ``-`` starts closed, and a click on its title opens or closes it.
 
+Tabs and previews
+-----------------
+
+A note or file you only look at opens in a *preview* tab, its name in italic: a click or :kbd:`Enter` on it in
+Files, a note, file or diagram picked in search (:kbd:`Ctrl K`), a followed link, a backlink in the Links card, a
+node of the graph (the note's or the hub's), a row in Views. The next one opened that way takes its place, so
+following links leaves one tab, not one per note; with no preview, it opens right of the shown tab. A file
+already open just shows. The preview becomes a normal tab, where it is, when you type in it (or press in a
+diagram), run its cells, double-click its tab or the file in Files, pin it, or choose **Keep open** (the tab's
+menu, :kbd:`Ctrl K`, or :kbd:`Enter` on the shown preview tab). New note, Open… and a file from Switch app…
+open kept. Up to twelve kept tabs stay open; past that the leftmost one that is neither pinned nor shown
+closes. **Settings › Editor › Preview tabs** turns previews off.
+
 Text size
 ---------
 

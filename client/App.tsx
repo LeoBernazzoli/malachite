@@ -9,7 +9,7 @@ import {
   type Ask, type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
-import { DocStates, Editor, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, languageFor, markdown, orderTabs, tabMenu, editorOf, editorPatch, paletteOf, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
+import { DocStates, Editor, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, keepCommand, languageFor, markdown, openTab, orderTabs, tabMenu, editorOf, editorPatch, paletteOf, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, fileIconFor, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
@@ -147,6 +147,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the open tabs, kept per hub (read when the hub opens)
   const [tabs, setTabs] = useState<string[]>([]);
   const [current, setCurrent] = useState<string | null>(null);
+  // the tab a look opened (a click in Files, search, a link, a backlink, the graph, Views): the next look takes its
+  // place; an edit, a double click, Pin or Keep open keeps it (the kit's openTab, the hub's Preview tabs note)
+  const [preview, setPreview] = useState<string | null>(null);
   const [pinned, setPinned] = useState<ReadonlySet<string>>(new Set());
   const [revealed, setRevealed] = useState<string | null>(null);   // Reveal in Files: the row the tree shows
   const [note, setNote] = useState<NoteData | null>(null);
@@ -222,6 +225,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => writeStored("malachite.rail.wide", wide), [wide]);
   useEffect(() => { if (wsId) writeStored(`malachite.tabs:${wsId}`, tabs); }, [tabs]);
   useEffect(() => { if (wsId) writeStored(`malachite.tab:${wsId}`, current); }, [current]);
+  useEffect(() => { if (wsId) writeStored(`malachite.preview:${wsId}`, preview); }, [preview]);
+  // a preview is never pinned, and one closed, renamed or moved is gone (a renamed one comes back kept)
+  useEffect(() => { if (preview && (pinned.has(preview) || !tabs.includes(preview))) setPreview(null); }, [preview, pinned, tabs]);
   useEffect(() => { if (wsId) writeStored(`malachite.pinned:${wsId}`, [...pinned]); }, [pinned]);
   const strip = useMemo(() => orderTabs(tabs, pinned), [tabs, pinned]);
 
@@ -244,6 +250,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     loadRecent();
     setTabs(wsId ? readStored(`malachite.tabs:${wsId}`, isList) ?? [] : []);
     setCurrent(wsId ? readStored(`malachite.tab:${wsId}`, isStr) ?? null : null);
+    setPreview(wsId ? readStored(`malachite.preview:${wsId}`, isStr) ?? null : null);
     setPinned(new Set(wsId ? readStored(`malachite.pinned:${wsId}`, isList) ?? [] : []));
     dropDraft(); setLog([]); setRuns({}); setTrashOpen(false);
     docStates.clear();   // another hub: none of the last one's histories (a note at the same path would take one)
@@ -341,13 +348,30 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   }), [reload, load, show, loadWs]);
   useEffect(() => { if (page === "log") api.log().then(setLog, fail); }, [page, fail]);
 
-  /** Opens a file in a tab (to the side: behind the current one); a note opens in Blocks unless asked (its source). */
-  const open = useCallback((p: string, side = false, view: Mode = "blocks") => {
+  /** Opens a file in a tab (to the side: kept, beside the current one, not shown); a note opens in Blocks unless asked
+   *  (its source). `glance`: in the preview tab (Settings › Editor › Preview tabs off: kept). At most 12 kept tabs. */
+  const strip_ = useRef({ tabs, current, preview, pinned, previews: true });
+  strip_.current = { tabs, current, preview, pinned, previews: editor.previewTabs };
+  const open = useCallback((p: string, side = false, view: Mode = "blocks", glance = false) => {
     setPage("notes");
     if (!side) { setMode(view); api.opened(p).then(loadRecent, () => {}); }   // Open recent's files
-    setTabs((t) => (t.includes(p) ? t : side ? [...t, p] : [p, ...t].slice(0, 12)));
+    const was = strip_.current;
+    const next = openTab(was, p, { keep: side || !glance || !was.previews, pinned: was.pinned, limit: 12 });
+    strip_.current = { ...was, ...next, current: side ? was.current : p };
+    setTabs(next.tabs); setPreview(next.preview);
     if (!side) setCurrent(p);
   }, [loadRecent]);
+  /** A look: the file in the preview tab. */
+  const glance = useCallback((p: string) => open(p, false, "blocks", true), [open]);
+  /** The preview becomes a normal tab, where it is. */
+  const keep = useCallback((p: string | null) => { setPreview((v) => (p !== null && v === p ? null : v)); }, []);
+  // a diagram file has no keystroke and its drawing waits for Save: a press in it keeps the preview, so the next look
+  // never takes a drawing away
+  useEffect(() => {
+    const press = (e: PointerEvent) => { if ((e.target as Element | null)?.closest?.(".dg-file")) keep(currentRef.current); };
+    document.addEventListener("pointerdown", press, true);
+    return () => document.removeEventListener("pointerdown", press, true);
+  }, [keep]);
   /** Closes tabs (kit tabs.ts): what is typed in the shown one is saved first; its neighbour shows. */
   const closeTabs = (paths: string[]) => {
     if (current && paths.includes(current)) flush.current();
@@ -410,6 +434,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const was = draft.current;
     draft.current = { path, text };
     if (!was) setDirty(true);   // no state set on the other keys: not even one that ends up the same redraws
+    if (was?.path !== path) keep(path);   // the first key in this file keeps a preview, even while another file's draft still saves
     if (extOf(path) === "md") {   // Live's properties follow the front matter: redrawn only when it changes
       const m = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.exec(text), f = m ? m[0] : "", o = frontRef.current;
       if (!o || o.path !== path || o.text !== f) setFront({ path, text: f });
@@ -451,8 +476,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     }),
     copy,
     reveal: (p) => { api.reveal(p).catch(fail); },
-    graph: (p) => { open(p); setPage("graph"); },
-    backlinks: (p) => { open(p); setHideR(false); },
+    graph: (p) => { glance(p); setPage("graph"); },
+    backlinks: (p) => { glance(p); setHideR(false); },
     backlinkCount: (p) => allLinks.filter((l) => l.to === p).length,
     sealed: (p) => !!items.find((i) => i.path === p)?.props.sealed,
     locked,
@@ -460,7 +485,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // a right click on a tab (REBRAND "Tab menu"): the tab's group, then the file's menu without Open
   const tabItems = (p: string) => {
     const e = entries.find((x) => x.path === p);
-    return tabMenu(p, { tabs: strip, pinned, dirty: (t) => t === current && dirty }, {
+    return tabMenu(p, { tabs: strip, pinned, preview, dirty: (t) => t === current && dirty }, { keep,
       close: closeTabs,
       pin: (t, on) => setPinned((s) => { const n = new Set(s); if (on) n.add(t); else n.delete(t); return n; }),
       reveal: (t) => { setPage("notes"); setTrashOpen(false); setHideL(false); setRevealed(t); },
@@ -493,7 +518,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const shownItems = useMemo(() => (allFiles ? items : items.filter((i) => !i.minor)), [items, allFiles]);
 
   // the runs' states come from the `cell` events only: the reply is the run as queued, and may come after its end
-  const runCell = (c: Cell) => { if (current) api.run(current, c.hash).catch(fail); };
+  const runCell = (c: Cell) => { if (current) { keep(current); api.run(current, c.hash).catch(fail); } };
   const stopCell = (c: Cell) => { api.interrupt(c.lang).catch(fail); };
   /** An app's own file opened in it (it works in the hub), or copied out to its folder: this window morphs into it, or
    *  it opens in a new one (Settings › General), once what is typed here is saved; a save that didn't go through
@@ -529,6 +554,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const runAll = async () => {
     if (!current) return;
     if (draft.current) await flush.current();
+    keep(current);
     api.runAll(current).catch(fail);
   };
   /** Files links name that aren't written yet, made from their starters (malachite#98); a link's opens, an embed's
@@ -550,7 +576,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     return made;
   };
   const onLink = (target: string, missing: boolean, embed = false) => {
-    if (!missing) return open(target);
+    if (!missing) return glance(target);
     if (locked) return show({ title: `${target} isn't in the example`, detail: locked, state: "failed" });
     if (!startable(target)) return show({ title: `${target} isn't written yet`, detail: "Malachite starts notes, diagrams and .jl, .py, .psf, .mo and .csv files", state: "failed" });
     createFiles([target], !embed);
@@ -749,7 +775,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (!wiki && /^(https?:|mailto:)/i.test(t)) { window.open(t, "_blank", "noopener"); return; }
     const to = linkTarget(t, wiki);
     if (!to) return;
-    if ("path" in to) open(to.path); else onLink(to.create, true);
+    if ("path" in to) glance(to.path); else onLink(to.create, true);
   };
   useEffect(() => { blocksApi.current?.refresh(); }, [items]);   // a file made or gone: links looked at again
   /** A Mermaid fence's Convert to a drawing (malachite#45, as Live had it): its flowchart a .diagram.svg beside the
@@ -947,17 +973,18 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "help.issue", label: "Report an issue…", menu: "help", group: "docs", icon: "link-external", run: () => { window.open("https://github.com/paperboatlab/malachite/issues/new", "_blank", "noopener"); } },
     { id: "help.keys", label: "Keyboard shortcuts", menu: "help", group: "keys", icon: "keys", shortcut: "Ctrl /", chord: { key: "/", ctrl: true }, run: () => setSettings("shortcuts") },
     { id: "help.about", label: "About Malachite", menu: "help", group: "about", run: () => openAbout() },
+    keepCommand({ current, preview }, keep),   // Keep open: Ctrl K only, as the examples
     ...exampleCommands(examples, (id) => { api.openExample(id, opened ? opened.to ?? null : undefined).catch(fail); }),   // Ctrl K only: "examples" is no menu of the bar
   ];
   commands.push(...hubCommands({ onFiles: showFiles, onSwitch: openSwitcher }).map((c) => ({ ...c, enabled: !!ws, why: "no hub open" })));
   useShortcuts(commands);
   // what Search offers: built when it opens (every note and file: not on every redraw)
   const searchItems = (): SearchItem[] => [
-    ...shownItems.filter((i) => i.type === "md").map((i): SearchItem => ({ id: `n:${i.path}`, label: i.title, detail: i.path, group: "Notes", scope: "Notes", icon: "markdown", run: () => open(i.path) })),
-    ...shownItems.filter((i) => i.type !== "md").map((i): SearchItem => ({ id: `f:${i.path}`, label: baseName(i.path), detail: folderOf(i.path), group: "Files", scope: "Files", icon: "file", run: () => open(i.path) })),
+    ...shownItems.filter((i) => i.type === "md").map((i): SearchItem => ({ id: `n:${i.path}`, label: i.title, detail: i.path, group: "Notes", scope: "Notes", icon: "markdown", run: () => glance(i.path) })),
+    ...shownItems.filter((i) => i.type !== "md").map((i): SearchItem => ({ id: `f:${i.path}`, label: baseName(i.path), detail: folderOf(i.path), group: "Files", scope: "Files", icon: "file", run: () => glance(i.path) })),
     // a note's diagrams' labels (malachite#45): "Retune" finds the note whose diagram says it
     ...shownItems.filter((i) => i.diagrams).flatMap((i) => [...new Set(i.diagrams!.flatMap((d) => items.find((x) => x.path === d)?.labels ?? []))]
-      .map((l): SearchItem => ({ id: `d:${i.path}:${l}`, label: l, detail: `${i.title} · in its diagram`, group: "Diagrams", scope: "Notes", icon: "markdown", run: () => open(i.path) }))),
+      .map((l): SearchItem => ({ id: `d:${i.path}:${l}`, label: l, detail: `${i.title} · in its diagram`, group: "Diagrams", scope: "Notes", icon: "markdown", run: () => glance(i.path) }))),
     ...[...new Set(shownItems.flatMap((i) => i.tags))].sort().map((t): SearchItem => ({ id: `t:${t}`, label: `#${t}`, detail: `${shownItems.filter((i) => i.tags.includes(t)).length} notes`, group: "Tags", scope: "Notes", icon: "tag", run: () => setPage("views") })),
     ...commands.filter((c) => !c.quiet && !c.sub).map((c): SearchItem => ({
       id: `c:${c.id}`, label: c.label, shortcut: c.shortcut, group: MENUS.find((m) => m.id === c.menu)?.label ?? "Commands", scope: "Commands", icon: c.icon, disabled: !isEnabled(c), why: c.why, run: c.run,
@@ -981,7 +1008,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const noOwnDrag = (e: React.DragEvent) => { if (own((e.target as HTMLElement).closest?.(".file-row")?.getAttribute("title"))) e.preventDefault(); };
   const fileTree = useMemo(() => <div style={{ display: "contents" }} onDragStartCapture={noOwnDrag}><FileTree entries={entries} active={revealed ?? current ?? undefined} ariaLabel="Hub" menu={(e) => fileMenu(e, own(e?.path) ? { ...act.current, locked: OWN } : act.current)}
     actions={{
-      onOpen: (e) => act.current.open(e.path), onCopyPath: (e) => act.current.copy(e.path, "Path"),
+      onOpen: (e, how) => (how?.keep ? act.current.open(e.path) : glance(e.path)), onCopyPath: (e) => act.current.copy(e.path, "Path"),
       // an example: no rename, no delete, no drag and drop (its menu greys them, with why)
       ...(ro ? {} : {
         onRename: (e: FileEntry) => act.current.rename(e.path), onDelete: (e: FileEntry) => act.current.trash(e.path),
@@ -1039,9 +1066,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
             <div className="bay">
             <section className="panel note" aria-label="Note" data-focus style={{ "--note-scale": noteSize.size } as React.CSSProperties}>
-              <EditorTabs label="Open notes" current={current} onShow={(p) => open(p)} onClose={(p) => closeTabs([p])} menu={tabItems}
+              <EditorTabs label="Open notes" current={current} onShow={glance} onClose={(p) => closeTabs([p])} menu={tabItems} onKeep={keep}
                 onUnpin={(p) => setPinned((s) => new Set([...s].filter((x) => x !== p)))}
-                tabs={strip.map((p) => ({ id: p, label: baseName(p).replace(/\.md$/, ""), pinned: pinned.has(p), dirty: p === current && dirty }))} />
+                tabs={strip.map((p) => ({ id: p, label: baseName(p).replace(/\.md$/, ""), pinned: pinned.has(p), dirty: p === current && dirty, preview: p === preview }))} />
               {current && (
                 <div className="crumb">
                   <span>{hub?.name} / {current.split("/").slice(0, -1).map((d) => `${d} / `).join("")}<b>{baseName(current)}</b></span>
@@ -1102,17 +1129,17 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             </div>
 
             <Panel name="Links" side="right" hidden={hideR} onHidden={setHideR} icon="references" width={300}>
-              <LinksCard links={links} self={current ?? ""} onOpen={open} onCreate={(n) => onLink(createPath(n, true, current ?? ""), true)}
+              <LinksCard links={links} self={current ?? ""} onOpen={glance} onCreate={(n) => onLink(createPath(n, true, current ?? ""), true)}
                 onRestore={(v) => current && setAsk({ title: `Restore ${baseName(current)} as it was ${v.time.slice(0, 16).replace("T", " ")}?`, note: "The current version stays in its versions; you can come back to it.", ok: "Restore",
                   run: () => api.restoreVersion(v.id, current).then(() => api.note(current)).then((n) => { setNote(n); setFront(null); dropDraft(); setRestored((k) => k + 1); reload(); api.links(current).then(setLinks, () => {}); }, fail) })}
-                graph={current && t === "md" ? <HubGraph focus={current} links={allLinks} items={items} local onOpen={open} /> : undefined} />
+                graph={current && t === "md" ? <HubGraph focus={current} links={allLinks} items={items} local onOpen={glance} /> : undefined} />
             </Panel>
           </div>
         )}
         {page !== "notes" && <div className="bay">
         {page === "graph" && (
           <Panel name="Graph" showName={false} count={`${mdCount} notes · ${allLinks.length} links`}>
-            <HubGraph focus={current} links={allLinks} items={items} hub={wsId ?? undefined} onOpen={(p) => { open(p); setPage("notes"); }} />
+            <HubGraph focus={current} links={allLinks} items={items} hub={wsId ?? undefined} onOpen={(p) => { glance(p); setPage("notes"); }} />
           </Panel>
         )}
         {page === "log" && (
@@ -1121,7 +1148,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           </Panel>
         )}
         {page === "views" && (
-          <ViewsPage items={items} onOpen={(p) => open(p)} fail={fail} readOnly={ro}
+          <ViewsPage items={items} onOpen={(p) => glance(p)} fail={fail} readOnly={ro}
             ask={(title, value, ok, run) => setAsk({ title, label: "Name", value, ok, run: (n) => n.trim() && run(n.trim()) })} />
         )}
         </div>}
