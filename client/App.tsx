@@ -181,8 +181,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [about, setAbout] = useState<{ format?: number; paperboat?: string | null } | null>(null);
   const notes = useToasts();
   const opener = useOpening();   // a hub on its way: Start, the well and Open a hub say so
-  const { toasts, show, dismiss } = notes;
-  const fail = useCallback((e: unknown) => show({ title: "Couldn't do that", detail: String((e as Error).message ?? e), state: "failed" }), [show]);
+  const { toasts, show, dismiss, fail, copy } = notes;
   const currentRef = useRef(current);
   currentRef.current = current;
   const sessionNote = useRef<Partial<Record<Lang, number>>>({});
@@ -416,7 +415,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       note: "Its body is frozen and hashed; afterwards it only takes annotations, and corrections go in a new note.",
       run: () => api.seal(p).then(() => load(p), fail),
     }),
-    copy: (text, what) => navigator.clipboard.writeText(text).then(() => show({ title: `${what} copied`, detail: text, state: "done" }), fail),
+    copy,
     reveal: (p) => { api.reveal(p).catch(fail); },
     graph: (p) => { open(p); setPage("graph"); },
     backlinks: (p) => { open(p); setHideR(false); },
