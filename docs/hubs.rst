@@ -132,4 +132,11 @@ In a hub that isn't yours, its **Install** of the hub's own asks the question fi
 **Trust this hub** is there too, on or off: kept in your settings (``paperboat hub trust``), never in the hub, so a
 hub can't trust itself.
 
+**Removing a hub from your list** (Settings › Hub › **Remove from the list**) asks *Remove Pump study from your
+hubs?* Its folder stays on disk. What only that hub brought is offered too, ticked: *Also remove mytools 0.3.0 ·
+only this hub brought it; nothing else you have needs it*. What stays says why: *optimization stays: you installed
+it yourself.*, or another package needs it, or an app brought it. Only packages installed from this hub's folder are
+offered: a copy of the hub in another folder has the same id, but what it brought stays. Removing it also takes back
+the hub's trust, as ``malachite hub remove`` does.
+
 An example hub opened where it is installs nothing.

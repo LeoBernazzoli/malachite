@@ -16,8 +16,8 @@ import { NoSession, Sessions } from "./sessions.ts";
 import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
-import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings } from "./hubs.ts";
-import { answer, askAgain, needsOf, openHub, ownFolder } from "./hubPackages.ts";
+import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, known, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings } from "./hubs.ts";
+import { answer, askAgain, broughtBy, needsOf, openHub, ownFolder, removeBrought } from "./hubPackages.ts";
 import { isTrusted, trust, untrust } from "./trust.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
@@ -168,7 +168,20 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           return send(res, 200, { workspace: workspace(), open });
         }
         case "GET /api/hubs": return send(res, 200, infos());
-        case "POST /api/hubs/remove": { forget(String(body.id)); return send(res, 200, {}); }
+        // removing a hub from the list (malachite#204): what only it brought is offered first; the removal forgets it,
+        // takes back its trust (as `malachite hub remove` does), and removes the packages ticked
+        case "POST /api/hubs/brought": {
+          const id = String(body.id), k = known().find((h) => h.id === id);
+          return send(res, 200, k ? await broughtBy(id, k.path, (a) => paperboat(a, undefined, 60_000)) : { remove: [], stays: [] });
+        }
+        case "POST /api/hubs/remove": {
+          const id = String(body.id), k = known().find((h) => h.id === id);
+          const names = Array.isArray(body.packages) ? body.packages.map(String) : [];
+          const done = k && names.length ? await removeBrought(id, k.path, (a) => paperboat(a, undefined, 30 * 60_000), names) : { removed: [], failed: [] };
+          forget(id);
+          if (k) untrust(k.path, id);
+          return send(res, 200, done);
+        }
         case "POST /api/hubs/new": {   // New hub…: in ~/Documents/paperboat/<name>, and Malachite works in it
           const name = String(body.name ?? "").trim();
           const dir = defaultFolder(name);

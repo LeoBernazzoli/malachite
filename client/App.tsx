@@ -19,7 +19,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { join, patch, split } from "../server/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { HubPackagesSettings } from "./HubPackagesSettings.tsx";
-import { clashToast, failedToast, installedToast } from "./hubAsk.ts";
+import { RemoveHub } from "./RemoveHub.tsx";
+import { clashToast, failedToast, installedToast, type Brought } from "./hubAsk.ts";
 import { hubNeedRows, noticeWords, workDone, workFailed, working, type HubNeedRow } from "./hubNotice.ts";
 import { NeedsNotice } from "@paperboatlab/ui/packages";
 import { api, fileOps, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type HubPackages, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
@@ -190,7 +191,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const notes = useToasts();
   const opener = useOpening();   // a hub on its way: Start, the well and Open a hub say so
   const { toasts, show, dismiss, fail, copy } = notes;
-  const [hubAsk, setHubAsk] = useState<HubPackages | null>(null);  // a hub that isn't yours asks before its own packages install
+  const [hubAsk, setHubAsk] = useState<HubPackages | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string; brought: Brought } | null>(null);  // Remove from the list, and what only it brought  // a hub that isn't yours asks before its own packages install
   // its NeedsNotice (needs-notice-p7-3a9f.html): the hub's needs, each with its install; hidden until it opens again
   const [needs, setNeeds] = useState<{ hub: string; rows: HubNeedRow[]; hidden: boolean } | null>(null);
   const setRows = (f: (rows: HubNeedRow[]) => HubNeedRow[]) => setNeeds((n) => n && { ...n, rows: f(n.rows) });
@@ -1292,8 +1294,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             onRename={() => setAsk({ title: "Rename the hub", label: "Name", value: hub.name, ok: "Rename", note: "The folder keeps its name; apps show this one.",
               run: (n) => n.trim() && api.hubSet("name", n.trim()).then((h) => { setHub(h); document.title = `${h.name} · Malachite`; api.hubs().then(setHubs); loadWs(); }, fail) })}
             onMove={() => show({ title: "Move the hub", detail: `Close it first, then: paperboat hub move ${hub.name} <folder>` })}
-            onRemove={() => setAsk({ title: `Take ${hub.name} off the list?`, note: "Paperboat forgets it; the folder and its files stay. Opening it again adds it back.", danger: true, ok: "Remove from the list",
-              run: () => api.hubForget(hub.id).then(() => api.hubs().then(setHubs), fail) })} />
+            onRemove={() => api.hubBrought(hub.id).then((b) => setRemoving({ id: hub.id, name: hub.name, brought: b }), fail)} />
             <HubPackagesSettings onInstall={(r) => installNeed(r).then((ok) => { if (ok) recheck(); return ok; })} onFail={fail} /></>
           : <SettingsSection title="The hub">
             <SettingRow label="No hub open" hint="A hub's name, author, history and folder are set here once one is open">
@@ -1314,6 +1315,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         onSave={() => { const then = unsaved.then; setUnsaved(null); flush.current().then(() => { dropDraft(); then(); }); }}
         onDiscard={() => { const then = unsaved.then; setUnsaved(null); dropDraft(); then(); }} onClose={() => setUnsaved(null)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
+      {removing && <RemoveHub hub={removing.name} brought={removing.brought} onClose={() => setRemoving(null)}
+        onRemove={(packages) => { const r = removing; setRemoving(null); api.hubForget(r.id, packages).then((d) => {
+          d.removed.forEach((n) => show({ title: `${n} removed`, detail: `only ${r.name} brought it`, state: "done" }));
+          d.failed.forEach((f) => show({ title: `${f.name} isn't removed`, detail: f.why, state: "failed" }));
+          api.hubs().then(setHubs);
+        }, fail); }} />}
       {hubAsk && <HubQuestion hub={hubAsk.hub} author={hubAsk.author} ask={hubAsk.ask} onAnswer={(install, trust) => answerHub(hubAsk, install, trust)} />}
       {about && <About app="malachite" role="The hub of your work: notes, cells and every app's files" version={__VERSION__}
         paperboat={about.paperboat} repo="paperboatlab/malachite" credits={CREDITS} onClose={() => setAbout(null)}

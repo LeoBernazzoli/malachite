@@ -2,7 +2,7 @@
 // (hub-packages-p7-3a9f.html): the question for a hub that isn't yours, and the toasts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askLines, clashToast, failedToast, fromWords, installedToast } from "../client/hubAsk.ts";
+import { askLines, clashToast, failedToast, fromWords, installedToast, removeLines } from "../client/hubAsk.ts";
 
 const ask = [
   { name: "mytools", version: "0.2.0", update: false, adds: "subsystems for Simplicial, a Julia package", native: false, ticked: true },
@@ -41,4 +41,13 @@ test("the toasts: installed or updated from the hub, a clash that changed nothin
     { title: "mytools from Pump study isn't installed", detail: "you have mytools 0.4.0 from git (github.com/ana/mytools) · nothing was changed", state: "failed" });
   assert.deepEqual(failedToast("Pump study", { name: "broken", version: "1.0.0", why: "paperboat package install: broken can't be installed: it needs Polynomials 4" }),
     { title: "broken 1.0.0 from hub Pump study isn't installed", detail: "broken can't be installed: it needs Polynomials 4 · nothing was changed", state: "failed" });
+});
+
+test("removing a hub: the question, a row per package only it brought, and what stays", () => {
+  const w = removeLines("Pump study", { remove: [{ name: "mytools", version: "0.3.0" }], stays: [{ name: "optimization", why: "you installed it yourself" }] });
+  assert.equal(w.title, "Remove Pump study from your hubs?");
+  assert.equal(w.text, "Its folder stays on disk; only Malachite's list forgets it.");
+  assert.deepEqual(w.rows, [{ name: "mytools", head: "Also remove mytools 0.3.0", sub: "only this hub brought it; nothing else you have needs it" }]);
+  assert.deepEqual(w.stays, ["optimization stays: you installed it yourself."]);
+  assert.equal(w.go, "Remove");
 });

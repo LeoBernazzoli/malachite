@@ -83,7 +83,7 @@ flowchart LR
 - `server/hubPackages.ts`: a hub's packages as it opens (malachite#204): `paperboat package check <hub>`'s rows; the
   hub's own (`install.path`) installed from its folder (`package install --from … --hub`; `ownFolder`: inside the hub, links followed) when it is trusted, else
   asked once per version (`trust.ts`'s `asked`); clashes said; index rows for the notice. Routes
-  `/api/hub/packages/open|answer|check|ask|install` (`install` of the hub's own in a hub you don't trust returns its question, `askAgain`, instead) and `/api/hub/trust`; the page's question is `client/HubQuestion.tsx`, its words `client/hubAsk.ts`;
+  `/api/hub/packages/open|answer|check|ask|install` (`install` of the hub's own in a hub you don't trust returns its question, `askAgain`, instead), `/api/hub/trust` and `/api/hubs/brought|remove` (`broughtBy`: what only a hub brought); the page's question is `client/HubQuestion.tsx`, its words `client/hubAsk.ts`;
   its NeedsNotice is the kit's (`@paperboatlab/ui/packages`), Settings › Hub › Packages `client/HubPackagesSettings.tsx`, their rows' words `client/hubNotice.ts`.
 - **Important files** (malachite#95): `NOT_IMPORTANT` in `hub.ts` (`ignore`'s pattern meaning) and an example's goldens
   (`example.toml`'s `golden =`) say which files are minor; `Hub.minor` marks them in the tree (`shown()`, with

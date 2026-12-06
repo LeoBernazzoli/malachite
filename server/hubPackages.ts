@@ -5,6 +5,7 @@
 // trust (trust.ts), else after one question per new version, with what each adds and a toolkit unticked (native code).
 // A clash (that name from elsewhere: `clash`) changes nothing until you choose. Index packages are never installed by
 // opening: the NeedsNotice offers them, with Install all.
+import fs from "node:fs";
 import path from "node:path";
 import { peek } from "./hub.ts";
 import { askedBefore, canonical, isTrusted, markAsked, trust } from "./trust.ts";
@@ -143,4 +144,42 @@ export async function answer(root: string, run: Run, a: { install: string[]; tru
   const done = await installAll(root, run, rows.filter((r) => ownOf(r) && unmet(r) && !r.clash && a.install.includes(r.name)
     && a.asked.some((x) => x.name === r.name && x.version === r.install!.version)));
   return { ...done, notice: await needsOf(root, run) };  // what wasn't ticked is offered there
+}
+
+/** What removing a hub from your list offers to remove too (hub-packages-p7-3a9f.html, section 2): a package recorded
+ *  from this hub (`package status`'s `hub.id` and `hub.path`: its id and its folder, as trust is keyed, so a copy of the
+ *  hub elsewhere claiming the same id never offers this one's) that no other package you have needs and no app brought;
+ *  and what stays, with why: one another needs, and an index package the hub wants that you installed yourself. A hub
+ *  whose folder is gone: its packages by the folder it had, its wants not read. */
+export type Brought = { remove: { name: string; version: string }[]; stays: { name: string; why: string }[] };
+type Status = { name: string; version: string; hub: { id: string; path?: string } | null; dependencies?: Record<string, string>; pinned_by: { label: string } | null };
+
+export async function broughtBy(id: string, folder: string, run: Run): Promise<Brought> {
+  const pk: Status[] = (await run(["package", "status"]))?.packages ?? [];
+  // this hub's: its id and its folder, as trust is keyed (a copy of the hub elsewhere claims the same id)
+  const at = canonical(folder), root = fs.existsSync(folder) ? folder : null;
+  const mine = pk.filter((p) => p.hub?.id === id && !!p.hub.path && canonical(p.hub.path) === at), names = new Set(mine.map((p) => p.name));
+  const out: Brought = { remove: [], stays: [] };
+  for (const p of mine) {
+    const needs = pk.find((o) => !names.has(o.name) && o.dependencies && p.name in o.dependencies);
+    if (p.pinned_by) out.stays.push({ name: p.name, why: `it comes with ${p.pinned_by.label}` });
+    else if (needs) out.stays.push({ name: p.name, why: `${needs.name} needs it` });
+    else out.remove.push({ name: p.name, version: p.version });
+  }
+  if (root) {
+    const rows: HubRow[] = await run(["package", "check", root]).catch(() => []);
+    for (const r of rows)
+      if (!(r.path ?? r.install?.path) && r.have && pk.some((p) => p.name === r.name && !p.hub)) out.stays.push({ name: r.name, why: "you installed it yourself" });
+  }
+  return out;
+}
+
+/** The hub's packages ticked in that offer removed, one at a time; only ones it offered (asked again, now). */
+export async function removeBrought(id: string, folder: string, run: Run, names: string[]) {
+  const offered = new Set((await broughtBy(id, folder, run)).remove.map((p) => p.name));
+  const removed: string[] = [], failed: { name: string; why: string }[] = [];
+  for (const n of names.filter((x) => offered.has(x))) {
+    try { await run(["package", "remove", n]); removed.push(n); } catch (e) { failed.push({ name: n, why: String((e as Error).message ?? e) }); }
+  }
+  return { removed, failed };
 }

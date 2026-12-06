@@ -1,5 +1,5 @@
 // The app server's API (server/main.ts), typed for the page.
-import type { Ask, Installed } from "./hubAsk.ts";
+import type { Ask, Brought, Installed } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
@@ -84,7 +84,9 @@ export const api = {
   /** malachite.toml, the editor settings file: its path as shown and its text (null while there is none). */
   /** malachite.toml, where the editor settings and Files' choice were kept before settings.json: read once, to move them. */
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),
-  hubForget: (id: string) => call("POST", "/api/hubs/remove", { id }),
+  hubForget: (id: string, packages: string[] = []) => call<{ removed: string[]; failed: { name: string; why: string }[] }>("POST", "/api/hubs/remove", { id, packages }),
+  /** What removing a hub from the list offers to remove too: what only it brought (malachite#204). */
+  hubBrought: (id: string) => call<Brought>("POST", "/api/hubs/brought", { id }),
   /** The registry's apps: the types each opens (apps.toml `opens`) and whether it is installed. */
   apps: () => call<RegistryApp[]>("GET", "/api/apps"),
   openIn: (app: string, p: string, copy: boolean) => call<{ url: string; folder: string; file: string }>("POST", "/api/apps/open", { app, path: p, copy }),

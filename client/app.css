@@ -541,3 +541,4 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .hub-packages .hp-not { color: var(--text-muted); }
 .hub-packages .hp-not .key { margin-left: 8px; }
 .hub-packages-none { color: var(--text-muted); margin: 4px 0 10px; }
+.hub-remove-stays { margin: 4px 0 0; color: var(--text-muted); }

@@ -26,6 +26,11 @@ if (a === "package" && b === "check") {
         : { kind: "package", name: "optimization", range: "^0.2", state: "missing", have: null, from: null, install: { package: "optimization", version: "0.2.0", update: false, index: "paperboat-index" } },
     { kind: "package", name: "mytools", range: "0.3.0", state: "ok", have: "0.3.0", from: ${JSON.stringify(own)}, install: null, path: ${JSON.stringify(own)} },
   ]));
+} else if (a === "package" && b === "status") {
+  console.log(JSON.stringify({ packages: [{ name: "mytools", version: "0.3.0", hub: { id: "h_hubset", name: "Pump study", path: ${JSON.stringify(hub)} }, dependencies: {}, pinned_by: null },
+    { name: "optimization", version: "0.2.0", hub: null, dependencies: {}, pinned_by: null }] }));
+} else if (a === "package" && b === "remove") {
+  fs.writeFileSync(${JSON.stringify(done)} + "-removed", c); console.log("{}");
 } else if (a === "package" && b === "install" && c === "optimization@0.2.0") {
   fs.writeFileSync(${JSON.stringify(done)}, ""); console.log("{}");
 } else console.log("[]");
@@ -33,7 +38,7 @@ if (a === "package" && b === "check") {
   return bin;
 }
 
-test("Settings › Hub › Packages: the table, Install, and Trust this hub", { skip, timeout: 60_000 }, async () => {
+test("Settings › Hub › Packages: the table, Install, Trust this hub; removing the hub offers what only it brought", { skip, timeout: 60_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-hubset-")));
   const hub = path.join(tmp, "hub");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
@@ -67,6 +72,16 @@ test("Settings › Hub › Packages: the table, Install, and Trust this hub", { 
     await trust.click();
     await page.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Trust this hub"]')?.getAttribute("aria-checked") === "false");
     assert.equal(isTrusted("h_hubset", hub), false);
+
+    // Remove from the list: what only this hub brought, ticked; what stays, and why
+    await page.getByRole("button", { name: "Remove from the list" }).click();
+    const dlg = page.getByRole("dialog", { name: "Remove Pump study from your hubs?" });
+    await dlg.waitFor();
+    assert.equal(await dlg.getByRole("checkbox", { name: /Also remove mytools 0\.3\.0/ }).isChecked(), true);
+    await dlg.getByText("optimization stays: you installed it yourself.").waitFor();
+    await dlg.getByRole("button", { name: "Remove" }).click();
+    for (let i = 0; i < 100 && !fs.existsSync(path.join(tmp, "installed-removed")); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(fs.readFileSync(path.join(tmp, "installed-removed"), "utf8"), "mytools");
   } finally {
     await browser.close();
     server.close();

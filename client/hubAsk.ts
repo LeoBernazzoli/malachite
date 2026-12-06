@@ -43,3 +43,15 @@ export const clashToast = (hub: string, x: { name: string; have: string | null; 
 /** A refusal in the CLI's words, without its "paperboat package install:" lead-in. */
 export const failedToast = (hub: string, x: { name: string; version: string; why: string }): ToastWords =>
   ({ title: `${x.name} ${x.version} from hub ${hub} isn't installed`, detail: `${x.why.replace(/^paperboat [\w-]+ [\w-]+: /, "").trim()} · nothing was changed`, state: "failed" });
+
+/** What removing a hub from your list offers (hub-packages-p7-3a9f.html, section 2): the server's broughtBy. */
+export type Brought = { remove: { name: string; version: string }[]; stays: { name: string; why: string }[] };
+export function removeLines(hub: string, b: Brought) {
+  return {
+    title: `Remove ${hub} from your hubs?`,
+    text: "Its folder stays on disk; only Malachite's list forgets it.",
+    rows: b.remove.map((p) => ({ name: p.name, head: `Also remove ${p.name} ${p.version}`, sub: "only this hub brought it; nothing else you have needs it" })),
+    stays: b.stays.map((s) => `${s.name} stays: ${s.why}.`),
+    go: "Remove",
+  };
+}
