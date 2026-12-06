@@ -28,7 +28,18 @@ Launcher's Hubs page does the same, one to one. Picking the hub to work in is th
      - A hub's versions, newest first: the whole hub, or one file or folder
    * - ``hub restore <hub> <version> [<path>]``
      - Bring back a version; the current one is kept too
+   * - ``hub trust <hub>``
+     - Trust a hub: its own packages install when it opens, without asking
+   * - ``hub untrust <hub>``
+     - Trust a hub no more: its own packages ask before they install
    * - ``hub remove <hub>``
      - Take a hub off the list; its files stay
 
 ``hub move`` refuses while a Malachite has that hub open.
+
+A hub you trust is yours: one made on this computer (``hub new`` trusts it), or one you trusted. Its own packages
+(``.malachite/hub.toml [packages]``, kept in ``packages/<name>/``) install for you when it opens, without asking;
+any other hub asks first (paperboat#259). Trust is kept in your settings, ``$PAPERBOAT_HOME/trusted-hubs.json``,
+never in the hub, so a hub can't trust itself. It is the hub's folder (as it really is, links resolved) and its id
+together: a ``hub.toml`` can claim any id, and a copy of a trusted hub in another folder isn't trusted. ``hub move``
+takes the trust with the hub, ``hub remove`` forgets it, and ``hub list --json`` and ``hub show`` say it.

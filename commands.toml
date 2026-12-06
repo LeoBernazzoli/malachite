@@ -71,6 +71,20 @@ desc = "Bring back a version; the current one is kept too"
 group = "Hubs"
 
 [[command]]
+id = "hub.trust"
+name = "hub trust"
+args = "<hub>"
+desc = "Trust a hub: its own packages install when it opens, without asking"
+group = "Hubs"
+
+[[command]]
+id = "hub.untrust"
+name = "hub untrust"
+args = "<hub>"
+desc = "Trust a hub no more: its own packages ask before they install"
+group = "Hubs"
+
+[[command]]
 id = "hub.remove"
 name = "hub remove"
 args = "<hub>"

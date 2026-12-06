@@ -76,7 +76,10 @@ flowchart LR
   close, written whole then renamed) and every other machine's bundle merged in on open (their past,
   the files as they are).
 - `server/cli.ts`: `paperboat hub …` (through `commands.toml`, `bin/malachite hub …`): list, show, new,
-  add, rename, config, move, history, restore, remove. `move` refuses a hub a Malachite serves (`.malachite/serving.pid`).
+  add, rename, config, move, history, restore, trust, untrust, remove. `move` refuses a hub a Malachite serves (`.malachite/serving.pid`).
+- `server/trust.ts`: the hubs you trust (paperboat#259, malachite#204), `$PAPERBOAT_HOME/trusted-hubs.json`, never
+  in the hub: each its canonical folder and its id together (a hub.toml can claim any id). `hub new` trusts what it
+  makes, `move` carries trust, `remove` forgets it; `infos()` gives each hub's `trusted`.
 - **Important files** (malachite#95): `NOT_IMPORTANT` in `hub.ts` (`ignore`'s pattern meaning) and an example's goldens
   (`example.toml`'s `golden =`) say which files are minor; `Hub.minor` marks them in the tree (`shown()`, with
   `.malachite/hub.toml`) and the index. The page hides them unless `[files] show = "all"` in `malachite.toml`.

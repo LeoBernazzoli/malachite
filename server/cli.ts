@@ -6,6 +6,7 @@ import { Hub, HubError, KEEP, exampleAbove, peek, type HubKey } from "./hub.ts";
 import { formatBytes } from "./bytes.ts";
 import { History } from "./history.ts";
 import { defaultFolder, find, forget, infos, remember, tilde, type HubInfo, type Place } from "./hubs.ts";
+import { moveTrust, trust, untrust } from "./trust.ts";
 
 const PLACES: Record<Place, string> = { local: "Local", "google-drive": "Google Drive", onedrive: "OneDrive", dropbox: "Dropbox", icloud: "iCloud Drive" };
 const placeName = (h: HubInfo) => PLACES[h.place];
@@ -60,6 +61,7 @@ export function run(argv: string[]): number {
         console.log(`history     ${new History(new Hub(h.path)).versions(".", 100_000).length} versions, kept ${c.keep === "always" ? "always" : c.keep === "1y" ? "1 year" : "90 days"}`);
         console.log(`made        ${String(c.created).slice(0, 10)} by ${c.author} · hub format ${c.schema}`);
         if (h.place !== "local") console.log(`sync        ${state(h)} (Paperboat syncs nothing itself)`);
+        console.log(h.trusted ? "trust       yours: its own packages install when it opens" : `trust       not yet: its own packages ask before they install · paperboat hub trust ${h.name}`);
         for (const f of h.conflicts ?? []) console.log(`conflict    ${f}: a sync client's copy; keep what you want, trash the other`);
       });
       return 0;
@@ -74,6 +76,7 @@ export function run(argv: string[]): number {
       const hub = new Hub(dir);
       if (hub.name !== name) hub.set("name", name);
       remember(hub.id, hub.root);
+      trust(hub.id, hub.root);  // made on this computer: yours
       out({ id: hub.id, name, path: hub.root }, () => console.log(`made ${name} in ${tilde(hub.root)} · paperboat app open malachite ${tilde(hub.root)}`));
       return 0;
     }
@@ -126,6 +129,7 @@ export function run(argv: string[]): number {
         fs.rmSync(h.path, { recursive: true, force: true });
       }
       remember(h.id, to);
+      moveTrust(peek(to)?.id || h.id, h.path, to);
       out({ ...h, path: to }, () => console.log(`moved ${h.name}: ${tilde(h.path)} → ${tilde(to)}`));
       return 0;
     }
@@ -144,14 +148,26 @@ export function run(argv: string[]): number {
       out({ restored: rel || ".", from: id, version: made }, () => console.log(`restored ${rel || h.name} from ${id}; the version before is kept`));
       return 0;
     }
+    case "trust":
+    case "untrust": {
+      const h = find(need(0, "hub"));
+      if (h.missing) throw new HubError(`can't find ${h.name}'s folder (${tilde(h.path)}) · paperboat hub move ${h.name} <folder> points to where it is now`);
+      const id = peek(h.path)?.id || h.id;
+      if (verb === "trust") trust(id, h.path);
+      else untrust(h.path, id);
+      out({ ...h, trusted: verb === "trust" }, () => console.log(verb === "trust" ? `trusted ${h.name}: its own packages install when it opens, without asking`
+        : `${h.name} isn't trusted now: its own packages ask before they install`));
+      return 0;
+    }
     case "remove": {
       const h = find(need(0, "hub"));
       forget(h.id);
+      untrust(h.path);
       out({ removed: h }, () => console.log(`${h.name} is off the list; its files stay in ${tilde(h.path)}`));
       return 0;
     }
     default:
-      throw new HubError(`paperboat hub ${verb}: not a command (list, show, new, add, rename, config, move, history, restore, remove)`);
+      throw new HubError(`paperboat hub ${verb}: not a command (list, show, new, add, rename, config, move, history, restore, trust, untrust, remove)`);
   }
 }
 

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { HubError, exampleAbove, exampleAt, paperboatHome, peek } from "./hub.ts";
+import { isTrusted } from "./trust.ts";
 
 export { paperboatHome };
 
@@ -27,7 +28,7 @@ export const isConflictCopy = (name: string) =>
   /\([^)]*conflicted copy[^)]*\)/i.test(name) || /\.sync-conflict-\d{8}-\d{6}/.test(name) || /\.conflict\d+$/.test(name);
 export type Known = { id: string; path: string; place: Place };
 /** A known hub as the selector, the picker and `hub list` show it. */
-export type HubInfo = Known & { name: string; shown: string; missing?: boolean; conflicts?: string[]; notes?: number };
+export type HubInfo = Known & { name: string; shown: string; missing?: boolean; conflicts?: string[]; notes?: number; trusted?: boolean };
 
 /** A path as people read it: the home folder as ~. */
 export const tilde = (p: string) => (p === os.homedir() || p.startsWith(os.homedir() + path.sep) ? `~${p.slice(os.homedir().length)}` : p);
@@ -84,7 +85,8 @@ export function infos(): HubInfo[] {
     const c = fs.existsSync(k.path) ? peek(k.path) : null;
     if (!c) return { ...k, place: placeOf(k.path), name: path.basename(k.path), shown: tilde(k.path), missing: true };
     const all = filesIn(k.path), conflicts = all.filter((f) => isConflictCopy(path.posix.basename(f)));
-    return { ...k, place: placeOf(k.path), name: c.name || path.basename(k.path), shown: tilde(k.path), notes: all.filter((f) => f.endsWith(".md")).length, ...(conflicts.length ? { conflicts } : {}) };
+    return { ...k, place: placeOf(k.path), name: c.name || path.basename(k.path), shown: tilde(k.path), notes: all.filter((f) => f.endsWith(".md")).length,
+      trusted: isTrusted(c.id || k.id, k.path), ...(conflicts.length ? { conflicts } : {}) };
   });
 }
 
