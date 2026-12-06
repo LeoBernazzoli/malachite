@@ -3,7 +3,7 @@
 // per runtime and project path. A Manifest.toml whose packages that volume lacks (a hub copied, moved or
 // synced from another machine, a fresh install, an example) is instantiated first: a short exec lease with
 // the network for that step only, the project left read-only (the Manifest stays as it is; an example's is
-// a `readonly` lease, never written). Python has no such step: `paperboat package add python` records nothing in the hub.
+// a `readonly` lease, never written). Python has no such step: a Python package records nothing in the hub.
 import fs from "node:fs";
 import path from "node:path";
 import type { Control, Lease } from "./control.ts";

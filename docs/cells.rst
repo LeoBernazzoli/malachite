@@ -43,15 +43,19 @@ figure shows as its SVG. HTML from a runtime shows as its text.
 Packages
 --------
 
-Packages are added with ``paperboat package add julia <name> --project <hub>`` (or Python), or in the
-Launcher's Runtimes page (**Note › Manage runtimes…**); a session that doesn't find one yet finds it after a
-restart. A hub's Julia packages are in its ``Project.toml`` and ``Manifest.toml``: when the hub was
-copied, moved or synced from another machine, the first Julia session installs what the Manifest records
-first ("Installing 37 packages from the hub's Manifest.toml") and leaves the Manifest as it is.
+A package is added with ``paperboat addon add julia-package <name>`` (or ``python-package``), or in the
+Launcher: its **Packages** page, or **Runtimes › Packages** (**Note › Manage runtimes…**). It is installed
+once, for you, and every hub has it; there is no install for one hub only. A package a hub had from
+before stays in that hub; ``paperboat package doctor --fix`` installs it for you, for every hub. A new
+package works in a running session with no restart; an update takes effect after a session restart (see
+below). A hub's own ``Project.toml`` and ``Manifest.toml`` are Julia's and still come first in that hub:
+when the hub was copied, moved or synced from another machine, the first Julia session installs what the
+Manifest records first ("Installing 37 packages from the hub's Manifest.toml") and leaves the Manifest as
+it is.
 
 A package installed for you while Malachite is open (Paperboat Launcher › **Packages**, ``paperboat package
 install`` in a terminal, another app) is ready in the running sessions with no restart: a notification
-says so, for example *ControlSystems 1.10.2 is ready · from control 0.3.1 · Julia cells can use it now*.
+says so, for example *ControlSystems 1.10.2 is ready · from control 0.3.1 · Julia cells can use it now, no restart*.
 (For Python, Malachite clears the session's import caches when the news comes, so the next ``import``
 finds it.) An update is different: a session keeps a package it already imported, so the new version
 takes effect after that language's session restarts, and the notification offers **Restart Julia** (or
