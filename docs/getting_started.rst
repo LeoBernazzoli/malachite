@@ -75,9 +75,10 @@ size, tabs, wrapping, completion and lint, for notes, cells and other files; a n
 wraps; Preview tabs, on by default (Notes › Tabs and previews); and the Keys, Standard, Vim or Helix), Hub (the open hub's name, author, history and folder; with no hub open, Connect to a hub…)
 and Shortcuts.
 
-The Editor settings are kept in ``malachite.toml`` (``~/.config/paperboat/``), so every Malachite window
-has them, whatever its port, and keeps them after a restart; edit it by hand and Malachite reads it again
-when its window regains focus. With Vim or Helix, the mode and the ``:`` line show under the text, ``:w``
+Settings are kept in Paperboat's ``settings.json`` (Hubs › What every app shares),
+so every Malachite window has them, whatever its port, and keeps them after a restart. The Editor page
+applies to every Paperboat app with an editor. A change made in another window, another app or by hand
+shows at once. With Vim or Helix, the mode and the ``:`` line show under the text, ``:w``
 saves the note (in an example it says the example is read-only), and Malachite's keys still work in every
 mode: :kbd:`Ctrl S` saves, :kbd:`Ctrl Enter` runs the cell the cursor is in (in Edit) and
 :kbd:`Ctrl Shift Enter` runs all the note's cells.
@@ -88,6 +89,6 @@ and models. Its filter key (or View › Show all files, or Ctrl K) shows the res
 ``Manifest.toml``), a station's settings (``station.toml``, ``descriptor.toml``), the views' files, an example's
 manifest and goldens, and what a build or an app makes (a ``build/`` or ``out/`` folder at any depth, caches, lock
 files). Search follows the same choice; a file you open stays in the tree, marked *hidden*. The hub's ``ignore`` hides what it names either way.
-The choice is kept in ``malachite.toml`` (``[files] show = "important"`` or ``"all"``).
+The choice is kept in ``settings.json`` (``"malachite.files": "important"`` or ``"all"``).
 
 .. note:: Not written yet: a first note with a cell, a link and a property, with a screenshot.

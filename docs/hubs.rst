@@ -45,12 +45,22 @@ then renamed):
 - ``recent.json``: what was opened, newest first, 40 at most: folders, hubs and files, each with the
   app that opened it. Malachite's Open recent and Start page show the hubs and its own notes; Clear
   recent takes those off and leaves the other apps' entries.
-- ``settings.json``: the theme every app starts in (``light``, ``dark`` or ``system``). Changing it in
-  one app writes it here.
+- ``settings.json``: the settings of every app and the Launcher. Settings › General (``theme``,
+  ``scale``, ``open``, ``keepMinutes``) and Settings › Editor (``editor.*``: colours, font, keys, preview
+  tabs, your own themes) apply to every app that has them; Malachite's own are ``malachite.files`` and
+  ``malachite.noteSize``. Changing one in any app, the Launcher or by hand shows at once in every open
+  window.
 
-Malachite's editor settings (Settings › Editor: colours, font, keys…) are in ``malachite.toml`` under
-``$XDG_CONFIG_HOME/paperboat`` (``~/.config/paperboat``; ``%APPDATA%\paperboat`` on Windows), as
-Julix keeps ``julix.toml``.
+These files are in ``$PAPERBOAT_HOME``: by default ``$XDG_DATA_HOME/paperboat``
+(``~/.local/share/paperboat``), ``%LOCALAPPDATA%\paperboat`` on Windows.
+
+Before ``settings.json``, Malachite kept its editor settings and Files' choice in ``malachite.toml``
+(``~/.config/paperboat/``; ``%APPDATA%\paperboat`` on Windows). On its first start with
+``settings.json``, Malachite moves ``[editor]``, ``[themes.<name>]`` and ``[files] show`` from it into
+``settings.json``, only where ``settings.json`` has no value yet, and marks it moved
+(``"moved.malachite.toml": true``). It then never reads ``malachite.toml`` again; the file stays where it
+is, and you can delete it. A ``malachite.toml`` it can't read is not marked, and Malachite tries again on
+the next start.
 
 Cloud hubs
 ----------
