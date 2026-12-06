@@ -50,6 +50,11 @@ one (back to Start). The keys:
      - Save (notes save themselves as you type), Save as…
    * - Ctrl W
      - Close file
+   * - Ctrl Z, Ctrl Shift Z
+     - Undo, redo: in a note its own steps; with the focus in Files, the last rename, move, trash or new file
+       (Notes › Undo and redo)
+   * - Del, F2
+     - In Files: Move to trash (no question: Ctrl Z brings it back), Rename…
    * - Ctrl K
      - Search the hub, run a command or open an example (on Start too)
    * - Ctrl B, Ctrl Alt B
@@ -82,6 +87,11 @@ shows at once. With Vim or Helix, the mode and the ``:`` line show under the tex
 saves the note (in an example it says the example is read-only), and Malachite's keys still work in every
 mode: :kbd:`Ctrl S` saves, :kbd:`Ctrl Enter` runs the cell the cursor is in (in Edit) and
 :kbd:`Ctrl Shift Enter` runs all the note's cells.
+
+**The Files panel.** Its head has keys for New file, New folder and the trash (the hub's trash, listed in the
+panel). A right click on a file or folder, or the Edit menu for the open file, renames it, moves it to the trash
+or copies its link or path; a drag moves it. Each of these is a step that :kbd:`Ctrl Z` in Files takes back
+(Notes › Undo and redo).
 
 **Important files and All files.** The Files panel shows your own files: notes, scripts, data, figures
 and models. Its filter key (or View › Show all files, or Ctrl K) shows the rest too: the hub's settings
