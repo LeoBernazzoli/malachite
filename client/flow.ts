@@ -1,6 +1,9 @@
 // A Simplicial flow drawn read-only in a note (malachite#103), pure: which part `#name` names, and a subsystem file's
 // block. The kit's FlowPreview draws the flow (paperboat-ui#163).
-import type { FlowFileGraph, FlowFileGroup } from "@paperboatlab/ui/flowfile";
+import type { FlowFileGraph, FlowFileGroup, SubsystemFile } from "@paperboatlab/ui/flowfile";
+
+/** A subsystem or story file (`x.pss`, simplicial#235), read with the kit's parsePss: what Simplicial says of a damaged one. */
+export type { SubsystemFile };
 
 export type Group = FlowFileGroup;
 
@@ -21,32 +24,6 @@ export function trail(g: FlowFileGraph, x: Group): Group[] {
   const out = [x], seen = new Set([x.id]);
   for (let p = x.parent; p && !seen.has(p);) { const q = (g.groups ?? []).find((y) => y.id === p); if (!q) break; out.unshift(q); seen.add(p); p = q.parent; }
   return out;
-}
-
-/** A parameter of a subsystem file (its mask): Simplicial's Variable, with the label its inspector shows. */
-export type Param = { name: string; type: string; label?: string; value?: unknown; expr?: string; unit?: string; min?: number; max?: number; options?: string[]; group?: string; note?: string };
-/** A Simplicial subsystem or story file (`x.pss`, simplicial#235): one group's inside, its parameters and the toolkits
- *  its blocks need. The shape follows Simplicial's protocol schema (`SubsystemFile`). */
-export type SubsystemFile = {
-  paperboat: number; kind: "subsystem" | "story"; name: string; version?: string; note?: string; label?: string;
-  toolkits?: { name: string; version?: string }[]; params?: Param[]; flow: FlowFileGraph; seconds?: number; reset?: boolean;
-};
-const PSS_FORMAT = 1;
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
-/** A .pss's text as a subsystem file, or why not, in Simplicial's words. */
-export function parseSubsystem(text: string): SubsystemFile {
-  let d: unknown;
-  try { d = JSON.parse(text); } catch { throw new Error("it isn't a subsystem file (not JSON)"); }
-  if (!isObj(d) || d.paperboat === undefined) throw new Error('it isn\'t a subsystem file (no "paperboat" version)');
-  if (typeof d.paperboat !== "number" || d.paperboat > PSS_FORMAT) throw new Error(`it was saved by a newer Simplicial (subsystem format ${String(d.paperboat)}; this reads ${PSS_FORMAT})`);
-  const bad = d.kind !== "subsystem" && d.kind !== "story" ? 'kind must be "subsystem" or "story"'
-    : typeof d.name !== "string" || !d.name ? "it needs a name"
-    : d.params !== undefined && !(Array.isArray(d.params) && d.params.every((p) => isObj(p) && typeof p.name === "string")) ? "params must be a list of named parameters"
-    // shortcut: what drawing it needs; the kit's graphProblem says more once tests can load the kit's code
-    : !isObj(d.flow) || !Array.isArray(d.flow.nodes) ? "flow.nodes must be a list" : !Array.isArray(d.flow.edges) ? "flow.edges must be a list" : "";
-  if (bad) throw new Error(`it is damaged: ${bad}`);
-  return d as SubsystemFile;
 }
 
 /** Its block as a flow shows it from outside: its In and Out blocks, top to bottom (a tie, left to right), each by its

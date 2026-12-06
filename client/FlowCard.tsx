@@ -4,12 +4,12 @@
 // to the card; zoom and drag to look closer. Nothing runs or changes here: Open in Simplicial does that.
 import { Icon, Key, MenuKey } from "@paperboatlab/ui";
 import { FlowPreview, GROUP_KIND as KIND, SubsystemPlate } from "@paperboatlab/ui/canvas";
-import { graphProblem, parseFlow, type FlowFile, type FlowFileGraph, type FlowFileGroup } from "@paperboatlab/ui/flowfile";
+import { graphProblem, parseFlow, parsePss, type FlowFile, type FlowFileGraph, type FlowFileGroup } from "@paperboatlab/ui/flowfile";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { api, type Station } from "./api.ts";
 import { FileGlyph } from "./files.tsx";
-import { blockOf, findPart, parseSubsystem, partName, trail, type SubsystemFile } from "./flow.ts";
+import { blockOf, findPart, partName, trail, type SubsystemFile } from "./flow.ts";
 
 export type FlowActs = {
   /** Simplicial, when it is installed: Open in it, or (an example) Copy to it. */
@@ -38,7 +38,7 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
         if (!r.ok) throw new Error(`it can't be read (${r.status})`);
         const text = await r.text();
         if (text.length > FLOW_MAX) throw new Error(`it is ${(text.length / 1e6).toFixed(1)} MB; a note draws flow files up to 1 MB`);
-        return pss ? { kind: "pss" as const, file: parseSubsystem(text) } : { kind: "psf" as const, file: parseFlow<FlowFile>(text) };
+        return pss ? { kind: "pss" as const, file: parsePss<SubsystemFile>(text) } : { kind: "psf" as const, file: parseFlow<FlowFile>(text) };
       });
     load.then((x) => live && setGot(x), (e: Error) => live && setGot({ kind: "error", why: e.message }));
     return () => { live = false; };

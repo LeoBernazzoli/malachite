@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FlowFileGraph } from "@paperboatlab/ui/flowfile";
-import { blockOf, findPart, parseSubsystem, partName, trail } from "../client/flow.ts";
+import { blockOf, findPart, partName, trail, type SubsystemFile } from "../client/flow.ts";
 
 // a recipe as a Step flow: start → a frame of two pours → a Shake subsystem (its two blocks inside) → a story; a monitor
 const g: FlowFileGraph = {
@@ -48,18 +48,8 @@ const pss = {
   },
 };
 
-test("a .pss reads as Simplicial reads it, and says why it can't", () => {
-  const f = parseSubsystem(JSON.stringify(pss));
-  assert.equal(f.params?.[0].label, "Gain");
-  const why = (d: unknown) => { try { parseSubsystem(typeof d === "string" ? d : JSON.stringify(d)); } catch (e) { return (e as Error).message; } return ""; };
-  assert.match(why("{"), /not JSON/);
-  assert.match(why({ ...pss, paperboat: 2 }), /newer Simplicial/);
-  assert.match(why({ ...pss, kind: "frame" }), /kind must be/);
-  assert.match(why({ ...pss, flow: { nodes: [] } }), /damaged: flow.edges/);
-});
-
 test("its block from outside: its In and Out blocks top to bottom, named or numbered; a story's step ports first", () => {
-  const f = parseSubsystem(JSON.stringify(pss));
+  const f = pss as SubsystemFile;   // checked by the kit's parsePss (paperboat-ui test/pss.test.ts)
   assert.deepEqual(blockOf(f), { ins: ["setpoint", "In 2"], outs: ["Out 1"] });
   assert.deepEqual(blockOf({ ...f, kind: "story" }), { ins: ["in", "setpoint", "In 2"], outs: ["next", "Out 1"] });
 });
