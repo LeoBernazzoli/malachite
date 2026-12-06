@@ -18,6 +18,7 @@ import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { join, patch, split } from "../server/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
+import { HubPackagesSettings } from "./HubPackagesSettings.tsx";
 import { clashToast, failedToast, installedToast } from "./hubAsk.ts";
 import { hubNeedRows, noticeWords, workDone, workFailed, working, type HubNeedRow } from "./hubNotice.ts";
 import { NeedsNotice } from "@paperboatlab/ui/packages";
@@ -1286,13 +1287,14 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             </SettingRow>
           </SettingsSection>
           : hub
-          ? <HubSettings hub={kitHub({ ...hub, shown: hub.shown })} values={{ author: hub.author, keep: hub.keep, ignore: hub.ignore }}
+          ? <><HubSettings hub={kitHub({ ...hub, shown: hub.shown })} values={{ author: hub.author, keep: hub.keep, ignore: hub.ignore }}
             onSet={(k, v) => api.hubSet(k as "author" | "keep" | "ignore", String(v)).then(setHub, fail)}
             onRename={() => setAsk({ title: "Rename the hub", label: "Name", value: hub.name, ok: "Rename", note: "The folder keeps its name; apps show this one.",
               run: (n) => n.trim() && api.hubSet("name", n.trim()).then((h) => { setHub(h); document.title = `${h.name} · Malachite`; api.hubs().then(setHubs); loadWs(); }, fail) })}
             onMove={() => show({ title: "Move the hub", detail: `Close it first, then: paperboat hub move ${hub.name} <folder>` })}
             onRemove={() => setAsk({ title: `Take ${hub.name} off the list?`, note: "Paperboat forgets it; the folder and its files stay. Opening it again adds it back.", danger: true, ok: "Remove from the list",
               run: () => api.hubForget(hub.id).then(() => api.hubs().then(setHubs), fail) })} />
+            <HubPackagesSettings onInstall={(r) => installNeed(r).then((ok) => { if (ok) recheck(); return ok; })} onFail={fail} /></>
           : <SettingsSection title="The hub">
             <SettingRow label="No hub open" hint="A hub's name, author, history and folder are set here once one is open">
               <Key size="sm" onClick={() => { setSettings(null); setDlg("connect"); }}>Connect to a hub…</Key>

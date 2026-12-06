@@ -18,6 +18,7 @@ import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
 import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings } from "./hubs.ts";
 import { answer, askAgain, needsOf, openHub, ownFolder } from "./hubPackages.ts";
+import { isTrusted, trust, untrust } from "./trust.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -229,9 +230,17 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           if (hub.example) return send(res, 200, { hub: hub.conf.name, author: hub.conf.author, trusted: false, installed: [], failed: [], ask: [], clash: [], notice: [] });
           return send(res, 200, await openHub(hub.root, (a) => paperboat(a, undefined, 30 * 60_000)));
         }
-        case "POST /api/hub/packages/check": {   // the NeedsNotice's rows again, after its installs
-          if (hub.example) return send(res, 200, { notice: [] });
-          return send(res, 200, { notice: await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000)) });
+        case "POST /api/hub/packages/check": {   // the NeedsNotice's rows again, after its installs; Settings › Hub › Packages
+          if (hub.example) return send(res, 200, { notice: [], trusted: false });
+          const id = hub.conf.id;
+          return send(res, 200, { notice: await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000)), trusted: !!id && isTrusted(id, hub.root) });
+        }
+        case "POST /api/hub/trust": {   // Trust this hub (Settings › Hub › Packages): kept in your settings, never in the hub
+          hub.writable();
+          const id = hub.conf.id;
+          if (!id) throw new HubError(`${hub.name} has no id to trust it by`, 409);
+          if (body.trusted === true) trust(id, hub.root); else untrust(hub.root, id);
+          return send(res, 200, { trusted: isTrusted(id, hub.root) });
         }
         case "POST /api/hub/packages/answer": {
           hub.writable();

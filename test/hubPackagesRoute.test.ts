@@ -40,6 +40,12 @@ test("opening a hub you trust installs its own packages; the notice's install ta
     assert.deepEqual(o.json.notice.map((r: { name: string }) => r.name), ["mytools", "optimization"]);
     const c = await post("/api/hub/packages/check", {});
     assert.equal(c.status, 200, JSON.stringify(c.json));
+    assert.equal(c.json.trusted, true);
+    // Settings › Hub › Packages: Trust this hub, off and on again (kept in your settings, never in the hub)
+    assert.equal((await post("/api/hub/trust", { trusted: false })).status, 200);
+    assert.equal((await post("/api/hub/packages/check", {})).json.trusted, false);
+    assert.equal((await post("/api/hub/trust", { trusted: true })).status, 200);
+    assert.equal((await post("/api/hub/packages/check", {})).json.trusted, true);
     assert.deepEqual(c.json.notice.map((r: { name: string; folder?: string }) => [r.name, r.folder ?? null]), [["mytools", "packages/mytools"], ["optimization", null]]);
     assert.equal((await post("/api/hub/packages/install", { package: "optimization", version: "0.2.0" })).status, 200);
     // the row's path as the CLI says it, absolute; one outside the hub is refused
@@ -56,6 +62,8 @@ test("opening a hub you trust installs its own packages; the notice's install ta
     assert.deepEqual(lines, [
       `package check ${dir} --json`,
       `package install --from ${path.join(dir, "packages", "mytools")} --hub ${dir} --json`,
+      `package check ${dir} --json`,
+      `package check ${dir} --json`,
       `package check ${dir} --json`,
       `package check ${dir} --json`,
       "package install optimization@0.2.0 --json",

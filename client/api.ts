@@ -67,7 +67,9 @@ export const api = {
   hubPackagesAnswer: (a: { install: string[]; trust: boolean; asked: { name: string; version: string }[] }) =>
     call<{ installed: Installed[]; failed: { name: string; version: string; why: string }[]; notice: HubNeedRow[] }>("POST", "/api/hub/packages/answer", a),
   /** The NeedsNotice's rows checked again, and its Install: the hub's own from its folder (`path`), else from an index. */
-  hubPackagesCheck: () => call<{ notice: HubNeedRow[] }>("POST", "/api/hub/packages/check", {}),
+  hubPackagesCheck: () => call<{ notice: HubNeedRow[]; trusted: boolean }>("POST", "/api/hub/packages/check", {}),
+  /** Trust this hub: its own packages install and update without asking (kept in your settings). */
+  hubTrust: (trusted: boolean) => call<{ trusted: boolean }>("POST", "/api/hub/trust", { trusted }),
   /** `ask`: the hub's own in a hub you don't trust, not installed: its question again. */
   hubPackagesInstall: (i: { package: string; version: string; path?: string }) => call<{ ask?: HubPackages }>("POST", "/api/hub/packages/install", i),
   /** Install all's hub packages: the question again, unless you trust the hub. */

@@ -52,3 +52,18 @@ export function workFailed(why: string): Work {
   const reason = lines.join("; ").replace(/[;:,]?\s*nothing was changed[:.]?$/, "").replace(/:$/, "");
   return { state: "failed", text: `can't be installed${reason ? ` · ${reason}` : ""} · nothing was changed`, why };
 }
+
+/** A row of Settings › Hub › Packages (hub-packages-p7-3a9f.html, section 2): what the hub wants and where from, what
+ *  you have (a tick when it is met), and the install known to fit when it isn't. */
+export type PackageRow = { name: string; wants: string; from: string; have: string; ok: boolean; offer: HubNeedRow | null };
+export function packageRows(rows: HubNeedRow[]): PackageRow[] {
+  return rows.map((r) => {
+    const own = !!(r.path ?? r.install?.path);
+    const index = r.install?.index ?? /^index:(\S+)/.exec(r.from ?? "")?.[1] ?? "an index";
+    const ok = r.state === "ok" || r.state === "newer";
+    return {
+      name: r.name, wants: r.range, from: own ? `this hub${r.folder ? ` · ${r.folder}` : ""}` : index,
+      have: r.have ?? "not installed", ok, offer: !ok && r.install ? r : null,
+    };
+  });
+}
