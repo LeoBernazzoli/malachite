@@ -5,3 +5,7 @@ dist/
 !**/.malachite/hub.toml
 .examples/
 .shots/
+
+# Agent instruction files stay local
+AGENTS.md
+CLAUDE.md
