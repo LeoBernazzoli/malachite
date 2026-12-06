@@ -45,7 +45,7 @@ const MIX = {
 };
 const DESCRIPTOR = `domain = "barista"\nimport = ["base", "step"]\n[station]\nobjects = [{ id = "bar", type = "barista" }]\n[graph]\nnodes = [\n  { id = "start-1", type = "start", pos = [0, 0] },\n  { id = "pour-1", type = "dispense", pos = [200, 0] },\n]\nedges = [{ from = ["start-1", "next"], to = ["pour-1", "in"] }]\n`;
 const FILES = {
-  "a.md": "# Bar\n\nThe mixer is [[flows/mix.psf#Shake & Chill]].\n\n![[flows/mix.psf]]\n\n![[flows/mix.psf#shake & chill]]\n\n![[flows/mix.psf#Nope]]\n\n![[flows/broken.psf]]\n\n![[stations/bar.pst]]\n\n![the big one](flows/big.psf)\n\n![[parts/pid.pss]]\n",
+  "a.md": "# Bar\n\nThe mixer is [[flows/mix.psf#Shake & Chill]].\n\n![[flows/mix.psf]]\n\n![[flows/mix.psf#shake & chill]]\n\n![[flows/mix.psf#Nope]]\n\n![[flows/broken.psf]]\n\n![[stations/bar.pst]]\n\n![the big one](flows/big.psf)\n\n![[flows/huge.psf]]\n\n![[parts/pid.pss]]\n",
   "parts/pid.pss": JSON.stringify({
     paperboat: 1, kind: "subsystem", name: "pid", version: "0.1.0", label: "PID", toolkits: [{ name: "control", version: "^0.3.1" }],
     params: [{ name: "kp", type: "number", label: "Gain", value: 2.4, min: 0, max: 50, group: "Controller" }, { name: "ti", type: "number", value: 1, unit: "s", group: "Controller" },
@@ -57,6 +57,7 @@ const FILES = {
   }, null, 2),
   "flows/mix.psf": JSON.stringify(MIX, null, 2),
   "flows/broken.psf": JSON.stringify({ paperboat: 1, station: { name: "barista" }, flow: { nodes: [{ id: "a", type: "t" }, { id: "b" }], edges: [] } }),
+  "flows/huge.psf": "x".repeat(12_345_678),   // 12.3 MB: the size in the kit's steps
   "flows/big.psf": JSON.stringify({ ...MIX, pad: "x".repeat(1_100_000) }),
   "stations/bar.pst": zip({ "PACKAGE.json": JSON.stringify({ format: 0, name: "barista", version: "0.2.0", language: "python" }), "descriptor.toml": DESCRIPTOR }),
 };
@@ -133,6 +134,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     // ![](x.psf) draws a card as ![[x.psf]] does; one over 1 MB says so and is never fetched
     assert.match(await card(one, "flows/big.psf").innerText(), /can't read[\s\S]*it is 1\.1 MB; a note draws flow files up to 1 MB/);
     assert.equal(raws.filter((u) => u.includes("big.psf")).length, 0, "the big flow file isn't fetched");
+    assert.match(await card(one, "flows/huge.psf").innerText(), /it is 12 MB; a note draws flow files up to 1 MB/, "the kit's formatBytes: 12 MB, not 12.3 MB");
 
     // a subsystem file (simplicial#235): its block with its ports and its parameters; Expand draws its inside
     const pss = card(one, "parts/pid.pss");

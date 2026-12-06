@@ -1,7 +1,7 @@
 // An embed of another kind of file, drawn read-only in the note (malachite#104): `![[note]]` its text (or
 // `![[note#Heading]]` that section), `![[run.csv]]` its plot (else its first rows), `![[Rig.mo]]` what it declares
 // with Open in Articula. A link to any of them stays a link; these are what an embed adds.
-import { Icon, Key } from "@paperboatlab/ui";
+import { formatBytes, Icon, Key } from "@paperboatlab/ui";
 import { Plot2D, type PlotSeries } from "@paperboatlab/ui/plot";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
@@ -25,7 +25,7 @@ function useText(path: string, version?: number, size?: number): string | Error 
     fetch(api.raw(path, version)).then(async (r) => {
       if (!r.ok) throw new Error(`it can't be read (${r.status})`);
       const t = await r.text();
-      if (t.length > MAX) throw new Error(`it is ${(t.length / 1e6).toFixed(1)} MB; an embed reads files up to 1 MB`);
+      if (t.length > MAX) throw new Error(`it is ${formatBytes(t.length)}; an embed reads files up to 1 MB`);
       return t;
     }).then((t) => live && setText(t), (e: Error) => live && setText(e));
     return () => { live = false; };
@@ -56,7 +56,7 @@ function Frame({ path, title, crumb, tag, example, acts, children, bad }: { path
 }
 const nudge = (text: ReactNode) => <div className="nudge" role="status"><Icon name="warning" size={14} /><span>{text}</span></div>;
 const tooBig = (path: string, size?: number) => size !== undefined && size > MAX
-  ? nudge(<><b>{path}</b> is {(size / 1e6).toFixed(1)} MB; an embed reads files up to 1 MB. Open it to read it.</>) : null;
+  ? nudge(<><b>{path}</b> is {formatBytes(size)}; an embed reads files up to 1 MB. Open it to read it.</>) : null;
 
 /** A note in a note: its text, or the section under `part`, read-only; its own embeds are links (no note in a note in a note). */
 export function NoteEmbed({ path, part, version, size, example, resolve, acts }: { path: string; part?: string; version?: number; size?: number; example: boolean; resolve: Resolve; acts: EmbedActs }) {

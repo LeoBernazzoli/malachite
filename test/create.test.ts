@@ -49,6 +49,8 @@ test("a starter per kind of our apps' files, and none for any other", () => {
 test("where a link makes its file; a note's links that could be created", () => {
   assert.equal(createPath("pump check", true, "notes/a.md"), "notes/pump check.md", "a name: a note beside it");
   assert.equal(createPath("models/plant.jl", true, "notes/a.md"), "models/plant.jl", "a path: from the hub's root");
+  assert.equal(createPath("runs.v2/summary", true, "notes/a.md"), "runs.v2/summary.md", "a dot in a folder is no type: a note");
+  assert.equal(createPath("runs.v2\\fit.jl", true, "notes/a.md"), "runs.v2/fit.jl", "a type on the last name, behind a \\");
   assert.equal(createPath("../models/plant%20b.jl", false, "notes/a.md"), "models/plant b.jl", "a Markdown path: from the note's folder");
   const body = "[[here]] [[gone]] ![[models/plant.jl]] [[data.xlsx]] [t](sub/x.csv) ![d](d/loop.diagram.svg) [w](https://x.org/a.md)\n`[[code]]`\n```\n[[fenced]]\n```\n[[gone]]\n";
   const resolve = (l: string) => (l === "here" ? "notes/here.md" : null);

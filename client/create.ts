@@ -27,7 +27,7 @@ export function createIn(name: string, here: string): string | null {
 export function createPath(target: string, wiki: boolean, here: string): string {
   const t = target.trim().replace(/\\/g, "/");
   if (!wiki) return normal(dirOf(here) + decoded(t));
-  const named = /\.[\w]+$/.test(t.slice(t.lastIndexOf("/") + 1)) ? t : `${t}.md`;
+  const named = /\.\w+$/.test(t) ? t : `${t}.md`;   // a type on its last name: \w never crosses a /
   return normal(t.includes("/") ? named : dirOf(here) + named);
 }
 

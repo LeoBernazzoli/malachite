@@ -1,6 +1,6 @@
 // A note's parts around its text: the properties table (the front matter, time and author set by the app) and a
 // cell's run card and output, which Blocks draws under a snippet and for a run card's embed.
-import { Icon, Key, MenuKey, RemoveKey, Spinner, type IconName, type MenuEntry } from "@paperboatlab/ui";
+import { formatBytes, Icon, Key, MenuKey, RemoveKey, Spinner, type IconName, type MenuEntry } from "@paperboatlab/ui";
 import { Editor, julia, python, type EditorSettings } from "@paperboatlab/ui/editor";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useState } from "react";
@@ -160,7 +160,7 @@ export function RunCard({ cell, runs, saved, sealed, look, acts }: { cell: Cell;
   if (cell.big) return (
     <div className="cell runcard big" role="group" aria-label={`Run card ${file}`}>
       {head}
-      <div className="rnever"><b>Too big to run in a note</b><span>{name} is {(cell.big / 1e6).toFixed(1)} MB; a run card reads files up to 1 MB. Open it to read it, or run it where it lives (Julix, a terminal).</span></div>
+      <div className="rnever"><b>Too big to run in a note</b><span>{name} is {formatBytes(cell.big)}; a run card reads files up to 1 MB. Open it to read it, or run it where it lives (Julix, a terminal).</span></div>
     </div>
   );
   return (

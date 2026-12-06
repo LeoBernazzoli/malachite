@@ -4,6 +4,7 @@
 // margin; then Alt Shift ↑↓ moves them, Backspace deletes them, Ctrl D duplicates them. Each is one undo step.
 import { Icon, Menu, type IconName, type MenuEntry } from "@paperboatlab/ui";
 import { fileIconFor } from "@paperboatlab/ui/files";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { keymap } from "prosemirror-keymap";
 import { DOMSerializer, Fragment, type Node } from "prosemirror-model";
 import { Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
@@ -125,7 +126,7 @@ function step(s: EditorState, dir: -1 | 1, grow: boolean): Transaction | null {
 function kindOf(n: Node): { label: string; icon?: IconName; glyph?: string; kind?: BlockKind } {
   const k = blockKinds().find((x) => x.is?.(n));
   if (k) return { label: k.label, icon: k.icon, glyph: k.glyph, kind: k };
-  if (n.type === schema.nodes.embed) { const t = n.attrs.target as string; return { label: `Embedded ${t || "file"}`, icon: fileIconFor(t.slice(t.lastIndexOf("/") + 1) || "file", "file", false).icon }; }
+  if (n.type === schema.nodes.embed) { const t = n.attrs.target as string; return { label: `Embedded ${t || "file"}`, icon: fileIconFor(baseName(t) || "file", "file", false).icon }; }
   return { label: "Kept as written", glyph: "<>" };
 }
 

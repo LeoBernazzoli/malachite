@@ -21,8 +21,9 @@ const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); }
 };
 const FILES = {
-  "a.md": "# Step\n\nThe model and the fit, as run cards:\n\n![[models/step.jl]]\n\n![[fit.py]]\n\n![[dump.py]]\n",
+  "a.md": "# Step\n\nThe model and the fit, as run cards:\n\n![[models/step.jl]]\n\n![[fit.py]]\n\n![[dump.py]]\n\n![[huge.py]]\n",
   "dump.py": "x".repeat(1_000_001),   // over a card's limit
+  "huge.py": "x".repeat(12_345_678),   // 12.3 MB: the size in the kit's steps
   "sealed.md": "---\nid: n_sealed\nsealed: 2026-11-29T10:00:00Z\n---\n# Sealed\n\n![[fit.py]]\n",
   "models/step.jl": "step_one\n",
   "fit.py": "fit_one\n",
@@ -89,6 +90,7 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     // a file over the limit: never read, its card says so, no Run
     await card(one, "dump.py").getByText("Too big to run in a note").waitFor();
     assert.equal(await card(one, "dump.py").getByRole("button", { name: /^Run/ }).count(), 0);
+    assert.match(await card(one, "huge.py").innerText(), /huge\.py is 12 MB; a run card reads files up to 1 MB/, "the kit's formatBytes: 12 MB, not 12.3 MB");
 
     // the file changes: stale, the banner says when with Rerun, the last output kept, dimmed
     fs.writeFileSync(path.join(hub, "models/step.jl"), "step_two\n");

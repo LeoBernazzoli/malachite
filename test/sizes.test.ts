@@ -80,3 +80,16 @@ test("Open file…'s preview gives a note's size in the kit's steps: 20 kB, not 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("the too-big messages and the embed handle's glyph use the kit's formatBytes and baseName, none of their own", () => {
+  const read = (f: string) => fs.readFileSync(path.join(root, "client", f), "utf8");
+  for (const f of ["Note.tsx", "Embeds.tsx", "FlowCard.tsx"]) {
+    assert.doesNotMatch(read(f), /1e6\)\.toFixed\(1\)\} MB/, `${f} writes a size in MB by hand`);
+    assert.match(read(f), /import \{[^}]*\bformatBytes\b[^}]*\} from "@paperboatlab\/ui"/, `${f} imports the kit's formatBytes`);
+  }
+  assert.doesNotMatch(read("editor/handles.tsx"), /lastIndexOf\("\/"\) \+ 1\)/, "handles.tsx slices a name by hand");
+  assert.match(read("editor/handles.tsx"), /import \{[^}]*\bbaseName\b[^}]*\} from "@paperboatlab\/ui\/workspace"/);
+  // create.ts is loaded by its unit test, where Node can't load the kit: it asks the path whether its last name has a
+  // type, which needs no name at all
+  assert.doesNotMatch(read("create.ts"), /lastIndexOf\("\/"\) \+ 1\)\)/, "create.ts slices a name by hand");
+});

@@ -2,7 +2,7 @@
 // station package (what it holds, its starter flow), `![[x.pss]]` a subsystem or story file as its block with its
 // parameters (its mask), Expand to see inside (simplicial#235); `#name` one group, subsystem or story of any. Opened fitted
 // to the card; zoom and drag to look closer. Nothing runs or changes here: Open in Simplicial does that.
-import { Icon, Key, MenuKey } from "@paperboatlab/ui";
+import { formatBytes, Icon, Key, MenuKey } from "@paperboatlab/ui";
 import { FlowPreview, GROUP_KIND as KIND, SubsystemPlate } from "@paperboatlab/ui/canvas";
 import { graphProblem, parseFlow, parsePss, type FlowFile, type FlowFileGraph, type FlowFileGroup } from "@paperboatlab/ui/flowfile";
 import { baseName } from "@paperboatlab/ui/workspace";
@@ -33,11 +33,11 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
     const load: Promise<Loaded> = pst
       ? api.station(path).then((station) => ({ kind: "pst" as const, station, problem: station.graph === undefined ? null : graphProblem(station.graph) }))
       // as a run card: a flow file over 1 MB is named, never fetched or parsed (the size is the file listing's)
-      : size !== undefined && size > FLOW_MAX ? Promise.reject(new Error(`it is ${(size / 1e6).toFixed(1)} MB; a note draws flow files up to 1 MB`))
+      : size !== undefined && size > FLOW_MAX ? Promise.reject(new Error(`it is ${formatBytes(size)}; a note draws flow files up to 1 MB`))
       : fetch(api.raw(path, version)).then(async (r): Promise<Loaded> => {
         if (!r.ok) throw new Error(`it can't be read (${r.status})`);
         const text = await r.text();
-        if (text.length > FLOW_MAX) throw new Error(`it is ${(text.length / 1e6).toFixed(1)} MB; a note draws flow files up to 1 MB`);
+        if (text.length > FLOW_MAX) throw new Error(`it is ${formatBytes(text.length)}; a note draws flow files up to 1 MB`);
         return pss ? { kind: "pss" as const, file: parsePss<SubsystemFile>(text) } : { kind: "psf" as const, file: parseFlow<FlowFile>(text) };
       });
     load.then((x) => live && setGot(x), (e: Error) => live && setGot({ kind: "error", why: e.message }));
