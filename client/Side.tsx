@@ -1,8 +1,8 @@
 // The Links card (backlinks with their line, the note's links, its history from the log) and the
 // runtimes key (the kit's RuntimesKey, fed from paperboatd through the server).
-import { Icon, Key, RuntimesKey, type Runtime } from "@paperboatlab/ui";
+import { Icon, Key, RuntimesKey, sessionRuntime, useRuntimesPeek, type Runtime } from "@paperboatlab/ui";
 import { useEffect, useState, type ReactNode } from "react";
-import { api, type LogEvent, type Links, type Peek, type Version } from "./api.ts";
+import { api, type LogEvent, type Links, type Version } from "./api.ts";
 import { FileGlyph } from "./files.tsx";
 
 /** A backlink's line, its wikilinks shown as their text, the ones naming this note highlighted. */
@@ -78,25 +78,19 @@ export function Ev({ e, path }: { e: LogEvent; path?: boolean }) {
   );
 }
 
-/** The hub's runtimes on the kit's key: asked from paperboatd when the peek opens (and on news while open). */
+/** The hub's runtimes on the kit's key: asked from paperboatd when the peek opens and on news while open (the kit's
+ *  useRuntimesPeek), each session a row by the kit's sessionRuntime. */
 export function Runtimes({ running, version }: { running: number; version: number }) {
-  const [open, setOpen] = useState(false);
-  const [peek, setPeek] = useState<Peek | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!open) return;
-    api.runtimes().then((p) => { setPeek(p); setError(""); }, (e) => setError(e.message));
-  }, [open, version]);
-  const act = (f: () => Promise<unknown>) => f().catch((e) => setError(e.message)).then(() => api.runtimes().then(setPeek, () => {}));
+  const { peek, error, act, onOpenChange } = useRuntimesPeek(api.runtimes, version);
   const started = new Set<string>(peek?.sessions.map((s) => s.lang));
   const rows: Runtime[] | undefined = peek ? [
-    ...peek.sessions.map((s): Runtime => ({
-      id: s.id, name: s.runtime, lang: s.lang, state: s.running.length ? "busy" : "idle", via: s.backend, up: s.uptime_s, idle: s.idle_s, memory: s.stats?.memory_bytes,
+    ...peek.sessions.map((s) => sessionRuntime(s, {
+      name: s.runtime, lang: s.lang, busy: s.running.length > 0,
       now: s.running[0] && `running a cell in ${s.running[0].title ?? s.running[0].note}`,
       onInterrupt: () => act(() => api.interrupt(s.lang)), onRestart: () => act(() => api.restart(s.lang)),
     })),
     ...peek.runtimes.filter((r) => !started.has(r.name)).map((r): Runtime => ({ id: r.name, name: `${r.name} ${r.version}`, lang: r.name, state: "off" })),
   ] : undefined;
-  return <RuntimesKey scope="this hub" live={running > 0} count={running} runtimes={rows} error={error || undefined} onOpenChange={setOpen}
+  return <RuntimesKey scope="this hub" live={running > 0} count={running} runtimes={rows} error={error || undefined} onOpenChange={onOpenChange}
     footer={<span>Each cell names its runtime by its language.</span>} />;
 }
