@@ -143,7 +143,13 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     assert.deepEqual([await pss.locator(".fp-subsystem-ports.fp-in li").allInnerTexts(), await pss.locator(".fp-subsystem-ports.fp-out li").allInnerTexts()], [["error"], ["Out 1"]]);
     assert.deepEqual(await pss.locator(".pss-mask tr").evaluateAll((rows) => rows.map((r) => [...r.children].map((c) => c.textContent))),
       [["Controller"], ["Gain kp", "2.4", "0 … 50"], ["ti", "1 s", ""], ["mode", "fast", "slow · fast"]]);
+    // the kit's .table (paperboat-ui#169), dense: hairlines under the rows, never the note's Markdown grid round each cell
+    assert.deepEqual(await pss.locator(".pss-mask th").first().evaluate((th) => [getComputedStyle(th).borderTopWidth, getComputedStyle(th).borderBottomWidth]), ["0px", "1px"]);
     assert.match(await pss.locator(".ofoot").innerText(), /3 blocks inside · needs control \^0\.3\.1 · read-only/);
+    // its names start where the card's foot does, not a cell's padding further in
+    const left = async (sel: string) => pss.locator(sel).first().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().left); });
+    assert.equal(await left(".pss-mask td"), await left(".ofoot"));
+    assert.equal(await left(".pss-mask th"), await left(".ofoot"));
     await shoot(one, "parts/pid.pss", "subsystem-block");
     await pss.getByRole("button", { name: "Expand" }).click();
     assert.deepEqual(await blocks(one, "parts/pid.pss"), ["in1: inport", "k: pid", "out1: outport"]);

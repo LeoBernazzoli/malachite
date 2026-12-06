@@ -119,7 +119,7 @@ export function CsvEmbed({ path, version, size, example, acts }: { path: string;
 }
 function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows> }) {
   return useMemo(() => plotOf(text), [text]) ? <div className="csvplot"><CsvPlot text={text} /></div> : (
-    <div className="csvrows"><table><thead><tr>{rows.head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+    <div className="csvrows"><table className="table dense mono"><thead><tr>{rows.head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
       <tbody>{rows.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>
       {rows.count > rows.rows.length && <div className="ofoot">the first {rows.rows.length} of {rows.count} rows</div>}</div>
   );
