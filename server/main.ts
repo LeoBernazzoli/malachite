@@ -17,6 +17,7 @@ import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
 import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings } from "./hubs.ts";
+import { answer, openHub, ownFolder } from "./hubPackages.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -220,6 +221,29 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           hub.set(key, String(body.value ?? "")); history.excludes(); saveSoon();
           if (hub.conf.ignore !== was) { index.build(); emit({ type: "files", changed: [] }); }   // the tree and index as ignore now says (the page reloads them)
           return send(res, 200, hubInfo());
+        }
+        // the hub's packages as it opens (paperboat#259, malachite#204: hubPackages.ts); an example installs nothing
+        case "POST /api/hub/packages/open": {
+          if (hub.example) return send(res, 200, { hub: hub.conf.name, author: hub.conf.author, trusted: false, installed: [], failed: [], ask: [], clash: [], notice: [] });
+          return send(res, 200, await openHub(hub.root, (a) => paperboat(a, undefined, 30 * 60_000)));
+        }
+        case "POST /api/hub/packages/answer": {
+          hub.writable();
+          const list = (x: unknown) => (Array.isArray(x) ? x : []);
+          return send(res, 200, await answer(hub.root, (a) => paperboat(a, undefined, 30 * 60_000), {
+            install: list(body.install).map(String), trust: body.trust === true,
+            asked: list(body.asked).map((x: any) => ({ name: String(x?.name), version: String(x?.version) })),
+          }));
+        }
+        case "POST /api/hub/packages/install": {   // the NeedsNotice's Install: the hub's own from its folder, else from an index
+          hub.writable();
+          const name = String(body.package ?? ""), version = String(body.version ?? ""), from = typeof body.path === "string" ? body.path : "";
+          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name) || (!from && !/^[0-9A-Za-z.+-]{1,64}$/.test(version))) throw new HubError(`${name}@${version} isn't a package`, 400);
+          // the row's path as the CLI says it (absolute), or one relative to the hub: inside the hub with links followed
+          const folder = from ? ownFolder(hub.root, from) : null;
+          if (from && !folder) throw new HubError(`${from} isn't in the hub`, 400);
+          const args = folder ? ["package", "install", "--from", folder, "--hub", hub.root] : ["package", "install", `${name}@${version}`];
+          return send(res, 200, await paperboat(args, undefined, 30 * 60_000));
         }
         case "GET /api/versions": return send(res, 200, { ok: history.ok, example: !!hub.example, versions: history.versions(url.searchParams.get("path") ?? "") });
         case "POST /api/versions/restore": {

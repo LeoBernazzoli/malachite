@@ -1,10 +1,16 @@
 // The app server's API (server/main.ts), typed for the page.
+import type { Ask, Installed } from "./hubAsk.ts";
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
 import type { HubPlace as Place } from "@paperboatlab/ui/hub";
 import { eventStream, httpSettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
+/** A hub's packages as it opens (server/hubPackages.ts's Opened). */
+export type HubPackages = {
+  hub: string; author: string; trusted: boolean; installed: Installed[]; failed: { name: string; version: string; why: string }[];
+  ask: Ask[]; clash: { name: string; have: string | null; from: string | null }[]; notice: unknown[];
+};
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };   // minor: All files only (Hub.minor)
 export type Props = Record<string, string | string[]>;
 export type Item = { path: string; name: string; type: string; title: string; props: Props; tags: string[]; links: string[]; cells: number; mtime: number; size: number; minor?: true; diagrams?: string[]; labels?: string[] };
@@ -50,6 +56,10 @@ export const api = {
   hub: () => call<HubConf>("GET", "/api/hub"),
   hubs: () => call<KnownHub[]>("GET", "/api/hubs"),
   hubSet: (key: "name" | "author" | "keep" | "ignore", value: string) => call<HubConf>("POST", "/api/hub/config", { key, value }),
+  /** The hub's packages as it opens (malachite#204): its own installed for you when you trust it, else the question. */
+  hubPackagesOpen: () => call<HubPackages>("POST", "/api/hub/packages/open", {}),
+  hubPackagesAnswer: (a: { install: string[]; trust: boolean; asked: { name: string; version: string }[] }) =>
+    call<{ installed: Installed[]; failed: { name: string; version: string; why: string }[] }>("POST", "/api/hub/packages/answer", a),
   workspace: () => call<{ workspace: Workspace | null; home: string; notHub?: { name: string; path: string } }>("GET", "/api/workspace"),
   /** { id }: a known hub; { path }: a folder or a file (a plain folder throws with `body.notHub`), `make` makes it a hub; {}: close. */
   enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>) => call<Entered>("POST", "/api/workspace", to),

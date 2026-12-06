@@ -65,3 +65,37 @@ Dropbox's ``(… conflicted copy …)``, Syncthing's ``.sync-conflict-…`` and 
 in the bar's hub menu and in ``paperboat hub list``.
 
 .. note:: Not written yet: making a cloud hub, resolving a conflict copy.
+
+A hub's packages
+----------------
+
+``.malachite/hub.toml [packages]`` lists the packages a hub relies on (paperboat#259):
+
+.. code-block:: toml
+
+   [packages]
+   optimization = "^0.2.0"                       # from an index
+   mytools = { path = "packages/mytools" }       # one that lives in the hub
+
+When the hub opens, Malachite asks ``paperboat package check <hub>`` what is met:
+
+- **The hub's own packages** (``packages/<name>/``, synced with the hub) install for you, recorded "from hub
+  <name>", and stay when the hub closes. A newer version in the hub (a sync brought it) updates them the next
+  time it opens.
+
+  - **A hub you trust** (one made on this computer, or one you trusted: ``paperboat hub trust``) installs them
+    silently, and a toast says what came: *mytools 0.2.0 installed from hub Pump study · 2 add-ons*.
+  - **Any other hub** asks once per new version: *Pump study brings 2 packages*. The question names who made the
+    hub (its ``author``), lists each package with what it adds and *unverified* (it comes from the hub's folder,
+    not an index), leaves a toolkit unticked (native code, built and run on this computer), and offers **Trust this
+    hub**. The hub opens either way: **Open without them**, or **Install n and open**.
+  - **A clash**, a package of that name you have from elsewhere, changes nothing, and a toast says so: *mytools
+    from Pump study isn't installed · you have mytools 0.4.0 from git (github.com/ana/mytools)*.
+  - **Only from inside the hub:** a package whose folder leads out of the hub, through ``..`` or a link, isn't
+    installed or even read, and a toast says so. What you tick installs only at the version the question showed: a
+    newer one the hub got meanwhile asks again.
+
+- **Index packages** are never installed by opening a hub, not even yours: installing from an index stays your
+  click.
+
+An example hub opened where it is installs nothing.

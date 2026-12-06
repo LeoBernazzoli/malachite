@@ -1,0 +1,119 @@
+// A hub's packages when it opens (paperboat#259, P7; malachite#204): `paperboat package check <hub>` says what
+// `.malachite/hub.toml [packages]` wants. The hub's own packages (`packages/<name>/`) install for you: silently in a hub
+// you trust, else after one question per new version, a toolkit unticked. A clash (that name from elsewhere) changes
+// nothing. Index packages are never installed by opening: the NeedsNotice offers them.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { answer, openHub, type Run } from "../server/hubPackages.ts";
+import { trust } from "../server/trust.ts";
+
+process.env.PAPERBOAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "hubpk-home-"));
+
+/** A hub folder with its id (a new one, or `at`), and a stand-in CLI that answers check, a dry-run plan and install,
+ *  and keeps what it was asked. Its check says a hub's own folder as the CLI does: absolute. */
+function setup(given: object[], fails: string[] = [], at?: string) {
+  const root = at ?? fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "hubpk-")));
+  fs.mkdirSync(path.join(root, ".malachite"), { recursive: true });
+  fs.writeFileSync(path.join(root, ".malachite", "hub.toml"), 'id = "h_pump"\nname = "Pump study"\nauthor = "Mara Lind"\n');
+  const rows = given.map((r: any) => (r.install?.path ? { ...r, install: { ...r.install, path: path.join(root, r.install.path) } } : r));
+  const asked: string[][] = [];
+  const run: Run = async (args) => {
+    asked.push(args);
+    if (args[0] === "package" && args[1] === "check") return rows;
+    if (args.includes("--dry-run")) {
+      const name = path.basename(args[args.indexOf("--from") + 1]);
+      const addons = name === "pumpkit" ? [{ kind: "toolkit", name: "pumpkit", handler: { label: "Simplicial toolkits" } }]
+        : [{ kind: "subsystem-library", name, handler: { label: "Subsystems" } }, { kind: "julia-package", name: "Mytools", handler: { label: "julia 1.11 runtime" } }];
+      return { ok: true, addons };
+    }
+    if (args[1] === "install") {
+      const name = path.basename(args[args.indexOf("--from") + 1] ?? args[2]);
+      if (fails.includes(name)) throw new Error(`${name} can't be installed: it needs Polynomials 4`);
+      return { name, version: "x", addons: [{}, {}] };
+    }
+    throw new Error(`not asked for: ${args.join(" ")}`);
+  };
+  return { root, asked, run };
+}
+const own = (name: string, version: string, more: object = {}) =>
+  ({ kind: "package", name, range: version, state: "missing", have: null, from: null, install: { package: name, version, update: false, path: `packages/${name}` }, ...more });
+const index = (name: string) => ({ kind: "package", name, range: "^0.2", state: "missing", have: null, from: null, install: { package: name, version: "0.2.0", update: false } });
+
+test("your hub: its own packages install as it opens, nothing is asked; an index package is only offered", async () => {
+  const { root, asked, run } = setup([own("mytools", "0.2.0"), index("optimization"), own("done", "1.0.0", { state: "ok", have: "1.0.0" })]);
+  trust("h_pump", root);
+  const r = await openHub(root, run);
+  assert.equal(r.trusted, true);
+  assert.deepEqual(r.installed, [{ name: "mytools", version: "0.2.0", update: false, addons: 2 }]);
+  assert.deepEqual(r.ask, []);
+  assert.deepEqual(r.notice.map((x) => x.name), ["optimization"], "the index package, for the notice");
+  assert.deepEqual(asked.filter((a) => a[1] === "install"), [["package", "install", "--from", path.join(root, "packages", "mytools"), "--hub", root]]);
+});
+
+test("someone else's hub asks once per version: what each adds, a toolkit unticked, the author; the answer installs what was ticked", async () => {
+  const { root, asked, run } = setup([own("mytools", "0.2.0"), own("pumpkit", "0.1.0")]);
+  const r = await openHub(root, run);
+  assert.equal(r.trusted, false);
+  assert.equal(r.author, "Mara Lind");
+  assert.equal(r.hub, "Pump study");
+  assert.deepEqual(r.installed, []);
+  assert.deepEqual(r.ask.map((x) => [x.name, x.version, x.adds, x.native, x.ticked]), [
+    ["mytools", "0.2.0", "subsystems for Simplicial, a Julia package", false, true],
+    ["pumpkit", "0.1.0", "a toolkit for Simplicial", true, false],
+  ]);
+  assert.deepEqual(r.ask.map((x) => x.folder), ["packages/mytools", "packages/pumpkit"], "where in the hub, as the question says it");
+  assert.ok(!asked.some((a) => a[1] === "install" && !a.includes("--dry-run")), "nothing installed before the answer");
+
+  const done = await answer(root, run, { install: ["mytools"], trust: false, asked: r.ask.map((x) => ({ name: x.name, version: x.version })) });
+  assert.deepEqual(done.installed.map((x) => x.name), ["mytools"]);
+  // asked once: opening again asks nothing, and offers what wasn't installed in the notice
+  const again = await openHub(root, setup([own("mytools", "0.2.0", { state: "ok", have: "0.2.0" }), own("pumpkit", "0.1.0")], [], root).run);
+  assert.deepEqual(again.ask, []);
+  assert.deepEqual(again.notice.map((x) => x.name), ["pumpkit"]);
+  // a new version asks again
+  const newer = await openHub(root, setup([own("mytools", "0.3.0", { state: "old", have: "0.2.0", install: { package: "mytools", version: "0.3.0", update: true, path: "packages/mytools" } })], [], root).run);
+  assert.deepEqual(newer.ask.map((x) => [x.name, x.version, x.update]), [["mytools", "0.3.0", true]]);
+});
+
+test("Trust this hub in the answer: trusted from then on, and the next opening asks nothing", async () => {
+  const { root, run } = setup([own("mytools", "0.2.0")]);
+  const r = await openHub(root, run);
+  await answer(root, run, { install: ["mytools"], trust: true, asked: r.ask.map((x) => ({ name: x.name, version: x.version })) });
+  const next = await openHub(root, setup([own("mytools", "0.3.0", { state: "old", have: "0.2.0", install: { package: "mytools", version: "0.3.0", update: true, path: "packages/mytools" } })], [], root).run);
+  assert.equal(next.trusted, true);
+  assert.deepEqual(next.installed.map((x) => [x.name, x.version, x.update]), [["mytools", "0.3.0", true]], "updated silently: the hub changed it");
+});
+
+test("a clash changes nothing and is said; an install that fails says the CLI's words", async () => {
+  const { root, run } = setup([own("mytools", "0.2.0", { clash: true, have: "0.4.0", from: "git:https://github.com/ana/mytools" }), own("broken", "1.0.0")], ["broken"]);
+  trust("h_pump", root);
+  const r = await openHub(root, run);
+  assert.deepEqual(r.clash.map((x) => [x.name, x.have, x.from]), [["mytools", "0.4.0", "git:https://github.com/ana/mytools"]]);
+  assert.deepEqual(r.installed, []);
+  assert.deepEqual(r.failed, [{ name: "broken", version: "1.0.0", why: "broken can't be installed: it needs Polynomials 4" }]);
+});
+
+test("a hub's own package is installed only from inside the hub: not through .., nor through a link that leads out", async () => {
+  const out = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "hubpk-out-")));
+  const { root, asked, run } = setup([own("up", "1.0.0", { install: { package: "up", version: "1.0.0", update: false, path: "../elsewhere" } }), own("linked", "1.0.0"), own("mytools", "0.2.0")]);
+  fs.mkdirSync(path.join(root, "packages"));
+  fs.symlinkSync(out, path.join(root, "packages", "linked"));
+  trust("h_pump", root);
+  const r = await openHub(root, run);
+  assert.deepEqual(r.installed.map((x) => x.name), ["mytools"]);
+  assert.deepEqual(r.failed.map((x) => [x.name, x.why]), [["up", "its folder isn't in the hub"], ["linked", "its folder isn't in the hub"]]);
+  assert.deepEqual(asked.filter((a) => a[1] === "install").map((a) => a[3]), [path.join(root, "packages", "mytools")], "nothing from outside, not even a dry run");
+});
+
+test("the answer installs only the version that was asked: a newer one the hub got meanwhile asks again", async () => {
+  const { root, run } = setup([own("mytools", "0.2.0")]);
+  const r = await openHub(root, run);
+  const changed = setup([own("mytools", "0.3.0")], [], root);
+  const done = await answer(root, changed.run, { install: ["mytools"], trust: false, asked: r.ask.map((x) => ({ name: x.name, version: x.version })) });
+  assert.deepEqual(done.installed, []);
+  assert.ok(!changed.asked.some((a) => a[1] === "install"), "0.3.0 wasn't asked about");
+  assert.deepEqual((await openHub(root, changed.run)).ask.map((x) => [x.name, x.version]), [["mytools", "0.3.0"]]);
+});

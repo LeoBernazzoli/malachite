@@ -17,7 +17,9 @@ import { AppSwitcher, Morph, NotAHub, useSettings, Start, focusFiles, hubCommand
 import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { join, patch, split } from "../server/frontmatter.ts";
-import { api, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
+import { HubQuestion } from "./HubQuestion.tsx";
+import { clashToast, failedToast, installedToast } from "./hubAsk.ts";
+import { api, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type HubPackages, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
 import { fileMenu, type FileActions } from "./fileMenu.ts";
 import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, extOf, type RegistryApp } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
@@ -182,6 +184,14 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const notes = useToasts();
   const opener = useOpening();   // a hub on its way: Start, the well and Open a hub say so
   const { toasts, show, dismiss, fail, copy } = notes;
+  const [hubAsk, setHubAsk] = useState<HubPackages | null>(null);  // a hub that isn't yours asks before its own packages install
+  const answerHub = (o: HubPackages, install: string[], trust: boolean) => {
+    setHubAsk(null);
+    api.hubPackagesAnswer({ install, trust, asked: o.ask.map((a) => ({ name: a.name, version: a.version })) }).then((r) => {
+      r.installed.forEach((x) => show(installedToast(o.hub, x)));
+      r.failed.forEach((x) => show(failedToast(o.hub, x)));
+    }, fail);
+  };
   const currentRef = useRef(current);
   currentRef.current = current;
   const sessionNote = useRef<Partial<Record<Lang, number>>>({});
@@ -237,6 +247,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       setHub(v); document.title = `${v.name} · Malachite`;
       if (v.conflicts.length) show({ title: `${v.conflicts.length === 1 ? "A conflict copy" : `${v.conflicts.length} conflict copies`} in ${v.name}`, state: "failed",
         detail: `${v.conflicts.slice(0, 3).join(", ")}${v.conflicts.length > 3 ? ", …" : ""} · two machines changed the same file: keep what you want, trash the other` });
+      // its packages (malachite#204): its own installed for you when it is yours, else asked; none without the CLI
+      api.hubPackagesOpen().then((o) => {
+        o.installed.forEach((x) => show(installedToast(o.hub, x)));
+        o.failed.forEach((x) => show(failedToast(o.hub, x)));
+        o.clash.forEach((x) => show(clashToast(o.hub, x)));
+        if (o.ask.length) setHubAsk(o);
+      }, () => {});
     },
       (e) => show({ title: "Couldn't open the hub", detail: `${(e as Error).message ?? e} · the terminal running malachite says why`, state: "failed" }));
     reload();
@@ -1144,6 +1161,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         onSave={() => { const then = unsaved.then; setUnsaved(null); flush.current().then(() => { dropDraft(); then(); }); }}
         onDiscard={() => { const then = unsaved.then; setUnsaved(null); dropDraft(); then(); }} onClose={() => setUnsaved(null)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
+      {hubAsk && <HubQuestion hub={hubAsk.hub} author={hubAsk.author} ask={hubAsk.ask} onAnswer={(install, trust) => answerHub(hubAsk, install, trust)} />}
       {about && <About app="malachite" role="The hub of your work: notes, cells and every app's files" version={__VERSION__}
         paperboat={about.paperboat} repo="paperboatlab/malachite" credits={CREDITS} onClose={() => setAbout(null)}
         info={[about.format && `hub format ${about.format}`, __COMMIT__ && `commit ${__COMMIT__}`].filter(Boolean).join(" · ") || undefined} />}

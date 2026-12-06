@@ -80,6 +80,10 @@ flowchart LR
 - `server/trust.ts`: the hubs you trust (paperboat#259, malachite#204), `$PAPERBOAT_HOME/trusted-hubs.json`, never
   in the hub: each its canonical folder and its id together (a hub.toml can claim any id). `hub new` trusts what it
   makes, `move` carries trust, `remove` forgets it; `infos()` gives each hub's `trusted`.
+- `server/hubPackages.ts`: a hub's packages as it opens (malachite#204): `paperboat package check <hub>`'s rows; the
+  hub's own (`install.path`) installed from its folder (`package install --from … --hub`; `ownFolder`: inside the hub, links followed) when it is trusted, else
+  asked once per version (`trust.ts`'s `asked`); clashes said; index rows for the notice. Routes
+  `/api/hub/packages/open|answer|install`; the page's question is `client/HubQuestion.tsx`, its words `client/hubAsk.ts`.
 - **Important files** (malachite#95): `NOT_IMPORTANT` in `hub.ts` (`ignore`'s pattern meaning) and an example's goldens
   (`example.toml`'s `golden =`) say which files are minor; `Hub.minor` marks them in the tree (`shown()`, with
   `.malachite/hub.toml`) and the index. The page hides them unless `[files] show = "all"` in `malachite.toml`.
