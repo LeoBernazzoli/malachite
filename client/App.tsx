@@ -19,6 +19,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { join, patch, split } from "../server/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { clashToast, failedToast, installedToast } from "./hubAsk.ts";
+import { hubNeedRows, noticeWords, workDone, workFailed, working, type HubNeedRow } from "./hubNotice.ts";
+import { NeedsNotice } from "@paperboatlab/ui/packages";
 import { api, fileOps, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type HubPackages, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
 import { fileMenu, type FileActions } from "./fileMenu.ts";
 import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, extOf, type RegistryApp } from "./files.tsx";
@@ -188,13 +190,36 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const opener = useOpening();   // a hub on its way: Start, the well and Open a hub say so
   const { toasts, show, dismiss, fail, copy } = notes;
   const [hubAsk, setHubAsk] = useState<HubPackages | null>(null);  // a hub that isn't yours asks before its own packages install
+  // its NeedsNotice (needs-notice-p7-3a9f.html): the hub's needs, each with its install; hidden until it opens again
+  const [needs, setNeeds] = useState<{ hub: string; rows: HubNeedRow[]; hidden: boolean } | null>(null);
+  const setRows = (f: (rows: HubNeedRow[]) => HubNeedRow[]) => setNeeds((n) => n && { ...n, rows: f(n.rows) });
   const answerHub = (o: HubPackages, install: string[], trust: boolean) => {
     setHubAsk(null);
     api.hubPackagesAnswer({ install, trust, asked: o.ask.map((a) => ({ name: a.name, version: a.version })) }).then((r) => {
       r.installed.forEach((x) => show(installedToast(o.hub, x)));
       r.failed.forEach((x) => show(failedToast(o.hub, x)));
+      setRows(() => r.notice);
     }, fail);
   };
+  /** One need's install: the row is the work (installing, done, refused with Details); then the hub is checked again. */
+  const installNeed = async (r: HubNeedRow) => {
+    const at = (w: HubNeedRow["work"]) => setRows((rows) => rows.map((x) => (x.kind === r.kind && x.name === r.name ? { ...x, work: w } : x)));
+    at(working(r));
+    try {
+      const done = await api.hubPackagesInstall({ package: r.install!.package, version: r.install!.version, ...(r.path ?? r.install!.path ? { path: r.install!.path ?? r.path } : {}) });
+      if (done?.ask) {   // the hub's own in a hub you don't trust: its question again
+        at(undefined);
+        if (done.ask.ask.length) setHubAsk(done.ask);
+        return false;
+      }
+      at(workDone(r));
+      return true;
+    } catch (e) {
+      at(workFailed(String((e as Error).message ?? e)));
+      return false;
+    }
+  };
+  const recheck = () => setTimeout(() => api.hubPackagesCheck().then((c) => setRows(() => c.notice), () => {}), 1500);
   const currentRef = useRef(current);
   currentRef.current = current;
   // each file's undo, kept while other files show (paperboat-ui#205): the shown, a pinned or an unsaved one never
@@ -263,7 +288,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       if (v.conflicts.length) show({ title: `${v.conflicts.length === 1 ? "A conflict copy" : `${v.conflicts.length} conflict copies`} in ${v.name}`, state: "failed",
         detail: `${v.conflicts.slice(0, 3).join(", ")}${v.conflicts.length > 3 ? ", …" : ""} · two machines changed the same file: keep what you want, trash the other` });
       // its packages (malachite#204): its own installed for you when it is yours, else asked; none without the CLI
+      setNeeds(null);
       api.hubPackagesOpen().then((o) => {
+        setNeeds({ hub: o.hub, rows: o.notice, hidden: false });
         o.installed.forEach((x) => show(installedToast(o.hub, x)));
         o.failed.forEach((x) => show(failedToast(o.hub, x)));
         o.clash.forEach((x) => show(clashToast(o.hub, x)));
@@ -1118,6 +1145,19 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       </section></div></main>}
       {ws && <main className="pages">
         {example && <ExampleBanner name={exampleName!} folder={opened?.to && tilde(opened.to, home)} onCopy={copyTo} />}
+        {needs && !needs.hidden && !ro && <NeedsNotice {...noticeWords(needs.hub, needs.rows.length)} needs={hubNeedRows(needs.rows)} allFrom={1}
+          onInstall={(r) => void installNeed(r).then((ok) => ok && recheck())}
+          onInstallAll={async (all) => {
+            // the index's install here; the hub's own, in a hub you don't trust, ask the question again (a toolkit unticked)
+            const own = all.filter((r) => r.path ?? r.install?.path), index = all.filter((r) => !own.includes(r));
+            const again = own.length ? await api.hubPackagesAsk(own.map((r) => r.name)).catch((e) => { fail(e); return null; }) : null;
+            let any = false;
+            for (const r of again?.trusted ? all : index) any = (await installNeed(r)) || any;
+            if (any) recheck();
+            if (again && !again.trusted && again.ask.length) setHubAsk(again);
+          }}
+          onDetails={(r) => show({ title: `${r.install?.package ?? r.name} isn't installed`, detail: r.work?.why ?? "", state: "failed" })}
+          onHide={() => setNeeds((n) => n && { ...n, hidden: true })} />}
         {page === "notes" && (
           <div className="notes-page">
             <Panel name={trashOpen ? "Trash" : "Files"} count={trashOpen ? (hub ? KEPT[hub.keep] : undefined) : `${shownItems.length}`} side="left" hidden={hideL} onHidden={setHideL} icon="a-notes" width={262}

@@ -106,6 +106,24 @@ When the hub opens, Malachite asks ``paperboat package check <hub>`` what is met
     newer one the hub got meanwhile asks again.
 
 - **Index packages** are never installed by opening a hub, not even yours: installing from an index stays your
-  click.
+  click, in the notice below.
+
+**The notice.** While any of them isn't met, a line at the top of the hub says so: *Pump study needs 2 packages.
+From its settings (hub.toml [packages]). Notes open; a cell that uses one runs once it is installed.* It has a row
+per package, the met ones beside the rest:
+
+- *optimization ^0.2 · from paperboat-index · isn't installed: 0.2.0 fits*, with **Install optimization 0.2.0**;
+- *mytools 0.2.0 · from this hub · packages/mytools · installed for you, from this hub*;
+- one nothing is offered for says why, as ``paperboat package check`` does: *isn't installed · optimization 0.2.0
+  is installed already*.
+
+**Install all** installs every one offered, one at a time. A row's install turns into its work (*installing
+optimization 0.2.0: checking it fits…*, then *installed 0.2.0*, or *can't be installed · <why> · nothing was
+changed* with **Details**), and the hub is checked again: once every need is met, the notice goes. The **×** hides
+it until the hub opens again. A clash, and a package the question is asking about, aren't in it.
+
+In a hub that isn't yours, the notice offers the hub's own packages you opened without, but installing one never
+skips the question: its **Install**, and **Install all** for the hub's own, bring the question back (each with what
+it adds and *unverified*, a toolkit unticked). **Install all** still installs the index packages straight away.
 
 An example hub opened where it is installs nothing.

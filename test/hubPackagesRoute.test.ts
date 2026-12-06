@@ -36,7 +36,11 @@ test("opening a hub you trust installs its own packages; the notice's install ta
     const o = await post("/api/hub/packages/open", {});
     assert.equal(o.status, 200, JSON.stringify(o.json));
     assert.deepEqual(o.json.installed, [{ name: "mytools", version: "0.2.0", update: false, addons: 1 }]);
-    assert.deepEqual(o.json.notice.map((r: { name: string }) => r.name), ["optimization"]);
+    // the notice: the hub's needs as they are after opening installed, checked again (this stand-in's check says the same)
+    assert.deepEqual(o.json.notice.map((r: { name: string }) => r.name), ["mytools", "optimization"]);
+    const c = await post("/api/hub/packages/check", {});
+    assert.equal(c.status, 200, JSON.stringify(c.json));
+    assert.deepEqual(c.json.notice.map((r: { name: string; folder?: string }) => [r.name, r.folder ?? null]), [["mytools", "packages/mytools"], ["optimization", null]]);
     assert.equal((await post("/api/hub/packages/install", { package: "optimization", version: "0.2.0" })).status, 200);
     // the row's path as the CLI says it, absolute; one outside the hub is refused
     assert.equal((await post("/api/hub/packages/install", { package: "mytools", version: "0.2.0", path: path.join(dir, "packages", "mytools") })).status, 200);
@@ -52,9 +56,38 @@ test("opening a hub you trust installs its own packages; the notice's install ta
     assert.deepEqual(lines, [
       `package check ${dir} --json`,
       `package install --from ${path.join(dir, "packages", "mytools")} --hub ${dir} --json`,
+      `package check ${dir} --json`,
+      `package check ${dir} --json`,
       "package install optimization@0.2.0 --json",
       `package install --from ${path.join(dir, "packages", "mytools")} --hub ${dir} --json`,
     ]);
+  } finally {
+    server.close();
+  }
+});
+
+test("in a hub you don't trust, the notice's install of its own package asks the question again instead", async () => {
+  const dir = tmp("hubpk-hub-");
+  fs.mkdirSync(path.join(dir, ".malachite"));
+  fs.mkdirSync(path.join(dir, "packages", "mytools"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".malachite", "hub.toml"), 'id = "h_other"\nname = "Pump study"\nauthor = "Mara Lind"\nschema = 3\n');
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const port = (server.address() as import("node:net").AddressInfo).port;
+  const post = (url: string, body: object) => fetch(`http://127.0.0.1:${port}${url}`, { method: "POST", headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) })
+    .then(async (r) => ({ status: r.status, json: await r.json() }));
+  try {
+    fs.writeFileSync(said, "");
+    const i = await post("/api/hub/packages/install", { package: "mytools", version: "0.2.0", path: path.join(dir, "packages", "mytools") });
+    assert.equal(i.status, 200, JSON.stringify(i.json));
+    assert.deepEqual(i.json.ask?.ask?.map((a: { name: string }) => a.name), ["mytools"], "the question, not an install");
+    const a = await post("/api/hub/packages/ask", { packages: ["mytools", "optimization"] });
+    assert.equal(a.status, 200, JSON.stringify(a.json));
+    assert.deepEqual(a.json.ask.map((x: { name: string }) => x.name), ["mytools"]);
+    const installs = fs.readFileSync(said, "utf8").split("\n").filter((l) => l.startsWith("package install") && !l.includes("--dry-run"));
+    assert.deepEqual(installs, [], "nothing installed");
+    // an index package is still your click: it installs
+    assert.equal((await post("/api/hub/packages/install", { package: "optimization", version: "0.2.0" })).status, 200);
   } finally {
     server.close();
   }

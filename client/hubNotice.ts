@@ -1,0 +1,54 @@
+// A hub's NeedsNotice (paperboat#259, malachite#204): the rows of `paperboat package check <hub>` (the server's
+// notice, hubPackages.ts) as the approved mockup words them (needs-notice-p7-3a9f.html, sections 3 and 4). The kit's
+// NeedsNotice draws them; what only a hub knows is said here: where each comes from (an index, or this hub's folder),
+// the hub's own installed for you, the version that fits, why nothing is offered, and each install's work.
+// Pure, and only the kit's types: the tests run it as Node does, which can't load the kit's code.
+import type { NeedRow } from "@paperboatlab/ui/packages";
+
+/** A row as the server sends it: the check's, a hub's own with its folder (`path`, absolute; `folder`, in the hub). */
+export type HubNeedRow = NeedRow & {
+  install: (NonNullable<NeedRow["install"]> & { index?: string }) | null;
+  path?: string; folder?: string; why?: string; clash?: boolean;
+};
+type Work = NonNullable<NeedRow["work"]>;
+
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** The rows with what the hub adds to the kit's words: `sub` (where it comes from) and `detail` where they differ. */
+export function hubNeedRows(rows: HubNeedRow[]): HubNeedRow[] {
+  return rows.map((r) => {
+    const own = !!(r.path ?? r.install?.path), i = r.install;
+    const index = i?.index ?? /^index:(\S+)/.exec(r.from ?? "")?.[1];
+    const sub = own ? `from this hub${r.folder ? ` · ${r.folder}` : ""}` : index ? `from ${index}` : r.sub;
+    let detail = r.detail;
+    if (own && r.state === "ok") detail = "installed for you, from this hub";
+    else if (i && i.package === r.name && r.state === "missing") detail = `isn't installed: ${i.version} fits`;
+    else if (i && i.package === r.name && r.state === "old") detail = `you have ${r.have}, older: ${i.version} fits`;
+    else if (!i && r.why && (r.state === "missing" || r.state === "old")) detail = `${r.state === "old" ? `you have ${r.have}, older` : "isn't installed"} · ${r.why}`;
+    return { ...r, sub, detail };
+  });
+}
+
+/** The notice's head: "Pump study needs 2 packages." and what happens meanwhile. */
+export function noticeWords(hub: string, n: number) {
+  return {
+    title: `${hub} needs ${count(n, "package")}.`,
+    text: "From its settings (hub.toml [packages]). Notes open; a cell that uses one runs once it is installed.",
+  };
+}
+
+export function working(r: HubNeedRow): Work {
+  return { state: "working", text: `installing ${r.install!.package} ${r.install!.version}: checking it fits…` };
+}
+export function workDone(r: HubNeedRow): Work {
+  return { state: "done", text: `installed ${r.install!.version}` };
+}
+
+/** A refusal: the CLI's reason (after "…; nothing was changed:", else its first line), and the whole for Details. */
+export function workFailed(why: string): Work {
+  let lines = why.split("\n").map((l) => l.trim().replace(/^paperboat( package install)?: /, "")).filter(Boolean);
+  const at = lines.findIndex((l) => /nothing was changed[:.]?$/.test(l));
+  if (at >= 0 && lines.length > at + 1) lines = lines.slice(at + 1, at + 3);
+  const reason = lines.join("; ").replace(/[;:,]?\s*nothing was changed[:.]?$/, "").replace(/:$/, "");
+  return { state: "failed", text: `can't be installed${reason ? ` · ${reason}` : ""} · nothing was changed`, why };
+}

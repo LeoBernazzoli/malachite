@@ -17,7 +17,7 @@ import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
 import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings } from "./hubs.ts";
-import { answer, openHub, ownFolder } from "./hubPackages.ts";
+import { answer, askAgain, needsOf, openHub, ownFolder } from "./hubPackages.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -229,6 +229,10 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           if (hub.example) return send(res, 200, { hub: hub.conf.name, author: hub.conf.author, trusted: false, installed: [], failed: [], ask: [], clash: [], notice: [] });
           return send(res, 200, await openHub(hub.root, (a) => paperboat(a, undefined, 30 * 60_000)));
         }
+        case "POST /api/hub/packages/check": {   // the NeedsNotice's rows again, after its installs
+          if (hub.example) return send(res, 200, { notice: [] });
+          return send(res, 200, { notice: await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000)) });
+        }
         case "POST /api/hub/packages/answer": {
           hub.writable();
           const list = (x: unknown) => (Array.isArray(x) ? x : []);
@@ -237,6 +241,11 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
             asked: list(body.asked).map((x: any) => ({ name: String(x?.name), version: String(x?.version) })),
           }));
         }
+        case "POST /api/hub/packages/ask": {   // Install all's hub packages in a hub you don't trust: the question again
+          hub.writable();
+          const names = Array.isArray(body.packages) ? body.packages.map(String) : [];
+          return send(res, 200, await askAgain(hub.root, (a) => paperboat(a, undefined, 60_000), names));
+        }
         case "POST /api/hub/packages/install": {   // the NeedsNotice's Install: the hub's own from its folder, else from an index
           hub.writable();
           const name = String(body.package ?? ""), version = String(body.version ?? ""), from = typeof body.path === "string" ? body.path : "";
@@ -244,6 +253,11 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           // the row's path as the CLI says it (absolute), or one relative to the hub: inside the hub with links followed
           const folder = from ? ownFolder(hub.root, from) : null;
           if (from && !folder) throw new HubError(`${from} isn't in the hub`, 400);
+          // the hub's own in a hub you don't trust: the question again (a toolkit unticked), never a straight install
+          if (folder) {
+            const again = await askAgain(hub.root, (a) => paperboat(a, undefined, 60_000), [name]);
+            if (!again.trusted) return send(res, 200, { ask: again });
+          }
           const args = folder ? ["package", "install", "--from", folder, "--hub", hub.root] : ["package", "install", `${name}@${version}`];
           return send(res, 200, await paperboat(args, undefined, 30 * 60_000));
         }

@@ -1,5 +1,6 @@
 // The app server's API (server/main.ts), typed for the page.
 import type { Ask, Installed } from "./hubAsk.ts";
+import type { HubNeedRow } from "./hubNotice.ts";
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
@@ -10,7 +11,7 @@ import type { RegistryApp } from "./files.tsx";
 /** A hub's packages as it opens (server/hubPackages.ts's Opened). */
 export type HubPackages = {
   hub: string; author: string; trusted: boolean; installed: Installed[]; failed: { name: string; version: string; why: string }[];
-  ask: Ask[]; clash: { name: string; have: string | null; from: string | null }[]; notice: unknown[];
+  ask: Ask[]; clash: { name: string; have: string | null; from: string | null }[]; notice: HubNeedRow[];
 };
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };   // minor: All files only (Hub.minor)
 export type Props = Record<string, string | string[]>;
@@ -64,7 +65,13 @@ export const api = {
   /** The hub's packages as it opens (malachite#204): its own installed for you when you trust it, else the question. */
   hubPackagesOpen: () => call<HubPackages>("POST", "/api/hub/packages/open", {}),
   hubPackagesAnswer: (a: { install: string[]; trust: boolean; asked: { name: string; version: string }[] }) =>
-    call<{ installed: Installed[]; failed: { name: string; version: string; why: string }[] }>("POST", "/api/hub/packages/answer", a),
+    call<{ installed: Installed[]; failed: { name: string; version: string; why: string }[]; notice: HubNeedRow[] }>("POST", "/api/hub/packages/answer", a),
+  /** The NeedsNotice's rows checked again, and its Install: the hub's own from its folder (`path`), else from an index. */
+  hubPackagesCheck: () => call<{ notice: HubNeedRow[] }>("POST", "/api/hub/packages/check", {}),
+  /** `ask`: the hub's own in a hub you don't trust, not installed: its question again. */
+  hubPackagesInstall: (i: { package: string; version: string; path?: string }) => call<{ ask?: HubPackages }>("POST", "/api/hub/packages/install", i),
+  /** Install all's hub packages: the question again, unless you trust the hub. */
+  hubPackagesAsk: (packages: string[]) => call<HubPackages>("POST", "/api/hub/packages/ask", { packages }),
   workspace: () => call<{ workspace: Workspace | null; home: string; notHub?: { name: string; path: string } }>("GET", "/api/workspace"),
   /** { id }: a known hub; { path }: a folder or a file (a plain folder throws with `body.notHub`), `make` makes it a hub; {}: close. */
   enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>) => call<Entered>("POST", "/api/workspace", to),

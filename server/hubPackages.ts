@@ -15,8 +15,12 @@ export type Run = (args: string[]) => Promise<any>;
 /** A row of `package check`. */
 export type HubRow = {
   kind: string; name: string; range: string; state: string; have: string | null; from: string | null;
-  install: { package: string; version: string; update: boolean; path?: string } | null; clash?: boolean; why?: string;
+  install: { package: string; version: string; update: boolean; path?: string; index?: string } | null; clash?: boolean; why?: string;
+  /** A hub's own: its folder (absolute), installed or not (paperboat#349). */
+  path?: string;
 };
+/** A row of the NeedsNotice: the check's, a hub's own with its folder in the hub ("packages/mytools"). */
+export type NoticeRow = HubRow & { folder?: string };
 /** One of the hub's own packages the question lists. */
 export type Ask = { name: string; version: string; update: boolean; adds: string; native: boolean; ticked: boolean; folder: string };
 export type Installed = { name: string; version: string; update: boolean; addons: number };
@@ -24,8 +28,8 @@ export type Failed = { name: string; version: string; why: string };
 export type Opened = {
   hub: string; author: string; trusted: boolean;
   installed: Installed[]; failed: Failed[]; ask: Ask[]; clash: HubRow[];
-  /** For the NeedsNotice: index packages not met, and the hub's own not installed (asked before, or declined). */
-  notice: HubRow[];
+  /** For the NeedsNotice: every need of the hub as it is after opening (noticeOf). */
+  notice: NoticeRow[];
 };
 
 const unmet = (r: HubRow) => r.state !== "ok" && r.state !== "newer";
@@ -65,6 +69,26 @@ async function installAll(root: string, run: Run, rows: HubRow[]) {
   return { installed, failed };
 }
 
+/** The NeedsNotice's rows (needs-notice-p7-3a9f.html, section 3): every need of the hub as checked, a met one beside
+ *  the rest (the kit shows none while all are met), a hub's own with its folder; never a clash (its toast asks), one
+ *  outside the hub, or one being asked about (`asking`). */
+function noticeOf(root: string, rows: HubRow[], asking: string[] = []): NoticeRow[] {
+  const out: NoticeRow[] = [];
+  for (const r of rows) {
+    if (r.clash || asking.includes(r.name)) continue;
+    const p = r.path ?? r.install?.path;
+    const at = p ? ownFolder(root, p) : null;
+    if (!p) out.push(r);
+    else if (at) out.push({ ...r, folder: path.relative(canonical(root), at) });
+  }
+  return out;
+}
+
+/** The hub's needs checked again, for the notice: after its installs, they are met. */
+export async function needsOf(root: string, run: Run): Promise<NoticeRow[]> {
+  return noticeOf(root, await run(["package", "check", root]));
+}
+
 /** The hub opened: what its packages are, its own installed for you when you trust it, the rest to ask or offer. */
 export async function openHub(root: string, run: Run): Promise<Opened> {
   const conf = peek(root) ?? { schema: 0 }, id = conf.id ?? "";
@@ -73,16 +97,39 @@ export async function openHub(root: string, run: Run): Promise<Opened> {
   const own = rows.filter((r) => ownOf(r) && unmet(r));
   const clash = own.filter((r) => r.clash);
   const wanted = own.filter((r) => !r.clash);
-  const out: Opened = { hub: conf.name ?? path.basename(root), author: conf.author ?? "", trusted, installed: [], failed: [], ask: [], clash, notice: rows.filter((r) => !ownOf(r) && unmet(r)) };
-  if (trusted) return { ...out, ...(await installAll(root, run, wanted)) };
-  for (const r of wanted) {
-    const from = ownFolder(root, r.install!.path!);
-    if (!from) { out.failed.push({ name: r.name, version: r.install!.version, why: OUTSIDE }); continue; }
-    if (askedBefore(id, root, r.name, r.install!.version)) { out.notice.push(r); continue; }
-    const plan = await run(["package", "install", "--from", from, "--hub", root, "--dry-run"]).catch(() => ({ addons: [] }));
-    const { adds, native } = addsWords(Array.isArray(plan?.addons) ? plan.addons : []);
-    out.ask.push({ name: r.name, version: r.install!.version, update: r.install!.update, adds, native, ticked: !native, folder: path.relative(canonical(root), from) });
+  const out: Opened = { hub: conf.name ?? path.basename(root), author: conf.author ?? "", trusted, installed: [], failed: [], ask: [], clash, notice: [] };
+  if (trusted) {
+    const done = await installAll(root, run, wanted);
+    return { ...out, ...done, notice: done.installed.length ? await needsOf(root, run) : noticeOf(root, rows) };
   }
+  for (const r of wanted) {
+    if (!ownFolder(root, r.install!.path!)) { out.failed.push({ name: r.name, version: r.install!.version, why: OUTSIDE }); continue; }
+    if (askedBefore(id, root, r.name, r.install!.version)) continue;  // offered in the notice
+    out.ask.push(await askOf(root, run, r));
+  }
+  out.notice = noticeOf(root, rows, out.ask.map((a) => a.name));
+  return out;
+}
+
+/** One of the hub's own packages as the question lists it: what it adds, a toolkit unticked. */
+async function askOf(root: string, run: Run, r: HubRow): Promise<Ask> {
+  const from = ownFolder(root, r.install!.path!)!;
+  const plan = await run(["package", "install", "--from", from, "--hub", root, "--dry-run"]).catch(() => ({ addons: [] }));
+  const { adds, native } = addsWords(Array.isArray(plan?.addons) ? plan.addons : []);
+  return { name: r.name, version: r.install!.version, update: r.install!.update, adds, native, ticked: !native, folder: path.relative(canonical(root), from) };
+}
+
+/** The notice's or Settings' install of the hub's own `names` in a hub you don't trust: never straight in, the question
+ *  again, as it opens (a toolkit unticked, unverified, the author; "a toolkit from a hub that isn't yours always asks").
+ *  In a hub you trust, `ask` is empty: they install as they would on opening. */
+export async function askAgain(root: string, run: Run, names: string[]): Promise<Opened> {
+  const conf = peek(root) ?? { schema: 0 }, id = conf.id ?? "";
+  const trusted = !!id && isTrusted(id, root);
+  const out: Opened = { hub: conf.name ?? path.basename(root), author: conf.author ?? "", trusted, installed: [], failed: [], ask: [], clash: [], notice: [] };
+  if (trusted) return out;
+  const rows: HubRow[] = await run(["package", "check", root]);
+  for (const r of rows)
+    if (names.includes(r.name) && ownOf(r) && unmet(r) && !r.clash && ownFolder(root, r.install!.path!)) out.ask.push(await askOf(root, run, r));
   return out;
 }
 
@@ -93,6 +140,7 @@ export async function answer(root: string, run: Run, a: { install: string[]; tru
   if (id) markAsked(id, root, a.asked);
   if (a.trust && id) trust(id, root);
   const rows: HubRow[] = await run(["package", "check", root]);
-  return installAll(root, run, rows.filter((r) => ownOf(r) && unmet(r) && !r.clash && a.install.includes(r.name)
+  const done = await installAll(root, run, rows.filter((r) => ownOf(r) && unmet(r) && !r.clash && a.install.includes(r.name)
     && a.asked.some((x) => x.name === r.name && x.version === r.install!.version)));
+  return { ...done, notice: await needsOf(root, run) };  // what wasn't ticked is offered there
 }
