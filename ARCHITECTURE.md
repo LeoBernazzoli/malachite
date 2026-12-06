@@ -183,9 +183,10 @@ flowchart LR
   version, language, objects, toolkits, the starter `[graph]` (checked by the page with the kit's `graphProblem`) and
   the hub's `.psf` files on that station. A `.pss` (a subsystem or story file, simplicial#235) draws as its block
   from outside (its In and Out blocks as ports, `blockOf`) with its parameters (its mask), and Expand draws its inside;
-  `parseSubsystem` says what Simplicial says of a damaged one. `client/flow.ts` (pure, tested) is what the card draws: blocks at their
-  places, ports from the wires (a flow file has no catalog), subsystems and stories as one block, frames, and a part
-  (`#name`: a group's label when one group has it, else its id) with stubs for the wires leaving it. The `#part` comes
+  `parseSubsystem` says what Simplicial says of a damaged one. The drawing is the kit's `FlowPreview` and `SubsystemPlate`
+  (`@paperboatlab/ui/canvas`, paperboat-ui#163): blocks at their places, ports from the wires (a flow file has no
+  catalog), subsystems and stories as one block, frames, and a part with stubs for the wires leaving it. `client/flow.ts`
+  (pure, tested) finds the part (`#name`: a group's label when one group has it, else its id) and a `.pss`'s block. The `#part` comes
   from the link parsers, which already split it off before resolving (Read: `markdown.ts`; Live: the kit's embed
   widget hands it over). A link `[[x.psf#part]]` stays a link and names the part in its text. Open in Simplicial is
   `openApp`, Copy to Simplicial in an example.

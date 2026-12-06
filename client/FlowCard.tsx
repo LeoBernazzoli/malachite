@@ -3,12 +3,13 @@
 // parameters (its mask), Expand to see inside (simplicial#235); `#name` one group, subsystem or story of any. Opened fitted
 // to the card; zoom and drag to look closer. Nothing runs or changes here: Open in Simplicial does that.
 import { Icon, Key } from "@paperboatlab/ui";
-import { graphProblem, parseFlow, type FlowFile, type FlowFileGraph } from "@paperboatlab/ui/flowfile";
+import { FlowPreview, GROUP_KIND as KIND, SubsystemPlate } from "@paperboatlab/ui/canvas";
+import { graphProblem, parseFlow, type FlowFile, type FlowFileGraph, type FlowFileGroup } from "@paperboatlab/ui/flowfile";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { api, type Station } from "./api.ts";
 import { FileGlyph } from "./files.tsx";
-import { blockOf, findPart, KIND, layout, parseSubsystem, partName, portY, trail, type Group, type SubsystemFile } from "./flow.ts";
+import { blockOf, findPart, parseSubsystem, partName, trail, type SubsystemFile } from "./flow.ts";
 import { MenuChip } from "./MenuChip.tsx";
 
 export type FlowActs = {
@@ -135,14 +136,7 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
 
 /** A subsystem file from outside, as a flow shows its block: its name, its ports by name. */
 function SubsystemBlock({ file }: { file: SubsystemFile }) {
-  const { ins, outs } = blockOf(file);
-  return (
-    <div className="pss-block" aria-label={`${file.label ?? file.name}: ${KIND[file.kind]}`}>
-      <ul className="pss-ports in">{ins.map((p) => <li key={p}>{p}</li>)}</ul>
-      <div className="pss-plate"><b>{file.label ?? file.name}</b><small>{KIND[file.kind]}</small></div>
-      <ul className="pss-ports out">{outs.map((p) => <li key={p}>{p}</li>)}</ul>
-    </div>
-  );
+  return <SubsystemPlate label={file.label ?? file.name} kind={file.kind} {...blockOf(file)} />;
 }
 
 /** Its parameters, as an instance's card in Simplicial lists them: under their headings, a default, unit and limits. */
@@ -165,93 +159,7 @@ function Mask({ params }: { params: NonNullable<SubsystemFile["params"]> }) {
 
 const stationOf = (f: FlowFile) => (typeof f.station === "string" ? f.station : `${f.station.name}${f.station.version ? ` ${f.station.version}` : ""}`);
 
-const MAX_H = 360, CAP = 14;
-
-/** How big plates draw at zoom `k`: as big as their names need (0.85), but never into a neighbour, and never
- *  smaller than the flow's own scale. A dense flow opens with small plates: zoom in to read them. */
-function plateScale(ps: { x: number; y: number; w: number; h: number }[], k: number): number {
-  let most = 0.85;
-  for (const a of ps) for (const b of ps) {
-    if (a === b) continue;
-    const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
-    if (dy < (a.h + b.h) / 2 && dx > 0) most = Math.min(most, (0.75 * k * dx) / ((a.w + b.w) / 2));   // side by side
-    if (dx < (a.w + b.w) / 2 && dy > 0) most = Math.min(most, (k * dy - CAP) / ((a.h + b.h) / 2));   // one above the other, a caption between
-  }
-  return Math.max(k, most);
+/** The flow (or its part), read-only: the kit's FlowPreview, and what the card says when it has no block. */
+function FlowView({ graph, scope }: { graph: FlowFileGraph; scope?: FlowFileGroup }) {
+  return <FlowPreview graph={graph} scope={scope} empty={<div className="rnever"><b>Nothing to draw</b><span>{scope ? "This part has no blocks." : "The flow has no blocks."}</span></div>} />;
 }
-
-/** The flow (or its part) at a zoom: fitted to the card's width and height when it opens. Blocks never shrink past
- *  what their names need (they are placed at the flow's scale, drawn at their own); drag to pan, keys to zoom. */
-function FlowView({ graph, scope }: { graph: FlowFileGraph; scope?: Group }) {
-  const box = useRef<HTMLDivElement>(null), [width, setWidth] = useState(640), [zoom, setZoom] = useState(1);
-  const drag = useRef<{ x: number; y: number; l: number; t: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const o = new ResizeObserver(() => setWidth(el.clientWidth || 640));
-    o.observe(el);
-    setWidth(el.clientWidth || 640);
-    return () => o.disconnect();
-  }, []);
-  const l = useMemo(() => layout(graph, scope), [graph, scope]);
-  if (!l.plates.length) return <div className="rnever"><b>Nothing to draw</b><span>{scope ? "This part has no blocks." : "The flow has no blocks."}</span></div>;
-  // room on screen, whatever the zoom: a stub's name beside its port, a frame's title and a caption under a block
-  const side = l.stubs.length ? 48 + 7.4 * Math.max(...l.stubs.map((x) => x.other.length)) : 24, over = 34, under = 30;
-  const x0 = Math.min(...l.plates.map((p) => p.x)), y0 = Math.min(...l.plates.map((p) => p.y));
-  const fw = Math.max(...l.plates.map((p) => p.x + p.w)) - x0, fh = Math.max(...l.plates.map((p) => p.y + p.h)) - y0;
-  const fit = Math.min(1, (width - 2 * side) / fw, (MAX_H - over - under) / fh), k = fit * zoom, kp = plateScale(l.plates, k);
-  const X = (x: number) => (x - x0) * k + side, Y = (y: number) => (y - y0) * k + over;
-  const by = new Map(l.plates.map((p) => [p.id, p]));
-  const mid = (p: (typeof l.plates)[number]) => [X(p.x + p.w / 2), Y(p.y + p.h / 2)] as const;
-  const port = (id: string, name: string, out: boolean): [number, number] => {
-    const p = by.get(id)!, side = out ? p.outs : p.ins, [cx, cy] = mid(p);
-    return [cx + (out ? 1 : -1) * (p.w * kp) / 2, cy + portY(side.indexOf(name), side.length) * kp];
-  };
-  const sheetW = Math.max(width - 2, Math.ceil(fw * k + 2 * side)), sheetH = Math.ceil(fh * k + over + under + (kp - k) * Math.max(...l.plates.map((p) => p.h)) / 2);
-  const frames = l.frames.map((f) => {
-    const bs = f.plates.map((id) => { const p = by.get(id)!, [cx, cy] = mid(p); return [cx - (p.w * kp) / 2, cy - (p.h * kp) / 2, cx + (p.w * kp) / 2, cy + (p.h * kp) / 2 + 16]; });
-    const left = Math.min(...bs.map((b) => b[0])) - 10, top = Math.min(...bs.map((b) => b[1])) - 20;
-    return { ...f, left, top, w: Math.max(...bs.map((b) => b[2])) + 10 - left, h: Math.max(...bs.map((b) => b[3])) + 4 - top };
-  });
-  return (
-    <div className="fwrap">
-      <div ref={box} className="fcanvas" style={{ height: Math.min(sheetH, MAX_H) }}
-        onPointerDown={(e) => { const el = box.current!; drag.current = { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop }; el.setPointerCapture(e.pointerId); }}
-        onPointerMove={(e) => { const d = drag.current, el = box.current!; if (d) { el.scrollLeft = d.l - (e.clientX - d.x); el.scrollTop = d.t - (e.clientY - d.y); } }}
-        onPointerUp={() => { drag.current = null; }}>
-        <div className="fsheet" style={{ width: sheetW, height: sheetH }}>
-          {frames.map((f) => <div key={f.id} className="fframe" style={{ left: f.left, top: f.top, width: f.w, height: f.h }}><span>{f.label}</span></div>)}
-          <svg className="fwires" width={sheetW} height={sheetH} aria-hidden="true">
-            {l.wires.map((w, i) => {
-              const [ax, ay] = port(w.from[0], w.from[1], true), [bx, by] = port(w.to[0], w.to[1], false);
-              const d = bx > ax + 4 ? `M${ax} ${ay}H${(ax + bx) / 2}V${by}H${bx}` : `M${ax} ${ay}h8V${Math.max(ay, by) + 30 * kp}H${bx - 8}V${by}H${bx}`;
-              return <g key={i} className={w.step ? "step" : undefined}><path d={d} />{w.step && <path className="arrow" d={`M${bx - 6} ${by - 4}L${bx} ${by}L${bx - 6} ${by + 4}z`} />}</g>;
-            })}
-            {l.stubs.map((s, i) => { const [x, y] = port(s.at[0], s.at[1], s.out); return <path key={i} className="stub" d={s.out ? `M${x} ${y}h36` : `M${x - 36} ${y}H${x}`} />; })}
-          </svg>
-          {l.plates.map((p) => {
-            const [cx, cy] = mid(p), w = p.w * kp, h = p.h * kp;
-            return (
-              <div key={p.id} className={`fblock${p.group ? " grp" : ""}`} style={{ left: cx - w / 2, top: cy - h / 2, width: w, fontSize: Math.max(5.5, 12 * kp) }} aria-label={`${p.label}: ${p.type}`} title={`${p.label}: ${p.type}`}>
-                <div className="fplate" style={{ height: h }}>
-                  {p.ins.map((x, i) => <i key={`i${x}`} className="fport fin" style={{ top: h / 2 + portY(i, p.ins.length) * kp }} title={x} />)}
-                  {p.outs.map((x, i) => <i key={`o${x}`} className="fport fout" style={{ top: h / 2 + portY(i, p.outs.length) * kp }} title={x} />)}
-                  <b>{p.group ? KIND[p.group] : p.type.split("_").flatMap((s, i, all) => [...(i ? [<br key={i} />] : []), i < all.length - 1 ? `${s}_` : s])}</b>
-                </div>
-                <span className="fcap">{p.label}</span>
-              </div>
-            );
-          })}
-          {l.stubs.map((s, i) => { const [x, y] = port(s.at[0], s.at[1], s.out); return <span key={i} className={`fstub ${s.out ? "out" : "in"}`} style={s.out ? { left: x + 40, top: y } : { right: sheetW - x + 40, top: y }}>{s.other}</span>; })}
-        </div>
-      </div>
-      <div className="ftools">
-        <Key size="sm" kind="quiet" round icon="zoom-out" label="Zoom out" onClick={() => setZoom((z) => Math.max(0.25, z / 1.25))} />
-        <Key size="sm" kind="quiet" round icon="zoom-in" label="Zoom in" onClick={() => setZoom((z) => Math.min(8, z * 1.25))} />
-        <Key size="sm" kind="quiet" round icon="screen-full" label="Fit" onClick={() => { setZoom(1); box.current?.scrollTo(0, 0); }} />
-        <span className="fzoom">{Math.round(k * 100)}%</span>
-      </div>
-    </div>
-  );
-}
-

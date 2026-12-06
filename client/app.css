@@ -130,7 +130,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .runcard .nudge { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 8px 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-md); background: var(--surface-panel, var(--surface)); font-size: var(--size-2xs); }
 .runcard .nudge code { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .runcard .olabel { margin: 0 12px 4px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
-/* a linked .psf / .pst drawn read-only (FlowCard.tsx): the run card's frame, the flow on a dotted ground */
+/* a linked .psf / .pst drawn read-only (FlowCard.tsx): the run card's frame round the kit's FlowPreview */
 .flowcard .chd { flex-wrap: nowrap; }
 .flowcard .rpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .flowcard .nudge > span { flex: 1; min-width: 0; }
@@ -138,33 +138,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .fcrumb b { font: 600 var(--size-xs) var(--font-sans); color: var(--text); }
 .fcrumb b.gone { color: var(--text-muted); text-decoration: line-through var(--line-strong); }
 .fwait { margin: 0 12px 10px; color: var(--text-muted); font-size: var(--size-2xs); }
-.fwrap { position: relative; margin: 0 8px 8px; }
-.fcanvas { position: relative; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-panel); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 16px 16px; cursor: grab; touch-action: none; }
-.fcanvas:active { cursor: grabbing; }
-.fsheet { position: relative; }
-.fwires { position: absolute; inset: 0; pointer-events: none; fill: none; stroke: var(--line-ink); stroke-width: 1.2px; }
-.fwires .step { stroke-width: 2px; }
-.fwires .arrow { fill: var(--line-ink); stroke: none; }
-.fwires .stub { stroke-dasharray: 3 3; }
-.fblock { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.fplate { position: relative; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: center; background: var(--surface-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-md); }
-.fplate b { padding: 0 2px; font: 500 0.85em/1.15 var(--font-mono); letter-spacing: -0.02em; color: var(--text); text-align: center; white-space: nowrap; }
-.fblock.grp .fplate { border: 1.5px solid var(--line-ink); box-shadow: 3px 3px 0 -1px var(--surface-raised), 3px 3px 0 0 var(--line-strong); }
-.fport { position: absolute; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--surface-raised); border: 1px solid var(--line-ink); box-sizing: border-box; }
-.fport.fin { left: -4px; }
-.fport.fout { right: -4px; background: var(--line-ink); }
-.fcap { font-size: 1.05em; line-height: 1.1; color: var(--text-muted); white-space: nowrap; }
-.fframe { position: absolute; border: 1px dashed var(--line-strong); border-radius: var(--radius-md); pointer-events: none; }
-.fframe span { position: absolute; top: 2px; left: 6px; font: 500 var(--size-3xs) var(--font-sans); color: var(--text-muted); white-space: nowrap; }
-.fstub { position: absolute; transform: translateY(-50%); font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
-.ftools { display: flex; justify-content: flex-end; align-items: center; gap: 2px; margin-top: 2px; }
-.fzoom { padding: 0 6px 0 2px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
-/* a subsystem file (.pss, simplicial#235): its block from outside, and its parameters */
-.pss-block { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 16px 12px; }
-.pss-plate { display: flex; flex-direction: column; align-items: center; min-width: 120px; padding: 14px 16px; background: var(--surface-raised); border: 1.5px solid var(--line-ink); border-radius: var(--radius-md); box-shadow: 3px 3px 0 -1px var(--surface-raised), 3px 3px 0 0 var(--line-strong); }
-.pss-plate small { color: var(--text-muted); font-size: var(--size-2xs); }
-.pss-ports { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
-.pss-ports.in { align-items: flex-end; } .pss-ports.in li::after { content: " ●"; } .pss-ports.out li::before { content: "● "; }
+/* a subsystem file (.pss, simplicial#235): its parameters; its block and the flows are the kit's (FlowPreview) */
 .doc .flowcard table.pss-mask, table.pss-mask { margin: 0 12px 8px; border-collapse: collapse; font-size: var(--size-2xs); }
 .doc .flowcard .pss-mask th, .pss-mask th { border: 0; text-align: left; padding: 6px 12px 2px 0; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
 .doc .flowcard .pss-mask td, .pss-mask td { border: 0; padding: 2px 16px 2px 0; } .pss-mask small { color: var(--text-muted); }

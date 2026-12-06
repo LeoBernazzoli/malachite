@@ -88,7 +88,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
       return page;
     };
     const card = (page: Page, name: string) => page.getByRole("group", { name: `Flow ${name}`, exact: true });
-    const blocks = async (page: Page, name: string) => (await card(page, name).locator(".fblock").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).sort();
+    const blocks = async (page: Page, name: string) => (await card(page, name).locator(".fp-block").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).sort();
     const shoot = async (page: Page, name: string, which: string) => {
       if (!shots) return;
       for (const scheme of ["light", "dark"] as const) {
@@ -100,17 +100,17 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
 
     const one = await open();
     // the whole flow: each block by its id and full type, the subsystem and the story as one block each
-    await card(one, "flows/mix.psf").locator(".fblock").first().waitFor();
+    await card(one, "flows/mix.psf").locator(".fp-block").first().waitFor();
     assert.deepEqual(await blocks(one, "flows/mix.psf"), ["Serve: story", "Shake & Chill: subsystem", "cup: cup_sensor", "pour-1: dispense", "pour-2: dispense", "show: display", "start-1: start"]);
     assert.match(await card(one, "flows/mix.psf").innerText(), /step flow[\s\S]*Pour Base[\s\S]*on barista 0\.2\.0 · 8 blocks · 6 wires · sets bar\.volume = 0\.25 · read-only/);
-    assert.equal(await card(one, "flows/mix.psf").locator(".fwires .step").count(), 4, "the step wires drawn as steps");
+    assert.equal(await card(one, "flows/mix.psf").locator(".fp-wires .fp-step").count(), 4, "the step wires drawn as steps");
     await shoot(one, "flows/mix.psf", "flow");
 
     // a part, by its label in any case: its blocks, a breadcrumb, the wires to the rest as stubs
     const part = card(one, "flows/mix.psf#shake & chill");
     assert.deepEqual(await blocks(one, "flows/mix.psf#shake & chill"), ["ice: constant", "shake: shake_chill"]);
     assert.match(await part.locator(".chd").innerText(), /mix\.psf\s*›\s*Shake & Chill\s*subsystem/);
-    assert.deepEqual(await part.locator(".fstub").allInnerTexts(), ["pour-2.next", "Serve.in"]);
+    assert.deepEqual(await part.locator(".fp-stub").allInnerTexts(), ["pour-2.next", "Serve.in"]);
     await shoot(one, "flows/mix.psf#shake & chill", "part");
 
     // a name the file doesn't have: it says so and lists what it has
@@ -125,7 +125,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
 
     // a station package: what it holds and its starter flow
     const pst = card(one, "stations/bar.pst");
-    await pst.locator(".fblock").first().waitFor();
+    await pst.locator(".fp-block").first().waitFor();
     assert.match(await pst.innerText(), /station[\s\S]*barista 0\.2\.0 python[\s\S]*Objects bar barista[\s\S]*Toolkits base, step[\s\S]*its starter flow/);
     assert.deepEqual(await blocks(one, "stations/bar.pst"), ["pour-1: dispense", "start-1: start"]);
     await shoot(one, "stations/bar.pst", "station");
@@ -136,9 +136,9 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
 
     // a subsystem file (simplicial#235): its block with its ports and its parameters; Expand draws its inside
     const pss = card(one, "parts/pid.pss");
-    await pss.locator(".pss-block").waitFor();
+    await pss.locator(".fp-subsystem").waitFor();
     assert.match(await pss.locator(".chd").innerText(), /subsystem · 0\.1\.0/);
-    assert.deepEqual([await pss.locator(".pss-ports.in li").allInnerTexts(), await pss.locator(".pss-ports.out li").allInnerTexts()], [["error"], ["Out 1"]]);
+    assert.deepEqual([await pss.locator(".fp-subsystem-ports.fp-in li").allInnerTexts(), await pss.locator(".fp-subsystem-ports.fp-out li").allInnerTexts()], [["error"], ["Out 1"]]);
     assert.deepEqual(await pss.locator(".pss-mask tr").evaluateAll((rows) => rows.map((r) => [...r.children].map((c) => c.textContent))),
       [["Controller"], ["Gain kp", "2.4", "0 … 50"], ["ti", "1 s", ""], ["mode", "fast", "slow · fast"]]);
     assert.match(await pss.locator(".ofoot").innerText(), /3 blocks inside · needs control \^0\.3\.1 · read-only/);
@@ -147,13 +147,13 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     assert.deepEqual(await blocks(one, "parts/pid.pss"), ["in1: inport", "k: pid", "out1: outport"]);
     await shoot(one, "parts/pid.pss", "subsystem-inside");
     await pss.getByRole("button", { name: "Collapse" }).click();
-    await pss.locator(".pss-block").waitFor();
+    await pss.locator(".fp-subsystem").waitFor();
 
     // a link stays a link and names its part
     assert.equal(await one.locator(".pm-doc .cm-lp-wiki").first().innerText(), "flows/mix.psf › Shake & Chill");
 
     // zoom: the keys change the scale, Fit goes back
-    const zoom = card(one, "flows/mix.psf").locator(".fzoom");
+    const zoom = card(one, "flows/mix.psf").locator(".fp-zoom");
     const fitted = await zoom.innerText();
     await card(one, "flows/mix.psf").getByRole("button", { name: "Zoom in" }).click();
     assert.notEqual(await zoom.innerText(), fitted);
