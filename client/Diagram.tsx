@@ -9,6 +9,7 @@ import { BaseEdge, ConnectionMode, applyEdgeChanges, applyNodeChanges, EdgeLabel
   type Edge, type EdgeProps, type Node, type NodeChange, type NodeProps, type OnConnect } from "@xyflow/react";
 import { Key } from "@paperboatlab/ui";
 import { useUndo } from "@paperboatlab/ui/canvas";
+import type { DocStates } from "@paperboatlab/ui/editor";
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { GRID, MAX_SHAPES, SIZE, align, distribute, fromSvg, route, wrap, type Diagram, type Kind, type Shape } from "../server/diagram.ts";
 
@@ -67,9 +68,10 @@ function ArrowEdge({ id, source, target, data, selected }: EdgeProps<AE>) {
 }
 const nodeTypes = { shape: ShapeNode }, edgeTypes = { arrow: ArrowEdge };
 
-type SurfaceProps = { diagram: Diagram; path: string; readOnly?: boolean; done: string; onDone: (d: Diagram) => void; onCancel?: () => void };
+/** `states`: the window's kept histories (paperboat-ui#205): a diagram file keeps its undo while other files show. */
+type SurfaceProps = { diagram: Diagram; path: string; readOnly?: boolean; done: string; onDone: (d: Diagram) => void; onCancel?: () => void; states?: DocStates };
 
-function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel }: SurfaceProps) {
+function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel, states }: SurfaceProps) {
   const readOnly = ro || diagram.over !== undefined;   // more shapes than it reads: a save would drop the rest
   const [init] = useState(() => toFlow(diagram));
   const [nodes, setNodes] = useState<SN[]>(init[0]);
@@ -78,7 +80,7 @@ function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel }
   const [editing, setEditing] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ v?: number; h?: number }[]>([]);
   const flow = useReactFlow<SN, AE>();
-  const { undo, redo, canUndo, canRedo } = useUndo(nodes, edges, setNodes, setEdges, path, !readOnly);
+  const { undo, redo, canUndo, canRedo } = useUndo(nodes, edges, setNodes, setEdges, path, !readOnly, states);
   const sel = nodes.filter((n) => n.selected).map((n) => n.id);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.scrollIntoView?.({ block: "nearest" }); }, []);   // opened under a line or on a figure: in sight
@@ -240,11 +242,11 @@ export function DiagramEmbed({ path, alt, src, readOnly, load, save, backup, why
 
 /** A .diagram.svg opened on its own: the surface, Save writing the file back (view-only in an example); a picture
  *  without Malachite's metadata is `plain` (an image, as any SVG), and one whose metadata won't read says so. */
-export function DiagramFile({ path, text, readOnly, save, backup, plain }: { path: string; text: string | null; readOnly: boolean; save: (d: Diagram) => Promise<unknown>; backup: (text: string) => Promise<unknown>; plain: ReactNode }): ReactNode {
+export function DiagramFile({ path, text, readOnly, save, backup, plain, states }: { states?: DocStates; path: string; text: string | null; readOnly: boolean; save: (d: Diagram) => Promise<unknown>; backup: (text: string) => Promise<unknown>; plain: ReactNode }): ReactNode {
   const [fresh, setFresh] = useState<string | null>(null);   // started over: the path whose drawing is new
   if (text === null) return null;
   const d = fresh === path ? EMPTY : fromSvg(text);
   if (!d && !text.includes('<metadata id="malachite-diagram">')) return plain;
   if (!d) return <>{plain}<div className="dg-file"><Unreadable path={path} start={readOnly ? undefined : () => { void backup(text).then(() => setFresh(path), () => {}); }} /></div></>;
-  return <div className="dg-file"><DiagramSurface key={`${path}${fresh === path ? ":new" : ""}`} diagram={d} path={path} readOnly={readOnly} done="Save" onDone={(n) => { void save(n).then(() => setFresh(null)); }} /></div>;
+  return <div className="dg-file"><DiagramSurface key={`${path}${fresh === path ? ":new" : ""}`} diagram={d} path={path} states={states} readOnly={readOnly} done="Save" onDone={(n) => { void save(n).then(() => setFresh(null)); }} /></div>;
 }

@@ -62,7 +62,7 @@ export const lineRules = inputRules({
 export function plugins(): Plugin[] {
   return [
     lineRules,
-    history(),
+    history({ depth: 200 }),   // kept per note across switches (paperboat-ui#205)
     keymap({
       "Mod-z": undo, "Mod-Shift-z": redo, "Mod-y": redo,
       "Mod-a": blockFirst,

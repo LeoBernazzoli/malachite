@@ -5,6 +5,19 @@ A note is a Markdown file. Notes link with ``[[name]]`` and carry their properti
 
 .. note:: Not written yet: links and backlinks, properties, tags, the canvas, sealing a note.
 
+Undo and redo
+-------------
+
+Every note and file keeps its own undo while you look at others: go to another tab and come back, and :kbd:`Ctrl Z`
+and :kbd:`Ctrl Shift Z` still work, with the caret where it was. This holds in the note, in **Edit source** (each
+keeps its own steps) and for any other file, a diagram included. The 20 files used last keep theirs, open or closed,
+in memory only: a reload, or another hub in the window, starts afresh. A renamed file keeps its steps; one moved to
+the trash and restored starts afresh.
+
+A file changed on disk by something else (git, another editor, another app) is drawn again at once if it is the one
+you are looking at, or when you come back to it. That change is one more step: :kbd:`Ctrl Z` goes back to what you
+had, and saves it like any edit.
+
 Links to files not written yet
 ------------------------------
 

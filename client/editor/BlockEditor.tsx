@@ -15,7 +15,7 @@ import { blockKinds, type BlockKind } from "./blocks.ts";
 import { MARKER, calloutOf, callouts, toggleFold } from "./callouts.ts";
 import { codeHighlight, highlightKey } from "./highlight.ts";
 import { FindBar, findMarks } from "./find.tsx";
-import type { EditorPalette } from "@paperboatlab/ui/editor";
+import type { DocStates, EditorPalette } from "@paperboatlab/ui/editor";
 import { calloutKind } from "../callouts.ts";
 import { icon } from "../markdown.ts";
 import { COPY_NONCE, isOwnCopy, litWords, mathSrc, parse, schema, serialize, sliceText, textSlice } from "./markdown.ts";
@@ -75,7 +75,29 @@ export type BlockApi = {
   caretAt: (x: number, y: number) => void;
   /** Ctrl F's bar (Edit › Find and replace, the window's: a read-only note takes no keys of its own). */
   find: () => void;
+  /** The note changed on disk while it shows (git, another editor): its text drawn again in place, as one step
+   *  Ctrl Z takes back. Returns whether anything changed. */
+  reload: (text: string) => boolean;
 };
+
+/** What a note leaves in the window's DocStates (paperboat-ui#205): its ProseMirror state, history and all. */
+type KeptBlocks = { state: EditorState };
+
+/** The step that makes `state` read `text`: only the part that differs is replaced, so the caret stays outside it;
+ *  a step of its own in the history (closeHistory), marked `reload` so it isn't saved back as typing. */
+export function reloadStep(state: EditorState, text: string): Transaction | null {
+  const next = parse(text), tr = state.tr;
+  const start = state.doc.content.findDiffStart(next.content);
+  if (start !== null) {
+    let { a, b } = state.doc.content.findDiffEnd(next.content)!;
+    const overlap = start - Math.min(a, b);
+    if (overlap > 0) { a += overlap; b += overlap; }
+    tr.replace(start, a, next.slice(start, b));
+  }
+  if (next.attrs.front !== state.doc.attrs.front) tr.setDocAttribute("front", next.attrs.front);
+  if (!tr.docChanged) return null;
+  return closeHistory(tr).setMeta("reload", true);
+}
 type Rect = { top: number; bottom: number; left: number; limit?: number };
 /** Where a popover opens at the caret: its line's top and bottom, the caret's left, the pane's bottom. */
 function caretAt(v: EditorView, pos: number): Rect {
@@ -245,8 +267,11 @@ const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs) => ({
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
 /** `cells`: the languages the hub runs, and how a snippet in one draws its cell (Run, output) under its code. */
-export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds, links, onReady, say, palette, onRunAll }: {
+export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds, links, onReady, say, palette, onRunAll, path, states }: {
   text: string; readOnly: boolean; ariaLabel: string; onChange: (text: string) => void;
+  /** The note's path: with `states`, its history and caret are kept while other files show (`path#blocks`). */
+  path?: string;
+  states?: DocStates;
   cells?: { langs: readonly string[]; names: readonly string[]; render: (lang: string, code: string) => ReactNode; convert?: (src: string) => Promise<string | null> };
   /** How a line that is only an embed is drawn (as Live draws it), and where a new diagram goes ('/' Diagram). */
   embeds?: { render: (e: EmbedSlot) => ReactNode; newDiagram?: () => string; targets?: (e: EmbedSlot) => Promise<EmbedTarget[]>; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null>; upload?: (files: File[]) => Promise<Dropped[]> };
@@ -302,8 +327,14 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
     return true;
   };
   useEffect(() => {
+    const kept = path && states ? states.take<KeptBlocks>(`${path}#blocks`, text) : undefined;
+    const mounted = [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, ...gapPlugins, gapKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()];
+    // the history kept for this note: this mount's plugins over the kept state (prosemirror-history's field carries
+    // over by its key); a note changed on disk meanwhile comes in as one more step
+    let state = kept ? kept.data.state.reconfigure({ plugins: mounted }) : EditorState.create({ doc: parse(text), plugins: mounted });
+    if (kept && !kept.same) { const tr = reloadStep(state, text); if (tr) state = state.apply(tr); }
     const view = new EditorView(host.current!, {
-      state: EditorState.create({ doc: parse(text), plugins: [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, ...gapPlugins, gapKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()] }),
+      state,
       editable: () => !readOnly,
       nodeViews: views(cells && {
         langs: cells.langs, convert: (src) => cellsRef.current?.convert?.(src) ?? Promise.resolve(null),   // the app's now (its files)
@@ -366,7 +397,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       dispatchTransaction(tr) {
         const was = view.state.doc, next = view.state.apply(tr);
         view.updateState(next);
-        if (next.doc !== was) change.current(serialize(next.doc));   // a plugin's appended change counts too
+        if (next.doc !== was && !tr.getMeta("reload")) change.current(serialize(next.doc));   // a plugin's appended change counts too; the disk's own text isn't typing
       },
     });
     viewRef.current = view; setView(view);
@@ -391,8 +422,15 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
         view.focus();
       },
       find: () => setFinding(true),
+      reload: (t) => { if (view.isDestroyed) return false; const tr = reloadStep(view.state, t); if (tr) view.dispatch(tr); return !!tr; },
     });
-    return () => { viewRef.current = null; view.destroy(); };
+    if (kept) view.dispatch(view.state.tr.scrollIntoView());   // the caret where it was, in sight
+    // live in the window's store while it shows: a rename moves it, a trash means it keeps nothing as its tab closes
+    const detach = path && states ? states.attach(`${path}#blocks`, () => ({ text: serialize(view.state.doc), data: { state: view.state } satisfies KeptBlocks })) : undefined;
+    return () => {
+      detach?.();
+      viewRef.current = null; view.destroy();
+    };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it
   // a snippet in each language the hub runs, by its name (not its other names: jl is julia)
   const runnable = (cells?.names ?? []).map((l) => ({

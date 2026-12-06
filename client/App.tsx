@@ -9,7 +9,7 @@ import {
   type Ask, type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
-import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, markdown, orderTabs, tabMenu, editorOf, editorPatch, paletteOf, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
+import { DocStates, Editor, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, languageFor, markdown, orderTabs, tabMenu, editorOf, editorPatch, paletteOf, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, fileIconFor, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
@@ -194,6 +194,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   };
   const currentRef = useRef(current);
   currentRef.current = current;
+  // each file's undo, kept while other files show (paperboat-ui#205): the shown, a pinned or an unsaved one never
+  // dropped for room
+  const [docStates] = useState(() => new DocStates());
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const plainView = useRef<EditorView | null>(null);
+  docStates.hold = (p) => p === currentRef.current || pinned.has(p) || draft.current?.path === p;
   const sessionNote = useRef<Partial<Record<Lang, number>>>({});
   const saveNote = useRef<number | undefined>(undefined);   // a failed save's toast; the next save that works ends it
 
@@ -239,6 +246,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     setCurrent(wsId ? readStored(`malachite.tab:${wsId}`, isStr) ?? null : null);
     setPinned(new Set(wsId ? readStored(`malachite.pinned:${wsId}`, isList) ?? [] : []));
     dropDraft(); setLog([]); setRuns({}); setTrashOpen(false);
+    docStates.clear();   // another hub: none of the last one's histories (a note at the same path would take one)
     if (!wsId) { setHub(null); setTree([]); setItems([]); document.title = "Malachite"; return; }
     const go = pending.current;
     pending.current = null;
@@ -259,16 +267,25 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     reload();
   }, [wsId]);
 
-  const load = useCallback((p: string | null) => {
+  /** The file's note or text, read again; `disk`: it changed on disk while it shows, so the editor takes the new text
+   *  in place, as one step Ctrl Z takes back (its key doesn't change, so it wouldn't be drawn again: malachite#207). */
+  const load = useCallback((p: string | null, disk = false) => {
     if (!p) { setNote(null); setPlain(null); setLinks(null); return; }
     const t = extOf(p);
     if (t === "md") {
-      api.note(p).then((n) => { if (currentRef.current === p) { setNote(n); setFront(null); setPlain(null); dropDraft(p); } }, fail);
+      api.note(p).then((n) => {
+        if (currentRef.current !== p) return;
+        if (disk && noteRef.current?.path === p) {
+          if (modeRef.current === "blocks") blocksApi.current?.reload(n.text);
+          else if (liveView.current) reloadText(liveView.current, n.text);
+        }
+        setNote(n); setFront(null); setPlain(null); dropDraft(p);
+      }, fail);
       api.links(p).then((l) => currentRef.current === p && setLinks(l), () => setLinks(null));
     } else {
       setNote(null);
       setLinks(null);
-      if (TEXT.has(t) || t === "svg") api.text(p).then((s) => { if (currentRef.current === p) { setPlain(s); dropDraft(p); } }, fail); else setPlain(null);
+      if (TEXT.has(t) || t === "svg") api.text(p).then((s) => { if (currentRef.current === p) { if (disk && plainView.current) reloadText(plainView.current, s); setPlain(s); dropDraft(p); } }, fail); else setPlain(null);
     }
   }, [fail]);
   useEffect(() => { setRuns({}); load(current); }, [current, load]);
@@ -290,7 +307,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       // the open file changed on disk (another editor, git): it shows again, unless something is typed in it
       // or the change is this page's own save
       const c = currentRef.current, it = upd?.find((i) => i.path === c);
-      if (c && (e.changed as string[]).includes(c) && draft.current?.path !== c && !(it && saved.current === `${c}:${it.mtime}`)) load(c);
+      if (c && (e.changed as string[]).includes(c) && draft.current?.path !== c && !(it && saved.current === `${c}:${it.mtime}`)) load(c, true);
       // a file a run card shows changed (the card shows its new text, its run as stale), or a file came or went in a
       // note that embeds a .jl or .py (an embed's card may appear or go)
       else if (c && draft.current?.path !== c && noteRef.current?.path === c
@@ -424,9 +441,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     newFolder: (dir) => setAsk({ title: "New folder", label: "Name", ok: "Create", run: (n) => api.folder(dir ? `${dir}/${n}` : n).then(reload, fail) }),
     rename: (p) => own(p) ? refuse(p) : setAsk({
       title: "Rename", label: "Path in the hub", value: p, ok: "Rename",
-      run: (to) => to !== p && api.move(p, to).then(() => { reload(); setTabs((t) => t.map((x) => (x === p ? to : x))); setPinned((s) => new Set([...s].map((x) => (x === p ? to : x)))); if (current === p) setCurrent(to); }, fail),
+      run: (to) => to !== p && api.move(p, to).then(() => { docStates.rename(p, to); reload(); setTabs((t) => t.map((x) => (x === p ? to : x))); setPinned((s) => new Set([...s].map((x) => (x === p ? to : x)))); if (current === p) setCurrent(to); }, fail),
     }),
-    trash: (p) => own(p) ? refuse(p) : setAsk({ title: `Move ${p} to the trash?`, note: "It goes to the hub's trash, so it can come back.", danger: true, ok: "Move to trash", run: () => api.trash(p).then(() => { reload(); closeTabs([p]); setTrashVersion((n) => n + 1); }, fail) }),
+    trash: (p) => own(p) ? refuse(p) : setAsk({ title: `Move ${p} to the trash?`, note: "It goes to the hub's trash, so it can come back.", danger: true, ok: "Move to trash", run: () => api.trash(p).then(() => { docStates.drop(p); reload(); closeTabs([p]); setTrashVersion((n) => n + 1); }, fail) }),
     seal: (p) => setAsk({
       title: `Seal ${p}?`, ok: "Seal", danger: true,
       note: "Its body is frozen and hashed; afterwards it only takes annotations, and corrections go in a new note.",
@@ -1047,7 +1064,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
-                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} onReady={(a) => { blocksApi.current = a; }} onRunAll={() => { if (note.cells.length && !note.sealed) runAll(); }} say={(title, detail) => show({ title, detail })} palette={codePalette} text={draft.current?.path === note.path ? draft.current.text : note.text}
+                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} path={note.path} states={docStates} onReady={(a) => { blocksApi.current = a; }} onRunAll={() => { if (note.cells.length && !note.sealed) runAll(); }} say={(title, detail) => show({ title, detail })} palette={codePalette} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
                     links={{ targets: () => embedTargets({ wiki: true, target: "", accept: null }), creatable: embedCreatable, create: embedCreate,
                       look: linkLook, follow: followLink }}
@@ -1056,7 +1073,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                       onRun={blockRun} /> }} />
                 </div></div>}
                 {note && mode === "source" && (() => {
-                  const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
+                  const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} path={`${note.path}#source`} states={docStates} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, Markdown`} keys={noteKeys} onChange={(text) => typed(note.path, text)}
                     extra={noteExt} onView={(v) => { liveView.current = v; }} />;
                   return (
@@ -1067,10 +1084,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     </div>
                   );
                 })()}
-                {current && t === "svg" && <DiagramFile path={current} text={plain} readOnly={ro || own(current)} backup={keepBackup(current)}
+                {current && t === "svg" && <DiagramFile states={docStates} path={current} text={plain} readOnly={ro || own(current)} backup={keepBackup(current)}
                   save={(d) => { const svg = toSvg(d); return api.save(current, svg).then(() => { setPlain(svg); show({ title: `Saved ${current}`, state: "done" }); }, fail); }}
                   plain={<FileView path={current} text={null} look={look} keys={fileKeys} onChange={() => {}} media={mediaFor} apps={apps} onApp={() => {}} />} />}
-                {current && t !== "md" && t !== "svg" && <FileView path={current} text={plain} look={look} readOnly={ro || own(current)} keys={fileKeys} onChange={(text) => typed(current, text)} media={mediaFor} apps={apps}
+                {current && t !== "md" && t !== "svg" && <FileView states={docStates} onView={(v) => { plainView.current = v; }} path={current} text={plain} look={look} readOnly={ro || own(current)} keys={fileKeys} onChange={(text) => typed(current, text)} media={mediaFor} apps={apps}
                   onApp={(app, copy) => openApp(app, current, copy)} />}
               </div>
               {note && <div className="efoot"><span>markdown · {note.body.split(/\s+/).filter(Boolean).length} words · {note.cells.length} cells</span>
@@ -1177,7 +1194,7 @@ const kitHub = (h: { id: string; name: string; shown: string; place: Place; miss
 
 /** A file that isn't a note: another app's (its name and type), an image, or text in the kit's editor
  *  with its language, linted and completed by the hub's session for Julia and Python. */
-function FileView({ path, text, look, readOnly, keys, onChange, media, apps, onApp }: { path: string; text: string | null; look: CodeLook; readOnly?: boolean; keys: readonly KeyBinding[]; onChange: (t: string) => void; media: (p: string, alt: string) => React.ReactNode; apps: { name: string; label: string }[]; onApp: (app: string, copy: boolean) => void }) {
+function FileView({ path, text, look, readOnly, keys, onChange, media, apps, onApp, states, onView }: { states?: DocStates; onView?: (v: EditorView | null) => void; path: string; text: string | null; look: CodeLook; readOnly?: boolean; keys: readonly KeyBinding[]; onChange: (t: string) => void; media: (p: string, alt: string) => React.ReactNode; apps: { name: string; label: string }[]; onApp: (app: string, copy: boolean) => void }) {
   const t = extOf(path), o = ownerOf(path), owner = o?.label, language = languageFor(path);
   const app = o && apps.find((a) => a.name === o.name);
   const session = language.runtime === "julia" || language.runtime === "python" ? SESSIONS[language.runtime] : undefined;
@@ -1194,7 +1211,7 @@ function FileView({ path, text, look, readOnly, keys, onChange, media, apps, onA
       {mediaOf(path) && media(path, "")}
       {t === "csv" && text !== null && <CsvPlot text={text} />}
       {text !== null && (
-        <div className="fedit"><Editor key={path} value={text} language={language} session={session} settings={look.settings} appTheme={look.appTheme} ariaLabel={`${baseName(path)}, ${language.label}`} readOnly={readOnly} keys={keys} extra={readOnly ? FOCUSABLE : undefined} onChange={onChange} /></div>
+        <div className="fedit"><Editor key={path} path={path} states={states} onView={onView} value={text} language={language} session={session} settings={look.settings} appTheme={look.appTheme} ariaLabel={`${baseName(path)}, ${language.label}`} readOnly={readOnly} keys={keys} extra={readOnly ? FOCUSABLE : undefined} onChange={onChange} /></div>
       )}
     </div>
   );
