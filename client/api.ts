@@ -4,6 +4,7 @@ import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
 import type { HubPlace as Place } from "@paperboatlab/ui/hub";
+import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { eventStream, httpSettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
 /** A hub's packages as it opens (server/hubPackages.ts's Opened). */
@@ -44,10 +45,14 @@ export type Entered = { workspace: Workspace | null; open?: string };
 export type Version = { id: string; time: string; author: string; what: string };
 export type Peek = { sessions: Session[]; runtimes: { name: string; version: string }[] };
 
+/** A refusal's HTTP status as undo in Files reads it (the kit's FileOpReason): something in the way, the file gone,
+ *  its trash entry gone; anything else the server's usual refusal. */
+const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 410: "trash-gone" };
+
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({ error: r.statusText }));
-  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { body: j });
+  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { body: j, status: r.status, reason: REASONS[r.status] ?? "refused" });
   return j as T;
 }
 const q = (p: string) => encodeURIComponent(p);
@@ -88,15 +93,17 @@ export const api = {
   /** Writes the file; `mtime` is the one it has now (its watcher event says the same). */
   save: (p: string, text: string) => call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, { text }),
   /** A file a link names, not written yet, from its starter (server/starters.ts). */
-  createFile: (p: string) => call<{ path: string; dirs: string[] }>("POST", "/api/create", { path: p }),
-  /** Undo of createFile: the files to the trash, the folders it made removed while empty. */
-  uncreate: (paths: string[], dirs: string[]) => call("POST", "/api/create/undo", { paths, dirs }),
-  create: (dir: string, title: string, kind = "note") => call<{ path: string }>("POST", "/api/note", { dir, title, kind }),
-  folder: (p: string) => call("POST", "/api/folder", { path: p }),
-  move: (from: string, to: string) => call("POST", "/api/move", { from, to }),
-  trash: (p: string) => call("POST", "/api/trash", { path: p }),
+  createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
+  create: (dir: string, title: string, kind = "note") => call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, kind }),
+  folder: (p: string) => call<{ path: string; expect?: Stamp }>("POST", "/api/folder", { path: p }),
+  /** `expect` and `undone`: undo in Files (fileOps). What the move carried (a note's diagrams) comes back. */
+  move: (from: string, to: string, expect?: Stamp, undone = false) =>
+    call<{ expect: Stamp; changed: boolean; carried: { moved: { from: string; to: string }[]; copied: { path: string }[] } }>("POST", "/api/move", { from, to, expect, undone }),
+  /** `prune`: folders made for it, removed after it while empty (undo of a linked file's create). */
+  trash: (p: string, expect?: Stamp, prune: string[] = [], undone = false) => call<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect, prune, undone }),
   trashed: () => call<Trashed[]>("GET", "/api/trash"),
-  restore: (id: string) => call<{ path: string }>("POST", "/api/trash/restore", { id }),
+  /** Back where it was, or to `to`; beside a newcomer as "name (restored)". */
+  restore: (id: string, to?: string, undone = false) => call<{ path: string; expect?: Stamp }>("POST", "/api/trash/restore", { id, to, undone }),
   purge: (id: string) => call("POST", "/api/trash/delete", { id }),
   emptyTrash: () => call("POST", "/api/trash/empty", {}),
   seal: (p: string) => call("POST", "/api/seal", { path: p }),
@@ -151,3 +158,13 @@ export function patchItems(items: Item[], updated: Item[], gone: string[]): Item
 
 /** Server-Sent Events: files, cells, runtimes, the log; one stream for the page (the kit's eventStream). */
 export const listen = eventStream("/events");
+
+/** Undo in Files' three operations (the kit's FileOps), on this server; every call is an undo or a redo. `prune`
+ *  says which folders a created file's undo removes after it, while they are empty (createFiles). */
+export function fileOps(prune: Map<string, string[]>): FileOps {
+  return {
+    move: (from, to, expect) => api.move(from, to, expect, true),
+    trash: (p, expect) => api.trash(p, expect, prune.get(p) ?? [], true),
+    restore: (id, to) => api.restore(id, to, true),
+  };
+}

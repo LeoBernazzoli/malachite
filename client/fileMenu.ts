@@ -10,6 +10,8 @@ export type FileActions = {
   newNote: (dir: string) => void;
   newFolder: (dir: string) => void;
   rename: (p: string) => void;
+  /** A drag in the tree: a move, one step of undo in Files. */
+  move: (from: string, to: string) => void;
   trash: (p: string) => void;
   seal: (p: string) => void;
   copy: (text: string, what: string) => void;

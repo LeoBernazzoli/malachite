@@ -154,7 +154,8 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
     // the Links panel's "not yet": the same note beside this one (it was handed the bare name and refused it)
     await one.locator("button.miss", { hasText: "pump check" }).click();
     await waitFor(() => has("pump check.md"));
-    await one.getByRole("button", { name: "Undo" }).last().click();
+    // its own toast's Undo (the one before may still be leaving, its keys with it)
+    await one.locator(".toast", { hasText: "Created pump check.md" }).getByRole("button", { name: "Undo" }).click();
     await waitFor(() => !has("pump check.md"));
     await one.getByRole("treeitem", { name: /^a\.md/ }).click();
     await doc(one).locator("h1").waitFor();
@@ -178,7 +179,7 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
     assert.equal(await one.getByRole("menuitem", { name: /^Create all missing/ }).getAttribute("aria-disabled"), "true", "nothing left to create");
     await one.keyboard.press("Escape");
     // its Undo takes all four, and the folders made for them
-    await one.getByRole("button", { name: "Undo" }).last().click();
+    await one.locator(".toast", { hasText: "Created 4 files" }).getByRole("button", { name: "Undo" }).click();
     await waitFor(() => !has("models") && !has("data") && !has("diagrams") && !has("results-50%.csv"));
     assert.deepEqual(errors, [], "no error in the page");
 

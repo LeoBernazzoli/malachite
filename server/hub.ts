@@ -8,11 +8,18 @@ import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
 import { starter } from "./starters.ts";
+import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 
 /** `minor`: not one of the user's own files (`Hub.minor`): All files shows it, Important files leaves it out. */
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };
 export type Event = { time: string; actor: string; action: string; target?: string; details?: Record<string, unknown> };
 export type Trashed = { id: string; path: string; kind: "file" | "folder"; time: string; actor: string };
+/** What a move carried besides the file (a note's diagrams): undo puts them back too (paperboat-ui#205). */
+export type Carried = { moved: { from: string; to: string }[]; copied: { path: string }[] };
+/** The hub's `keep` as a time, for the trash: what was trashed longer ago is cleared when the hub opens. */
+const KEEP_MS: Record<string, number | null> = { "90d": 90 * 86400_000, "1y": 365 * 86400_000, always: null };
+/** The kit's trash refusals, as the hub's (their HTTP status: 404 gone, 409 in the way, 410 not in the trash). */
+const asHub = <T>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof TrashError) throw new HubError(e.message, e.status); throw e; } };
 export class HubError extends Error { readonly status: number; constructor(message: string, status = 400) { super(message); this.status = status; } }
 
 const HIDDEN = new Set([".malachite", ".git", "node_modules", ".DS_Store"]);
@@ -433,11 +440,16 @@ export class Hub {
     this.log("folder.created", rel);
   }
 
-  rename(from: string, to: string) {
+  /** Moves a file or folder; checked on disk first, as undo in Files needs: a file gone is 404, one in the way 409,
+   *  and nothing changes. `expect`: the stamp the step left; `changed` says what moved differs from it (it still moves:
+   *  a move loses nothing). Returns the stamp it leaves and what it carried. `undone`: an undo or redo in Files. */
+  rename(from: string, to: string, expect?: Stamp, undone = false): { expect: Stamp; changed: boolean; carried: Carried } {
     this.writable(from, to);
     const a = this.resolve(from), b = this.resolve(to);
     if (a === this.root) throw new HubError("the hub itself can't move");
-    if (fs.existsSync(b)) throw new HubError(`${to} exists`, 409);
+    const was = stampOf(a);
+    if (!was) throw new HubError(`${from} isn't there now`, 404);
+    if (fs.existsSync(b)) throw new HubError(`${to} is there now`, 409);
     // a note's diagrams (malachite#45) go with it to its new folder, so its `diagrams/…` lines still show them; one
     // another note's line shows too is copied, so both lines still do. Settled before anything moves; a carry that
     // fails puts everything back
@@ -472,68 +484,66 @@ export class Hub {
     }
     this.log("file.moved", to, { from });
     for (const [f, t] of carry) this.log(shared.has(f) ? "file.copied" : "file.moved", t, { from: f });
+    if (undone) this.log("file.undone", to, { from });
+    return {
+      expect: stampOf(b)!, changed: expect !== undefined && JSON.stringify(expect) !== JSON.stringify(was),
+      carried: { moved: carry.filter(([f]) => !shared.has(f)).map(([f, t]) => ({ from: f, to: t })), copied: carry.filter(([f]) => shared.has(f)).map(([, t]) => ({ path: t })) },
+    };
   }
 
-  /** Move to trash: into `.malachite/trash/<time>/`, so it can come back. */
-  /** To the hub's trash: `.malachite/trash/<id>/<path>`, with `trashed.json` saying what, from where, who and
-   *  when, so it can come back. */
-  trash(rel: string) {
-    this.writable(rel);
-    const abs = this.resolve(rel);
-    if (abs === this.root) throw new HubError("the hub itself can't go to the trash");
-    const kind = fs.statSync(abs).isDirectory() ? "folder" : "file";
-    let id = new Date().toISOString().replace(/[:.]/g, "-");
-    while (fs.existsSync(this.trashDir(id))) id += "x";
-    const dest = path.join(this.trashDir(id), rel);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.renameSync(abs, dest);
-    fs.writeFileSync(path.join(this.trashDir(id), "trashed.json"), JSON.stringify({ path: rel, kind, time: new Date().toISOString(), actor: this.author }) + "\n");
-    this.log("file.trashed", rel, { trash: id });
+  /** The hub's trash, in the format every app writes (the kit's trash-server): `.malachite/trash/<id>/<path>` with
+   *  `trashed.json` saying what, from where, who and when, so it can come back. Julix and Articula use it in a hub. */
+  private trashBin?: FolderTrash;
+  private get bin() {
+    this.trashBin ??= new FolderTrash({ root: this.root, dir: path.join(this.root, ".malachite", "trash") });
+    this.trashBin.actor = this.author;   // the hub's author, as it is now
+    return this.trashBin;
   }
 
-  private trashDir = (id: string) => {
-    if (!/^[\w-]+$/.test(id)) throw new HubError(`no ${id} in the trash`, 404);
-    return path.join(this.root, ".malachite", "trash", id);
-  };
+  /** To the hub's trash. `expect`: the stamp the step left (undo of a create): what changed since still goes, and
+   *  `changed` says so. `prune`: folders made for it, removed after it while empty (undo of a linked file's create). */
+  trash(rel: string, expect?: Stamp, prune: string[] = [], undone = false): { id: string; path: string; changed: boolean } {
+    this.writable(rel, ...prune);
+    if (this.resolve(rel) === this.root) throw new HubError("the hub itself can't go to the trash");
+    const r = asHub(() => this.bin.put(rel, { expect }));
+    for (const d of prune) { try { fs.rmdirSync(this.resolve(d)); } catch { /* not empty, or gone: left as it is */ } }
+    this.log("file.trashed", r.path, { trash: r.id });
+    if (undone) this.log("file.undone", r.path, { trash: r.id });
+    return r;
+  }
+
+  /** What a step left at `rel` (size and time, or a folder's entries), for undo in Files; undefined when it's gone. */
+  stamp(rel: string): Stamp | undefined { return stampOf(this.resolve(rel)) ?? undefined; }
 
   /** What is in the trash, newest first. An entry from before trashed.json is read from its folders. */
   trashed(): Trashed[] {
-    const dir = path.join(this.root, ".malachite", "trash");
-    if (!fs.existsSync(dir)) return [];
-    return fs.readdirSync(dir).filter((id) => /^[\w-]+$/.test(id)).map((id): Trashed => {
-      const at = path.join(dir, id);
-      try { const m = JSON.parse(fs.readFileSync(path.join(at, "trashed.json"), "utf8")); return { id, path: m.path, kind: m.kind, time: m.time, actor: m.actor }; } catch { /* an older entry */ }
-      let rel = "";
-      for (let names = fs.readdirSync(at); names.length === 1 && fs.statSync(path.join(at, rel, names[0])).isDirectory(); ) { rel = rel ? `${rel}/${names[0]}` : names[0]; names = fs.readdirSync(path.join(at, rel)); }
-      const names = fs.readdirSync(path.join(at, rel));
-      const one = names.length === 1 ? (rel ? `${rel}/${names[0]}` : names[0]) : rel;
-      return { id, path: one, kind: fs.statSync(path.join(at, one)).isDirectory() ? "folder" : "file", time: fs.statSync(at).mtime.toISOString(), actor: "" };
-    }).sort((a, b) => b.time.localeCompare(a.time));
+    return this.bin.list();
   }
 
-  /** Back where it was; if something new has that name, beside it as "<name> (restored)". Returns its path. */
-  restore(id: string): string {
-    this.writable();
+  /** Back where it was (or `to`); if something new has that name, beside it as "<name> (restored)". Returns its path.
+   *  An entry gone from the trash is 410. */
+  restore(id: string, undone = false, to?: string): string {
+    this.writable(...(to ? [to] : []));
     const t = this.trashed().find((x) => x.id === id);
-    if (!t) throw new HubError(`no ${id} in the trash`, 404);
-    let to = t.path;
-    const ext = path.extname(to), stem = to.slice(0, to.length - ext.length);
-    for (let n = 1; fs.existsSync(this.resolve(to)); n++) to = `${stem} (restored${n > 1 ? ` ${n}` : ""})${ext}`;
-    fs.mkdirSync(path.dirname(this.resolve(to)), { recursive: true });
-    fs.renameSync(path.join(this.trashDir(id), t.path), this.resolve(to));
-    fs.rmSync(this.trashDir(id), { recursive: true, force: true });
-    this.log("file.restored", to, to === t.path ? {} : { was: t.path });
-    return to;
+    const r = asHub(() => this.bin.restore(id, to));
+    this.log("file.restored", r.path, t && r.path !== t.path ? { was: t.path } : {});
+    if (undone) this.log("file.undone", r.path, { trash: id });
+    return r.path;
   }
 
   /** Gone for good: one entry, or (no id) the whole trash. */
   purge(id?: string) {
     this.writable();
-    const all = this.trashed(), gone = id ? all.filter((x) => x.id === id) : all;
-    if (id && !gone.length) throw new HubError(`no ${id} in the trash`, 404);
-    for (const t of gone) fs.rmSync(this.trashDir(t.id), { recursive: true, force: true });
+    const gone = asHub(() => this.bin.purge(id));
     if (id) this.log("file.deleted", gone[0].path, { trash: id });
     else this.log("trash.emptied", undefined, { count: gone.length });
+  }
+
+  /** What was trashed longer ago than the hub's `keep` goes, when the hub opens. Returns how many. */
+  clearTrash(now = new Date()): number {
+    const keep = KEEP_MS[this.conf.keep];
+    if (keep == null || this.example) return 0;
+    return this.bin.clear(keep, now);
   }
 
   /** Seal: freeze the body, record who, when and its hash. Afterwards the note only takes annotations. */

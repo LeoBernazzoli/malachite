@@ -18,6 +18,21 @@ A file changed on disk by something else (git, another editor, another app) is d
 you are looking at, or when you come back to it. That change is one more step: :kbd:`Ctrl Z` goes back to what you
 had, and saves it like any edit.
 
+Files has its own undo. A rename, a move (a drag in the tree included), **Move to trash**, and a new note, file or
+folder are each a step, and its toast has an **Undo** key ("Moved fit.jl to models/ · Undo"). With the file tree in
+focus, :kbd:`Ctrl Z` and :kbd:`Ctrl Shift Z` take back and do again the last 50 steps, and **Edit › Undo** names the
+step ("Undo move of fit.jl"); in a note they are the note's. **Move to trash** no longer asks first: what goes there
+comes back with Undo, or from the trash. A drag of a folder that holds over 100 files still asks. What you typed in
+a file is saved before it moves or goes to the trash, so it goes with it. Undo checks the disk first, and when
+something there is in the way, say a new file with the old name, it says so and changes nothing. A new file undone
+goes to the trash, never away for good, with a warning when it had changed since. A note's diagrams that moved with
+it go back with it.
+
+The trash (the trash key at the head of Files) is the same list in every Paperboat app, and a hub's trash is shared
+by all of them: what went there, newest first, where it was, when and who. **Restore** puts it back (beside a
+newcomer that took its name); **Delete forever** and **Empty trash** ask first. The hub's ``keep`` setting is how
+long it stays: when the hub opens, what went to the trash longer ago leaves for good (``always``: until you empty it).
+
 Links to files not written yet
 ------------------------------
 
@@ -28,8 +43,8 @@ starter: a note with its title, an empty diagram, a ``.jl`` or ``.py`` module st
 (``.psf``), an empty Modelica model (``.mo``), or a ``.csv`` with a header row. A link opens its new file; an embed
 shows it in place (a ``.jl`` as a run card). ``[[name]]`` makes a note beside this one; a path in ``[[…]]`` is
 from the hub's root; a Markdown link's path is from the note's folder. **Note › Create all missing** creates
-every one at once. The toast's **Undo** moves what was created to the trash, and removes the folders made for it
-while they are empty. Other kinds of files are
+every one at once. The toast's **Undo** (or :kbd:`Ctrl Z` in Files) moves what was created to the trash, and removes
+the folders made for it while they are empty. Other kinds of files are
 not offered, and an example offers none of this.
 
 Links and embeds

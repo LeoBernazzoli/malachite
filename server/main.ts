@@ -65,6 +65,8 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         catch (e) { console.error(`malachite: history: ${(e as Error).message}`); }
       }, 3000).unref();   // never what keeps the process up: closing saves and packs anyway
     };
+    // what was trashed longer ago than the hub's keep leaves (Settings › Hub › Keep history)
+    try { hub.clearTrash(); } catch (e) { console.error(`malachite: trash: ${(e as Error).message}`); }
     const index = new Index(hub);
     index.build((n) => doing(`Indexing ${n.toLocaleString("en").replace(/,/g, " ")} files`));
     hub.onEvent = (e) => emit({ type: "log", event: e });
@@ -281,19 +283,35 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           return send(res, 200, { path: p, text, props: n.props, body: n.body, title: n.title, cells: sessions.cells(p, n), sealed: !!n.props.sealed, intact, outputs: sessions.outputs(id) });
         }
         case "PUT /api/note": { hub.write(q("path"), String(body.text ?? "")); return send(res, 200, { mtime: index.update(q("path"))?.mtime }); }
-        case "POST /api/note": { const p = hub.create(String(body.dir ?? ""), String(body.title ?? "Untitled"), String(body.kind ?? "note")); index.update(p); return send(res, 200, { path: p }); }
-        case "POST /api/create": { const made = hub.createFile(String(body.path)); index.update(made.path); return send(res, 200, made); }
+        // a new note, file or folder says what it left (`expect`), so undoing it can tell whether it changed since
+        case "POST /api/note": { const p = hub.create(String(body.dir ?? ""), String(body.title ?? "Untitled"), String(body.kind ?? "note")); index.update(p); return send(res, 200, { path: p, expect: hub.stamp(p) }); }
+        case "POST /api/create": { const made = hub.createFile(String(body.path)); index.update(made.path); return send(res, 200, { ...made, expect: hub.stamp(made.path) }); }
         case "POST /api/create/undo": {
           const paths = (body.paths ?? []).map(String), dirs = (body.dirs ?? []).map(String);
           hub.uncreate(paths, dirs);
           index.apply([...paths, ...dirs]);
           return send(res, 200, {});
         }
-        case "POST /api/folder": { hub.mkdir(String(body.path)); return send(res, 200, {}); }
-        case "POST /api/move": { hub.rename(String(body.from), String(body.to)); return send(res, 200, {}); }
-        case "POST /api/trash": { hub.trash(String(body.path)); index.update(String(body.path)); return send(res, 200, {}); }
+        case "POST /api/folder": { hub.mkdir(String(body.path)); return send(res, 200, { path: String(body.path), expect: hub.stamp(String(body.path)) }); }
+        // undo in Files (paperboat-ui#205): `expect` the stamp the step left, `undone` an undo or redo (the log says so);
+        // a refusal is 404 (gone), 409 (in the way) or 410 (not in the trash any more), and nothing changes
+        case "POST /api/move": {
+          const from = String(body.from), to = String(body.to), r = hub.rename(from, to, body.expect, body.undone === true);
+          index.apply([from, to, ...r.carried.moved.flatMap((m) => [m.from, m.to]), ...r.carried.copied.map((c) => c.path)]);
+          return send(res, 200, r);
+        }
+        case "POST /api/trash": {
+          const prune = Array.isArray(body.prune) ? body.prune.map(String) : [];
+          const r = hub.trash(String(body.path), body.expect, prune, body.undone === true);
+          index.apply([r.path, ...prune]);
+          return send(res, 200, r);
+        }
         case "GET /api/trash": return send(res, 200, hub.trashed());
-        case "POST /api/trash/restore": { const p = hub.restore(String(body.id)); index.apply([p]); return send(res, 200, { path: p }); }
+        case "POST /api/trash/restore": {
+          const p = hub.restore(String(body.id), body.undone === true, typeof body.to === "string" ? body.to : undefined);
+          index.apply([p]);
+          return send(res, 200, { path: p, expect: hub.stamp(p) });
+        }
         case "POST /api/trash/delete": { hub.purge(String(body.id)); return send(res, 200, {}); }
         case "POST /api/trash/empty": { hub.purge(); return send(res, 200, {}); }
         case "POST /api/prop": { hub.setProp(String(body.path), String(body.key), String(body.value ?? "")); index.update(String(body.path)); return send(res, 200, {}); }

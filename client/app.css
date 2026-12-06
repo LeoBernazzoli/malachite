@@ -279,18 +279,8 @@ table.t tbody tr:hover { background: var(--row-hover); }
 /* math in Read (Live draws the same, the kit's .cm-lp-math-block) */
 .doc .math-block { margin: 12px 0; text-align: center; overflow-x: auto; }
 
-/* the hub's trash (Trash.tsx), in the hub card */
-.trash { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: auto; padding: 6px 0 0; box-sizing: border-box; }
-.trow { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 14px; }
-.trow:hover { background: var(--row-hover); }
-.trow .tn { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.trow .tn b { font-weight: 500; font-size: var(--size-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trow .tn small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* its keys over the row's end on hover, so the name has the whole width otherwise */
-.trow .tk { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; padding-left: 16px; background: linear-gradient(to right, transparent, color-mix(in srgb, var(--surface-raised) 60%, var(--surface-panel)) 14px); opacity: 0; pointer-events: none; transition: opacity var(--motion); }
-.trow:hover .tk, .trow:focus-within .tk { pointer-events: auto; }
-.trow:hover .tk, .trow:focus-within .tk { opacity: 1; }
-.trash .tfoot { margin-top: auto; position: sticky; bottom: 0; background: var(--surface-panel); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); font: var(--size-meta) var(--font-mono); color: var(--text-muted); }
+/* the hub's trash (Trash.tsx): the kit's list, filling the Files panel */
+.notes-page .trash { height: 100%; overflow: auto; }
 
 /* media (Media.tsx): a picture with its keys on hover, a video or a sound in the kit's player */
 .media-slot { display: block; }

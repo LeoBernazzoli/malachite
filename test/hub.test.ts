@@ -341,7 +341,7 @@ test("the trash: listed, restored (beside a newcomer), deleted, emptied; every o
   assert.equal(v.trashed().length, 0);
   v.trash(back); v.purge();
   assert.deepEqual([v.trashed().length, (v.events(1)[0] as any).action], [0, "trash.emptied"]);
-  assert.throws(() => v.restore("../../etc"), /no .* in the trash/);
+  assert.throws(() => v.restore("../../etc"), /isn't in the trash any more/);
 });
 
 test("media: byte ranges for seeking; uploads never overwrite (a replaced file goes to the trash)", async () => {
@@ -479,4 +479,41 @@ test("a symlink into .malachite/ (link -> .malachite, self -> ., notes/up -> ..)
   } finally {
     await new Promise((r) => server.close(r));
   }
+});
+
+test("undo in Files, checked on disk (paperboat-ui#205): stamps, a refusal with its reason, what a move carried, old trash cleared", () => {
+  const v = new Hub(tmp());
+  fs.writeFileSync(v.resolve("fit.jl"), "f\n");
+  // a move says what it left, and refuses rather than guess: a file in the way, a file gone
+  const m = v.rename("fit.jl", "src/fit.jl");
+  assert.ok(m.expect && "size" in m.expect);
+  fs.writeFileSync(v.resolve("fit.jl"), "a newcomer\n");
+  assert.throws(() => v.rename("src/fit.jl", "fit.jl", m.expect), (e: any) => e.status === 409 && e.message === "fit.jl is there now");
+  assert.throws(() => v.rename("gone.jl", "x.jl"), (e: any) => e.status === 404 && e.message === "gone.jl isn't there now");
+  // the trash gives its id and path back, and says when what it took had changed since the step's stamp
+  const t = v.trash("src/fit.jl", m.expect);
+  assert.deepEqual([t.path, t.changed], ["src/fit.jl", false]);
+  assert.equal(v.restore(t.id), "src/fit.jl");
+  assert.equal(v.trash("src/fit.jl", { size: 99, mtime: 1 }).changed, true, "still trashed: nothing is lost there");
+  // a trash entry gone is 410, as the page's undo reads it
+  assert.throws(() => v.restore(t.id), (e: any) => e.status === 410);
+  // a note's diagrams moved with it are named, so its undo puts them back too
+  fs.mkdirSync(v.resolve("notes/diagrams"), { recursive: true });
+  fs.writeFileSync(v.resolve("notes/n.md"), "# N\n\n![d](diagrams/d.diagram.svg)\n");
+  fs.writeFileSync(v.resolve("notes/diagrams/d.diagram.svg"), "<svg/>");
+  const c = v.rename("notes/n.md", "archive/n.md");
+  assert.deepEqual(c.carried, { moved: [{ from: "notes/diagrams/d.diagram.svg", to: "archive/diagrams/d.diagram.svg" }], copied: [] });
+  // a creation's folders go with its undo when they are empty
+  const made = v.createFile("deep/er/x.py");
+  v.trash(made.path, undefined, made.dirs);
+  assert.equal(fs.existsSync(v.resolve("deep")), false);
+  // undone steps are a line of their own in the activity log
+  v.restore(v.trashed()[0].id, true);
+  assert.equal((v.events(1)[0] as any).action, "file.undone");
+  // the hub's keep clears what was trashed longer ago (always: nothing)
+  v.set("keep", "90d");
+  const old = v.trash("archive/n.md");
+  const meta = path.join(v.resolve(".malachite/trash"), old.id, "trashed.json");
+  fs.writeFileSync(meta, JSON.stringify({ ...JSON.parse(fs.readFileSync(meta, "utf8")), time: "2020-01-01T00:00:00.000Z" }));
+  assert.equal(v.clearTrash(), 1);
 });

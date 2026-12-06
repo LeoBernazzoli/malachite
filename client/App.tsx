@@ -11,7 +11,7 @@ import {
 } from "@paperboatlab/ui";
 import { DocStates, Editor, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, keepCommand, languageFor, markdown, openTab, orderTabs, tabMenu, editorOf, editorPatch, paletteOf, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
-import { FileTree, fileIconFor, type FileEntry } from "@paperboatlab/ui/files";
+import { FileTree, editUndoLabels, fileIconFor, undoFocus, useFileHistory, type FileEntry, type FileStep } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
 import { AppSwitcher, Morph, NotAHub, useSettings, Start, focusFiles, hubCommands, openElsewhere, switchItems, type SwitchItem, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { join, patch, split } from "../server/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { clashToast, failedToast, installedToast } from "./hubAsk.ts";
-import { api, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type HubPackages, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
+import { api, fileOps, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type HubPackages, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
 import { fileMenu, type FileActions } from "./fileMenu.ts";
 import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, extOf, type RegistryApp } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
@@ -31,7 +31,7 @@ import { headings } from "./embeds.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
 import { ViewsPage } from "./Views.tsx";
-import { TrashList } from "./Trash.tsx";
+import { HubTrash, KEPT } from "./Trash.tsx";
 import { NOTE_SIZES, noteSizeKeys } from "./noteSize.ts";
 import { renderer } from "./markdown.ts";
 import { insertTable } from "./TableGrid.tsx";
@@ -449,26 +449,86 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     setDirty(false);
   }
 
+  // undo in Files (paperboat-ui#205): a rename or move, Move to trash and a new file, note or folder are steps of the
+  // window's; Ctrl Z in the tree, the toast's key and Edit › Undo (while Files has the focus) take them back
+  const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
+  const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
+  /** What follows a move: tabs, pinned tabs, the shown file and the kept editor states. */
+  const movedTo = (from: string, to: string) => {
+    docStates.rename(from, to);
+    setTabs((t) => t.map((x) => moveIn(x, from, to)));
+    setPinned((s) => new Set([...s].map((x) => moveIn(x, from, to))));
+    if (currentRef.current && under(currentRef.current, from)) setCurrent(moveIn(currentRef.current, from, to));
+  };
+  /** What follows the trash: its tabs close (remembered, to open again if it comes back) and its kept states go. */
+  const wasOpen = useRef(new Set<string>());
+  const trashedHere = (p: string) => {
+    const gone = strip.filter((x) => under(x, p));
+    gone.forEach((x) => wasOpen.current.add(x));
+    docStates.drop(p);
+    if (gone.length) closeTabs(gone);
+    setTrashVersion((n) => n + 1);
+  };
+  /** Folders a created file's undo removes after it, while empty (createFiles). */
+  const prune = useRef(new Map<string, string[]>());
+  const fileSteps = useFileHistory(fileOps(prune.current), {
+    show, before: () => (draft.current ? flush.current() : undefined),
+    follow: {
+      moved: movedTo, trashed: trashedHere,
+      restored: (p) => { setTrashVersion((n) => n + 1); for (const x of [...wasOpen.current]) if (under(x, p)) { wasOpen.current.delete(x); open(x, true); } },
+      done: reload,
+    },
+  });
+  const step = (s: FileStep) => { fileSteps.record(s); show(fileSteps.toast(s)); };
+  useEffect(() => { fileSteps.clear(); wasOpen.current.clear(); prune.current.clear(); }, [wsId]);   // another hub: its own steps
+  // Edit › Undo follows the focus: the file tree's steps while it had it last, else the editor's
+  const [focusIn, setFocusIn] = useState(undoFocus());
+  useEffect(() => {
+    const f = () => queueMicrotask(() => setFocusIn(undoFocus()));
+    window.addEventListener("focusin", f);
+    return () => window.removeEventListener("focusin", f);
+  }, []);
+  const inFiles = focusIn === "files", undoWords = editUndoLabels(fileSteps);   // "Undo move of fit.jl", "Undo typing"
+
   // New file: a note (its title, id and author), or a file of Malachite's or an installed app's types, started as
   // its kind starts (server/starters.ts); never a Simplicial flow or station (newFileTypes)
   const newNote = useCallback((dir = current ? folderOf(current) : "", type = ".md") => setAsk({
     title: "New file", label: "Name", ok: "Create",
     choices: { label: "Type", options: newFileTypes(apps), value: type },
     run: (name, ext = ".md") => (ext === ".md" ? api.create(dir, name) : api.createFile(newFilePath(dir, name, ext)))
-      .then((r) => { reload(); open(r.path); }, fail),
-  }), [current, open, reload, fail, apps]);
+      .then((r) => { reload(); open(r.path); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail),
+  }), [current, open, reload, fail, apps, fileSteps]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // .malachite/ (All files shows hub.toml): opened to read only; the server refuses a change there too
   const own = (p?: string | null) => !!p && (p === ".malachite" || p.startsWith(".malachite/"));
   const refuse = (p: string) => { fail(new Error(`${p}: ${OWN}`)); return true; };
+  /** Typing not saved yet in what a step takes (the file, or one in the folder) is saved first: the save that was
+   *  waiting would otherwise write it back at the old path once the file has moved or gone to the trash. */
+  const savedFirst = (p: string) => (draft.current && under(draft.current.path, p) ? flush.current() : Promise.resolve());
+  /** How many files a folder holds, by the tree the server sent. */
+  const treeRef = useRef(tree);
+  treeRef.current = tree;
+  const filesIn = (p: string): number => {
+    const count = (e: Entry): number => (e.kind === "file" ? 1 : (e.children ?? []).reduce((n, c) => n + count(c), 0));
+    const find = (es: Entry[]): Entry | undefined => {
+      for (const e of es) { if (e.path === p) return e; if (e.children && p.startsWith(`${e.path}/`)) return find(e.children); }
+      return undefined;
+    };
+    const e = find(treeRef.current);
+    return e ? count(e) : 0;
+  };
+  /** A rename or a move (Rename…, a drag): one step, with what it carried (a note's diagrams). */
+  const moveFile = (from: string, to: string) => savedFirst(from).then(() => api.move(from, to)).then((r) => {
+    movedTo(from, to); reload();
+    step({ kind: "move", items: [{ from, to, expect: r.expect }], carried: r.carried });
+  }, fail);
   const actions: FileActions = {
-    open, newNote,
-    newFolder: (dir) => setAsk({ title: "New folder", label: "Name", ok: "Create", run: (n) => api.folder(dir ? `${dir}/${n}` : n).then(reload, fail) }),
-    rename: (p) => own(p) ? refuse(p) : setAsk({
-      title: "Rename", label: "Path in the hub", value: p, ok: "Rename",
-      run: (to) => to !== p && api.move(p, to).then(() => { docStates.rename(p, to); reload(); setTabs((t) => t.map((x) => (x === p ? to : x))); setPinned((s) => new Set([...s].map((x) => (x === p ? to : x)))); if (current === p) setCurrent(to); }, fail),
-    }),
-    trash: (p) => own(p) ? refuse(p) : setAsk({ title: `Move ${p} to the trash?`, note: "It goes to the hub's trash, so it can come back.", danger: true, ok: "Move to trash", run: () => api.trash(p).then(() => { docStates.drop(p); reload(); closeTabs([p]); setTrashVersion((n) => n + 1); }, fail) }),
+    open, newNote, move: moveFile,
+    newFolder: (dir) => setAsk({ title: "New folder", label: "Name", ok: "Create",
+      run: (n) => api.folder(dir ? `${dir}/${n}` : n).then((r) => { reload(); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail) }),
+    rename: (p) => own(p) ? refuse(p) : setAsk({ title: "Rename", label: "Path in the hub", value: p, ok: "Rename", run: (to) => { if (to !== p) moveFile(p, to); } }),
+    // no question: it goes to the hub's trash, and the toast's Undo (or Ctrl Z in Files) brings it back
+    trash: (p) => own(p) ? refuse(p) : savedFirst(p).then(() => api.trash(p)).then((r) => { trashedHere(p); reload(); step({ kind: "trash", items: [{ path: r.path, id: r.id }] }); }, fail),
     seal: (p) => setAsk({
       title: `Seal ${p}?`, ok: "Seal", danger: true,
       note: "Its body is frozen and hashed; afterwards it only takes annotations, and corrections go in a new note.",
@@ -561,19 +621,16 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
    *  draws in place. One that can't be made says why, and the rest are still made. Undo moves them to the trash and
    *  removes the folders made for them while they are empty. */
   const createFiles = async (paths: string[], openIt: boolean) => {
-    const made: string[] = [], dirs = new Set<string>();
+    const made: { path: string; expect?: unknown }[] = [];
     for (const p of paths) {
-      try { const r = await api.createFile(p); made.push(r.path); r.dirs.forEach((d) => dirs.add(d)); } catch (e) { fail(e); }
+      // its undo removes the folders made for it, deepest first, while they are empty
+      try { const r = await api.createFile(p); made.push({ path: r.path, expect: r.expect }); prune.current.set(r.path, r.dirs); } catch (e) { fail(e); }
     }
-    if (!made.length) return made;
+    if (!made.length) return [];
     reload();
-    if (openIt && made.length === 1) open(made[0]);
-    const deepest = [...dirs].sort((a, b) => b.split("/").length - a.split("/").length);
-    const id = show({ title: made.length === 1 ? `Created ${made[0]}` : `Created ${made.length} files`, detail: made.length === 1 ? undefined : made.join(", "), state: "done",
-      actions: [{ label: "Undo", run: () => {
-        api.uncreate(made, deepest).then(() => { reload(); closeTabs(made); setTrashVersion((n) => n + 1); show({ id, title: `Removed ${made.length === 1 ? made[0] : `${made.length} files`}`, detail: "in the trash", state: "done" }); }, fail);
-      } }] });
-    return made;
+    if (openIt && made.length === 1) open(made[0].path);
+    step({ kind: "create", items: made });
+    return made.map((m) => m.path);
   };
   const onLink = (target: string, missing: boolean, embed = false) => {
     if (!missing) return glance(target);
@@ -931,10 +988,15 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       onSave: () => { flush.current(); }, onSaveAs: () => setDlg("save"), onCloseFile: closeFile, onCloseWorkspace: closeHub, onSettings: () => setSettings("general"),
     }).map((c) => (locked && ["file.new", "file.save", "file.saveAs"].includes(c.id) ? { ...c, ...noChange } : c)),
     // the note's own history (Blocks'), or its source's (CodeMirror's)
-    { id: "edit.undo", label: "Undo", menu: "edit", group: "undo", shortcut: "Ctrl Z", enabled: () => (mode === "blocks" ? !!blocksApi.current?.canUndo() : editing()), why: "nothing to undo here",
-      run: () => { if (mode === "blocks") blocksApi.current?.undo(); else { const v = liveView.current; if (v) undo(v); } } },
-    { id: "edit.redo", label: "Redo", menu: "edit", group: "undo", shortcut: "Ctrl Shift Z", enabled: () => (mode === "blocks" ? !!blocksApi.current?.canRedo() : editing()), why: "nothing to redo here",
-      run: () => { if (mode === "blocks") blocksApi.current?.redo(); else { const v = liveView.current; if (v) redo(v); } } },
+    // Files' steps while the tree had the focus last ("Undo move of fit.jl"), else the note's
+    inFiles
+      ? { id: "edit.undo", label: undoWords.undo, menu: "edit", group: "undo", shortcut: "Ctrl Z", enabled: fileSteps.canUndo, why: "nothing to undo in Files", run: () => { void fileSteps.undo(); } }
+      : { id: "edit.undo", label: undoWords.undo, menu: "edit", group: "undo", shortcut: "Ctrl Z", enabled: () => (mode === "blocks" ? !!blocksApi.current?.canUndo() : editing()), why: "nothing to undo here",
+        run: () => { if (mode === "blocks") blocksApi.current?.undo(); else { const v = liveView.current; if (v) undo(v); } } },
+    inFiles
+      ? { id: "edit.redo", label: undoWords.redo, menu: "edit", group: "undo", shortcut: "Ctrl Shift Z", enabled: fileSteps.canRedo, why: "nothing to redo in Files", run: () => { void fileSteps.redo(); } }
+      : { id: "edit.redo", label: undoWords.redo, menu: "edit", group: "undo", shortcut: "Ctrl Shift Z", enabled: () => (mode === "blocks" ? !!blocksApi.current?.canRedo() : editing()), why: "nothing to redo here",
+        run: () => { if (mode === "blocks") blocksApi.current?.redo(); else { const v = liveView.current; if (v) redo(v); } } },
     { id: "edit.rename", label: "Rename…", menu: "edit", group: "file", ...(current ? (own(current) ? { enabled: false, why: OWN } : noChange) : { enabled: false, why: "no file open" }), run: () => current && actions.rename(current) },
     { id: "edit.link", label: "Copy link", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(`[[${baseName(current).replace(/\.md$/, "")}]]`, "Link") },
     { id: "edit.path", label: "Copy path", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(current, "Path") },
@@ -1012,9 +1074,15 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       // an example: no rename, no delete, no drag and drop (its menu greys them, with why)
       ...(ro ? {} : {
         onRename: (e: FileEntry) => act.current.rename(e.path), onDelete: (e: FileEntry) => act.current.trash(e.path),
-        onMove: (src: FileEntry, target?: FileEntry) => { if (own(src.path) || own(target?.path)) return void refuse(src.path); const to = target ? `${target.path}/${src.name}` : src.name; if (to !== src.path) api.move(src.path, to).then(reload, fail); },
+        onMove: (src: FileEntry, target?: FileEntry) => { if (own(src.path) || own(target?.path)) return void refuse(src.path); const to = target ? `${target.path}/${src.name}` : src.name; if (to === src.path) return;
+          // a folder of over 100 files asks first (the owner, 2026-12-06): a drag is easy to make by mistake
+          const n = src.kind === "folder" ? filesIn(src.path) : 0;
+          if (n <= 100) return void act.current.move(src.path, to);
+          setAsk({ title: `Move ${src.name} to ${target ? `${target.path}/` : "the top of the hub"}?`, note: `It holds ${n} files. Undo or Ctrl Z in Files brings it back.`, ok: "Move", run: () => act.current.move(src.path, to) });
+        },
+        onUndo: () => { void fileSteps.undo(); }, onRedo: () => { void fileSteps.redo(); },
       }),
-    }} /></div>, [entries, revealed, current, reload, fail, ro]);
+    }} /></div>, [entries, revealed, current, reload, fail, ro, fileSteps]);
   const t = current ? extOf(current) : "";
   const liveProps = useMemo(() => (note ? split(front?.path === note.path ? front.text : note.text).props : {}), [note, front]);
   const nRunning = Object.values(running).filter(Boolean).length;
@@ -1052,14 +1120,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         {example && <ExampleBanner name={exampleName!} folder={opened?.to && tilde(opened.to, home)} onCopy={copyTo} />}
         {page === "notes" && (
           <div className="notes-page">
-            <Panel name={trashOpen ? "Trash" : "Files"} count={trashOpen ? undefined : `${shownItems.length}`} side="left" hidden={hideL} onHidden={setHideL} icon="a-notes" width={262}
+            <Panel name={trashOpen ? "Trash" : "Files"} count={trashOpen ? (hub ? KEPT[hub.keep] : undefined) : `${shownItems.length}`} side="left" hidden={hideL} onHidden={setHideL} icon="a-notes" width={262}
               tools={<>
                 {!trashOpen && <Key size="sm" kind="quiet" round icon="filter" label="Important files only" aria-pressed={!allFiles} onClick={() => setShownFiles(allFiles ? "important" : "all")} />}
                 {!trashOpen && !ro && <><Key size="sm" kind="quiet" round icon="new-file" label="New file (Ctrl N)" onClick={() => newNote("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => actions.newFolder("")} /></>}
                 {!ro && <Key size="sm" kind="quiet" round icon="trash" label={trashOpen ? "Back to the hub" : "Trash"} aria-pressed={trashOpen} onClick={() => setTrashOpen((o) => !o)} />}
               </>}>
-              {trashOpen && !ro ? <TrashList version={trashVersion} fail={fail}
-                confirm={(title, note, ok, run) => setAsk({ title, note, danger: true, ok, run })}
+              {trashOpen && !ro ? <HubTrash version={trashVersion} fail={fail}
                 onRestored={(p, was) => { reload(); if (p !== was) show({ title: "Restored under a new name", detail: `${was} as ${p}: its name was taken`, state: "done" }); }} />
               : fileTree}
             </Panel>
