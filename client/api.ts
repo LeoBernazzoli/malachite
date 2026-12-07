@@ -1,4 +1,5 @@
 // The app server's API (server/main.ts), typed for the page.
+import type { Made } from "./makeWords.ts";
 import type { Ask, Brought, Installed } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import type { TemplateShelf } from "./templateWords.ts";
@@ -71,6 +72,15 @@ export const api = {
   hubPackagesCheck: () => call<{ notice: HubNeedRow[]; trusted: boolean }>("POST", "/api/hub/packages/check", {}),
   /** Trust this hub: its own packages install and update without asking (kept in your settings). */
   hubTrust: (trusted: boolean) => call<{ trusted: boolean }>("POST", "/api/hub/trust", { trusted }),
+  /** Make a package (malachite#204): `paths` as listed (taken or not), else the hub's files something takes. */
+  makeFiles: (paths?: string[]) => call<{ path: string; takes: string | null; kind: string | null }[]>("POST", "/api/make/files", paths ? { paths } : {}),
+  /** What the chosen files become, and where a package of that name is installed from already. */
+  makePlan: (name: string, files: string[]) => call<{ becomes: { goesTo: string; name: string; from: string }[]; taken: string | null }>("POST", "/api/make/plan", { name, files }),
+  makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string; install: boolean }) => call<Made>("POST", "/api/make", o),
+  /** Save as .pbpkg… (`package pack`): into that folder. */
+  packPackage: (folder: string, to: string) => call<{ file?: string }>("POST", "/api/make/pack", { folder, to }),
+  /** Show in Packages: the Launcher on its Packages page. */
+  showPackages: () => call<{}>("POST", "/api/launcher", { page: "packages" }),
   /** The packages you have (`paperboat package list`): Add to this hub…'s choices. */
   installedPackages: () => call<{ name: string; version: string }[]>("GET", "/api/packages/installed"),
   /** Add to this hub…: `name = "^<version you have>"` in hub.toml [packages]; the table's rows again. */

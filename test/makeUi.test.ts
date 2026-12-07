@@ -1,0 +1,80 @@
+// Make a package in the page (malachite#204; make-package-p7-3a9f.html, sections 2 and 3): Make a package from these…
+// on a note opens the kit's Make dialog with it chosen, what it becomes, Where this hub; Make package makes it there and
+// installs it for you, and the toast says so with Show in Packages. Settings › Hub › Packages' Make a package… opens it
+// with the hub's files to pick. Needs the built page and a Chrome, as keys.test.ts.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { chromium } from "playwright-core";
+import { Control } from "../server/control.ts";
+import { serve } from "../server/main.ts";
+
+const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
+const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+
+function cli(tmp: string): { bin: string; said: string } {
+  const bin = path.join(tmp, "paperboat-standin"), said = path.join(tmp, "said");
+  fs.writeFileSync(bin, `#!/usr/bin/env node
+const fs = require("node:fs"), path = require("node:path"), args = process.argv.slice(2).filter((x) => x !== "--json");
+fs.appendFileSync(${JSON.stringify(said)}, args.join(" ") + "\\n");
+const [a, b] = args, opt = (k) => args[args.indexOf(k) + 1];
+if (a === "addon" && b === "kinds") console.log(JSON.stringify([{ kind: "template", by: "app malachite", label: "Malachite templates", make: [".md"] }]));
+else if (a === "package" && b === "make" && args.includes("--dry-run"))
+  console.log(JSON.stringify({ name: args[2], folder: "x", there: false, files: [{ file: args[3], kind: "template", label: "Malachite templates", by: "app malachite" }],
+    addons: [{ kind: "template", name: args[2], files: [path.basename(args[3])] }] }));
+else if (a === "package" && b === "make") console.log(JSON.stringify({ name: args[2], folder: path.join(opt("--hub"), "packages", args[2]), files: 1, hub: "Pump study" }));
+else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "labnotes", version: "0.1.0", installed: [{ kind: "template", name: "labnotes" }] }));
+else console.log("[]");
+`, { mode: 0o755 });
+  return { bin, said };
+}
+
+test("Make a package from these… on a note, and Make a package… in Settings › Hub › Packages", { skip, timeout: 60_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-make-")));
+  const hub = path.join(tmp, "hub");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_make"\nname = "Pump study"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "run.md"), "# Run log\n\nSetpoint:\n");
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  const { bin, said } = cli(tmp);
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.getByRole("treeitem", { name: /^run/ }).click({ button: "right" });
+    await page.locator(".file-menu").getByRole("menuitem", { name: /Make a package from these/ }).click();
+    const dlg = page.getByRole("dialog", { name: "Make a package from 1 file" });
+    await dlg.waitFor({ timeout: 10_000 });
+    await dlg.getByText("run.md").first().waitFor();
+    await dlg.getByRole("textbox", { name: "Name" }).fill("labnotes");
+    await dlg.getByText("Malachite templates · Malachite").waitFor({ timeout: 5000 });   // what it becomes
+    await dlg.getByText("In this hub: Pump study/packages/labnotes").waitFor();
+    await dlg.getByRole("button", { name: "Make package" }).click();
+    await page.getByText("labnotes 0.1.0 made").waitFor({ timeout: 10_000 });
+    await page.getByText("in Pump study/packages/labnotes · installed for you · 1 add-on").waitFor();
+    await page.getByRole("button", { name: "Show in Packages" }).first().waitFor();
+    const lines = fs.readFileSync(said, "utf8");
+    assert.ok(lines.includes(`package make labnotes ${path.join(hub, "run.md")} --hub ${hub} --license CC-BY-4.0`), lines);
+    assert.ok(lines.includes(`package install --from ${path.join(hub, "packages", "labnotes")} --hub ${hub}`), lines);
+
+    // Settings › Hub › Packages: Make a package… with the hub's files to pick
+    await page.keyboard.press("Control+,");
+    await page.getByRole("button", { name: "Hub", exact: true }).or(page.getByRole("tab", { name: "Hub" })).first().click();
+    await page.getByRole("button", { name: "Make a package…" }).click();
+    const pick = page.getByRole("dialog", { name: "Make a package" });
+    await pick.getByText("Pick the hub's files to make it from.", { exact: false }).waitFor({ timeout: 10_000 });
+    await pick.getByText("run.md").first().waitFor();
+    assert.equal(await pick.getByRole("button", { name: "Make package" }).isDisabled(), true, "nothing chosen yet");
+  } finally {
+    await browser.close();
+    server.close();
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

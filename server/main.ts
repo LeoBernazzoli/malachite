@@ -20,6 +20,7 @@ import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, in
 import { answer, askAgain, broughtBy, needsOf, openHub, ownFolder, removeBrought } from "./hubPackages.ts";
 import { isTrusted, trust, untrust } from "./trust.ts";
 import * as templates from "./templates.ts";
+import { make, makeFiles, makePlan } from "./make.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -208,7 +209,10 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "GET /api/config": return send(res, 200, readConfigFile());   // malachite.toml: the editor settings and Files' choice as kept before settings.json, read once to move them
         // About: the hub format and Paperboat's version (null: not installed); never starts paperboatd
         case "GET /api/about": return send(res, 200, { format: SCHEMA, paperboat: await paperboatVersion() });
-        case "POST /api/launcher": { await paperboat(["launcher", "--page", "runtimes"]); return send(res, 200, {}); }   // Manage runtimes… (paperboat#69)
+        case "POST /api/launcher": {   // Manage runtimes… (paperboat#69); Show in Packages (a package made, malachite#204)
+          await paperboat(["launcher", "--page", body.page === "packages" ? "packages" : "runtimes"]);
+          return send(res, 200, {});
+        }
         case "GET /api/apps": return send(res, 200, await registryApps().catch(() => []));
         case "GET /api/sessions": return send(res, 200, await paperboat(["session", "list"], undefined, 10_000).catch(() => []));   // what runs now: Switch app… (paperboat-ui#129)
         // Ctrl+K's Open example: <name> (paperboat#72, #75): none without the CLI. It opens where it is (the
@@ -302,6 +306,38 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
             hub.setPackage(name, JSON.stringify(`^${String(have.version)}`));
           } else if (!hub.setPackage(name, null)) throw new HubError(`${name} isn't in ${hub.name}`, 404);
           return send(res, 200, { notice: await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000)) });
+        }
+        // Make a package (malachite#204; server/make.ts): the files something takes, what they become, the make
+        case "POST /api/make/files": {
+          // the asked ones (a note, or a folder's files), else the hub's; each inside the hub, else refused
+          const asked: string[] | undefined = Array.isArray(body.paths) ? body.paths.map(String) : undefined;
+          const files = new Set<string>(), list: string[] = [];
+          for (const p of asked ?? [""]) {
+            const at = hub.resolve(p);
+            if (p && !fs.statSync(at, { throwIfNoEntry: false })?.isDirectory()) { files.add(p); list.push(p); }
+            else list.push(...hub.files(p).map((f) => f.path));
+          }
+          return send(res, 200, await makeFiles((a) => paperboat(a, undefined, 60_000), [...new Set(list)], files));
+        }
+        case "POST /api/make/plan":
+        case "POST /api/make": {
+          const name = String(body.name ?? ""), files: string[] = Array.isArray(body.files) ? body.files.map(String) : [];
+          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new HubError(`${name} isn't a package name: a-z, 0-9 and -`, 400);
+          if (!files.length) throw new HubError("no files to make it from", 400);
+          const abs = files.map((f) => hub.resolve(f));
+          const run = (a: string[]) => paperboat(a, undefined, route === "POST /api/make" ? 30 * 60_000 : 60_000);
+          if (route === "POST /api/make/plan") return send(res, 200, await makePlan(run, hub.root, name, abs));
+          const licence = String(body.licence ?? "");
+          if (!/^[A-Za-z0-9.+-]{1,64}( (AND|OR|WITH) [A-Za-z0-9.+-]{1,64}){0,7}$/.test(licence)) throw new HubError(`${licence} isn't a licence`, 400);
+          const inHub = body.where === "hub", folder = typeof body.folder === "string" ? body.folder : "";
+          if (inHub) hub.writable();
+          else if (!path.isAbsolute(folder) || !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new HubError("which folder? one that is there", 400);
+          return send(res, 200, await make(run, { name, files: abs, licence, install: body.install === true, ...(inHub ? { hub: { root: hub.root, name: hub.name } } : { folder }) }));
+        }
+        case "POST /api/make/pack": {   // Save as .pbpkg… (`package pack`): the made package's folder, into a folder
+          const folder = String(body.folder ?? ""), to = String(body.to ?? "");
+          for (const f of [folder, to]) if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory()) throw new HubError(`${f} isn't a folder`, 400);
+          return send(res, 200, await paperboat(["package", "pack", folder, "--to", to], undefined, 5 * 60_000));
         }
         case "GET /api/versions": return send(res, 200, { ok: history.ok, example: !!hub.example, versions: history.versions(url.searchParams.get("path") ?? "") });
         case "POST /api/versions/restore": {

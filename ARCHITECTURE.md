@@ -95,6 +95,10 @@ flowchart LR
 - `server/hubToml.ts`: `hub.toml [packages]` changed as text (`withPackage`, `withoutPackage`, `packagesIn`), the rest of
   the file as written; a form it doesn't edit is refused. `Hub.setPackage` and `Hub.packages`; routes `GET /api/packages/installed`,
   `/api/hub/packages/add|takeoff` (× never uninstalls). `Hub.save` keeps the file's tables after its settings.
+- `server/make.ts`: Make a package (malachite#204): the files something takes (each kind's `make` endings from
+  `paperboat addon kinds`), what the chosen ones become (`package make --dry-run`), the make (`--hub` or `--to`) and its
+  install. Routes `/api/make/files|plan|pack`, `POST /api/make`; `/api/launcher` with `page: "packages"`. The page:
+  `client/MakePackage.tsx` (the kit's MakePackageDialog), words `client/makeWords.ts`, the Files menu's item in `fileMenu.ts`.
 - **Important files** (malachite#95): `NOT_IMPORTANT` in `hub.ts` (`ignore`'s pattern meaning) and an example's goldens
   (`example.toml`'s `golden =`) say which files are minor; `Hub.minor` marks them in the tree (`shown()`, with
   `.malachite/hub.toml`) and the index. The page hides them unless `[files] show = "all"` in `malachite.toml`.

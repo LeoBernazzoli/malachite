@@ -144,6 +144,25 @@ dotted keys, a sub-table, a value over several lines) is refused with *hub.toml'
 Malachite doesn't change: edit it by hand*, and nothing is written. Changing the hub's own settings (its name, its
 author) keeps ``[packages]`` and any other table as they are.
 
+**Make a package…** (in Settings › Hub › Packages, and in the command palette) opens the Make dialog with the hub's
+files that something takes, to pick. **Make a package from these…** in the Files menu opens it with the note you
+right-clicked, or a folder's files, already chosen; **Add files…** lists the rest of the hub's. Which files something
+takes comes from each app and runtime (``paperboat addon kinds``): notes become Malachite templates (*New note › From
+a template*), ``.pss`` files Simplicial subsystems, ``.jl`` files a Julia package, and so on. A file nothing takes is
+greyed. The dialog shows what the chosen files become (``paperboat package make --dry-run``) and warns when a package
+of that name is installed from elsewhere.
+
+**Where** is the hub first: ``packages/<name>`` in it, added to ``hub.toml [packages]`` by ``paperboat package make
+--hub``, so it travels with the hub and everyone who opens it is offered it. Otherwise it goes in a folder you pick
+(the last one is remembered). **Install it for me now** is on: the package is installed for you right after, from
+the hub. The licence starts as CC-BY-4.0 for notes and models, MIT for code, and both for a mix; a user package is
+always free.
+
+What comes back is a toast: *labnotes 0.1.0 made · in Pump study/packages/labnotes · installed for you · 1 add-on*,
+with **Show in Packages** (the Launcher's Packages page) and **Save as .pbpkg…** (``paperboat package pack``, into a
+folder you pick). A refusal is the CLI's own words, and nothing is written. An install refused after the make says
+so; the package stays where it was made.
+
 **Removing a hub from your list** (Settings › Hub › **Remove from the list**) asks *Remove Pump study from your
 hubs?* Its folder stays on disk. What only that hub brought is offered too, ticked: *Also remove mytools 0.3.0 ·
 only this hub brought it; nothing else you have needs it*. What stays says why: *optimization stays: you installed

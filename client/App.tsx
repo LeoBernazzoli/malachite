@@ -19,6 +19,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { join, patch, split } from "../server/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { HubPackagesSettings } from "./HubPackagesSettings.tsx";
+import { MakePackage } from "./MakePackage.tsx";
+import { madeNote, type Made } from "./makeWords.ts";
 import { RemoveHub } from "./RemoveHub.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 import { NO_TEMPLATES, templateAskNote, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
@@ -199,6 +201,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const opener = useOpening();   // a hub on its way: Start, the well and Open a hub say so
   const { toasts, show, dismiss, fail, copy } = notes;
   const [hubAsk, setHubAsk] = useState<HubPackages | null>(null);
+  const [making, setMaking] = useState<{ paths?: string[] } | null>(null);   // Make a package… (malachite#204)
   const [removing, setRemoving] = useState<{ id: string; name: string; brought: Brought } | null>(null);  // Remove from the list, and what only it brought  // a hub that isn't yours asks before its own packages install
   // its NeedsNotice (needs-notice-p7-3a9f.html): the hub's needs, each with its install; hidden until it opens again
   const [needs, setNeeds] = useState<{ hub: string; rows: HubNeedRow[]; hidden: boolean } | null>(null);
@@ -596,6 +599,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     backlinks: (p) => { glance(p); setHideR(false); },
     backlinkCount: (p) => allLinks.filter((l) => l.to === p).length,
     sealed: (p) => !!items.find((i) => i.path === p)?.props.sealed,
+    makePackage: (p) => setMaking({ paths: [p] }),
     locked,
   };
   // a right click on a tab (REBRAND "Tab menu"): the tab's group, then the file's menu without Open
@@ -1010,6 +1014,21 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the system's dialogs in a Paperboat window; in a browser, the path typed
   // the example banner's Copy: to the folder it was opened from, else one asked for as Open folder… asks
   const copyExample = (to: string) => { if (example) api.copyExample(example.id, to).then((r) => show({ title: `Copied to ${tilde(r.path, home)}`, detail: "It opens in a new window", state: "done" }), fail); };
+  /** A folder the shell picks, else one typed (a page in a plain browser). */
+  const pickFolder = (title: string) => {
+    const sh = shell();
+    return sh ? sh.pickFolder(title) : new Promise<string | null>((done) => setAsk({ title, label: "Folder", placeholder: "/home/you/packages", ok: "Choose", run: (p) => done(p.trim() || null) }));
+  };
+  /** What comes back from Make (make-package-p7-3a9f.html, section 3): Show in Packages, Save as .pbpkg…. */
+  const madeToast = (m: Made) => {
+    const n = madeNote(m);
+    show({ title: n.title, detail: n.detail, state: n.failed ? "failed" : "done", actions: [
+      { label: "Show in Packages", primary: !n.failed, run: () => { api.showPackages().catch(fail); } },
+      { label: "Save as .pbpkg…", run: () => { pickFolder(`Save ${m.name}-${m.version}.pbpkg in a folder`).then((to) => {
+        if (to) api.packPackage(m.folder, to).then(() => show({ title: `${m.name}-${m.version}.pbpkg saved`, detail: `in ${to}`, state: "done" }), fail);
+      }, fail); } },
+    ] });
+  };
   const copyTo = () => { if (opened?.to) return copyExample(opened.to); const sh = shell(); if (sh) sh.pickFolder("Copy the example to a folder").then((p) => p && copyExample(p), fail); else setDlg("copy"); };
   const openFolder = () => { const sh = shell(); if (sh) sh.pickFolder("Open a hub or a folder").then((p) => p && openPath(p), fail); else setDlg("folder"); };
   const openFile = () => {
@@ -1085,6 +1104,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "note.graph", label: "Show in graph", menu: "note", group: "note", ...needNote(), run: () => note && actions.graph(note.path) },
     { id: "note.jl", label: "Restart the Julia session", menu: "note", group: "sessions", ...noHub, run: () => { api.restart("julia").catch(fail); } },
     { id: "note.py", label: "Restart the Python session", menu: "note", group: "sessions", ...noHub, run: () => { api.restart("python").catch(fail); } },
+    { id: "note.makePackage", label: "Make a package…", menu: "note", group: "sessions", icon: "package",
+      run: () => (hub && !ro ? setMaking({}) : show({ title: "Make a package…", detail: locked ?? "open a hub first", state: "failed" })) },
     { id: "note.runtimes", label: "Manage runtimes…", menu: "note", group: "sessions", icon: "a-runtimes", run: () => { api.manageRuntimes().catch(fail); } },
     { id: "note.trash", label: "Show the trash", menu: "note", group: "trash", ...noHub, run: () => { setPage("notes"); setHideL(false); setTrashOpen(true); } },
     { id: "note.empty", label: "Empty the trash…", menu: "note", group: "trash", ...noHub, ...noChange,
@@ -1323,7 +1344,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               run: (n) => n.trim() && api.hubSet("name", n.trim()).then((h) => { setHub(h); document.title = `${h.name} · Malachite`; api.hubs().then(setHubs); loadWs(); }, fail) })}
             onMove={() => show({ title: "Move the hub", detail: `Close it first, then: paperboat hub move ${hub.name} <folder>` })}
             onRemove={() => api.hubBrought(hub.id).then((b) => setRemoving({ id: hub.id, name: hub.name, brought: b }), fail)} />
-            <HubPackagesSettings hub={hub.name} onInstall={(r) => installNeed(r).then((ok) => { if (ok) recheck(); return ok; })} onFail={fail} /></>
+            <HubPackagesSettings hub={hub.name} onMake={() => { setSettings(null); setMaking({}); }} onInstall={(r) => installNeed(r).then((ok) => { if (ok) recheck(); return ok; })} onFail={fail} /></>
           : <SettingsSection title="The hub">
             <SettingRow label="No hub open" hint="A hub's name, author, history and folder are set here once one is open">
               <Key size="sm" onClick={() => { setSettings(null); setDlg("connect"); }}>Connect to a hub…</Key>
@@ -1344,6 +1365,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         onDiscard={() => { const then = unsaved.then; setUnsaved(null); dropDraft(); then(); }} onClose={() => setUnsaved(null)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
       {picking && <TemplatePicker shelf={shelf} onNext={nameFromTemplate} onClose={() => setPicking(false)} />}
+      {making && hub && <MakePackage hub={hub.name} paths={making.paths} onClose={() => setMaking(null)} onFail={fail}
+        pickFolder={() => pickFolder("Where to make the package")} onMade={madeToast} />}
       {removing && <RemoveHub hub={removing.name} brought={removing.brought} onClose={() => setRemoving(null)}
         onRemove={(packages) => { const r = removing; setRemoving(null); api.hubForget(r.id, packages).then((d) => {
           d.removed.forEach((n) => show({ title: `${n} removed`, detail: `only ${r.name} brought it`, state: "done" }));

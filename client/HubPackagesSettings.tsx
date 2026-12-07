@@ -8,9 +8,11 @@ import { AddToHub } from "./AddToHub.tsx";
 import { api } from "./api.ts";
 import { packageRows, TAKE_OFF, type HubNeedRow } from "./hubNotice.ts";
 
-export function HubPackagesSettings({ hub, onInstall, onFail }: {
+export function HubPackagesSettings({ hub, onMake, onInstall, onFail }: {
   /** The hub's name, for Add to this hub…'s title. */
   hub: string;
+  /** Make a package…: the kit's Make dialog, this hub as where it goes (MakePackage.tsx). */
+  onMake: () => void;
   /** The NeedsNotice's install (App.tsx): the row's work shows there too. */
   onInstall: (r: HubNeedRow) => Promise<boolean>;
   onFail: (e: unknown) => void;
@@ -28,6 +30,7 @@ export function HubPackagesSettings({ hub, onInstall, onFail }: {
     <SettingsSection title="Packages">
       <div className="hub-packages-keys">
         <Key size="sm" onClick={() => setAdding(true)}><Icon name="add" />Add to this hub…</Key>
+        <Key size="sm" onClick={onMake}>Make a package…</Key>
       </div>
       {rows.length ? (<>
         <table className="hub-packages">

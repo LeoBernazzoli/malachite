@@ -4,6 +4,7 @@
 import type { MenuEntry } from "@paperboatlab/ui";
 import type { FileEntry } from "@paperboatlab/ui/files";
 import { ownerOf, extOf } from "./files.tsx";
+import { MAKE_ITEM } from "./makeWords.ts";
 
 export type FileActions = {
   open: (p: string, side?: boolean) => void;
@@ -20,6 +21,8 @@ export type FileActions = {
   backlinks: (p: string) => void;
   backlinkCount: (p: string) => number;
   sealed: (p: string) => boolean;
+  /** Make a package from these… (malachite#204): the note, or the folder's files. */
+  makePackage: (p: string) => void;
   /** Why nothing in the hub can change (an example where it is: copy it to change it), or undefined. */
   locked?: string;
 };
@@ -43,6 +46,8 @@ export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false):
   } else if (owner) {
     items.push("-", { group: owner }, { id: "app", label: owner === "Simplicial" ? "Run the station" : owner === "Julix" ? "Run all cells" : "Simulate", disabled: true, why: `${owner} isn't installed yet`, run: () => {} });
   }
+  // a package of it (make-package-p7-3a9f.html, section 2): notes become templates; the dialog greys what nothing takes
+  items.push("-", { id: "make", label: MAKE_ITEM, icon: "package", run: () => a.makePackage(e.path), ...ro });
   items.push("-", { id: "rename", label: "Rename…", shortcut: "F2", run: () => a.rename(e.path), ...ro });
   items.push("-");
   if (!dir) items.push({ id: "link", label: `Copy link  [[${name}]]`, icon: "copy", run: () => a.copy(`[[${name}]]`, "Link") });
