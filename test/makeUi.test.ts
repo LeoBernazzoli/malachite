@@ -33,7 +33,12 @@ else if (a === "package" && b === "make" && args.includes("--dry-run")) {
 }
 else if (a === "package" && b === "make") console.log(JSON.stringify({ name: args[2], version: "0.2.0", folder: path.join(opt("--hub"), "packages", args[2]), files: 1, hub: "Pump study" }));
 // what the install put in, which the toast says (QA B3): 2 here, where the dry run says 1
-else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "labnotes", version: "0.2.0", installed: [{ kind: "template", name: "labnotes" }, { kind: "template", name: "labnotes-2" }], pending: [], skipped: [] }));
+// and the template it brings, where Malachite keeps them (as its add-on kind's install does)
+else if (a === "package" && b === "install") {
+  fs.mkdirSync(path.join(process.env.PAPERBOAT_HOME, "templates", "labnotes"), { recursive: true });
+  fs.writeFileSync(path.join(process.env.PAPERBOAT_HOME, "templates", "labnotes", "run.md"), "# Run log\\n");
+  console.log(JSON.stringify({ name: "labnotes", version: "0.2.0", installed: [{ kind: "template", name: "labnotes" }, { kind: "template", name: "labnotes-2" }], pending: [], skipped: [] }));
+}
 else console.log("[]");
 `, { mode: 0o755 });
   return { bin, said };
@@ -78,6 +83,11 @@ test("Make a package from these… on a note, and Make a package… in Settings 
     await page.getByText("labnotes 0.2.0 made").waitFor({ timeout: 10_000 });   // the version make's answer says
     await page.getByText("in Pump study/packages/labnotes · installed for you · 2 add-ons").waitFor();   // the count the install's answer says
     await page.getByRole("button", { name: "Show in Packages" }).first().waitFor();
+    // New note › From a template lists what it made at once, no reload or focus needed (QA 0.4.0 N1)
+    await page.getByRole("button", { name: "New note: more" }).click();
+    await page.getByRole("menu", { name: "New note" }).getByText("1 template").waitFor({ timeout: 5000 });
+    assert.notEqual(await page.getByRole("menu", { name: "New note" }).getByRole("menuitem", { name: /From a template…/ }).getAttribute("aria-disabled"), "true");
+    await page.keyboard.press("Escape");
     const lines = fs.readFileSync(said, "utf8");
     assert.ok(lines.includes(`package make labnotes ${path.join(hub, "run.md")} --hub ${hub} --license CC-BY-4.0`), lines);
     assert.ok(lines.includes(`package install --from ${path.join(hub, "packages", "labnotes")} --hub ${hub}`), lines);

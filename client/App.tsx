@@ -367,6 +367,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       setPeekVersion((v) => v + 1);
     } else if (e.type === "packages") {   // a package installed or removed anywhere (paperboat#258): a new one, no restart;
       // an update takes effect after a session restart, offered here
+      // a template's: New note › From a template lists it now, not once the window comes back (QA 0.4.0 N1)
+      if ([e.ready, e.updated, e.removed].some((l) => Array.isArray(l) && l.some((a: { kind?: string }) => a.kind === "template"))) void loadShelf();
       const langs = (Array.isArray(e.restart) ? e.restart : []) as Lang[];
       show({ title: String(e.title), detail: String(e.detail), state: "done",
         actions: langs.length ? [{ label: langs.length > 1 ? "Restart sessions" : `Restart ${langs[0] === "python" ? "Python" : "Julia"}`, primary: true,
@@ -1362,7 +1364,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       {picking && <TemplatePicker shelf={shelf} onNext={nameFromTemplate} onClose={() => setPicking(false)} />}
       {making && hub && <MakePackage hub={hub.name} root={hub.root} paths={making.paths} show={show}
         apps={{ malachite: "Malachite", ...Object.fromEntries(apps.map((a) => [a.name, a.label])) }} onClose={() => setMaking(null)} onFail={fail}
-        pickFolder={pickFolder} />}
+        pickFolder={pickFolder} onMade={(m) => { if (m.installed) void loadShelf(); }} />}
       {removing && <RemoveHub hub={removing.name} brought={removing.brought} onClose={() => setRemoving(null)}
         onRemove={(packages) => { const r = removing; setRemoving(null); api.hubForget(r.id, packages).then((d) => {
           d.removed.forEach((n) => show({ title: `${n} removed`, detail: `only ${r.name} brought it`, state: "done" }));

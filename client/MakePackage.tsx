@@ -27,7 +27,7 @@ export function malachiteMake(addFiles: boolean): MakeCalls {
   };
 }
 
-export function MakePackage({ hub, root, paths, apps, show, pickFolder, onClose, onFail }: {
+export function MakePackage({ hub, root, paths, apps, show, pickFolder, onMade, onClose, onFail }: {
   /** The hub's name: Where offers it first. */
   hub: string;
   /** The hub's folder on this computer: the dry run's paths are under it. */
@@ -38,6 +38,8 @@ export function MakePackage({ hub, root, paths, apps, show, pickFolder, onClose,
   apps: Readonly<Record<string, string>>;
   show: Show;
   pickFolder: (title: string) => Promise<string | null>;
+  /** Made (and installed, when `installed`): New note › From a template asks for its templates again (QA 0.4.0 N1). */
+  onMade?: (made: { installed: boolean }) => void;
   onClose: () => void;
   onFail: (e: unknown) => void;
 }) {
@@ -49,6 +51,6 @@ export function MakePackage({ hub, root, paths, apps, show, pickFolder, onClose,
   if (!files) return null;
   return (
     <KitMakePackage paths={files} root={root} hub={hub} pick={!fromFiles} apps={apps} lead={makeLead(fromFiles)} calls={calls} show={show}
-      pickFolder={pickFolder} folderKey={MAKE_FOLDER} onClose={onClose} />
+      pickFolder={pickFolder} folderKey={MAKE_FOLDER} onMade={onMade} onClose={onClose} />
   );
 }
