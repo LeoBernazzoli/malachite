@@ -171,7 +171,9 @@ always free; the licence list offers others (Apache-2.0, GPL-3.0-only, CC0-1.0).
 What comes back is a toast: *labnotes 0.1.0 made · in Pump study/packages/labnotes · installed for you · 1 add-on*,
 with **Show in Packages** (the Launcher's Packages page) and **Save as .pbpkg…** (``paperboat package pack``, into a
 folder you pick). A refusal is the CLI's own words, and nothing is written. An install refused after the make says
-so (*labnotes 0.1.0 made, not installed*, and why); the package stays where it was made.
+so (*not installed*, and why); the package stays where it was made. A name you have a package of already is warned
+of, with where yours came from (*A package named control is installed · from paperboat-index*): pick another, or make
+it anyway and choose which to keep when it installs. The dialog and its notes are the same as in every Paperboat app.
 
 **Removing a hub from your list** (Settings › Hub › **Remove from the list**) asks *Remove Pump study from your
 hubs?* Its folder stays on disk. What only that hub brought is offered too, ticked: *Also remove mytools 0.3.0 ·

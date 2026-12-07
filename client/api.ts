@@ -1,5 +1,6 @@
 // The app server's API (server/main.ts), typed for the page.
-import type { Made } from "./makeWords.ts";
+import type { MakeDry } from "@paperboatlab/ui/packages";
+import type { Made } from "../server/make.ts";
 import type { Ask, Brought, Installed } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import type { TemplateShelf } from "./templateWords.ts";
@@ -74,9 +75,12 @@ export const api = {
   hubTrust: (trusted: boolean) => call<{ trusted: boolean }>("POST", "/api/hub/trust", { trusted }),
   /** Make a package (malachite#204): `paths` as listed (taken or not), else the hub's files something takes. */
   makeFiles: (paths?: string[]) => call<{ path: string; takes: string | null; kind: string | null }[]>("POST", "/api/make/files", paths ? { paths } : {}),
-  /** What the chosen files become, and where a package of that name is installed from already. */
-  makePlan: (name: string, files: string[]) => call<{ becomes: { goesTo: string; name: string; from: string }[]; taken: string | null }>("POST", "/api/make/plan", { name, files }),
-  makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string; install: boolean }) => call<Made>("POST", "/api/make", o),
+  /** The dry run (`package make --dry-run`) as the kit's MakePackage takes it, with `installed`: the package of that
+   *  name you have already, else null. */
+  makeDry: (name: string, files: string[]) => call<MakeDry>("POST", "/api/make/dry", { name, files }),
+  makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string }) => call<Made>("POST", "/api/make", o),
+  /** Install it for me now: a folder this server's make wrote; how many add-ons it installed. */
+  installMade: (folder: string) => call<{ installed: number }>("POST", "/api/make/install", { folder }),
   /** Save as .pbpkg… (`package pack`): into that folder. */
   packPackage: (folder: string, to: string) => call<{ file?: string }>("POST", "/api/make/pack", { folder, to }),
   /** Show in Packages: the Launcher on its Packages page. */

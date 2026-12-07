@@ -20,7 +20,6 @@ import { join, patch, split } from "../server/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { HubPackagesSettings } from "./HubPackagesSettings.tsx";
 import { MakePackage } from "./MakePackage.tsx";
-import { madeNote, type Made } from "./makeWords.ts";
 import { RemoveHub } from "./RemoveHub.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 import { NO_TEMPLATES, templateAskNote, templateCount, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
@@ -1019,16 +1018,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const sh = shell();
     return sh ? sh.pickFolder(title) : new Promise<string | null>((done) => setAsk({ title, label: "Folder", placeholder: "/home/you/packages", ok: "Choose", run: (p) => done(p.trim() || null) }));
   };
-  /** What comes back from Make (make-package-p7-3a9f.html, section 3): Show in Packages, Save as .pbpkg…. */
-  const madeToast = (m: Made) => {
-    const n = madeNote(m);
-    show({ title: n.title, detail: n.detail, state: n.failed ? "failed" : "done", actions: [
-      { label: "Show in Packages", primary: !n.failed, run: () => { api.showPackages().catch(fail); } },
-      { label: "Save as .pbpkg…", run: () => { pickFolder(`Save ${m.name}-${m.version}.pbpkg in a folder`).then((to) => {
-        if (to) api.packPackage(m.folder, to).then(() => show({ title: `${m.name}-${m.version}.pbpkg saved`, detail: `in ${to}`, state: "done" }), fail);
-      }, fail); } },
-    ] });
-  };
   const copyTo = () => { if (opened?.to) return copyExample(opened.to); const sh = shell(); if (sh) sh.pickFolder("Copy the example to a folder").then((p) => p && copyExample(p), fail); else setDlg("copy"); };
   const openFolder = () => { const sh = shell(); if (sh) sh.pickFolder("Open a hub or a folder").then((p) => p && openPath(p), fail); else setDlg("folder"); };
   const openFile = () => {
@@ -1371,8 +1360,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         onDiscard={() => { const then = unsaved.then; setUnsaved(null); dropDraft(); then(); }} onClose={() => setUnsaved(null)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
       {picking && <TemplatePicker shelf={shelf} onNext={nameFromTemplate} onClose={() => setPicking(false)} />}
-      {making && hub && <MakePackage hub={hub.name} paths={making.paths} onClose={() => setMaking(null)} onFail={fail}
-        pickFolder={() => pickFolder("Where to make the package")} onMade={madeToast} />}
+      {making && hub && <MakePackage hub={hub.name} root={hub.root} paths={making.paths} show={show}
+        apps={{ malachite: "Malachite", ...Object.fromEntries(apps.map((a) => [a.name, a.label])) }} onClose={() => setMaking(null)} onFail={fail}
+        pickFolder={pickFolder} />}
       {removing && <RemoveHub hub={removing.name} brought={removing.brought} onClose={() => setRemoving(null)}
         onRemove={(packages) => { const r = removing; setRemoving(null); api.hubForget(r.id, packages).then((d) => {
           d.removed.forEach((n) => show({ title: `${n} removed`, detail: `only ${r.name} brought it`, state: "done" }));

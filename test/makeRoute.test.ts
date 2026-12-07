@@ -1,7 +1,7 @@
 // Make a package (paperboat#259, P7; malachite#204; make-package-p7-3a9f.html): the hub's files something takes (each
 // kind's `make` endings, `addon kinds`), what the chosen ones become (`package make --dry-run`), and the make itself:
-// in the hub (packages/<name>, added to hub.toml by the CLI) or a folder, then installed for you when asked; a refusal
-// is the CLI's words, and nothing is installed. Save as .pbpkg… is `package pack`; Show in Packages opens the Launcher.
+// in the hub (packages/<name>, added to hub.toml by the CLI) or a folder, then installed for you as its own step, only
+// a folder this server made; a refusal is the CLI's words, and nothing is installed. Save as .pbpkg… is `package pack`; Show in Packages opens the Launcher.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -65,34 +65,58 @@ test("Make a package: the files something takes, what they become, made in the h
     assert.equal((await post("/api/make/files", { paths: ["../outside.md"] })).status, 400, "never a file outside the hub");
     assert.deepEqual((await post("/api/make/files", { paths: ["notes"] })).json, [{ path: "notes/run.md", takes: "Malachite templates", kind: "template" }], "a folder: its files something takes");
 
-    // what they become, and a name installed from elsewhere
-    const plan = await post("/api/make/plan", { name: "mytools", files: ["notes/run.md", "src/fit.jl"] });
-    assert.equal(plan.status, 200, JSON.stringify(plan.json));
-    assert.deepEqual(plan.json.becomes, [{ goesTo: "Malachite templates · Malachite", name: "mytools", from: "run.md" }, { goesTo: "Julia package · julia", name: "MyTools", from: "fit.jl" }]);
-    assert.equal(plan.json.taken, null);
-    assert.equal((await post("/api/make/plan", { name: "control", files: ["notes/run.md"] })).json.taken, "paperboat-index");
+    // the dry run, as the kit's MakePackage takes it (malachite#226): the CLI's answer as it is, and `installed`, the
+    // package of that name you have (`package list`'s row; warned, never refused), else null
+    const dry = await post("/api/make/dry", { name: "mytools", files: ["notes/run.md", "src/fit.jl"] });
+    assert.equal(dry.status, 200, JSON.stringify(dry.json));
+    const [run, fit] = [path.join(dir, "notes/run.md"), path.join(dir, "src/fit.jl")];
+    assert.deepEqual(dry.json.files, [{ file: run, kind: "template", label: "Malachite templates", by: "app malachite" }, { file: fit, kind: "julia-package", label: "Julia package", by: "runtime julia" }]);
+    assert.deepEqual(dry.json.addons.map((a: { kind: string; name: string }) => [a.kind, a.name]), [["template", "mytools"], ["julia-package", "MyTools"]]);
+    assert.equal(dry.json.installed, null);
+    assert.deepEqual((await post("/api/make/dry", { name: "control", files: ["notes/run.md"] })).json.installed, { name: "control", version: "0.3.1", source: "index:paperboat-index" });
+    assert.equal((await post("/api/make/dry", { name: "x", files: ["../outside.md"] })).status, 400, "never a file outside the hub");
+    assert.equal((await post("/api/make/plan", { name: "mytools", files: ["notes/run.md"] })).status, 404, "the words are the kit's now");
 
-    // made in the hub, installed for you
-    const made = await post("/api/make", { name: "mytools", files: ["notes/run.md", "src/fit.jl"], licence: "CC-BY-4.0 AND MIT", where: "hub", install: true });
+    // made in the hub; installed as its own step (Install it for me now), from the hub
+    const made = await post("/api/make", { name: "mytools", files: ["notes/run.md", "src/fit.jl"], licence: "CC-BY-4.0 AND MIT", where: "hub" });
     assert.equal(made.status, 200, JSON.stringify(made.json));
-    assert.deepEqual(made.json, { name: "mytools", version: "0.1.0", folder: path.join(dir, "packages", "mytools"), shown: "Pump study/packages/mytools", installed: 2, why: null });
-    const lines = fs.readFileSync(said, "utf8");
-    assert.ok(lines.includes(`package make mytools ${path.join(dir, "notes/run.md")} ${path.join(dir, "src/fit.jl")} --hub ${dir} --license CC-BY-4.0 AND MIT`), lines);
+    assert.deepEqual(made.json, { name: "mytools", version: "0.1.0", folder: path.join(dir, "packages", "mytools"), shown: "Pump study/packages/mytools" });
+    let lines = fs.readFileSync(said, "utf8");
+    assert.ok(lines.includes(`package make mytools ${run} ${fit} --hub ${dir} --license CC-BY-4.0 AND MIT`), lines);
+    assert.ok(!lines.includes("package install"), "installing is its own step");
+    const inst = await post("/api/make/install", { folder: made.json.folder });
+    assert.equal(inst.status, 200, JSON.stringify(inst.json));
+    assert.deepEqual(inst.json, { installed: 2 });
+    lines = fs.readFileSync(said, "utf8");
     assert.ok(lines.includes(`package install --from ${path.join(dir, "packages", "mytools")} --hub ${dir}`), lines);
 
-    // in a folder, not installed; a refusal is the CLI's words; an install refused after the make says so
+    // in a folder; a refusal is the CLI's words; an install refused after the make says so in its words
     const out = tmp("make-out-");
-    const folder = await post("/api/make", { name: "loose", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "folder", folder: out, install: false });
-    assert.deepEqual(folder.json, { name: "loose", version: "0.1.0", folder: path.join(out, "loose"), shown: path.join(out, "loose"), installed: null, why: null });
-    const refused = await post("/api/make", { name: "taken-folder", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "hub", install: true });
+    const folder = await post("/api/make", { name: "loose", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "folder", folder: out });
+    assert.deepEqual(folder.json, { name: "loose", version: "0.1.0", folder: path.join(out, "loose"), shown: path.join(out, "loose") });
+    const refused = await post("/api/make", { name: "taken-folder", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "hub" });
     assert.equal(refused.status, 502);
     assert.match(refused.json.error, /a package folder taken-folder is already there/);
-    const half = await post("/api/make", { name: "refused-one", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "hub", install: true });
+    const half = await post("/api/make", { name: "refused-one", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "hub" });
     assert.equal(half.status, 200);
-    assert.match(half.json.why, /nothing takes template/);
-    assert.equal(half.json.installed, null);
-    assert.equal((await post("/api/make", { name: "x", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "folder", install: false })).status, 400, "a folder to put it in");
-    assert.equal((await post("/api/make", { name: "x", files: ["notes/run.md"], licence: "MIT; rm -rf", where: "hub", install: false })).status, 400);
+    const no = await post("/api/make/install", { folder: half.json.folder });
+    assert.equal(no.status, 502);
+    assert.match(no.json.error, /nothing takes template/);
+    // a folder picked inside the hub but not its packages/: installed without --hub, which takes only <hub>/packages/
+    fs.mkdirSync(path.join(dir, "out"), { recursive: true });
+    const inside = await post("/api/make", { name: "inside", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "folder", folder: path.join(dir, "out") });
+    assert.equal(inside.status, 200, JSON.stringify(inside.json));
+    assert.equal((await post("/api/make/install", { folder: inside.json.folder })).status, 200);
+    lines = fs.readFileSync(said, "utf8");
+    assert.ok(lines.split("\n").includes(`package install --from ${path.join(dir, "out", "inside")}`), lines);
+    assert.equal((await post("/api/make", { name: "x", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "folder" })).status, 400, "a folder to put it in");
+    assert.equal((await post("/api/make", { name: "x", files: ["notes/run.md"], licence: "MIT; rm -rf", where: "hub" })).status, 400);
+    // only a folder this server's make wrote is installed or packed from here (as Simplicial's and Articula's servers)
+    const other = tmp("make-other-");
+    fs.writeFileSync(path.join(other, "paperboat-package.toml"), "paperboat-package = 1\n");
+    assert.equal((await post("/api/make/install", { folder: other })).status, 400);
+    assert.equal((await post("/api/make/pack", { folder: other, to: out })).status, 400);
+    assert.equal((await post("/api/make/install", { folder: "relative/x" })).status, 400);
 
     // Save as .pbpkg… and Show in Packages
     const packed = await post("/api/make/pack", { folder: path.join(dir, "packages", "mytools"), to: out });

@@ -1,7 +1,9 @@
 // Make a package in the page (malachite#204; make-package-p7-3a9f.html, sections 2 and 3): Make a package from these…
 // on a note opens the kit's Make dialog with it chosen, what it becomes, Where this hub; Make package makes it there and
 // installs it for you, and the toast says so with Show in Packages. Settings › Hub › Packages' Make a package… opens it
-// with the hub's files to pick. Needs the built page and a Chrome, as keys.test.ts.
+// with the hub's files to pick. The dialog is the kit's MakePackage (malachite#226): a name you have a package of
+// already is warned of, and from Files, Add files… offers the hub's other files something takes, unticked. Needs the
+// built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -22,9 +24,12 @@ const fs = require("node:fs"), path = require("node:path"), args = process.argv.
 fs.appendFileSync(${JSON.stringify(said)}, args.join(" ") + "\\n");
 const [a, b] = args, opt = (k) => args[args.indexOf(k) + 1];
 if (a === "addon" && b === "kinds") console.log(JSON.stringify([{ kind: "template", by: "app malachite", label: "Malachite templates", make: [".md"] }]));
-else if (a === "package" && b === "make" && args.includes("--dry-run"))
-  console.log(JSON.stringify({ name: args[2], folder: "x", there: false, files: [{ file: args[3], kind: "template", label: "Malachite templates", by: "app malachite" }],
-    addons: [{ kind: "template", name: args[2], files: [path.basename(args[3])] }] }));
+else if (a === "package" && b === "list") console.log(JSON.stringify([{ name: "control", version: "0.3.1", source: "index:paperboat-index" }]));
+else if (a === "package" && b === "make" && args.includes("--dry-run")) {
+  const files = args.slice(3).filter((x, i, all) => !x.startsWith("--") && !(all[i - 1] ?? "").startsWith("--"));
+  console.log(JSON.stringify({ name: args[2], folder: "x", there: false, files: files.map((f) => ({ file: f, kind: "template", label: "Malachite templates", by: "app malachite" })),
+    addons: [{ kind: "template", name: args[2], files }] }));
+}
 else if (a === "package" && b === "make") console.log(JSON.stringify({ name: args[2], folder: path.join(opt("--hub"), "packages", args[2]), files: 1, hub: "Pump study" }));
 else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "labnotes", version: "0.1.0", installed: [{ kind: "template", name: "labnotes" }] }));
 else console.log("[]");
@@ -38,6 +43,7 @@ test("Make a package from these… on a note, and Make a package… in Settings 
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_make"\nname = "Pump study"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "run.md"), "# Run log\n\nSetpoint:\n");
+  fs.writeFileSync(path.join(hub, "steps.md"), "# Steps\n");
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
   const { bin, said } = cli(tmp);
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
@@ -52,7 +58,17 @@ test("Make a package from these… on a note, and Make a package… in Settings 
     const dlg = page.getByRole("dialog", { name: "Make a package from 1 file" });
     await dlg.waitFor({ timeout: 10_000 });
     await dlg.getByText("run.md").first().waitFor();
+    // a name you have a package of already: warned, from where it came; another name, no warning
+    await dlg.getByRole("textbox", { name: "Name" }).fill("control");
+    await dlg.getByText("A package named control is installed").waitFor({ timeout: 5000 });
+    assert.match(await dlg.locator(".make-taken").textContent() ?? "", /from paperboat-index/);
     await dlg.getByRole("textbox", { name: "Name" }).fill("labnotes");
+    await dlg.locator(".make-taken").waitFor({ state: "detached" });
+    // Add files…: the hub's other files something takes (steps.md), unticked
+    await dlg.getByRole("button", { name: "Add files…" }).click();
+    const steps = dlg.locator(".make-file", { hasText: "steps.md" });
+    await steps.waitFor({ timeout: 5000 });
+    assert.equal(await steps.locator("input").isChecked(), false, "added unticked");
     await dlg.getByText("Malachite templates · Malachite").waitFor({ timeout: 5000 });   // what it becomes
     await dlg.getByText("In this hub: Pump study/packages/labnotes").waitFor();
     await dlg.getByRole("button", { name: "Make package" }).click();
@@ -71,6 +87,7 @@ test("Make a package from these… on a note, and Make a package… in Settings 
     await pick.getByText("Pick the hub's files to make it from.", { exact: false }).waitFor({ timeout: 10_000 });
     await pick.getByText("run.md").first().waitFor();
     assert.equal(await pick.getByRole("button", { name: "Make package" }).isDisabled(), true, "nothing chosen yet");
+    assert.equal(await pick.getByRole("button", { name: "Add files…" }).count(), 0, "the hub's files are all listed already");
   } finally {
     await browser.close();
     server.close();

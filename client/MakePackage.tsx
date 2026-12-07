@@ -1,68 +1,54 @@
-// Make a package in Malachite (malachite#204; make-package-p7-3a9f.html): the kit's MakePackageDialog, from Settings ›
-// Hub › Packages (the hub's files to pick) or from the file menu (the note or folder chosen, with Add files…). Where is
-// this hub first (packages/<name>, added to its hub.toml) or a folder you pick, the last one remembered; Install it for
-// me now is on. The work is the CLI's (server/make.ts); the words are makeWords.ts's.
-import { readStored, writeStored } from "@paperboatlab/ui";
-import { MakePackageDialog, defaultLicence, packageNameWhy, type MakeBecomes, type MakeFile } from "@paperboatlab/ui/packages";
-import { useEffect, useRef, useState } from "react";
+// Make a package in Malachite (malachite#204, #226; make-package-p7-3a9f.html): the kit's MakePackage, the flow every
+// app shares, from Settings › Hub › Packages (the hub's files something takes, none chosen: the kit's `pick`) or from
+// the file menu (the note, or a folder's files; with Add files…). What takes each file and what it becomes come from the
+// dry run (server/make.ts), a name you have a package of already is warned of, Where is this hub first (packages/<name>,
+// added to its hub.toml) or a folder you pick, Install it for me now is on, and one toast says how it went, with Show in
+// Packages and Save as .pbpkg…. Malachite gives its words (makeWords.ts) and its server's calls.
+import type { useToasts } from "@paperboatlab/ui";
+import { MakePackage as KitMakePackage, type MakeCalls, type MakeDry } from "@paperboatlab/ui/packages";
+import { useEffect, useState } from "react";
 import { api } from "./api.ts";
-import { makeLead, type Made } from "./makeWords.ts";
+import { MAKE_FOLDER, makeLead } from "./makeWords.ts";
 
-const FOLDER = "malachite.makeFolder";
-type Listed = { path: string; takes: string | null; kind: string | null };
+type Show = ReturnType<typeof useToasts>["show"];
 
-export function MakePackage({ hub, paths, pickFolder, onMade, onClose, onFail }: {
+/** The kit's MakeCalls over Malachite's server (/api/make…); `addFiles`: with Add files… (the hub's files something takes). */
+export function malachiteMake(addFiles: boolean): MakeCalls {
+  return {
+    make: async ({ name, files, dry, to, license }) => {
+      if (dry) return api.makeDry(name, files);
+      const made = await api.makePackage({ name, files, licence: license ?? "", where: to ? "folder" : "hub", folder: to });
+      return { name: made.name, folder: made.folder } as MakeDry;  // what it became: the dry run's add-ons
+    },
+    install: async (folder) => void (await api.installMade(folder)),
+    pack: async (folder, to) => (await api.packPackage(folder, to)).file ?? `in ${to}`,
+    openPackages: async () => void (await api.showPackages()),
+    ...(addFiles ? { others: async () => (await api.makeFiles()).map((f) => f.path) } : {}),
+  };
+}
+
+export function MakePackage({ hub, root, paths, apps, show, pickFolder, onClose, onFail }: {
   /** The hub's name: Where offers it first. */
   hub: string;
-  /** The files chosen in Files (chosen to start), or none: the hub's files something takes, to pick. */
+  /** The hub's folder on this computer: the dry run's paths are under it. */
+  root: string;
+  /** The note or folder chosen in Files; none: Settings', the hub's files something takes, to pick. */
   paths?: string[];
-  pickFolder: () => Promise<string | null>;
-  onMade: (m: Made) => void;
+  /** An app's label by its manifest name, for It becomes ("Malachite templates · Malachite"). */
+  apps: Readonly<Record<string, string>>;
+  show: Show;
+  pickFolder: (title: string) => Promise<string | null>;
   onClose: () => void;
   onFail: (e: unknown) => void;
 }) {
-  const [listed, setListed] = useState<Listed[]>([]);
-  const [chosen, setChosen] = useState<Set<string>>(new Set());
-  const [name, setName] = useState("");
-  const [plan, setPlan] = useState<{ becomes: MakeBecomes[]; taken: string | null }>({ becomes: [], taken: null });
-  const [licence, setLicence] = useState<string | null>(null);   // null: the default for what it becomes
-  const [where, setWhere] = useState<"hub" | "folder">("hub");
-  const [folder, setFolder] = useState(() => readStored(FOLDER, (v): v is string => typeof v === "string"));
-  const [installNow, setInstallNow] = useState(true);
-  const [busy, setBusy] = useState(false);
   const fromFiles = !!paths;
-
-  const add = (rows: Listed[], choose: boolean) => {
-    setListed((was) => [...was, ...rows.filter((r) => !was.some((w) => w.path === r.path))]);
-    if (choose) setChosen((c) => new Set([...c, ...rows.filter((r) => r.takes).map((r) => r.path)]));
-  };
-  useEffect(() => { api.makeFiles(paths).then((r) => add(r, fromFiles), (e) => { onFail(e); onClose(); }); }, []);
-
-  // what the chosen files become, asked again as the name or the files change (a moment after the last key)
-  const picked = listed.filter((f) => f.takes && chosen.has(f.path)).map((f) => f.path);
-  const asked = useRef(0);
-  useEffect(() => {
-    if (packageNameWhy(name) !== null || !picked.length) return setPlan({ becomes: [], taken: null });
-    const n = ++asked.current;
-    const t = setTimeout(() => api.makePlan(name, picked).then((p) => n === asked.current && setPlan(p), () => {}), 250);
-    return () => clearTimeout(t);
-  }, [name, picked.join("\n")]);
-
-  const kinds = [...new Set(listed.filter((f) => f.kind && chosen.has(f.path)).map((f) => f.kind!))];
-  const files: MakeFile[] = listed.map((f) => ({ path: f.path, takes: f.takes, chosen: chosen.has(f.path) }));
-  const run = () => {
-    setBusy(true);
-    api.makePackage({ name, files: picked, licence: licence ?? defaultLicence(kinds), where, folder: where === "folder" ? folder : undefined, install: installNow })
-      .then((m) => { onMade(m); onClose(); }, (e) => { setBusy(false); onFail(e); });
-  };
+  const [files, setFiles] = useState<string[] | null>(null);
+  const [calls] = useState(() => malachiteMake(fromFiles));
+  // a folder stands for its files something takes; a note, itself (greyed when nothing takes it)
+  useEffect(() => { api.makeFiles(paths).then((r) => setFiles(r.map((f) => f.path)), (e) => { onFail(e); onClose(); }); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  if (!files) return null;
   return (
-    <MakePackageDialog files={files} launcher={!fromFiles} lead={makeLead(fromFiles)}
-      onToggle={(p) => setChosen((c) => { const n = new Set(c); if (n.has(p)) n.delete(p); else n.add(p); return n; })}
-      onAddFiles={fromFiles ? () => api.makeFiles().then((r) => add(r, false), onFail) : undefined}
-      name={name} onName={setName} taken={plan.taken ?? undefined} becomes={plan.becomes}
-      licence={licence ?? defaultLicence(kinds)} onLicence={setLicence}
-      hub={hub} where={where} onWhere={setWhere} folder={folder}
-      onPickFolder={() => pickFolder().then((f) => { if (f) { setFolder(f); writeStored(FOLDER, f); setWhere("folder"); } }, onFail)}
-      installNow={installNow} onInstallNow={setInstallNow} busy={busy} onMake={run} onClose={onClose} />
+    <KitMakePackage paths={files} root={root} hub={hub} pick={!fromFiles} apps={apps} lead={makeLead(fromFiles)} calls={calls} show={show}
+      pickFolder={pickFolder} folderKey={MAKE_FOLDER} onClose={onClose} />
   );
 }
