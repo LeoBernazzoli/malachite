@@ -65,6 +65,9 @@ one (back to Start). The keys:
      - Search the hub, run a command or open an example (on Start too)
    * - Ctrl B, Ctrl Alt B
      - Show or hide the files and the links
+   * - Ctrl Shift F
+     - Focus mode (View › Focus mode; Cmd Shift F on a Mac): the files and the links collapse, the note stays; the same
+       key opens them again as they were. It works with the focus in a note too; Esc doesn't leave it
    * - Ctrl Shift E
      - Show files: the Files panel, shown if hidden, the focus in it (also the hub key in the bar's well)
    * - Alt A

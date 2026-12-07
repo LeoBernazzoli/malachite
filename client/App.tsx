@@ -5,7 +5,7 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, focusCommand, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useFocusMode, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type CommandMenu, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
@@ -151,6 +151,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [page, setPage] = useState<Page>("notes");
   const [wide, setWide] = useState(() => readStored("malachite.rail.wide", isBool) ?? false);
   const [hideL, setHideL] = useState(false), [hideR, setHideR] = useState(false);
+  // Focus mode (Ctrl Shift F, View › Focus mode; paperboat-ui#67; Ctrl Shift Enter is Run all cells): Files and Links collapse, the note stays; the same
+  // key opens them again as they were
+  const focusMode = useFocusMode({ hidden: { l: hideL, r: hideR }, onHidden: (h) => { setHideL(h.l); setHideR(h.r); } });
   const [trashOpen, setTrashOpen] = useState(false), [trashVersion, setTrashVersion] = useState(0);
   // the open tabs, kept per hub (read when the hub opens)
   const [tabs, setTabs] = useState<string[]>([]);
@@ -1104,6 +1107,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     ...(["notes", "views", "graph", "log"] as Page[]).map((p, i): Command => ({ id: `view.${p}`, label: `${p[0].toUpperCase()}${p.slice(1)}`, menu: "view", group: "pages", shortcut: `Alt ${i + 1}`, checked: !!ws && page === p, ...noHub, run: () => setPage(p) })),
     { id: "view.files", label: "Files", menu: "view", group: "panels", shortcut: "Ctrl B", chord: { key: "b", ctrl: true }, checked: !!ws && !hideL, ...noHub, run: () => setHideL((h) => !h) },
     { id: "view.links", label: "Links", menu: "view", group: "panels", shortcut: "Ctrl Alt B", chord: { key: "b", ctrl: true, alt: true }, checked: !!ws && !hideR, ...noHub, run: () => setHideR((h) => !h) },
+    { ...focusCommand({ on: !!ws && focusMode.on, onToggle: focusMode.toggle }), ...noHub },
     ...(["important", "all"] as const).map((v): Command => ({ id: `view.${v}Files`, label: `Show ${v} files`, menu: "view", group: "files", checked: !!ws && shownFiles === v, ...noHub, run: () => setShownFiles(v) })),
     // the note's Markdown, raw (CodeMirror), and back: the one way to the source (malachite#141)
     { id: "view.source", label: mode === "source" ? "Back to the note" : "Edit source", menu: "view", group: "note", checked: mode === "source", ...needNote(), run: () => setMode((m) => (m === "source" ? "blocks" : "source")) },
