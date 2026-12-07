@@ -31,8 +31,13 @@ else if (a === "package" && b === "make") {
   if (args.includes("--dry-run")) {
     const kinds = [...new Set(rows.filter((r) => r.kind).map((r) => r.kind))];
     console.log(JSON.stringify({ name, folder, files: rows, there: false,
+      ...(name.startsWith("given-") ? { installed: { name, version: "2.0.0", source: "index:paperboat-index", hub: null } } : {}),
       addons: kinds.map((k) => ({ kind: k, name: k === "julia-package" ? "MyTools" : name, files: rows.filter((r) => r.kind === k).map((r) => path.basename(r.file)) })) }));
-  } else { fs.mkdirSync(folder, { recursive: true }); console.log(JSON.stringify({ name, folder, files: files.length, hub: opt("--hub") ? "Pump study" : null })); }
+  } else {   // the manifest at 0.2.0, not the 0.1.0 make starts at today: the version is make's, never a literal
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "paperboat-package.toml"), "paperboat-package = 1\\n\\n[package]\\nname        = \\"" + name + "\\"\\nversion     = \\"0.2.0\\"\\n");
+    console.log(JSON.stringify({ name, folder, files: files.length, hub: opt("--hub") ? "Pump study" : null, ...(opt("--hub") ? { version: "0.2.1" } : {}) }));
+  }
 } else if (a === "package" && b === "install") {
   if (opt("--from").includes("refused")) { console.error("refused-one can't be installed: nothing takes template"); process.exit(2); }
   console.log(JSON.stringify({ name: path.basename(opt("--from")), version: "0.1.0", installed: [{ kind: "template", name: "x" }, { kind: "julia-package", name: "MyTools" }], pending: [], skipped: [] }));
@@ -74,13 +79,17 @@ test("Make a package: the files something takes, what they become, made in the h
     assert.deepEqual(dry.json.addons.map((a: { kind: string; name: string }) => [a.kind, a.name]), [["template", "mytools"], ["julia-package", "MyTools"]]);
     assert.equal(dry.json.installed, null);
     assert.deepEqual((await post("/api/make/dry", { name: "control", files: ["notes/run.md"] })).json.installed, { name: "control", version: "0.3.1", source: "index:paperboat-index" });
+    // a CLI whose dry run says `installed` itself (paperboat#375): passed through as it is, `package list` never asked
+    const lists = () => fs.readFileSync(said, "utf8").split("\n").filter((l) => l === "package list").length, before = lists();
+    assert.deepEqual((await post("/api/make/dry", { name: "given-one", files: ["notes/run.md"] })).json.installed, { name: "given-one", version: "2.0.0", source: "index:paperboat-index", hub: null });
+    assert.equal(lists(), before, "package list not asked");
     assert.equal((await post("/api/make/dry", { name: "x", files: ["../outside.md"] })).status, 400, "never a file outside the hub");
     assert.equal((await post("/api/make/plan", { name: "mytools", files: ["notes/run.md"] })).status, 404, "the words are the kit's now");
 
     // made in the hub; installed as its own step (Install it for me now), from the hub
     const made = await post("/api/make", { name: "mytools", files: ["notes/run.md", "src/fit.jl"], licence: "CC-BY-4.0 AND MIT", where: "hub" });
     assert.equal(made.status, 200, JSON.stringify(made.json));
-    assert.deepEqual(made.json, { name: "mytools", version: "0.1.0", folder: path.join(dir, "packages", "mytools"), shown: "Pump study/packages/mytools" });
+    assert.deepEqual(made.json, { name: "mytools", version: "0.2.1", folder: path.join(dir, "packages", "mytools"), shown: "Pump study/packages/mytools" });
     let lines = fs.readFileSync(said, "utf8");
     assert.ok(lines.includes(`package make mytools ${run} ${fit} --hub ${dir} --license CC-BY-4.0 AND MIT`), lines);
     assert.ok(!lines.includes("package install"), "installing is its own step");
@@ -93,7 +102,7 @@ test("Make a package: the files something takes, what they become, made in the h
     // in a folder; a refusal is the CLI's words; an install refused after the make says so in its words
     const out = tmp("make-out-");
     const folder = await post("/api/make", { name: "loose", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "folder", folder: out });
-    assert.deepEqual(folder.json, { name: "loose", version: "0.1.0", folder: path.join(out, "loose"), shown: path.join(out, "loose") });
+    assert.deepEqual(folder.json, { name: "loose", version: "0.2.0", folder: path.join(out, "loose"), shown: path.join(out, "loose") });
     const refused = await post("/api/make", { name: "taken-folder", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "hub" });
     assert.equal(refused.status, 502);
     assert.match(refused.json.error, /a package folder taken-folder is already there/);

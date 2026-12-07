@@ -168,7 +168,7 @@ one (and, for a folder, the folder is chosen).
 the hub. The licence starts as CC-BY-4.0 for notes and models, MIT for code, and both for a mix; a user package is
 always free; the licence list offers others (Apache-2.0, GPL-3.0-only, CC0-1.0).
 
-What comes back is a toast: *labnotes 0.1.0 made · in Pump study/packages/labnotes · installed for you · 1 add-on*,
+What comes back is a toast: *labnotes 0.1.0 made · in Pump study/packages/labnotes · installed for you · 1 add-on* (the version make wrote),
 with **Show in Packages** (the Launcher's Packages page) and **Save as .pbpkg…** (``paperboat package pack``, into a
 folder you pick). A refusal is the CLI's own words, and nothing is written. An install refused after the make says
 so (*not installed*, and why); the package stays where it was made. A name you have a package of already is warned

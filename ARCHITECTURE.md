@@ -98,7 +98,7 @@ flowchart LR
   `/api/hub/packages/add|takeoff` (× never uninstalls). `Hub.save` keeps the file's tables after its settings.
 - `server/make.ts`: Make a package (malachite#204, #226): the files something takes (each kind's `make` endings from
   `paperboat addon kinds`), the dry run as the kit takes it (`package make --dry-run`, with `installed`, `package list`'s
-  row of that name), the make (`--hub` or `--to`) and, as its own call, its install (`--hub` only for one made in the hub's `packages/`, the only folder `--hub` takes). Routes `/api/make/files|dry|install|pack`,
+  row of that name: the CLI's own since paperboat#375, else asked of `package list`), the make (`--hub` or `--to`; its version from make's answer, else the made manifest's: `madeVersion`) and, as its own call, its install (`--hub` only for one made in the hub's `packages/`, the only folder `--hub` takes). Routes `/api/make/files|dry|install|pack`,
   `POST /api/make`; install and pack take only a folder this server's make wrote; `/api/launcher` with `page: "packages"`.
   The page: `client/MakePackage.tsx` (the kit's MakePackage over Malachite's calls; Settings' is its `pick`), words
   `client/makeWords.ts`, the Files menu's item in `fileMenu.ts`.
