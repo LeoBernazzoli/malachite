@@ -6,7 +6,7 @@
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
   About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
-  type Ask, type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type SearchItem, type Theme,
+  type Ask, type Command, type CommandMenu, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
 import { DocStates, Editor, EditorSettingsPane, EditorTabs, afterClose, reloadText, editorKeyCommands, keepCommand, languageFor, markdown, openTab, orderTabs, tabMenu, editorOf, editorPatch, paletteOf, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
@@ -47,12 +47,11 @@ import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
 import { LANGS } from "../server/langs.ts";
 import { CsvEmbed, CsvPlot, ModelicaEmbed, NoteEmbed } from "./Embeds.tsx";
+import { CREDITS } from "./credits.ts";
 import { FlowCard } from "./FlowCard.tsx";
 import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg } from "../server/diagram.ts";
 
 declare const __VERSION__: string, __COMMIT__: string;   // scripts/build.ts
-/** What Malachite ships beyond the kit (the kit names its own: React, CodeMirror, the canvas…). */
-const CREDITS: Credit[] = [["marked", "Markdown", "MIT", "https://marked.js.org"]];
 
 type Page = "notes" | "views" | "graph" | "log";
 /** The note's view. Blocks is the one-mode editor (malachite#141), in preview beside Read, Live and Edit until it does all they do. */
