@@ -20,6 +20,8 @@ import { join, patch, split } from "../server/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { HubPackagesSettings } from "./HubPackagesSettings.tsx";
 import { RemoveHub } from "./RemoveHub.tsx";
+import { TemplatePicker } from "./TemplatePicker.tsx";
+import { NO_TEMPLATES, templateAskNote, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
 import { clashToast, failedToast, installedToast, type Brought } from "./hubAsk.ts";
 import { hubNeedRows, noticeWords, workDone, workFailed, working, type HubNeedRow } from "./hubNotice.ts";
 import { NeedsNotice } from "@paperboatlab/ui/packages";
@@ -187,6 +189,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [search, setSearch] = useState(false);
   const [examples, setExamples] = useState<Example[]>([]);
   const [ask, setAsk] = useState<Ask | null>(null);
+  // New note from a template (malachite#204): the installed templates (yours, in every hub), asked again as the window
+  // comes back (a package installed from the Launcher brings some) and as the picker opens
+  const [shelf, setShelf] = useState<TemplateShelf[]>([]);
+  const [picking, setPicking] = useState(false);
+  const loadShelf = useCallback(() => api.templates().then(setShelf, () => setShelf([])), []);
   const [about, setAbout] = useState<{ format?: number; paperboat?: string | null } | null>(null);
   const notes = useToasts();
   const opener = useOpening();   // a hub on its way: Start, the well and Open a hub say so
@@ -528,6 +535,25 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     run: (name, ext = ".md") => (ext === ".md" ? api.create(dir, name) : api.createFile(newFilePath(dir, name, ext)))
       .then((r) => { reload(); open(r.path); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail),
   }), [current, open, reload, fail, apps, fileSteps]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // From a template: the picker (TemplatePicker), then its name asked as New note asks it; the note goes where New note
+  // puts it (the open note's folder), made from the template by the server (its own id, time and author)
+  useEffect(() => {
+    if (!ws) return;
+    void loadShelf();
+    const again = () => { void loadShelf(); };
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, [!!ws]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const fromTemplate = () => { void loadShelf(); setPicking(true); };
+  const nameFromTemplate = (t: TemplateRow) => {
+    const dir = current ? folderOf(current) : "";
+    setAsk({
+      title: `New note from ${t.title}`, note: (name) => templateAskNote(dir, { name: t.name, package: t.from }, t.title, name), label: "Name", ok: "Make the note",
+      run: (name) => api.createFrom(dir, name, { name: t.name, file: t.file })
+        .then((r) => { reload(); open(r.path); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail),
+    });
+  };
 
   // .malachite/ (All files shows hub.toml): opened to read only; the server refuses a change there too
   const own = (p?: string | null) => !!p && (p === ".malachite" || p.startsWith(".malachite/"));
@@ -1049,6 +1075,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "view.usual", label: "Note text at its usual size", menu: "view", group: "size", shortcut: "Ctrl 0", chord: { key: "0", ctrl: true }, run: noteSize.usual },
     { id: "view.theme", label: "Theme", menu: "view", group: "theme", quiet: true, run: () => {},
       sub: THEMES.map((t): MenuEntry => ({ id: `theme.${t}`, label: t[0].toUpperCase() + t.slice(1), checked: theme === t, run: () => changeTheme(t) })) },
+    { id: "note.fromTemplate", label: "New note from a template…", icon: "new-file", menu: "note", group: "new",
+      ...(!ws ? noHub : locked ? noChange : shelf.some((t) => t.notes.length) ? {} : { enabled: false, why: NO_TEMPLATES }), run: fromTemplate },
     ...noteMenu().flatMap((m): Command[] => (typeof m === "object" && "run" in m ? [{ id: `note.${m.id}`, label: m.label, menu: "note", group: "cells", ...needNote(!m.disabled), run: m.run }] : [])),
     // drafting: every file the note links that isn't written yet (malachite#98); an example never offers it
     ...(locked ? [] : [{ id: "note.createmissing", label: "Create all missing", icon: "new-file", menu: "note", group: "note", ...needNote(!!missing.length), meta: missing.length ? String(missing.length) : undefined, run: () => { createFiles(missing, false); } } as Command]),
@@ -1315,6 +1343,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         onSave={() => { const then = unsaved.then; setUnsaved(null); flush.current().then(() => { dropDraft(); then(); }); }}
         onDiscard={() => { const then = unsaved.then; setUnsaved(null); dropDraft(); then(); }} onClose={() => setUnsaved(null)} />}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
+      {picking && <TemplatePicker shelf={shelf} onNext={nameFromTemplate} onClose={() => setPicking(false)} />}
       {removing && <RemoveHub hub={removing.name} brought={removing.brought} onClose={() => setRemoving(null)}
         onRemove={(packages) => { const r = removing; setRemoving(null); api.hubForget(r.id, packages).then((d) => {
           d.removed.forEach((n) => show({ title: `${n} removed`, detail: `only ${r.name} brought it`, state: "done" }));

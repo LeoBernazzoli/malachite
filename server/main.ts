@@ -326,7 +326,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           const t = body.template && typeof body.template === "object" ? templates.read(String(body.template.name), String(body.template.file)) : undefined;
           const p = hub.create(String(body.dir ?? ""), String(body.title ?? "Untitled"), String(body.kind ?? "note"), t); index.update(p); return send(res, 200, { path: p, expect: hub.stamp(p) });
         }
-        case "GET /api/templates": return send(res, 200, templates.list());
+        case "GET /api/templates": return send(res, 200, await templates.shelf((a) => paperboat(a, undefined, 30_000)));   // the picker: by package, each note's look
         case "POST /api/create": { const made = hub.createFile(String(body.path)); index.update(made.path); return send(res, 200, { ...made, expect: hub.stamp(made.path) }); }
         case "POST /api/create/undo": {
           const paths = (body.paths ?? []).map(String), dirs = (body.dirs ?? []).map(String);

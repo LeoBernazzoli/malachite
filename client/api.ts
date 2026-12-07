@@ -1,6 +1,7 @@
 // The app server's API (server/main.ts), typed for the page.
 import type { Ask, Brought, Installed } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
+import type { TemplateShelf } from "./templateWords.ts";
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
@@ -106,6 +107,9 @@ export const api = {
   /** A file a link names, not written yet, from its starter (server/starters.ts). */
   createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
   create: (dir: string, title: string, kind = "note") => call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, kind }),
+  /** New note from a template (malachite#204): the installed ones, by package; a note made from one. */
+  templates: () => call<TemplateShelf[]>("GET", "/api/templates"),
+  createFrom: (dir: string, title: string, template: { name: string; file: string }) => call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, template }),
   folder: (p: string) => call<{ path: string; expect?: Stamp }>("POST", "/api/folder", { path: p }),
   /** `expect` and `undone`: undo in Files (fileOps). What the move carried (a note's diagrams) comes back. */
   move: (from: string, to: string, expect?: Stamp, undone = false) =>

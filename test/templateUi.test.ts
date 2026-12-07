@@ -1,0 +1,100 @@
+// New note from a template in the page (malachite#204; new-note-template-p7-3a9f.html, approved 2026-12-07). With no
+// template installed, Note › New note from a template… stays, greyed, and says why. With some, the command search finds
+// it; the kit Dialog lists them by package with a look at how the chosen one starts, the filter narrows them; Next…
+// asks the name (the kit's AskDialog), and the note is made in the open folder from the template and opened. Needs the
+// built page and a Chrome, as keys.test.ts.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { chromium } from "playwright-core";
+import { Control } from "../server/control.ts";
+import { serve } from "../server/main.ts";
+
+const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
+const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+
+test("New note from a template: greyed with why when there are none; the picker, its look, Next…, the note made", { skip, timeout: 60_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-tplui-")));
+  const hub = path.join(tmp, "hub"), home = path.join(tmp, "home");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  fs.mkdirSync(path.join(hub, "runs"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_tpl"\nname = "Pump study"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "runs", "pump-2-at-30.md"), "# Pump 2 at 30 %\n");
+  const bin = path.join(tmp, "paperboat-standin");
+  fs.writeFileSync(bin, `#!/usr/bin/env node
+const args = process.argv.slice(2).filter((x) => x !== "--json");
+if (args.join(" ") === "addon list template") console.log(JSON.stringify([{ kind: "template", name: "labnotes", owner: "labnotes" }, { kind: "template", name: "pumps", owner: "mytools" }]));
+else if (args.join(" ") === "package list") console.log(JSON.stringify([{ name: "labnotes", version: "0.2.0", hub: null }, { name: "mytools", version: "0.3.0", hub: "Pump study" }]));
+else console.log("[]");
+`, { mode: 0o755 });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = home; process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    await page.goto(url);
+
+    // none installed: the item stays, greyed, and says why
+    await page.getByRole("menuitem", { name: "Note", exact: true }).or(page.getByRole("button", { name: "Note", exact: true })).first().click();
+    const item = page.getByRole("menuitem", { name: /New note from a template…/ });
+    await item.waitFor({ timeout: 10_000 });
+    assert.equal(await item.isDisabled(), true);
+    await page.getByText("no templates: Make a package from these… makes some").waitFor();
+    await page.keyboard.press("Escape");
+
+    // two packages' templates, installed for you (in every hub)
+    for (const [f, text] of [["labnotes/run.md", "---\nid: n_template\ntags: [run, pump]\nkind: experiment\n---\n# Run log\n\nSetpoint:\n\nResult:\n"],
+      ["labnotes/plan.md", "# Experiment plan\n\nAim:\n"], ["pumps/sizing.md", "# Pump sizing\n\nFlow:\n"]] as const) {
+      fs.mkdirSync(path.dirname(path.join(home, "templates", f)), { recursive: true });
+      fs.writeFileSync(path.join(home, "templates", f), text);
+    }
+    await page.goto(`${url}?open=runs/pump-2-at-30.md`);
+    await page.getByText("Pump 2 at 30 %").first().waitFor({ timeout: 10_000 });
+
+    // the command search finds it; the dialog lists them by package
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("from a template");
+    await page.getByRole("option", { name: /New note from a template…/ }).first().click();
+    const dlg = page.getByRole("dialog", { name: "New note from a template" });
+    await dlg.waitFor({ timeout: 10_000 });
+    await dlg.getByText("labnotes 0.2.0").waitFor();
+    await dlg.getByText("mytools 0.3.0 · from hub Pump study").waitFor();
+    await dlg.getByText("3 templates from 2 packages · in every hub").waitFor();
+    // the first is chosen, and its look shows how it starts; another chosen shows its own
+    await dlg.locator(".template-look").getByText("Experiment plan", { exact: false }).waitFor();
+    await dlg.locator(".template-row", { hasText: "Run log" }).click();
+    await dlg.locator(".template-look").getByText("tags: run, pump · kind: experiment", { exact: false }).waitFor();
+    // the filter narrows them
+    await dlg.getByRole("textbox", { name: "Find a template" }).fill("sizing");
+    assert.equal(await dlg.getByRole("radio").count(), 1);
+    await dlg.getByRole("textbox", { name: "Find a template" }).fill("");
+    await dlg.locator(".template-row", { hasText: "Run log" }).click();
+
+    // Next… asks the name; the note is made in the open folder and opened
+    await dlg.getByRole("button", { name: "Next…" }).click();
+    const ask = page.getByRole("dialog", { name: "New note from Run log" });
+    await ask.getByText("In runs/ as untitled.md. Its properties and body come from labnotes' Run log; it gets its own id.").waitFor({ timeout: 5000 });
+    await ask.getByRole("textbox", { name: "Name" }).fill("Pump 3 at 40 %");
+    await ask.getByText("In runs/ as pump-3-at-40.md.", { exact: false }).waitFor({ timeout: 5000 });   // as it is typed
+    await ask.getByRole("button", { name: "Make the note" }).click();
+    const made = path.join(hub, "runs", "pump-3-at-40.md");
+    for (let i = 0; i < 50 && !fs.existsSync(made); i++) await new Promise((r) => setTimeout(r, 100));
+    const text = fs.readFileSync(made, "utf8");
+    assert.match(text, /^kind: experiment$/m);
+    assert.match(text, /^# Pump 3 at 40 %$/m);
+    assert.match(text, /^Setpoint:$/m);
+    assert.doesNotMatch(text, /n_template/);
+    await page.getByRole("heading", { name: "Pump 3 at 40 %" }).first().waitFor({ timeout: 10_000 });
+  } finally {
+    await browser.close();
+    server.close();
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

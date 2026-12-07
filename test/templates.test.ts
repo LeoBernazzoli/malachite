@@ -47,7 +47,7 @@ test("addons.toml declares the kind with its commands, and the release ships it"
   assert.match(fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8"), /commands\.toml addons\.toml/);
 });
 
-// New note › From a template (its picker waits on a mockup): the server makes the note from a template's text, as
+// New note › From a template (its picker: templateUi.test.ts): the server makes the note from a template's text, as
 // New note does (its own id, time and author), keeping the template's other properties and its body, its first heading
 // the note's title. The route takes a template by its name and file, never a path out of the templates.
 test("a note from a template: its properties and body, the note's own id and title; only an installed template", async () => {
@@ -70,7 +70,8 @@ test("a note from a template: its properties and body, the note's own id and tit
     .then(async (r) => ({ status: r.status, json: await r.json() }));
   try {
     const l = await call("GET", "/api/templates");
-    assert.deepEqual(l.json, [{ name: "labnotes", installed: true, notes: [{ file: "run.md", title: "Run log" }] }]);
+    assert.deepEqual(l.json, [{ name: "labnotes", package: null, version: null, hub: null,   // its package: templatePicker.test.ts
+      notes: [{ file: "run.md", title: "Run log", look: "tags: run, pump · kind: experiment\n# Run log\n\nSetpoint:\n\nResult:" }] }]);
     const made = await call("POST", "/api/note", { dir: "runs", title: "Pump 3 at 40 %", template: { name: "labnotes", file: "run.md" } });
     assert.equal(made.status, 200, JSON.stringify(made.json));
     assert.equal(made.json.path, "runs/pump-3-at-40.md");

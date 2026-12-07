@@ -82,8 +82,11 @@ flowchart LR
   makes, `move` carries trust, `remove` forgets it; `infos()` gives each hub's `trusted`.
 - `server/templates.ts` and `addons.toml`: the add-on kind `template` (malachite#204): `malachite template
   install|uninstall|list` (server/cli.ts) keeps a package's notes in `$PAPERBOAT_HOME/templates/<name>/`; `GET /api/templates`
-  lists them, and `POST /api/note` with `template: {name, file}` makes a note from one (`Hub.create`; never the
+  lists them (`shelf`: each with its package, version and hub from `paperboat addon list template` and `package list`,
+  each note with its look), and `POST /api/note` with `template: {name, file}` makes a note from one (`Hub.create`; never the
   template's `NOTE_OWN`: id, time, author, title, seal).
+  The page's picker: `client/TemplatePicker.tsx` (the kit Dialog), its words `client/templateWords.ts`; the command
+  `note.fromTemplate` in App, greyed with `NO_TEMPLATES` when there are none, then the kit AskDialog for the name.
 - `server/hubPackages.ts`: a hub's packages as it opens (malachite#204): `paperboat package check <hub>`'s rows; the
   hub's own (`install.path`) installed from its folder (`package install --from … --hub`; `ownFolder`: inside the hub, links followed) when it is trusted, else
   asked once per version (`trust.ts`'s `asked`); clashes said; index rows for the notice. Routes

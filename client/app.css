@@ -542,3 +542,18 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .hub-packages .hp-not .key { margin-left: 8px; }
 .hub-packages-none { color: var(--text-muted); margin: 4px 0 10px; }
 .hub-remove-stays { margin: 4px 0 0; color: var(--text-muted); }
+/* New note from a template… (malachite#204; new-note-template-p7-3a9f.html): the rows by package, the chosen one's look */
+.template-picker { width: min(560px, calc(100vw - 32px)); }
+.template-list { display: flex; flex-direction: column; gap: 2px; margin: 10px 0; max-height: 46vh; overflow: auto; }
+.template-group { display: flex; align-items: center; gap: 6px; padding: 8px 8px 2px; font-size: var(--size-3xs); color: var(--text-muted); }
+.template-group .pb-icon { width: 13px; height: 13px; }
+.template-row { position: relative; display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--radius-md); border: 1px solid transparent; cursor: pointer; }
+.template-row input { position: absolute; opacity: 0; pointer-events: none; }
+.template-row:has(input:focus-visible) { outline: var(--select-outline); outline-offset: 1px; }
+.template-row b { font-weight: 500; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.template-row small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.template-row .pb-icon { width: 15px; height: 15px; color: var(--text-muted); }
+.template-row.on { background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised)); border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised)); }
+.template-row.on b { color: var(--accent-text); }
+.template-look { margin: 0; padding: 8px 12px; background: var(--surface-sunken); border-radius: var(--radius-md); font: var(--size-3xs)/1.5 var(--font-mono); color: var(--text-muted); white-space: pre; overflow: auto; max-height: 9.5em; }
+.template-foot { margin-right: auto; align-self: center; color: var(--text-muted); font-size: var(--size-xs); }
