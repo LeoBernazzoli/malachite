@@ -357,8 +357,11 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       attributes: (st) => ({ class: `pm-doc doc${st.doc.childCount > 400 ? " pm-long" : ""}`, "aria-label": ariaLabel, role: "textbox", "aria-multiline": "true" }),
       handleTextInput(v, from, _to, text) {
         if (readOnly) return false;
-        // at the gap cursor: a line there, the text typed in it ('/', '$' and '[[' as on any line)
-        if (v.state.selection instanceof GapCursor) {
+        // at the gap cursor: a line there, the text typed in it ('/', '$' and '[[' as on any line); on a block an
+        // arrow selected (an embed, a diagram): a line after it, never in its place (QA 0.4.0 N2)
+        const sel = v.state.selection, block = sel instanceof NodeSelection && sel.node.isBlock;
+        if (sel instanceof GapCursor || block) {
+          if (block) from = sel.to;
           const tr = v.state.tr.insert(from, schema.nodes.paragraph.create());
           v.dispatch(tr.setSelection(TextSelection.create(tr.doc, ++from)));
           if (!"/$[".includes(text)) { v.dispatch(v.state.tr.insertText(text).scrollIntoView()); return true; }

@@ -1566,6 +1566,7 @@ const GAP_NOTES: Record<string, string> = {
   "snippet.md": "# T\n\n```toml\nx = 1\n```\n",
   "gap.md": "# T\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n$$\nx\n$$\n\n```toml\nx = 1\n```\n\nEnd.\n",
   "sealed.md": "---\nid: n_s\nsealed: 2026-11-29T10:00:00Z\n---\n# T\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",
+  "embeds.md": "# T\n\n![[Pump notes]]\n\n![The loop](diagrams/loop.diagram.svg)\n",
 };
 async function gapHub(name: string, body: (h: { page: import("playwright-core").Page; base: string; dir: string; ex: string; open: (f: string) => Promise<void>; saved: (f: string, want: string) => Promise<void>; writes: string[] }) => Promise<void>, touch = false) {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `malachite-${name}-`)));
@@ -1632,6 +1633,27 @@ test("Blocks: a click under a final table, equation, embed, diagram or snippet p
       await page.keyboard.type("After it");
       await saved(f, `${GAP_NOTES[f]}\nAfter it\n`);
     }
+  });
+});
+
+test("Blocks: typing while an arrow has selected an embed keeps the embed: the text goes on a line after it (QA 0.4.0 N2)", { skip, timeout: 120_000 }, async () => {
+  await gapHub("gapsel", async ({ page, open, saved, dir }) => {
+    const doc = page.locator(".pm-doc"), f = "embeds.md", read = () => fs.readFileSync(path.join(dir, f), "utf8");
+    await open(f);
+    await doc.locator(".dg-fig img").waitFor(); await doc.getByText("The head falls with flow.").waitFor();
+    // under the last block (the end gap), then ↑: the diagram selected; a word typed
+    const box = (await doc.locator(":scope > *").last().boundingBox())!;
+    await page.mouse.click(box.x + 40, box.y + box.height + 24);
+    await page.keyboard.press("ArrowUp");
+    assert.equal(await doc.locator(".ProseMirror-selectednode").count(), 1, "↑ from the end gap: the diagram selected");
+    await page.keyboard.type("Kept");
+    await saved(f, `${GAP_NOTES[f]}\nKept\n`);
+    // ↓ from the heading: the first embed selected; a word typed goes after it, the embed stays
+    await doc.locator(":scope > h1").click(); await page.keyboard.press("End"); await page.keyboard.press("ArrowDown");
+    assert.equal(await doc.locator(".ProseMirror-selectednode").count(), 1, "↓ from the heading: the embed selected");
+    await page.keyboard.type("Also");
+    await saved(f, "# T\n\n![[Pump notes]]\n\nAlso\n\n![The loop](diagrams/loop.diagram.svg)\n\nKept\n");
+    assert.match(read(), /!\[\[Pump notes\]\]/);
   });
 });
 
