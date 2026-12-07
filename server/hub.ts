@@ -162,6 +162,20 @@ export function detach(root: string) {
   fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^id\s*=.*$/m, `id = "${newId("h")}"`));
 }
 
+/** What makes a note this one and no other, never taken from a template (malachite#204): its id, time, author and
+ *  title, and a seal (Seal writes `sealed`, `sealed_by` and `hash`; a sealed template's `status` goes too). */
+export const NOTE_OWN = new Set(["id", "created", "author", "title", "sealed", "sealed_by", "hash"]);
+/** The line of a body's first `# ` heading outside fenced code (as `parse` finds the title), or -1. */
+function firstHeading(lines: string[]): number {
+  for (let i = 0, fence = ""; i < lines.length; i++) {
+    const f = /^(`{3,}|~{3,})/.exec(lines[i]);
+    if (fence) { if (f && lines[i][0] === fence[0] && /^(`{3,}|~{3,})\s*$/.test(lines[i])) fence = ""; continue; }
+    if (f) { fence = f[1]; continue; }
+    if (/^#[ \t]+\S/.test(lines[i])) return i;
+  }
+  return -1;
+}
+
 export class Hub {
   readonly root: string;
   conf: HubConfig;
@@ -390,16 +404,28 @@ export class Hub {
     fs.renameSync(tmp, abs);
   }
 
-  /** A new note with its id, time and author set by the app; a free name if this one is taken. */
-  create(dir: string, title: string, kind = "note"): string {
+  /** A new note with its id, time and author set by the app; a free name if this one is taken. Or one from a template
+   *  (`template`, its text: malachite#204): the template's properties and body kept, but never what makes a note this
+   *  one (`NOTE_OWN`: its own id, time, author and title, and no seal), its first heading (outside code) the title. */
+  create(dir: string, title: string, kind = "note", template?: string): string {
     this.writable(dir);
     const base = title.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "untitled";
     let rel = path.posix.join(dir, `${base}.md`);
     for (let n = 2; fs.existsSync(this.resolve(rel)); n++) rel = path.posix.join(dir, `${base}-${n}.md`);
-    const props = { id: newId(), created: new Date().toISOString().replace(/\.\d+Z$/, "Z"), author: this.author, kind, status: "open" };
+    const t = template === undefined ? null : split(template);
+    const kept = Object.fromEntries(Object.entries(t?.props ?? {}).filter(([k]) => !NOTE_OWN.has(k)));
+    if (kept.status === "sealed") delete kept.status;
+    const props = { kind, status: "open", ...kept, id: newId(), created: new Date().toISOString().replace(/\.\d+Z$/, "Z"), author: this.author };
+    const head = `# ${title.trim() || "Untitled"}`;
+    let body = `\n${head}\n\n`;
+    if (t) {
+      const lines = t.body.split("\n"), at = firstHeading(lines);
+      body = at < 0 ? `${head}\n\n${t.body}` : [...lines.slice(0, at), head, ...lines.slice(at + 1)].join("\n");
+    }
+    if (!body.startsWith("\n")) body = `\n${body}`;
     const abs = this.resolve(rel);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, join(props, `\n# ${title.trim() || "Untitled"}\n\n`), { flag: "wx" });
+    fs.writeFileSync(abs, join(props, body), { flag: "wx" });
     this.log("note.created", rel, { id: props.id });
     return rel;
   }

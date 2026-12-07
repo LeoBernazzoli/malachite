@@ -7,6 +7,7 @@ import { formatBytes } from "./bytes.ts";
 import { History } from "./history.ts";
 import { defaultFolder, find, forget, infos, remember, tilde, type HubInfo, type Place } from "./hubs.ts";
 import { moveTrust, trust, untrust } from "./trust.ts";
+import * as templates from "./templates.ts";
 
 const PLACES: Record<Place, string> = { local: "Local", "google-drive": "Google Drive", onedrive: "OneDrive", dropbox: "Dropbox", icloud: "iCloud Drive" };
 const placeName = (h: HubInfo) => PLACES[h.place];
@@ -32,6 +33,33 @@ function notExample(dir: string) {
   if (x) throw new HubError(`${tilde(dir)} is the example ${x.id}, read-only · paperboat example copy ${x.id} --to <folder> makes a hub of it`, 403);
 }
 
+/** `malachite template install|uninstall|list` (addons.toml's commands for the kind `template`, malachite#204). */
+function template(verb: string, rest: string[], json: boolean, flag: (name: string) => string | undefined): number {
+  const dir = flag("--path");
+  switch (verb) {
+    case "install": {
+      if (!rest[0] || !dir) throw new HubError("malachite template install <name> --path <folder>");
+      const notes = templates.install(rest[0], path.resolve(dir));
+      if (json) console.log(JSON.stringify({ name: rest[0], notes }));
+      else console.log(`${rest[0]}: ${notes.length} template${notes.length === 1 ? "" : "s"} for New note › From a template`);
+      return 0;
+    }
+    case "uninstall":
+      if (!rest[0]) throw new HubError("malachite template uninstall <name>");
+      templates.uninstall(rest[0]);
+      if (!json) console.log(`${rest[0]}: its templates are gone`);
+      return 0;
+    case "list": {
+      const l = templates.list();
+      if (json) console.log(JSON.stringify(l));
+      else for (const t of l) console.log(`${t.name}  ${t.notes.map((n) => n.title).join(", ")}`);
+      return 0;
+    }
+    default:
+      throw new HubError(`malachite template ${verb ?? ""}: not a command (install, uninstall, list)`);
+  }
+}
+
 export function run(argv: string[]): number {
   const json = argv.includes("--json");
   const args = argv.filter((a) => a !== "--json");
@@ -39,7 +67,8 @@ export function run(argv: string[]): number {
   const [group, verb, ...rest] = args;
   const need = (i: number, what: string) => { if (!rest[i]) throw new HubError(`which ${what}? paperboat hub ${verb} <${what}>`); return rest[i]; };
   const out = (data: unknown, words: () => void) => (json ? console.log(JSON.stringify(data, null, 2)) : words());
-  if (group !== "hub") throw new HubError(`malachite ${group}: not a command (hub …)`);
+  if (group === "template") return template(verb, rest, json, flag);
+  if (group !== "hub") throw new HubError(`malachite ${group}: not a command (hub …, template …)`);
 
   switch (verb) {
     case undefined:
@@ -173,7 +202,7 @@ export function run(argv: string[]): number {
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   try { process.exit(run(process.argv.slice(2))); } catch (e) {
-    console.error(`paperboat hub: ${(e as Error).message}`);
+    console.error(`${process.argv[2] === "template" ? "malachite template" : "paperboat hub"}: ${(e as Error).message}`);
     process.exit(e instanceof HubError ? 2 : 1);
   }
 }

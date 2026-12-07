@@ -43,3 +43,27 @@ any other hub asks first (paperboat#259). Trust is kept in your settings, ``$PAP
 never in the hub, so a hub can't trust itself. It is the hub's folder (as it really is, links resolved) and its id
 together: a ``hub.toml`` can claim any id, and a copy of a trusted hub in another folder isn't trusted. ``hub move``
 takes the trust with the hub, ``hub remove`` forgets it, and ``hub list --json`` and ``hub show`` say it.
+
+Templates
+---------
+
+A package's notes can be templates: the add-on kind ``template``, which Malachite declares in its
+``addons.toml`` (``make = [".md"]``, so ``paperboat package make`` puts a package's ``.md`` files in one). Paperboat
+runs these commands for it; they are Malachite's own, not a ``paperboat`` group:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Command
+     - What it does
+   * - ``malachite template install <name> --path <folder>``
+     - Keep the folder's notes (its ``.md`` files, never a link) as the templates ``<name>``, for every hub
+   * - ``malachite template uninstall <name>``
+     - Take them back
+   * - ``malachite template list [--json]``
+     - The templates installed, each note with its first heading
+
+They are kept in ``$PAPERBOAT_HOME/templates/<name>/``, copied whole each install, so an update leaves nothing
+from before. A note made from one keeps its properties and body, with its own id, time and author. Its title and
+a seal are never the template's: its first heading (outside code) becomes the new note's title, and the note starts
+unsealed.

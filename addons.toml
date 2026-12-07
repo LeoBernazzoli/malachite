@@ -1,0 +1,23 @@
+# The add-on kinds Malachite installs for Paperboat packages (paperboat#252, P7 paperboat#259). Installed with the app
+# as <PAPERBOAT_HOME>/apps/malachite/addons.toml; `paperboat addon` and `paperboat package` send each add-on of a kind
+# declared here to these commands, run through `cli` (commands.toml) with every word as listed.
+#
+#   kind     what a package's [[addon]] says
+#   label    how the Launcher and the plan name where it goes
+#   scope    user: one install for every hub
+#   install  {name} and {dir} filled in: paperboat fetches a git source itself (pinned, checked) and passes a folder
+#   remove   {name} filled in
+#   list     prints a JSON array of {name, installed}: what is installed, for doctor
+#   after    what the user does for it to take effect, said after an install
+#   make     the files `paperboat package make` puts in an add-on of this kind (Make a package…, paperboat#259)
+
+# Notes as templates (malachite#204): kept in $PAPERBOAT_HOME/templates/<name>/, for every hub.
+[[handles]]
+kind    = "template"
+label   = "Malachite templates"
+scope   = "user"
+install = ["template", "install", "{name}", "--path", "{dir}"]
+remove  = ["template", "uninstall", "{name}"]
+list    = ["template", "list", "--json"]
+make    = [".md"]
+after   = "New note › From a template lists them, in every hub"

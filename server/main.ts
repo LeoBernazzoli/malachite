@@ -19,6 +19,7 @@ import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, ty
 import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, known, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings } from "./hubs.ts";
 import { answer, askAgain, broughtBy, needsOf, openHub, ownFolder, removeBrought } from "./hubPackages.ts";
 import { isTrusted, trust, untrust } from "./trust.ts";
+import * as templates from "./templates.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -319,8 +320,13 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           return send(res, 200, { path: p, text, props: n.props, body: n.body, title: n.title, cells: sessions.cells(p, n), sealed: !!n.props.sealed, intact, outputs: sessions.outputs(id) });
         }
         case "PUT /api/note": { hub.write(q("path"), String(body.text ?? "")); return send(res, 200, { mtime: index.update(q("path"))?.mtime }); }
-        // a new note, file or folder says what it left (`expect`), so undoing it can tell whether it changed since
-        case "POST /api/note": { const p = hub.create(String(body.dir ?? ""), String(body.title ?? "Untitled"), String(body.kind ?? "note")); index.update(p); return send(res, 200, { path: p, expect: hub.stamp(p) }); }
+        // a new note, file or folder says what it left (`expect`), so undoing it can tell whether it changed since;
+        // From a template (malachite#204): an installed template's note, by name and file
+        case "POST /api/note": {
+          const t = body.template && typeof body.template === "object" ? templates.read(String(body.template.name), String(body.template.file)) : undefined;
+          const p = hub.create(String(body.dir ?? ""), String(body.title ?? "Untitled"), String(body.kind ?? "note"), t); index.update(p); return send(res, 200, { path: p, expect: hub.stamp(p) });
+        }
+        case "GET /api/templates": return send(res, 200, templates.list());
         case "POST /api/create": { const made = hub.createFile(String(body.path)); index.update(made.path); return send(res, 200, { ...made, expect: hub.stamp(made.path) }); }
         case "POST /api/create/undo": {
           const paths = (body.paths ?? []).map(String), dirs = (body.dirs ?? []).map(String);
