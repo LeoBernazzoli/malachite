@@ -19,6 +19,11 @@ export const endSelection = (state: EditorState): Selection => {
   const $end = state.doc.resolve(state.doc.content.size);
   return gapValid($end) ? new GapCursor($end) : Selection.atEnd(state.doc);
 };
+/** The note's start: the gap cursor before a first block that has no line, else the start of its first line. */
+export const startSelection = (state: EditorState): Selection => {
+  const $start = state.doc.resolve(0);
+  return gapValid($start) ? new GapCursor($start) : Selection.atStart(state.doc);
+};
 /** Under the note's last block (the empty space below the note's text)? */
 function underLast(view: EditorView, y: number) {
   const last = view.state.doc.lastChild, dom = last && (view.nodeDOM(view.state.doc.content.size - last.nodeSize) as HTMLElement | null);
@@ -89,4 +94,10 @@ const backToGap: Command = (state, dispatch) => {
   dispatch?.(tr.setSelection(new GapCursor($at)).scrollIntoView());
   return true;
 };
-export const gapKeys = keymap({ ArrowUp: fromGap(-1), ArrowLeft: fromGap(-1), ArrowDown: fromGap(1), ArrowRight: fromGap(1), Backspace: backToGap });
+/** Ctrl Home / Ctrl End: the note's start or end, the gap cursor where that block has no line (QA 0.4.0 N3). */
+const toEdge = (at: (state: EditorState) => Selection): Command => (state, dispatch) => {
+  dispatch?.(state.tr.setSelection(at(state)).scrollIntoView());
+  return true;
+};
+export const gapKeys = keymap({ ArrowUp: fromGap(-1), ArrowLeft: fromGap(-1), ArrowDown: fromGap(1), ArrowRight: fromGap(1), Backspace: backToGap,
+  "Mod-Home": toEdge(startSelection), "Mod-End": toEdge(endSelection) });

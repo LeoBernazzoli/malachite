@@ -1697,6 +1697,30 @@ test("Blocks: typing while an arrow has selected an embed keeps the embed: the t
   });
 });
 
+test("Blocks: Ctrl Home and Ctrl End go to the note's start and end, the gap cursor where the first or last block has no line (QA 0.4.0 N3)", { skip, timeout: 120_000 }, async () => {
+  await gapHub("gaphome", async ({ page, open, saved, dir }) => {
+    const doc = page.locator(".pm-doc"), f = "embed.md";
+    await open(f);
+    await doc.getByText("The head falls with flow.").waitFor();
+    // from the heading, Ctrl End: under the last block (an embed), where typing makes a line after it
+    await doc.locator(":scope > h1").click(); await page.keyboard.press("Home");
+    await page.keyboard.press("Control+End");
+    const g = await gapAt(page);
+    assert.ok(g && /pm-embed/.test(g[0]) && g[1] === "", `Ctrl End: the gap cursor after the last embed (${JSON.stringify(g)})`);
+    await page.keyboard.type("End");
+    await saved(f, `${GAP_NOTES[f]}\nEnd\n`);
+    // a note that starts with an embed: Ctrl Home from its end, the gap cursor above it
+    fs.writeFileSync(path.join(dir, "top.md"), "![[Pump notes]]\n\nLast line.\n");
+    await page.goto(page.url().replace(/open=[^&]*/, "open=notes/top.md")); await doc.getByText("Last line.").waitFor(); await page.waitForTimeout(500);
+    await doc.getByText("Last line.").click(); await page.keyboard.press("End");
+    await page.keyboard.press("Control+Home");
+    const h = await gapAt(page);
+    assert.ok(h && h[0] === "" && /pm-embed/.test(h[1]), `Ctrl Home: the gap cursor before the first embed (${JSON.stringify(h)})`);
+    await page.keyboard.type("Top");
+    await saved("top.md", "Top\n\n![[Pump notes]]\n\nLast line.\n");
+  });
+});
+
 test("Blocks: the gap cursor between two blocks: a click in the gap, the arrows in and out; a letter, Enter, '/' and Backspace there", { skip, timeout: 180_000 }, async () => {
   await gapHub("gapmid", async ({ page, open, saved, dir }) => {
     const doc = page.locator(".pm-doc"), f = "gap.md", NOTE_G = GAP_NOTES[f], read = () => fs.readFileSync(path.join(dir, f), "utf8");
