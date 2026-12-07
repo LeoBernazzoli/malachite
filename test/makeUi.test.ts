@@ -31,8 +31,9 @@ else if (a === "package" && b === "make" && args.includes("--dry-run")) {
   console.log(JSON.stringify({ name: args[2], folder: "x", there: false, files: files.map((f) => ({ file: f, kind: "template", label: "Malachite templates", by: "app malachite" })),
     addons: [{ kind: "template", name: args[2], files }] }));
 }
-else if (a === "package" && b === "make") console.log(JSON.stringify({ name: args[2], version: "0.1.0", folder: path.join(opt("--hub"), "packages", args[2]), files: 1, hub: "Pump study" }));
-else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "labnotes", version: "0.1.0", installed: [{ kind: "template", name: "labnotes" }] }));
+else if (a === "package" && b === "make") console.log(JSON.stringify({ name: args[2], version: "0.2.0", folder: path.join(opt("--hub"), "packages", args[2]), files: 1, hub: "Pump study" }));
+// what the install put in, which the toast says (QA B3): 2 here, where the dry run says 1
+else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "labnotes", version: "0.2.0", installed: [{ kind: "template", name: "labnotes" }, { kind: "template", name: "labnotes-2" }], pending: [], skipped: [] }));
 else console.log("[]");
 `, { mode: 0o755 });
   return { bin, said };
@@ -74,8 +75,8 @@ test("Make a package from these… on a note, and Make a package… in Settings 
     await dlg.getByText("In this hub: Pump study/packages/labnotes").waitFor();
     await shoot(page, "make-package");
     await dlg.getByRole("button", { name: "Make package" }).click();
-    await page.getByText("labnotes 0.1.0 made").waitFor({ timeout: 10_000 });
-    await page.getByText("in Pump study/packages/labnotes · installed for you · 1 add-on").waitFor();
+    await page.getByText("labnotes 0.2.0 made").waitFor({ timeout: 10_000 });   // the version make's answer says
+    await page.getByText("in Pump study/packages/labnotes · installed for you · 2 add-ons").waitFor();   // the count the install's answer says
     await page.getByRole("button", { name: "Show in Packages" }).first().waitFor();
     const lines = fs.readFileSync(said, "utf8");
     assert.ok(lines.includes(`package make labnotes ${path.join(hub, "run.md")} --hub ${hub} --license CC-BY-4.0`), lines);
