@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
-import { NO_TEMPLATES, templateAskNote, templateFoot, templateGroup, templateRows } from "../client/templateWords.ts";
+import { NO_TEMPLATES, templateAskNote, templateCount, templateFoot, templateGroup, templateRows } from "../client/templateWords.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 
@@ -77,4 +77,7 @@ test("the picker's words: a group's head, the foot, the filter, the name prompt'
   assert.equal(templateAskNote("runs", lab, "Run log", ""), "In runs/ as untitled.md. Its properties and body come from labnotes' Run log; it gets its own id.");
   assert.equal(templateAskNote("", { ...lab, package: "control" }, "Plan", "Größe Ölpumpe"), "At the top of the hub as größe-ölpumpe.md. Its properties and body come from control's Plan; it gets its own id.");
   assert.equal(NO_TEMPLATES, "no templates: Make a package from these… makes some");
+  // on New note's caret: how many
+  assert.equal(templateCount([lab, mine, loose]), "4 templates");
+  assert.equal(templateCount([mine]), "1 template");
 });

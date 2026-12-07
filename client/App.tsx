@@ -5,7 +5,7 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
@@ -23,7 +23,7 @@ import { MakePackage } from "./MakePackage.tsx";
 import { madeNote, type Made } from "./makeWords.ts";
 import { RemoveHub } from "./RemoveHub.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
-import { NO_TEMPLATES, templateAskNote, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
+import { NO_TEMPLATES, templateAskNote, templateCount, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
 import { clashToast, failedToast, installedToast, type Brought } from "./hubAsk.ts";
 import { hubNeedRows, noticeWords, workDone, workFailed, working, type HubNeedRow } from "./hubNotice.ts";
 import { NeedsNotice } from "@paperboatlab/ui/packages";
@@ -1176,7 +1176,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         {ws && <WorkspaceWell workspace={ws} home={home} recent={recentItems} hubs={hubs.map(kitHub)} opening={opener.opening} onOpenFolder={openFolder} onConnect={() => setDlg("connect")}
           onClose={closeHub} onSwitchHub={switchHub} onNewHub={newHub} onFiles={showFiles} />}
         <span className="bend">
-          {ws && page === "notes" && !ro && <Key kind="primary" icon="new-file" onClick={() => newNote()}>New note</Key>}
+          {/* New note (the kit SplitKey, the owner's choice 2026-12-07): its press a blank note; its caret Blank note and
+              From a template…, greyed with why when there is none */}
+          {ws && page === "notes" && !ro && <SplitKey kind="primary" icon="new-file" menu="New note" onClick={() => newNote()} items={[
+            { id: "blank", label: "Blank note", shortcut: "Ctrl N", run: () => newNote() },
+            shelf.some((t) => t.notes.length)
+              ? { id: "template", label: "From a template…", meta: templateCount(shelf), run: fromTemplate }
+              : { id: "template", label: "From a template…", disabled: true, why: NO_TEMPLATES, run: () => {} }]}>New note</SplitKey>}
           <Runtimes running={nRunning} version={peekVersion} />
           <Notifications {...notes} />
           {ws && page === "notes" && <PanelsKey layout={LAYOUT} onToggle={(id) => (id === "l" ? setHideL : setHideR)((h) => !h)}

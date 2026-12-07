@@ -1,6 +1,7 @@
 // New note from a template in the page (malachite#204; new-note-template-p7-3a9f.html, approved 2026-12-07). With no
-// template installed, Note › New note from a template… stays, greyed, and says why. With some, the command search finds
-// it; the kit Dialog lists them by package with a look at how the chosen one starts, the filter narrows them; Next…
+// template installed, Note › New note from a template… stays, greyed, and says why, as it does on New note's caret (the
+// kit SplitKey, its press a blank note). With some, the caret says how many and opens the picker, as the command search
+// does; the kit Dialog lists them by package with a look at how the chosen one starts, the filter narrows them; Next…
 // asks the name (the kit's AskDialog), and the note is made in the open folder from the template and opened. Needs the
 // built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
@@ -47,6 +48,18 @@ else console.log("[]");
     assert.equal(await item.isDisabled(), true);
     await page.getByText("no templates: Make a package from these… makes some").waitFor();
     await page.keyboard.press("Escape");
+    // and on New note's caret (the kit SplitKey, the owner's choice 2026-12-07): Blank note, From a template… greyed
+    const caret = page.getByRole("button", { name: "New note: more" });
+    await caret.click();
+    const ways = page.getByRole("menu", { name: "New note" });
+    await ways.getByRole("menuitem", { name: /Blank note/ }).waitFor({ timeout: 5000 });
+    assert.equal(await ways.getByRole("menuitem", { name: /From a template…/ }).getAttribute("aria-disabled"), "true");
+    await ways.getByText("no templates: Make a package from these… makes some").waitFor();
+    await page.keyboard.press("Escape");
+    // its main press: a blank note, as before (New file's name)
+    await page.getByRole("banner").getByRole("button", { name: "New note", exact: true }).click();
+    await page.getByRole("dialog", { name: "New file" }).waitFor({ timeout: 5000 });
+    await page.keyboard.press("Escape");
 
     // two packages' templates, installed for you (in every hub)
     for (const [f, text] of [["labnotes/run.md", "---\nid: n_template\ntags: [run, pump]\nkind: experiment\n---\n# Run log\n\nSetpoint:\n\nResult:\n"],
@@ -56,6 +69,13 @@ else console.log("[]");
     }
     await page.goto(`${url}?open=runs/pump-2-at-30.md`);
     await page.getByText("Pump 2 at 30 %").first().waitFor({ timeout: 10_000 });
+
+    // the caret says how many, and opens the picker
+    await page.getByRole("button", { name: "New note: more" }).click();
+    await page.getByRole("menu", { name: "New note" }).getByText("3 templates").waitFor({ timeout: 5000 });
+    await page.getByRole("menu", { name: "New note" }).getByRole("menuitem", { name: /From a template…/ }).click();
+    await page.getByRole("dialog", { name: "New note from a template" }).waitFor({ timeout: 5000 });
+    await page.getByRole("dialog", { name: "New note from a template" }).getByRole("button", { name: /Cancel/ }).click();
 
     // the command search finds it; the dialog lists them by package
     await page.keyboard.press("Control+k");

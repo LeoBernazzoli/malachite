@@ -16,6 +16,9 @@ export function templateGroup(t: TemplateShelf): string {
 
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
+/** "5 templates": on New note's caret, beside From a template…. */
+export const templateCount = (ts: TemplateShelf[]) => many(ts.reduce((s, t) => s + t.notes.length, 0), "template");
+
 /** "5 templates from 3 packages · in every hub". */
 export function templateFoot(ts: TemplateShelf[]): string {
   const n = ts.reduce((s, t) => s + t.notes.length, 0), p = new Set(ts.map((t) => t.package ?? t.name)).size;
