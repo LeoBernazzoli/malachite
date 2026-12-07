@@ -8,6 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
 import { starter } from "./starters.ts";
+import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 
 /** `minor`: not one of the user's own files (`Hub.minor`): All files shows it, Important files leaves it out. */
@@ -260,7 +261,38 @@ export class Hub {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const lines = ["# A Malachite hub (github.com/paperboatlab/malachite). Set from its Settings or `paperboat hub config`."]
       .concat((Object.keys(c) as (keyof HubConfig)[]).map((k) => `${k} = ${typeof c[k] === "number" ? c[k] : JSON.stringify(c[k])}`));
-    this.put(file, lines.join("\n") + "\n");
+    // the settings are the top-level keys; the file's tables after them ([packages], paperboat#259) are kept as written
+    let was = "";
+    try { was = fs.readFileSync(file, "utf8"); } catch { /* a new hub */ }
+    const at = was.split("\n").findIndex((l) => /^\s*\[/.test(l));
+    const tables = at < 0 ? "" : was.split("\n").slice(at).join("\n");
+    this.put(file, lines.join("\n") + "\n" + (tables ? `\n${tables.endsWith("\n") ? tables : tables + "\n"}` : ""));
+  }
+
+  /** hub.toml's [packages], each name to its value as written. */
+  packages(): Record<string, string> {
+    try {
+      return packagesIn(fs.readFileSync(configFile(this.root), "utf8"));
+    } catch (e) {
+      throw new HubError((e as Error).message, 409);
+    }
+  }
+
+  /** Settings › Hub › Packages (malachite#204): `[packages] name = value` (TOML text, `"^0.3.1"`) set, or taken off with
+   *  null (false: it wasn't there). The rest of hub.toml stays as written (hubToml.ts). */
+  setPackage(name: string, value: string | null): boolean {
+    this.writable();
+    const file = configFile(this.root), was = fs.readFileSync(file, "utf8");
+    let now: string | null;
+    try {
+      now = value === null ? withoutPackage(was, name) : withPackage(was, name, value);
+    } catch (e) {
+      throw new HubError((e as Error).message, 409);
+    }
+    if (now === null) return false;
+    this.put(file, now);
+    this.log("hub.packages", undefined, { package: name, from: packagesIn(was)[name] ?? null, to: value });
+    return true;
   }
 
   /** Refuses a change to an example (403): it is read as it is; its banner's Copy makes one to change. And one in

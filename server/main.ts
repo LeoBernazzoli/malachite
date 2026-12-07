@@ -284,6 +284,25 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           const args = folder ? ["package", "install", "--from", folder, "--hub", hub.root] : ["package", "install", `${name}@${version}`];
           return send(res, 200, await paperboat(args, undefined, 30 * 60_000));
         }
+        // Settings › Hub › Packages, Add to this hub… and × (malachite#204): the packages you have; one added goes in
+        // hub.toml [packages] at ^ the version you have; × takes an entry off, never uninstalling (the Launcher's Packages page)
+        case "GET /api/packages/installed": {
+          const all: { name?: unknown; version?: unknown }[] = await paperboat(["package", "list"], undefined, 60_000);
+          return send(res, 200, (Array.isArray(all) ? all : []).map((p) => ({ name: String(p.name ?? ""), version: String(p.version ?? "") })).filter((p) => p.name));
+        }
+        case "POST /api/hub/packages/add":
+        case "POST /api/hub/packages/takeoff": {
+          const name = String(body.package ?? "");
+          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new HubError(`${name} isn't a package name`, 400);
+          if (route.endsWith("/add")) {
+            const all: { name?: unknown; version?: unknown }[] = await paperboat(["package", "list"], undefined, 60_000);
+            const have = (Array.isArray(all) ? all : []).find((p) => p.name === name);
+            if (!have) throw new HubError(`you don't have ${name}: install it first (the Launcher's Packages page)`, 404);
+            if (name in hub.packages()) throw new HubError(`${name} is in ${hub.name} already`, 409);
+            hub.setPackage(name, JSON.stringify(`^${String(have.version)}`));
+          } else if (!hub.setPackage(name, null)) throw new HubError(`${name} isn't in ${hub.name}`, 404);
+          return send(res, 200, { notice: await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000)) });
+        }
         case "GET /api/versions": return send(res, 200, { ok: history.ok, example: !!hub.example, versions: history.versions(url.searchParams.get("path") ?? "") });
         case "POST /api/versions/restore": {
           holdSave();

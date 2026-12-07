@@ -3,7 +3,7 @@
 // installed for you, the version that fits, why nothing is offered, and each install's work.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hubNeedRows, noticeWords, packageRows, workDone, workFailed, working } from "../client/hubNotice.ts";
+import { addChoices, addWords, hubNeedRows, noticeWords, packageRows, TAKE_OFF, workDone, workFailed, working } from "../client/hubNotice.ts";
 
 const index = { kind: "package", name: "optimization", range: "^0.2", state: "missing" as const, have: null, from: null,
   install: { package: "optimization", version: "0.2.0", update: false, index: "paperboat-index" } };
@@ -57,4 +57,19 @@ test("the Packages table: wants, from, you have", () => {
   ]);
   const [old] = packageRows([{ ...index, state: "old", have: "0.1.0", from: "index:lab optimization@0.1.0", install: null, why: "x" }]);
   assert.deepEqual([old.from, old.have, old.ok, !!old.offer], ["lab", "0.1.0", false, false]);
+});
+
+test("Add to this hub…: the packages you have that the hub doesn't ask for, the chosen one saying what it adds (hub-packages-p7-3a9f.html, section 2)", () => {
+  const have = [{ name: "control", version: "0.3.1" }, { name: "controlviz", version: "0.1.0" }, { name: "mytools", version: "0.3.0" }];
+  assert.deepEqual(addChoices(have, ["mytools"], "", "control"), [
+    { name: "control", version: "0.3.1", line: "0.3.1 installed · would add control = ^0.3.1" },
+    { name: "controlviz", version: "0.1.0", line: "0.1.0 installed" },
+  ]);
+  assert.deepEqual(addChoices(have, ["mytools"], "VIZ", null).map((c) => c.name), ["controlviz"], "the filter, any case");
+  const w = addWords("Pump study");
+  assert.equal(w.title, "Add a package to Pump study");
+  assert.equal(w.text, "Everyone who opens the hub is offered it. It goes in hub.toml [packages] at ^ the version you have.");
+  assert.equal(w.none(have.length), "Every package you have is in the hub already.");
+  assert.equal(w.none(0), "You have no packages yet: the Launcher's Packages page installs them.");
+  assert.equal(TAKE_OFF, "Taking one off the hub never uninstalls it: that is the Launcher's Packages page.");
 });

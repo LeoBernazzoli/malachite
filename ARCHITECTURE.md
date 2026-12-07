@@ -91,7 +91,10 @@ flowchart LR
   hub's own (`install.path`) installed from its folder (`package install --from … --hub`; `ownFolder`: inside the hub, links followed) when it is trusted, else
   asked once per version (`trust.ts`'s `asked`); clashes said; index rows for the notice. Routes
   `/api/hub/packages/open|answer|check|ask|install` (`install` of the hub's own in a hub you don't trust returns its question, `askAgain`, instead), `/api/hub/trust` and `/api/hubs/brought|remove` (`broughtBy`: what only a hub brought); the page's question is `client/HubQuestion.tsx`, its words `client/hubAsk.ts`;
-  its NeedsNotice is the kit's (`@paperboatlab/ui/packages`), Settings › Hub › Packages `client/HubPackagesSettings.tsx`, their rows' words `client/hubNotice.ts`.
+  its NeedsNotice is the kit's (`@paperboatlab/ui/packages`), Settings › Hub › Packages `client/HubPackagesSettings.tsx` (Add to this hub… `client/AddToHub.tsx`), their rows' words `client/hubNotice.ts`.
+- `server/hubToml.ts`: `hub.toml [packages]` changed as text (`withPackage`, `withoutPackage`, `packagesIn`), the rest of
+  the file as written; a form it doesn't edit is refused. `Hub.setPackage` and `Hub.packages`; routes `GET /api/packages/installed`,
+  `/api/hub/packages/add|takeoff` (× never uninstalls). `Hub.save` keeps the file's tables after its settings.
 - **Important files** (malachite#95): `NOT_IMPORTANT` in `hub.ts` (`ignore`'s pattern meaning) and an example's goldens
   (`example.toml`'s `golden =`) say which files are minor; `Hub.minor` marks them in the tree (`shown()`, with
   `.malachite/hub.toml`) and the index. The page hides them unless `[files] show = "all"` in `malachite.toml`.

@@ -71,6 +71,12 @@ export const api = {
   hubPackagesCheck: () => call<{ notice: HubNeedRow[]; trusted: boolean }>("POST", "/api/hub/packages/check", {}),
   /** Trust this hub: its own packages install and update without asking (kept in your settings). */
   hubTrust: (trusted: boolean) => call<{ trusted: boolean }>("POST", "/api/hub/trust", { trusted }),
+  /** The packages you have (`paperboat package list`): Add to this hub…'s choices. */
+  installedPackages: () => call<{ name: string; version: string }[]>("GET", "/api/packages/installed"),
+  /** Add to this hub…: `name = "^<version you have>"` in hub.toml [packages]; the table's rows again. */
+  hubPackageAdd: (name: string) => call<{ notice: HubNeedRow[] }>("POST", "/api/hub/packages/add", { package: name }),
+  /** ×: the entry off hub.toml [packages], never an uninstall; the table's rows again. */
+  hubPackageTakeOff: (name: string) => call<{ notice: HubNeedRow[] }>("POST", "/api/hub/packages/takeoff", { package: name }),
   /** `ask`: the hub's own in a hub you don't trust, not installed: its question again. */
   hubPackagesInstall: (i: { package: string; version: string; path?: string }) => call<{ ask?: HubPackages }>("POST", "/api/hub/packages/install", i),
   /** Install all's hub packages: the question again, unless you trust the hub. */

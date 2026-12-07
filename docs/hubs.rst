@@ -132,6 +132,18 @@ In a hub that isn't yours, its **Install** of the hub's own asks the question fi
 **Trust this hub** is there too, on or off: kept in your settings (``paperboat hub trust``), never in the hub, so a
 hub can't trust itself.
 
+**Add to this hub…** lists the packages you have that the hub doesn't ask for yet, with a filter. The one you choose
+says what it writes (*0.3.1 installed · would add control = ^0.3.1*), and **Add to this hub** puts that entry in
+``hub.toml [packages]``: everyone who opens the hub is offered it. A row's **×** takes its entry off ``hub.toml`` and
+nothing else: *Taking one off the hub never uninstalls it: that is the Launcher's Packages page.* Taking off one of the
+hub's own leaves its folder in ``packages/``.
+
+Both change ``hub.toml`` as text, so the rest of it stays as written (its settings, comments, other tables). They edit
+the plain form only: a ``[packages]`` table of one-line ``name = value`` entries. One written another way (inline, with
+dotted keys, a sub-table, a value over several lines) is refused with *hub.toml's [packages] is written in a way
+Malachite doesn't change: edit it by hand*, and nothing is written. Changing the hub's own settings (its name, its
+author) keeps ``[packages]`` and any other table as they are.
+
 **Removing a hub from your list** (Settings › Hub › **Remove from the list**) asks *Remove Pump study from your
 hubs?* Its folder stays on disk. What only that hub brought is offered too, ticked: *Also remove mytools 0.3.0 ·
 only this hub brought it; nothing else you have needs it*. What stays says why: *optimization stays: you installed

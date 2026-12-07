@@ -1323,7 +1323,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
               run: (n) => n.trim() && api.hubSet("name", n.trim()).then((h) => { setHub(h); document.title = `${h.name} · Malachite`; api.hubs().then(setHubs); loadWs(); }, fail) })}
             onMove={() => show({ title: "Move the hub", detail: `Close it first, then: paperboat hub move ${hub.name} <folder>` })}
             onRemove={() => api.hubBrought(hub.id).then((b) => setRemoving({ id: hub.id, name: hub.name, brought: b }), fail)} />
-            <HubPackagesSettings onInstall={(r) => installNeed(r).then((ok) => { if (ok) recheck(); return ok; })} onFail={fail} /></>
+            <HubPackagesSettings hub={hub.name} onInstall={(r) => installNeed(r).then((ok) => { if (ok) recheck(); return ok; })} onFail={fail} /></>
           : <SettingsSection title="The hub">
             <SettingRow label="No hub open" hint="A hub's name, author, history and folder are set here once one is open">
               <Key size="sm" onClick={() => { setSettings(null); setDlg("connect"); }}>Connect to a hub…</Key>

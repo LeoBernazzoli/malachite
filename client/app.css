@@ -541,6 +541,9 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .hub-packages .hp-not { color: var(--text-muted); }
 .hub-packages .hp-not .key { margin-left: 8px; }
 .hub-packages-none { color: var(--text-muted); margin: 4px 0 10px; }
+.hub-packages-keys { display: flex; justify-content: flex-end; gap: 6px; margin: -4px 0 4px; }
+.hub-packages .hp-off { width: 1%; text-align: right; }
+.hub-packages-note { color: var(--text-muted); font-size: var(--size-xs); margin: -4px 0 10px; }
 .hub-remove-stays { margin: 4px 0 0; color: var(--text-muted); }
 /* New note from a template… (malachite#204; new-note-template-p7-3a9f.html): the rows by package, the chosen one's look */
 .template-picker { width: min(560px, calc(100vw - 32px)); }
