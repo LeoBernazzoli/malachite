@@ -67,7 +67,8 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
     await waitFor(() => !there("b.md"));
     assert.equal(await page.getByRole("dialog").count(), 0, "no question before the trash");
     await toast("Moved b.md to the trash");
-    await row("a.md").focus();
+    // the focus stays in the tree, on the row in its place: Ctrl Z at once (malachite#236, paperboat-ui#232)
+    await waitFor(() => page.evaluate(() => !!document.activeElement?.closest(".files-tree")));
     await page.keyboard.press("Control+z");
     await waitFor(() => there("b.md"));
     await toast("Restored b.md");

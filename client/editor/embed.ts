@@ -35,8 +35,9 @@ export class EmbedView implements NodeView {
     const at = () => this.getPos();
     return {
       ...(this.node.attrs as EmbedAttrs),
-      // a draft written is no step of its own: one undo takes back the '/' pick that made it, as any kind's
-      set: (attrs) => { const p = at(); if (p !== undefined) this.view.dispatch(this.view.state.tr.setNodeMarkup(p, undefined, { ...this.node.attrs, ...attrs }).setMeta("addToHistory", !("draft" in attrs))); },
+      // a draft written is no step of its own: one undo takes back the '/' pick that made it, as any kind's. Another
+      // pick for one drawn is a step (malachite#235: Ctrl Z brings back what it embedded)
+      set: (attrs) => { const p = at(); if (p !== undefined) this.view.dispatch(this.view.state.tr.setNodeMarkup(p, undefined, { ...this.node.attrs, ...attrs }).setMeta("addToHistory", !this.node.attrs.draft)); },
       // a draft taken away (nothing drawn or picked) isn't a step either: the undo of its '/' pick leaves the '/'
       remove: () => { const p = at(); if (p !== undefined) this.view.dispatch(this.view.state.tr.delete(p, p + this.node.nodeSize).setMeta("addToHistory", !this.node.attrs.draft)); this.view.focus(); },
     };

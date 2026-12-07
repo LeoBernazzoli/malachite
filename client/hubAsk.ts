@@ -44,6 +44,12 @@ export const clashToast = (hub: string, x: { name: string; have: string | null; 
 export const failedToast = (hub: string, x: { name: string; version: string; why: string }): ToastWords =>
   ({ title: `${x.name} ${x.version} from hub ${hub} isn't installed`, detail: `${x.why.replace(/^paperboat [\w-]+ [\w-]+: /, "").trim()} · nothing was changed`, state: "failed" });
 
+/** The hub's [packages] that `paperboat package check` can't read (a range it doesn't take, malachite#233): said, in its
+ *  words, rather than nothing at all, since none of the hub's needs can be checked then. */
+export const unreadToast = (hub: string, e: unknown): ToastWords =>
+  ({ title: `${hub}'s packages can't be read`, state: "failed",
+    detail: `${String((e as Error)?.message ?? e).replace(/^paperboat [\w-]+ [\w-]+: /, "").trim()} · fix [packages] in .malachite/hub.toml; the hub opens without them` });
+
 /** What removing a hub from your list offers (hub-packages-p7-3a9f.html, section 2): the server's broughtBy. */
 export type Brought = { remove: { name: string; version: string }[]; stays: { name: string; why: string }[] };
 export function removeLines(hub: string, b: Brought) {

@@ -31,7 +31,7 @@ else if (a === "package" && b === "make" && args.includes("--dry-run")) {
   console.log(JSON.stringify({ name: args[2], folder: "x", there: false, files: files.map((f) => ({ file: f, kind: "template", label: "Malachite templates", by: "app malachite" })),
     addons: [{ kind: "template", name: args[2], files }] }));
 }
-else if (a === "package" && b === "make") console.log(JSON.stringify({ name: args[2], folder: path.join(opt("--hub"), "packages", args[2]), files: 1, hub: "Pump study" }));
+else if (a === "package" && b === "make") console.log(JSON.stringify({ name: args[2], version: "0.1.0", folder: path.join(opt("--hub"), "packages", args[2]), files: 1, hub: "Pump study" }));
 else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "labnotes", version: "0.1.0", installed: [{ kind: "template", name: "labnotes" }] }));
 else console.log("[]");
 `, { mode: 0o755 });

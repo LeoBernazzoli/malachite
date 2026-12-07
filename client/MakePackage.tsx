@@ -18,9 +18,9 @@ export function malachiteMake(addFiles: boolean): MakeCalls {
     make: async ({ name, files, dry, to, license }) => {
       if (dry) return api.makeDry(name, files);
       const made = await api.makePackage({ name, files, licence: license ?? "", where: to ? "folder" : "hub", folder: to });
-      return { name: made.name, folder: made.folder } as MakeDry;  // what it became: the dry run's add-ons
+      return { name: made.name, folder: made.folder, version: made.version || undefined } as MakeDry;  // what it became: the dry run's add-ons
     },
-    install: async (folder) => void (await api.installMade(folder)),
+    install: async (folder) => (await api.installMade(folder)).installed,
     pack: async (folder, to) => (await api.packPackage(folder, to)).file ?? `in ${to}`,
     openPackages: async () => void (await api.showPackages()),
     ...(addFiles ? { others: async () => (await api.makeFiles()).map((f) => f.path) } : {}),

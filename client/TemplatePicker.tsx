@@ -24,7 +24,7 @@ export function TemplatePicker({ shelf, onNext, onClose }: {
     </>}>
       <ChoiceList label="Templates" look="pick" groupIcon="package" className="template-list" chosen={on?.key ?? null} onChoose={setChosen}
         find={{ value: filter, onChange: setFilter, label: "Find a template", autoFocus: true, onEnter: next }}
-        onPick={(k) => pick(rows.find((r) => r.key === k))}
+        onPick={(k) => pick(rows.find((r) => r.key === k))} onEnter={(k) => pick(rows.find((r) => r.key === k))}
         rows={rows.map((r) => ({ key: r.key, head: r.title, sub: r.file, icon: "file", group: r.group }))} />
       {on && <pre className="template-look" aria-label={`How ${on.title} starts`}>{on.look}</pre>}
     </Dialog>

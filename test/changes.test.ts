@@ -53,3 +53,15 @@ test("the sessions pass it to the page as it comes, beside the raw event", () =>
   assert.equal(events[1].title, "ControlSystems 1.10.2 is ready");
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("a template is for New note › From a template, not cells; its update needs no session restart (malachite#232)", () => {
+  const tk = [...kinds, "template"];
+  const tmpl = { kind: "template", name: "runbook", version: "0.1.0", owners: ["mytools"] };
+  const ready = packageNews({ ...changed, kinds: ["template"], added: [tmpl], packages: [{ name: "mytools", version: "0.1.0", was: "" }] }, tk)!;
+  assert.deepEqual(newsNote(ready), { title: "runbook 0.1.0 is ready", detail: "from mytools 0.1.0 · New note › From a template lists it now", restart: [] });
+  const mixed = packageNews({ ...changed, kinds: ["julia-package", "template"], added: [changed.added[0], tmpl] }, tk)!;
+  assert.deepEqual(newsNote(mixed), { title: "2 packages are ready", restart: [],
+    detail: "from control 0.3.1 · Julia cells can use ControlSystems now, no restart; New note › From a template lists runbook" });
+  const up = packageNews({ ...changed, kinds: ["template"], added: [{ ...tmpl, version: "0.2.0" }], removed: [tmpl] }, tk)!;
+  assert.deepEqual(newsNote(up), { title: "runbook updated to 0.2.0", restart: [], detail: "from control 0.3.1 · New note › From a template uses it now" });
+});

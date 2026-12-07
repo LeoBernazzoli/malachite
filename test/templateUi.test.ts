@@ -98,8 +98,10 @@ else console.log("[]");
     await dlg.getByRole("textbox", { name: "Find a template" }).fill("");
     await dlg.locator(".choice-row", { hasText: "Run log" }).click();
 
-    // Next… asks the name; the note is made in the open folder and opened
-    await dlg.getByRole("button", { name: "Next…" }).click();
+    // Next… (here Enter, from the radio the click left the focus on: malachite#234) asks the name; the note is made in
+    // the open folder and opened
+    assert.equal(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type), "radio");
+    await page.keyboard.press("Enter");
     const ask = page.getByRole("dialog", { name: "New note from Run log" });
     await ask.getByText("In runs/ as untitled.md. Its properties and body come from labnotes' Run log; it gets its own id.").waitFor({ timeout: 5000 });
     await ask.getByRole("textbox", { name: "Name" }).fill("Pump 3 at 40 %");

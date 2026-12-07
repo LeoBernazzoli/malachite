@@ -44,16 +44,26 @@ const LANG: Record<string, string> = { "julia-package": "Julia", "python-package
 export function newsNote(n: PackageNews): { title: string; detail: string; restart: string[] } {
   const by = n.package ? `from ${n.package.name}${n.package.version ? ` ${n.package.version}` : ""} · ` : "";
   const langs = (l: { kind: string }[]) => [...new Set(l.map((a) => LANG[a.kind]).filter(Boolean))].join(" and ") || "the";
+  // a template is for New note › From a template, never cells, and no session loads it (malachite#232)
+  const template = (a: { kind: string }) => a.kind === "template";
+  const names = (l: { name: string }[]) => l.map((a) => a.name).join(", ");
   if (n.updated.length) {   // `restart`: the languages whose session the page offers to restart
-    const one = n.updated[0];
+    const one = n.updated[0], code = n.updated.filter((u) => !template(u)), tmpl = n.updated.filter(template);
     const title = n.updated.length === 1 ? `${one.name} updated to ${one.version}` : `${n.updated.length} packages updated`;
-    const restart = [...new Set(n.updated.map((u) => (u.kind === "python-package" ? "python" : "julia")))];
-    return { title, restart, detail: `${by}takes effect after a ${langs(n.updated)} session restart; a running session keeps ${n.updated.map((u) => `${u.name} ${u.was}`).join(", ")} if it loaded it` };
+    const restart = [...new Set(code.map((u) => (u.kind === "python-package" ? "python" : "julia")))];
+    const words = [
+      ...(code.length ? [`takes effect after a ${langs(code)} session restart; a running session keeps ${code.map((u) => `${u.name} ${u.was}`).join(", ")} if it loaded it`] : []),
+      ...(tmpl.length ? [`New note › From a template uses ${code.length ? names(tmpl) : n.updated.length === 1 ? "it" : "them"} now`] : []),
+    ];
+    return { title, restart, detail: `${by}${words.join("; ")}` };
   }
   if (n.ready.length) {
-    const one = n.ready[0];
+    const one = n.ready[0], code = n.ready.filter((a) => !template(a)), tmpl = n.ready.filter(template);
     const title = n.ready.length === 1 ? `${one.name}${one.version ? ` ${one.version}` : ""} is ready` : `${n.ready.length} packages are ready`;
-    return { title, restart: [], detail: `${by}${langs(n.ready)} cells can use ${n.ready.length === 1 ? "it" : "them"} now, no restart${n.ready.length > 1 ? `: ${n.ready.map((r) => r.name).join(", ")}` : ""}` };
+    if (!tmpl.length)
+      return { title, restart: [], detail: `${by}${langs(code)} cells can use ${code.length === 1 ? "it" : "them"} now, no restart${code.length > 1 ? `: ${names(code)}` : ""}` };
+    if (!code.length) return { title, restart: [], detail: `${by}New note › From a template lists ${tmpl.length === 1 ? "it now" : `them now: ${names(tmpl)}`}` };
+    return { title, restart: [], detail: `${by}${langs(code)} cells can use ${names(code)} now, no restart; New note › From a template lists ${names(tmpl)}` };
   }
   const gone = n.removed.map((r) => r.name).join(", ") || "packages";
   return { title: `${gone} removed`, restart: [], detail: `${by}a running session keeps what it loaded until it restarts` };

@@ -23,7 +23,7 @@ import { MakePackage } from "./MakePackage.tsx";
 import { RemoveHub } from "./RemoveHub.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 import { NO_TEMPLATES, templateAskNote, templateCount, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
-import { clashToast, failedToast, installedToast, type Brought } from "./hubAsk.ts";
+import { clashToast, failedToast, installedToast, unreadToast, type Brought } from "./hubAsk.ts";
 import { hubNeedRows, noticeWords, type HubNeedRow } from "./hubNotice.ts";
 import { NeedsNotice, useNeeds } from "@paperboatlab/ui/packages";
 import { api, fileOps, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type HubPackages, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
@@ -307,7 +307,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         o.failed.forEach((x) => show(failedToast(o.hub, x)));
         o.clash.forEach((x) => show(clashToast(o.hub, x)));
         if (o.ask.length) setHubAsk(o);
-      }, () => {});
+      }, (e: { status?: number }) => {   // no CLI (501), no packages; the CLI's refusal (502: a range it can't read) is said
+        if (e.status === 502) show(unreadToast(v.name, e));
+      });
     },
       (e) => show({ title: "Couldn't open the hub", detail: `${(e as Error).message ?? e} · the terminal running malachite says why`, state: "failed" }));
     reload();

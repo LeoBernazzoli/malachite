@@ -345,7 +345,12 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
         unmount: (el) => setEmbedSlots((l) => l.filter((x) => x.el !== el)),
         pick: (el, e) => {
           const r = el.getBoundingClientRect(), limit = (el.closest(".edit") ?? el).getBoundingClientRect().bottom;
-          void (embedsRef.current?.targets?.(e) ?? Promise.resolve([])).then((targets) => setPick({ e, targets, line: { top: r.top, bottom: r.bottom, left: r.left, limit } }));
+          // a click on one drawn: what it embeds now comes first, chosen, so Enter keeps it (malachite#235)
+          const now = (t: EmbedTarget) => !e.draft && t.wiki === e.wiki && t.target === e.target && t.part === e.part;
+          void (embedsRef.current?.targets?.(e) ?? Promise.resolve([])).then((all) => {
+            const targets = [...all.filter(now).map((t) => ({ ...t, group: "Embedded now" })), ...all.filter((t) => !now(t))];
+            setPick({ e, targets, line: { top: r.top, bottom: r.bottom, left: r.left, limit } });
+          });
         },
       }, { math: (p) => act.current.math(p), link: (p) => act.current.link(p), follow: (t, part, wiki) => act.current.follow(t, part, wiki) }),
       // a long note (hundreds of blocks) draws only what is on screen (app.css .pm-long)

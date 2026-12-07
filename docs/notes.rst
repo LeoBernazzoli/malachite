@@ -58,7 +58,7 @@ New note from a template
 from a template…** and :kbd:`Ctrl K`, lists the templates installed, by the package that brought them (*labnotes
 0.2.0*, *mytools 0.3.0 · from hub Pump study*): each its first heading and file, with a look at how the chosen one
 starts, its properties and its first lines. Its foot counts them: *5 templates from 3 packages · in every hub*.
-**Find a template** narrows the list by a title, a file or a package. **Next…** (or :kbd:`Enter`) asks the name, as
+**Find a template** narrows the list by a title, a file or a package. **Next…** (or :kbd:`Enter`, in the find box or on a template) asks the name, as
 New note does, saying the file it becomes as you type (*In runs/ as pump-3-at-40.md*), and **Make the note** puts it
 where New note puts it: the folder of the note that is open. It gets its own id, time and author, and never the
 template's title or seal; the template's other properties and its body come with it, and its first heading becomes
@@ -66,7 +66,8 @@ the note's name. The note opens, and :kbd:`Ctrl Z` in Files takes it back, as fo
 
 Templates come from packages (the add-on kind ``template``, see :doc:`commands`), installed for you rather than for a
 hub, so the same ones are in every hub. The list is read again when you come back to the window, so a package
-installed meanwhile shows. With none installed the item stays, on the caret and in the Note menu, greyed, and says so
+installed meanwhile shows, and its notification says so (*runbook 0.1.0 is ready · from mytools 0.1.0 · New note ›
+From a template lists it now*). With none installed the item stays, on the caret and in the Note menu, greyed, and says so
 (*no templates: Make a package from these… makes some*): **Make a package from these…** on notes in Files makes some
 (:doc:`hubs`, A hub's packages), and a package from an index or a hub can bring them too.
 
@@ -85,6 +86,10 @@ on a line of its own, read-only, with its app's **Open** (in an example, **Copy 
 - a ``.jl`` or ``.py``: a run card (see Cells); a Simplicial flow: below; a picture, a video or a sound: itself.
 
 A file over 1 MB is named, not read into the note.
+
+In Blocks, a click on an embed (not on a key or a link in it) opens the picker under it to embed something else. What
+it embeds now comes first, under *Embedded now*, so :kbd:`Enter` keeps it; another pick is one step, which
+:kbd:`Ctrl Z` takes back.
 
 Simplicial flows in a note
 --------------------------

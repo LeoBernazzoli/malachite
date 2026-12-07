@@ -570,8 +570,23 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
     if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "embed-drawn.png") });
     // a click on the section's block: the picker again, a pick changes it
     await doc.locator(".pm-embed .embedcard").first().click({ position: { x: 4, y: 4 } });
-    await picker.waitFor(); await page.keyboard.type("pump notes"); await picker.getByRole("option", { name: /^Pump notes/ }).first().waitFor(); await page.keyboard.press("Enter");
+    // (what it embeds now, Pump notes › Curve, comes first: the note itself is picked by name)
+    await picker.waitFor(); await page.keyboard.type("pump notes"); await picker.getByRole("option", { name: /^Pump notes(?! ›)/ }).first().click();
     const now = NOTE_E + "\n![[Pump notes]]\n\n![[mix.psf]]\n\n![[Valve log]]\n";
+    await saved(now);
+    // malachite#235: a click, then Enter, keeps what it embeds (it comes first, chosen); another pick is one undo step
+    await doc.locator(".pm-embed .flowcard").first().click({ position: { x: 4, y: 4 } });
+    await picker.waitFor();
+    assert.match(await picker.getByRole("option").first().textContent() ?? "", /mix\.psf/);
+    assert.equal(await picker.getByRole("option").first().getAttribute("aria-selected"), "true");
+    await page.keyboard.press("Enter");
+    await picker.waitFor({ state: "detached" });
+    await page.waitForTimeout(500);
+    assert.equal(read(), now, "Enter kept it");
+    await doc.locator(".pm-embed .flowcard").first().click({ position: { x: 4, y: 4 } });
+    await picker.waitFor(); await page.keyboard.type("valve log"); await picker.getByRole("option", { name: /^Valve log/ }).first().waitFor(); await page.keyboard.press("Enter");
+    await saved(NOTE_E + "\n![[Pump notes]]\n\n![[Valve log]]\n\n![[Valve log]]\n");
+    await page.keyboard.press("Control+z");
     await saved(now);
     // Esc with nothing picked: no block, the note as it was
     await slashEmbed(); await page.keyboard.press("Escape");

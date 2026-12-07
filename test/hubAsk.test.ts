@@ -2,7 +2,7 @@
 // (hub-packages-p7-3a9f.html): the question for a hub that isn't yours, and the toasts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askLines, clashToast, failedToast, fromWords, installedToast, removeLines } from "../client/hubAsk.ts";
+import { askLines, clashToast, failedToast, fromWords, installedToast, removeLines, unreadToast } from "../client/hubAsk.ts";
 
 const ask = [
   { name: "mytools", version: "0.2.0", update: false, adds: "subsystems for Simplicial, a Julia package", native: false, ticked: true },
@@ -50,4 +50,10 @@ test("removing a hub: the question, a row per package only it brought, and what 
   assert.deepEqual(w.rows, [{ name: "mytools", head: "Also remove mytools 0.3.0", sub: "only this hub brought it; nothing else you have needs it" }]);
   assert.deepEqual(w.stays, ["optimization stays: you installed it yourself."]);
   assert.equal(w.go, "Remove");
+});
+
+test("a hub.toml [packages] Paperboat can't read says so as the hub opens, in the CLI's words (malachite#233)", () => {
+  assert.deepEqual(unreadToast("Pump study", new Error("paperboat package check: qa-humanize: '^1.0' isn't a range Paperboat reads")),
+    { title: "Pump study's packages can't be read", state: "failed",
+      detail: "qa-humanize: '^1.0' isn't a range Paperboat reads · fix [packages] in .malachite/hub.toml; the hub opens without them" });
 });
