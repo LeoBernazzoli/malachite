@@ -41,7 +41,7 @@ one (back to Start). The keys:
    * - Keys
      - Does
    * - Ctrl N
-     - New note
+     - New note: a blank one (the New note key's caret has From a template…)
    * - Ctrl O
      - Open file…: a picker over the hub
    * - Ctrl Shift O
@@ -91,7 +91,8 @@ mode: :kbd:`Ctrl S` saves, :kbd:`Ctrl Enter` runs the cell the cursor is in (in 
 **The Files panel.** Its head has keys for New file, New folder and the trash (the hub's trash, listed in the
 panel). A right click on a file or folder, or the Edit menu for the open file, renames it, moves it to the trash
 or copies its link or path; a drag moves it. Each of these is a step that :kbd:`Ctrl Z` in Files takes back
-(Notes › Undo and redo).
+(Notes › Undo and redo). A right click on a file or folder, or on a tab, also has **Make a package from these…**: the
+file, or the folder's files, made into a package (Hubs › A hub's packages).
 
 **Important files and All files.** The Files panel shows your own files: notes, scripts, data, figures
 and models. Its filter key (or View › Show all files, or Ctrl K) shows the rest too: the hub's settings

@@ -113,6 +113,7 @@ From its settings (hub.toml [packages]). Notes open; a cell that uses one runs o
 per package, the met ones beside the rest:
 
 - *optimization ^0.2 · from paperboat-index · isn't installed: 0.2.0 fits*, with **Install optimization 0.2.0**;
+- one you have at an older version than the hub asks: *you have 0.1.0, older: 0.2.0 fits*, with its install;
 - *mytools 0.2.0 · from this hub · packages/mytools · installed for you, from this hub*;
 - one nothing is offered for says why, as ``paperboat package check`` does: *isn't installed · optimization 0.2.0
   is installed already*.
@@ -144,24 +145,33 @@ dotted keys, a sub-table, a value over several lines) is refused with *hub.toml'
 Malachite doesn't change: edit it by hand*, and nothing is written. Changing the hub's own settings (its name, its
 author) keeps ``[packages]`` and any other table as they are.
 
-**Make a package…** (in Settings › Hub › Packages, and in the command palette) opens the Make dialog with the hub's
-files that something takes, to pick. **Make a package from these…** in the Files menu opens it with the note you
-right-clicked, or a folder's files, already chosen; **Add files…** lists the rest of the hub's. Which files something
-takes comes from each app and runtime (``paperboat addon kinds``): notes become Malachite templates (*New note › From
-a template*), ``.pss`` files Simplicial subsystems, ``.jl`` files a Julia package, and so on. A file nothing takes is
-greyed. The dialog shows what the chosen files become (``paperboat package make --dry-run``) and warns when a package
-of that name is installed from elsewhere.
+**Make a package…** (in Settings › Hub › Packages, and **Note › Make a package…**, also in :kbd:`Ctrl K`) opens the
+Make dialog with the hub's files that something takes, under their folders, to pick. **Make a package from these…**
+(a file's or folder's menu in Files, and a tab's menu) opens it with that file, or the folder's files that something
+takes, already chosen; **Add files…** lists the rest of the hub's. Which files something takes comes from each app and
+runtime (``paperboat addon kinds``): notes become Malachite templates (*New note › From a template*), ``.pss`` files
+Simplicial subsystems, ``.jl`` files a Julia package, and so on. A file nothing takes is listed greyed (*nothing takes
+.csv*) and can't be ticked. The hub's ``packages/`` and ``.malachite/`` are never listed. The files are copied, never
+moved.
+
+The name is a-z, 0-9 and ``-``, up to 64; any other says why, and the version starts at 0.1.0. **It becomes** shows
+what the chosen files become (``paperboat package make --dry-run``): where each goes, its name and from which files.
+It is asked again a moment after you stop typing the name or change the files, and only the latest answer shows.
+When a package of that name is installed already, the dialog warns, and does not refuse: *A package named labnotes is
+installed · from paperboat-index · yours would be a second labnotes from another source: pick another name, or Make
+it anyway and choose which to keep when it installs*. **Make package** is off until a file is chosen and the name is
+one (and, for a folder, the folder is chosen).
 
 **Where** is the hub first: ``packages/<name>`` in it, added to ``hub.toml [packages]`` by ``paperboat package make
 --hub``, so it travels with the hub and everyone who opens it is offered it. Otherwise it goes in a folder you pick
 (the last one is remembered). **Install it for me now** is on: the package is installed for you right after, from
 the hub. The licence starts as CC-BY-4.0 for notes and models, MIT for code, and both for a mix; a user package is
-always free.
+always free; the licence list offers others (Apache-2.0, GPL-3.0-only, CC0-1.0).
 
 What comes back is a toast: *labnotes 0.1.0 made · in Pump study/packages/labnotes · installed for you · 1 add-on*,
 with **Show in Packages** (the Launcher's Packages page) and **Save as .pbpkg…** (``paperboat package pack``, into a
 folder you pick). A refusal is the CLI's own words, and nothing is written. An install refused after the make says
-so; the package stays where it was made.
+so (*labnotes 0.1.0 made, not installed*, and why); the package stays where it was made.
 
 **Removing a hub from your list** (Settings › Hub › **Remove from the list**) asks *Remove Pump study from your
 hubs?* Its folder stays on disk. What only that hub brought is offered too, ticked: *Also remove mytools 0.3.0 ·
