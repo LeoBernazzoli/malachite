@@ -227,10 +227,26 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         // examples checkout or GitHub's cache) in a new window, whose banner offers to copy it to `to`: the page's
         // (an example's window passes its own on, null: none), else the open hub's parent folder, where the
         // user keeps hubs (into the hub itself would nest one hub in another)
-        case "GET /api/examples": return send(res, 200, await paperboat(["example", "list", "--app", "malachite"]).catch(() => []));
+        // The examples of packages you don't have come too (--index, paperboat#296; a paperboat without it: the rest).
+        // Opening one answers 409 with the install the CLI says; /plan says what that install would add (its dry run)
+        // and /install installs it for you (as the Launcher would), then lists the examples again.
+        case "GET /api/examples": return send(res, 200, await examples());
         case "POST /api/examples/open": {
           const to = "to" in body ? body.to : cur && !cur.hub.example && path.dirname(cur.hub.root);   // never into the examples' folder
-          return send(res, 200, await paperboat(["example", "open", exampleId(body.id), ...(to == null ? [] : ["--to", folderArg(to)])]));
+          try {
+            return send(res, 200, await paperboat(["example", "open", exampleId(body.id), ...(to == null ? [] : ["--to", folderArg(to)])]));
+          } catch (e) {
+            const install = (e as { extra?: { install?: unknown } }).extra?.install;
+            if (install && typeof install === "object") return send(res, 409, { error: (e as Error).message, install });
+            throw e;
+          }
+        }
+        case "POST /api/examples/plan": return send(res, 200, await paperboat(["package", "install", packageName(body.package), "--dry-run"], undefined, 120_000));
+        case "POST /api/examples/install": {
+          const name = packageName(body.package), version = String(body.version ?? "");
+          if (version && !/^[0-9A-Za-z.+-]{1,64}$/.test(version)) throw new HubError(`${version} isn't a version`, 400);
+          await paperboat(["package", "install", version ? `${name}@${version}` : name], undefined, 30 * 60_000);
+          return send(res, 200, await examples());
         }
         // the banner's Copy: into <to>/<its folder>, made a hub of its own, then opened in a new window
         case "POST /api/examples/copy": {
@@ -550,6 +566,15 @@ function folderArg(v: unknown): string {
 }
 
 /** The paperboat CLI with --json: its answer, or its words as an error. */
+/** The examples for Malachite, with those of packages you don't have (paperboat#296); [] without the CLI. */
+const examples = () => paperboat(["example", "list", "--app", "malachite", "--index"]).catch(() => paperboat(["example", "list", "--app", "malachite"])).catch(() => []);
+/** A package's name as the page sends it, never a flag for the CLI. */
+function packageName(v: unknown): string {
+  const name = String(v ?? "");
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new HubError(`${name} isn't a package name`, 400);
+  return name;
+}
+
 function paperboat(args: string[], input?: string, timeout = 120_000): Promise<any> {
   return new Promise((resolve, reject) => {
     const p = spawn(process.env.PAPERBOAT_BIN ?? "paperboat", [...args, "--json"], { stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
@@ -565,7 +590,8 @@ function paperboat(args: string[], input?: string, timeout = 120_000): Promise<a
       let j: any;
       try { j = JSON.parse(out); } catch { /* not JSON */ }
       if (code === 0 && j !== undefined) return resolve(j);
-      reject(new HubError(`paperboat ${args.slice(0, 2).join(" ")}: ${(j?.error ?? (err || out)).toString().trim() || `exit ${code}`}`, 502));
+      // its JSON goes with the error: an example's `install` (paperboat#296)
+      reject(Object.assign(new HubError(`paperboat ${args.slice(0, 2).join(" ")}: ${(j?.error ?? (err || out)).toString().trim() || `exit ${code}`}`, 502), { extra: j }));
     });
   });
 }

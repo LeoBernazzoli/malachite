@@ -20,8 +20,14 @@ Paperboat's cache), so the example stays exactly as it came. It keeps no version
 hubs Paperboat knows. Click **copy it to <folder>** to change it: the copy goes next to the hub you opened
 it from (with no hub open, Malachite asks for a folder), becomes a hub of your own and opens in a new window.
 The examples are those of
-`paperboat-examples <https://github.com/paperboatlab/paperboat-examples>`_ that Malachite opens; the list
-needs the Paperboat CLI.
+`paperboat-examples <https://github.com/paperboatlab/paperboat-examples>`_ that Malachite opens, and those
+of your Paperboat packages; the list needs the Paperboat CLI.
+
+An example that came with a package shows the package's name beside it, in the search and on that line. The examples
+of packages you don't have yet are listed after the rest, under **Examples in packages to install**
+(``paperboat example list --app malachite --index``, which
+`paperboat#427 <https://github.com/paperboatlab/paperboat/pull/427>`_ adds). Opening one says what its
+package adds and offers **Install and open**: the package installs for you, then the example opens.
 
 Without a folder, Malachite opens on the **Start** page: Open a hub… (the hubs this machine knows),
 New hub…, Open folder… and Open file…, and the hubs and notes you opened last. Malachite works in hubs

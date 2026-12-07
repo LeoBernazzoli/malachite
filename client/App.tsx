@@ -5,7 +5,7 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Ask, type Command, type CommandMenu, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
@@ -190,6 +190,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [log, setLog] = useState<LogEvent[]>([]);
   const [search, setSearch] = useState(false);
   const [examples, setExamples] = useState<Example[]>([]);
+  // the offer to install the package of an example you don't have (paperboat#296): which, and what the package adds
+  const [offer, setOffer] = useState<{ id: string; name: string; pkg: string; version?: string; index?: string; adds?: OfferedAddon[] } | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
   // New note from a template (malachite#204): the installed templates (yours, in every hub), asked again as the window
   // comes back (a package installed from the Launcher brings some) and as the picker opens
@@ -1024,6 +1026,28 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const sh = shell();
     return sh ? sh.pickFolder(title) : new Promise<string | null>((done) => setAsk({ title, label: "Folder", placeholder: "/home/you/packages", ok: "Choose", run: (p) => done(p.trim() || null) }));
   };
+  // Open example: where it is, in a new window (paperboat example open). One of a package you don't have, from the
+  // indexes or a link, is offered first (paperboat#296, the kit's ExampleOffer: what the package adds, from its
+  // install's dry run); Install and open installs it for you, then opens it.
+  type Offer = NonNullable<typeof offer>;
+  const offerExample = (o: Offer) => {
+    setOffer(o);
+    const said = (adds: OfferedAddon[]) => setOffer((x) => (x && x.id === o.id ? { ...x, adds } : x));
+    api.examplePlan(o.pkg).then((plan) => said(offeredAddons(plan)), () => said([]));
+  };
+  const openExample = (id: string) => api.openExample(id, opened ? opened.to ?? null : undefined).then(() => {}, (e) => {
+    const i = installOffer(e);
+    if (!i) return fail(e);
+    offerExample({ id, name: examples.find((x) => x.id === id)?.name ?? id.split("/").pop()!, pkg: i.package, version: i.version || undefined });
+  });
+  const installAndOpen = (o: Offer) => {
+    const t = show({ title: `Installing ${o.pkg}`, detail: `for the example ${o.name}`, state: "working" });
+    api.installExamplePackage(o.pkg, o.version).then((list) => {
+      setExamples(list);
+      show({ id: t, title: `${o.pkg}${o.version ? ` ${o.version}` : ""} installed`, detail: `opening ${o.name}`, state: "done" });
+      return openExample(o.id);
+    }, (e) => show({ id: t, title: `${o.pkg} wasn't installed`, detail: (e as Error).message, state: "failed" }));
+  };
   const copyTo = () => { if (opened?.to) return copyExample(opened.to); const sh = shell(); if (sh) sh.pickFolder("Copy the example to a folder").then((p) => p && copyExample(p), fail); else setDlg("copy"); };
   const openFolder = () => { const sh = shell(); if (sh) sh.pickFolder("Open a hub or a folder").then((p) => p && openPath(p), fail); else setDlg("folder"); };
   const openFile = () => {
@@ -1110,7 +1134,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     { id: "help.keys", label: "Keyboard shortcuts", menu: "help", group: "keys", icon: "keys", shortcut: "Ctrl /", chord: { key: "/", ctrl: true }, run: () => setSettings("shortcuts") },
     { id: "help.about", label: "About Malachite", menu: "help", group: "about", run: () => openAbout() },
     keepCommand({ current, preview }, keep),   // Keep open: Ctrl K only, as the examples
-    ...exampleCommands(examples, (id) => { api.openExample(id, opened ? opened.to ?? null : undefined).catch(fail); }),   // Ctrl K only: "examples" is no menu of the bar
+    ...exampleCommands(examples, (id) => { void openExample(id); },   // Ctrl K only: "examples" is no menu of the bar
+      (e) => offerExample({ id: e.id, name: e.name, pkg: e.package!, version: e.version ?? undefined, index: e.index ?? undefined })),
   ];
   commands.push(...hubCommands({ onFiles: showFiles, onSwitch: openSwitcher }).map((c) => ({ ...c, enabled: !!ws, why: "no hub open" })));
   useShortcuts(commands);
@@ -1123,9 +1148,15 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       .map((l): SearchItem => ({ id: `d:${i.path}:${l}`, label: l, detail: `${i.title} · in its diagram`, group: "Diagrams", scope: "Notes", icon: "markdown", run: () => glance(i.path) }))),
     ...[...new Set(shownItems.flatMap((i) => i.tags))].sort().map((t): SearchItem => ({ id: `t:${t}`, label: `#${t}`, detail: `${shownItems.filter((i) => i.tags.includes(t)).length} notes`, group: "Tags", scope: "Notes", icon: "tag", run: () => setPage("views") })),
     ...commands.filter((c) => !c.quiet && !c.sub).map((c): SearchItem => ({
-      id: `c:${c.id}`, label: c.label, shortcut: c.shortcut, group: MENUS.find((m) => m.id === c.menu)?.label ?? "Commands", scope: "Commands", icon: c.icon, disabled: !isEnabled(c), why: c.why, run: c.run,
+      id: `c:${c.id}`, label: c.label, shortcut: c.shortcut, group: c.group === EXAMPLES_TO_INSTALL ? EXAMPLES_TO_INSTALL_LABEL : MENUS.find((m) => m.id === c.menu)?.label ?? "Commands", scope: "Commands", icon: c.icon, disabled: !isEnabled(c), why: c.why, run: c.run,
+      ...(c.meta ? { detail: c.meta } : {}),
     })),
   ];
+  // Ctrl K's line over the keys for an example of a package you don't have: what Enter does
+  const exampleFooter = (sel: SearchItem | undefined) => {
+    const e = sel?.group === EXAMPLES_TO_INSTALL_LABEL ? examples.find((x) => `c:example:${x.id}` === sel.id && x.source === "index") : undefined;
+    return e ? exampleLine(e) : undefined;
+  };
 
   /** Our picker's preview of a note: its title, when it changed, its size. */
   const describe = (e: FileEntry) => {
@@ -1197,7 +1228,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           onOpenFolder={openFolder} onOpenFile={openFile} onNew={() => setDlg("connect")} onConnect={() => setDlg("connect")} onNewHub={newHub} onRecent={onRecent} />}
       </section></div></main>}
       {ws && <main className="pages">
-        {example && <ExampleBanner name={exampleName!} folder={opened?.to && tilde(opened.to, home)} onCopy={copyTo} />}
+        {example && <ExampleBanner name={exampleName!} pkg={examplePackage(examples.find((x) => x.id === opened?.id && x.source !== "index") ?? { package: null, version: null })} folder={opened?.to && tilde(opened.to, home)} onCopy={copyTo} />}
         {hubNeeds && !hubNeeds.hidden && !ro && <NeedsNotice {...noticeWords(hubNeeds.ctx, hubNeeds.rows.length)} needs={hubNeedRows(hubNeeds.rows)} allFrom={1}
           onInstall={(r) => void installNeeds([r])}
           onInstallAll={async (all) => {
@@ -1314,7 +1345,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
       {switcher && <AppSwitcher items={switcher} labels={Object.fromEntries(apps.map((a) => [a.name, a.label]))} onClose={() => setSwitcher(null)}
         onApp={(it) => { setSwitcher(null); void switchTo(it); }} onFile={(p) => { setSwitcher(null); const app = appFor(p); if (app) void openApp(app.name, p, false); else open(p); }} />}
-      {search && <Search items={searchItems()} scopes={["All", "Notes", "Files", "Commands"]} placeholder={ws ? `Search ${hub?.name ?? "the hub"} or run a command` : "Run a command or open an example"} onClose={() => setSearch(false)} />}
+      {search && <Search items={searchItems()} footer={exampleFooter} scopes={["All", "Notes", "Files", "Commands"]} placeholder={ws ? `Search ${hub?.name ?? "the hub"} or run a command` : "Run a command or open an example"} onClose={() => setSearch(false)} />}
+      {offer && <ExampleOffer name={offer.name} pkg={offer.pkg} version={offer.version} index={offer.index} adds={offer.adds}
+        onInstall={() => installAndOpen(offer)} onClose={() => setOffer(null)} />}
       {settings && <Settings app="Malachite" key={settings} page={settings} onClose={() => setSettings(null)} pages={[
         { id: "general", label: "General", icon: "settings-gear", body: <GeneralSettings settings={shared} set={set} /> },
         { id: "malachite", label: "Malachite", icon: "mark-malachite", body: <>

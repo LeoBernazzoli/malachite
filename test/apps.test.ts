@@ -73,7 +73,7 @@ test("Open example: <name>: the CLI's list, and open asks it to open the example
   try {
     const list = await fetch(`http://127.0.0.1:${port}/api/examples`).then((r) => r.json());
     assert.deepEqual(list.map((e: { id: string }) => e.id), ["malachite/tank-lab"]);
-    assert.equal(args(), "example list --app malachite --json");
+    assert.equal(args(), "example list --app malachite --index --json", "with the examples of packages you don't have (paperboat#296)");
     const r = await open({ id: "malachite/tank-lab" });
     assert.equal(r.status, 200);
     assert.equal((await r.json()).path, "/home/x/examples/malachite/tank-lab");
@@ -144,4 +144,51 @@ test("what runs now, for Switch app…: the CLI's sessions as it lists them (pap
   } finally {
     server.close();
   }
+});
+
+test("an example of a package you don't have: listed, open says the install, the plan and the install (paperboat#296)", async () => {
+  // a paperboat with no --index first: the list without it; then one with it
+  const dir = tmp("apps-idx-"), fake = path.join(dir, "paperboat"), said = path.join(dir, "args");
+  fs.writeFileSync(fake, `#!/bin/sh
+echo "$*" >> "${said}"
+case "$*" in
+  "example list --app malachite --index --json") [ -e "${dir}/new" ] || { echo '{"error":"no option --index"}'; exit 2; }
+    echo '[{"id":"tanks/tank-lab","app":"malachite","name":"Tank Lab","source":"index","package":"tanks","version":"1.0.0","index":"paperboatlab","path":null}]' ;;
+  "example list --app malachite --json") [ -e "${dir}/installed" ] && echo '[{"id":"tanks/tank-lab","app":"malachite","name":"Tank Lab","package":"tanks","path":"/x"}]' || echo '[]' ;;
+  "example open tanks/tank-lab --json") [ -e "${dir}/installed" ] && { echo '{"id":"tanks/tank-lab","path":"/x"}'; exit 0; }
+    echo '{"error":"tanks/tank-lab is in tanks, which you do not have","install":{"package":"tanks","version":"1.0.0","command":"paperboat package install tanks"}}'; exit 2 ;;
+  "package install tanks --dry-run --json") echo '{"dry_run":true,"ok":true,"package":"tanks","addons":[{"kind":"example","name":"tank-lab","state":"install"}]}' ;;
+  "package install tanks@1.0.0 --json") : > "${dir}/installed"; echo '{"installed":[]}' ;;
+  *) echo '{"error":"no"}'; exit 2 ;;
+esac
+`, { mode: 0o755 });
+  const was = process.env.PAPERBOAT_BIN;
+  process.env.PAPERBOAT_BIN = fake;
+  const { server } = serve(null, 0, new Control(path.join(home, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const port = (server.address() as import("node:net").AddressInfo).port;
+  const post = (url: string, body: object) => fetch(`http://127.0.0.1:${port}${url}`, { method: "POST", headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) })
+    .then(async (r) => ({ status: r.status, json: await r.json() }));
+  try {
+    assert.deepEqual(await fetch(`http://127.0.0.1:${port}/api/examples`).then((r) => r.json()), [], "an older paperboat: its list without them");
+    fs.writeFileSync(path.join(dir, "new"), "");
+    const list = await fetch(`http://127.0.0.1:${port}/api/examples`).then((r) => r.json());
+    assert.deepEqual(list.map((e: { id: string; source: string }) => [e.id, e.source]), [["tanks/tank-lab", "index"]]);
+    const open = await post("/api/examples/open", { id: "tanks/tank-lab", to: null });
+    assert.equal(open.status, 409);
+    assert.deepEqual(open.json.install, { package: "tanks", version: "1.0.0", command: "paperboat package install tanks" });
+    const plan = await post("/api/examples/plan", { package: "tanks" });
+    assert.equal(plan.status, 200);
+    assert.equal(plan.json.addons[0].kind, "example");
+    fs.rmSync(path.join(dir, "new"));   // the list after the install: as the older one answers, its own now
+    const after = await post("/api/examples/install", { package: "tanks", version: "1.0.0" });
+    assert.equal(after.status, 200);
+    assert.deepEqual(after.json.map((e: { id: string; package: string }) => [e.id, e.package]), [["tanks/tank-lab", "tanks"]]);
+    assert.equal((await post("/api/examples/open", { id: "tanks/tank-lab", to: null })).status, 200);
+    fs.rmSync(said);
+    for (const bad of [{ package: "-x" }, { package: "Tanks" }, { package: "tanks", version: "1 --pre" }, {}]) {
+      assert.equal((await post(bad.version ? "/api/examples/install" : "/api/examples/plan", bad)).status, 400, JSON.stringify(bad));
+    }
+    assert.equal(fs.existsSync(said), false, "a bad name or version never reaches the CLI");
+  } finally { server.close(); process.env.PAPERBOAT_BIN = was; }
 });

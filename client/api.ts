@@ -56,7 +56,7 @@ const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 41
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({ error: r.statusText }));
-  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { body: j, status: r.status, reason: REASONS[r.status] ?? "refused" });
+  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { body: j, status: r.status, reason: REASONS[r.status] ?? "refused", install: j.install });
   return j as T;
 }
 const q = (p: string) => encodeURIComponent(p);
@@ -160,6 +160,10 @@ export const api = {
   /** Open example: where it is, in a new Paperboat window whose banner offers to copy it to `to` (left out: the
    *  open hub's parent folder; null: none, the banner asks where). */
   openExample: (id: string, to?: string | null) => call("POST", "/api/examples/open", { id, to }),
+  /** What installing an example's package would add (its install's dry run), for the kit's ExampleOffer (paperboat#296). */
+  examplePlan: (pkg: string) => call<unknown>("POST", "/api/examples/plan", { package: pkg }),
+  /** Install an example's package for you; the examples again, its own now among them. */
+  installExamplePackage: (pkg: string, version?: string) => call<Example[]>("POST", "/api/examples/install", { package: pkg, version }),
   /** The banner's Copy: into <to>/<its folder>, a hub of its own, opened in a new window. */
   copyExample: (id: string, to: string) => call<{ path: string }>("POST", "/api/examples/copy", { id, to }),
   runtimes: () => call<Peek>("GET", "/api/runtimes"),
