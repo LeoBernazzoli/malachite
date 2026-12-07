@@ -89,7 +89,7 @@ flowchart LR
   `note.fromTemplate` in App, greyed with `NO_TEMPLATES` when there are none, then the kit AskDialog for the name;
   the head's New note is the kit `SplitKey` (its press a blank note, its caret Blank note and From a template…).
 - `server/hubPackages.ts`: a hub's packages as it opens (malachite#204): `paperboat package check <hub>`'s rows; the
-  hub's own (`install.path`) installed from its folder (`package install --from … --hub`; `ownFolder`: inside the hub, links followed) when it is trusted, else
+  hub's own (`install.path`) installed from its folder (`package install --from … --hub`; a newer version of one installed from it, `package update <name>`, as `install --hub` refuses an installed package; `ownFolder`: inside the hub, links followed) when it is trusted, else
   asked once per version (`trust.ts`'s `asked`); clashes said; index rows for the notice. Routes
   `/api/hub/packages/open|answer|check|ask|install` (`install` of the hub's own in a hub you don't trust returns its question, `askAgain`, instead), `/api/hub/trust` and `/api/hubs/brought|remove` (`broughtBy`: what only a hub brought); the page's question is `client/HubQuestion.tsx`, its words `client/hubAsk.ts`;
   its NeedsNotice is the kit's (`@paperboatlab/ui/packages`), Settings › Hub › Packages `client/HubPackagesSettings.tsx` (Add to this hub… `client/AddToHub.tsx`), their rows' words `client/hubNotice.ts`.

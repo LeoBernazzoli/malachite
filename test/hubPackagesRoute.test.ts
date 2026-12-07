@@ -16,7 +16,7 @@ fs.writeFileSync(bin, `#!/bin/sh
 printf '%s\\n' "$*" >> "${said}"
 case "$1 $2" in
   "package check") printf '[{"kind":"package","name":"mytools","range":"0.2.0","state":"missing","have":null,"from":null,"install":{"package":"mytools","version":"0.2.0","update":false,"path":"%s/packages/mytools"}},{"kind":"package","name":"optimization","range":"^0.2","state":"missing","have":null,"from":null,"install":{"package":"optimization","version":"0.2.0","update":false}}]' "$3" ;;
-  "package install") echo '{"name":"x","addons":[{}]}' ;;
+  "package install") echo '{"name":"x","installed":[{}],"pending":[],"skipped":[]}' ;;
   *) echo '{"error":"no"}'; exit 2 ;;
 esac
 `, { mode: 0o755 });

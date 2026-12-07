@@ -35,8 +35,14 @@ function setup(given: object[], fails: string[] = [], at?: string) {
       const name = path.basename(args[args.indexOf("--from") + 1] ?? args[2]);
       if (fails.includes(name)) throw new Error(`${name} can't be installed: it needs Polynomials 4`);
       done.add(name);
-      return { name, version: "x", addons: [{}, {}] };
+      return { name, version: "x", installed: [{}, {}], pending: [], skipped: [{}] };   // as the CLI answers (QA B3)
     }
+    if (args[1] === "update") {   // a newer version of one installed from the hub (QA B2)
+      if (fails.includes(args[2])) throw new Error(`${args[2]} can't update: it needs Polynomials 4`);
+      done.add(args[2]);
+      return [{ name: args[2], from: "0.2.0", to: "0.3.0" }];
+    }
+    if (args[1] === "list") return [...done].map((name) => ({ name, version: "x", addons: 3, pending: 0 }));
     throw new Error(`not asked for: ${args.join(" ")}`);
   };
   return { root, asked, run };
@@ -188,4 +194,13 @@ test("removing a hub: what only it brought, ticked; what stays and why", async (
   assert.deepEqual(gone.remove, [{ name: "mytools", version: "0.3.0" }]);
   assert.deepEqual(gone.stays, [{ name: "pumpkit", why: "rig needs it" }]);
   assert.ok(!asked.slice(before).some((a) => a[1] === "check"), "no check of a folder that's gone");
+});
+
+test("a newer version in the hub of one installed from it: package update, never install --hub, which refuses it (QA B2)", async () => {
+  const { root, asked, run } = setup([own("mytools", "0.3.0", { state: "old", have: "0.2.0", install: { package: "mytools", version: "0.3.0", update: true, path: "packages/mytools" } })]);
+  trust("h_pump", root);
+  const r = await openHub(root, run);
+  assert.deepEqual(r.failed, []);
+  assert.deepEqual(r.installed, [{ name: "mytools", version: "0.3.0", update: true, addons: 3 }], "its add-ons as package list says them after");
+  assert.deepEqual(asked.filter((a) => a[1] === "install" || a[1] === "update"), [["package", "update", "mytools"]]);
 });

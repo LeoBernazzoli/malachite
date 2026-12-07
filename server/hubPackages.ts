@@ -58,8 +58,17 @@ const OUTSIDE = "its folder isn't in the hub";
 async function install(root: string, run: Run, r: HubRow): Promise<Installed> {
   const from = ownFolder(root, r.install!.path!);
   if (!from) throw new Error(OUTSIDE);
+  const was = { name: r.name, version: r.install!.version, update: r.install!.update };
+  if (r.install!.update) {
+    // a newer version in the hub of one installed from it: `package update`, which keeps it recorded from the hub;
+    // `install --hub` refuses a package that is installed (QA B2). Its add-ons, as `package list` says them after.
+    await run(["package", "update", r.name]);
+    const have = await run(["package", "list"]).catch(() => []);
+    const row = (Array.isArray(have) ? have : []).find((p: { name?: string }) => p.name === r.name);
+    return { ...was, addons: typeof row?.addons === "number" ? row.addons : 0 };
+  }
   const done = await run(["package", "install", "--from", from, "--hub", root]);
-  return { name: r.name, version: r.install!.version, update: r.install!.update, addons: Array.isArray(done?.addons) ? done.addons.length : 0 };
+  return { ...was, addons: Array.isArray(done?.installed) ? done.installed.length : 0 };   // what it put in (QA B3)
 }
 
 async function installAll(root: string, run: Run, rows: HubRow[]) {

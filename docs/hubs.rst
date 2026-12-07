@@ -91,7 +91,8 @@ When the hub opens, Malachite asks ``paperboat package check <hub>`` what is met
 
 - **The hub's own packages** (``packages/<name>/``, synced with the hub) install for you, recorded "from hub
   <name>", and stay when the hub closes. A newer version in the hub (a sync brought it) updates them the next
-  time it opens.
+  time it opens (``paperboat package update <name>``, still recorded from the hub). The toast says how many
+  add-ons each has once it is in.
 
   - **A hub you trust** (one made on this computer, or one you trusted: ``paperboat hub trust``) installs them
     silently, and a toast says what came: *mytools 0.2.0 installed from hub Pump study · 2 add-ons*.
