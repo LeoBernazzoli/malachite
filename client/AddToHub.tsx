@@ -1,6 +1,6 @@
 // Add to this hub… (malachite#204; hub-packages-p7-3a9f.html, section 2): the packages you have that the hub doesn't ask
 // for, one chosen; it goes in hub.toml [packages] at ^ the version you have. Words: hubNotice.ts's addWords, addChoices.
-import { Dialog, Icon, Key } from "@paperboatlab/ui";
+import { ChoiceList, Dialog, Key } from "@paperboatlab/ui";
 import { useEffect, useState } from "react";
 import { api } from "./api.ts";
 import { addChoices, addWords } from "./hubNotice.ts";
@@ -28,22 +28,11 @@ export function AddToHub({ hub, inHub, onAdd, onClose, onFail }: {
     </>}>
       <>
         <p className="hub-question-text">{w.text}</p>
-        {have && (offered ? <>
-          <label className="well ask">
-            <Icon name="search" />
-            <input value={filter} placeholder="Find a package" aria-label="Find a package" spellCheck={false} onChange={(e) => setFilter(e.target.value)} />
-          </label>
-          <ul className="hub-question-list" role="radiogroup" aria-label="Packages you have">
-            {choices.map((c) => (
-              <li key={c.name}>
-                <label>
-                  <input type="radio" name="add-to-hub" checked={chosen === c.name} onChange={() => setChosen(c.name)} />
-                  <span><b>{c.name}</b><small>{c.line}</small></span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </> : <p className="hub-question-text">{w.none(have.length)}</p>)}
+        {have && (offered
+          ? <ChoiceList label="Packages you have" className="hub-question-list" chosen={chosen} onChoose={setChosen}
+              find={{ value: filter, onChange: setFilter, label: "Find a package" }}
+              rows={choices.map((c) => ({ key: c.name, head: c.name, sub: c.line }))} />
+          : <p className="hub-question-text">{w.none(have.length)}</p>)}
       </>
     </Dialog>
   );

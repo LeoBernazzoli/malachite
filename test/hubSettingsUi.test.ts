@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
+import { shoot } from "./shots.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { isTrusted } from "../server/trust.ts";
@@ -65,6 +66,8 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
     const row = (n: string) => table.locator(`tr[data-package="${n}"]`);
     assert.deepEqual((await row("optimization").locator("td").allInnerTexts()).slice(0, 4), ["optimization", "^0.2", "paperboat-index", "not installedInstall"]);
     assert.deepEqual((await row("mytools").locator("td").allInnerTexts()).slice(0, 4), ["mytools", "0.3.0", "this hub · packages/mytools", "0.3.0"]);
+    await table.scrollIntoViewIfNeeded();
+    await shoot(page, "hub-packages");
     await row("optimization").getByRole("button", { name: "Install" }).click();
     await row("optimization").locator("td").nth(3).filter({ hasText: "0.2.0" }).waitFor({ timeout: 10_000 });
 
@@ -84,6 +87,7 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
     assert.equal(await add.getByRole("radio").count(), 1, "mytools and optimization are in the hub already");
     await add.getByRole("radio", { name: /control/ }).check();
     await add.getByText("0.3.1 installed · would add control = ^0.3.1").waitFor();
+    await shoot(page, "add-to-hub");
     await add.getByRole("button", { name: "Add to this hub" }).click();
     await add.waitFor({ state: "detached" });
     assert.match(fs.readFileSync(toml, "utf8"), /^control = "\^0\.3\.1"$/m);
@@ -101,6 +105,7 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
     await dlg.waitFor();
     assert.equal(await dlg.getByRole("checkbox", { name: /Also remove mytools 0\.3\.0/ }).isChecked(), true);
     await dlg.getByText("optimization stays: you installed it yourself.").waitFor();
+    await shoot(page, "remove-hub");
     await dlg.getByRole("button", { name: "Remove" }).click();
     for (let i = 0; i < 100 && !fs.existsSync(path.join(tmp, "installed-removed")); i++) await new Promise((r) => setTimeout(r, 100));
     assert.equal(fs.readFileSync(path.join(tmp, "installed-removed"), "utf8"), "mytools");

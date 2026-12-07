@@ -2,7 +2,7 @@
 // Dialog lists every installed template by its package, each row its first heading and file, with a look at how the
 // chosen one starts; Next… hands it on, and the name is asked as New note asks it (the kit's AskDialog, in App).
 // Words: templateWords.ts.
-import { Dialog, Icon, Key } from "@paperboatlab/ui";
+import { ChoiceList, Dialog, Key } from "@paperboatlab/ui";
 import { useState } from "react";
 import { templateFoot, templateRows, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
 
@@ -15,29 +15,17 @@ export function TemplatePicker({ shelf, onNext, onClose }: {
   const [chosen, setChosen] = useState<string | null>(null);
   const rows = templateRows(shelf, filter);
   const on = rows.find((r) => r.key === chosen) ?? rows[0];   // the first, until one is chosen (or the filter hides it)
-  const next = () => { if (on) { onClose(); onNext(on); } };
+  const pick = (r: TemplateRow | undefined) => { if (r) { onClose(); onNext(r); } };
+  const next = () => pick(on);
   return (
-    <Dialog title="New note from a template" className="template-picker" onClose={onClose} actions={<>
-      <span className="template-foot">{templateFoot(shelf)}</span>
+    <Dialog title="New note from a template" className="template-picker" onClose={onClose} foot={templateFoot(shelf)} actions={<>
       <Key shortcut="Esc" onClick={onClose}>Cancel</Key>
       <Key kind="primary" disabled={!on} onClick={next}>Next…</Key>
     </>}>
-      <label className="well ask">
-        <Icon name="search" />
-        <input value={filter} placeholder="Find a template" aria-label="Find a template" spellCheck={false} autoFocus
-          onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); next(); } }} />
-      </label>
-      <div className="template-list" role="radiogroup" aria-label="Templates">
-        {rows.map((r, i) => (
-          <div key={r.key}>
-            {r.group !== rows[i - 1]?.group && <div className="template-group"><Icon name="package" />{r.group}</div>}
-            <label className={`template-row${r === on ? " on" : ""}`} onDoubleClick={next}>
-              <input type="radio" name="template" checked={r === on} onChange={() => setChosen(r.key)} />
-              <Icon name="file" /><b>{r.title}</b><small>{r.file}</small>
-            </label>
-          </div>
-        ))}
-      </div>
+      <ChoiceList label="Templates" look="pick" groupIcon="package" className="template-list" chosen={on?.key ?? null} onChoose={setChosen}
+        find={{ value: filter, onChange: setFilter, label: "Find a template", autoFocus: true, onEnter: next }}
+        onPick={(k) => pick(rows.find((r) => r.key === k))}
+        rows={rows.map((r) => ({ key: r.key, head: r.title, sub: r.file, icon: "file", group: r.group }))} />
       {on && <pre className="template-look" aria-label={`How ${on.title} starts`}>{on.look}</pre>}
     </Dialog>
   );

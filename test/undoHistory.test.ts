@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium, type Page } from "playwright-core";
+import { shoot } from "./shots.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
@@ -103,6 +104,8 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     await waitFor(() => !fs.existsSync(path.join(hub, "c.md")));
     await page.getByRole("button", { name: "Trash", exact: true }).click();
     const trashed = page.locator(".trow, .trash-row", { hasText: "c.md" });
+    await trashed.waitFor();
+    await shoot(page, "trash");
     await trashed.hover();   // its keys show on hover
     await trashed.getByRole("button", { name: "Restore" }).click();
     await waitFor(() => fs.existsSync(path.join(hub, "c.md")));

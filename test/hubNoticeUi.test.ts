@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
+import { shoot } from "./shots.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
@@ -56,6 +57,7 @@ test("a hub's NeedsNotice: its needs as it opens, an install from it, and gone o
     assert.match(await row("optimization").innerText(), /optimization \^0\.2[\s\S]*from paperboat-index[\s\S]*isn't installed: 0\.2\.0 fits/);
     assert.match(await row("mytools").innerText(), /from this hub · packages\/mytools[\s\S]*installed for you, from this hub/);
     await notice.getByRole("button", { name: "Install all (1)" }).waitFor();
+    await shoot(page, "needs-notice");
     await row("optimization").getByRole("button", { name: "Install optimization 0.2.0" }).click();
     await row("optimization").getByText("installed 0.2.0").waitFor({ timeout: 10_000 });
     await notice.waitFor({ state: "detached", timeout: 10_000 });   // checked again: every need met
@@ -105,6 +107,7 @@ else console.log("[]");
     const box = question.locator("li", { hasText: "pumpkit" }).getByRole("checkbox");
     assert.equal(await box.isChecked(), false, "a toolkit, unticked");
     await notice.locator('[data-need="optimization"]').getByText("installed 0.2.0").waitFor({ timeout: 10_000 });
+    await shoot(page, "hub-question");
     const installs = () => fs.readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("package install") && !l.includes("--dry-run"));
     assert.deepEqual(installs(), ["package install optimization@0.2.0 --json"], "only the index's");
     await question.getByRole("button", { name: "Open without them" }).click();

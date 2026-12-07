@@ -33,7 +33,7 @@ export function HubPackagesSettings({ hub, onMake, onInstall, onFail }: {
         <Key size="sm" onClick={onMake}>Make a package…</Key>
       </div>
       {rows.length ? (<>
-        <table className="hub-packages">
+        <table className="table hub-packages">
           <thead><tr><th>Package</th><th>Wants</th><th>From</th><th>You have</th><th /></tr></thead>
           <tbody>
             {rows.map((r) => (

@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
+import { shoot } from "./shots.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
@@ -66,11 +67,12 @@ test("Make a package from these… on a note, and Make a package… in Settings 
     await dlg.locator(".make-taken").waitFor({ state: "detached" });
     // Add files…: the hub's other files something takes (steps.md), unticked
     await dlg.getByRole("button", { name: "Add files…" }).click();
-    const steps = dlg.locator(".make-file", { hasText: "steps.md" });
+    const steps = dlg.locator(".make-files .choice-row", { hasText: "steps.md" });
     await steps.waitFor({ timeout: 5000 });
     assert.equal(await steps.locator("input").isChecked(), false, "added unticked");
     await dlg.getByText("Malachite templates · Malachite").waitFor({ timeout: 5000 });   // what it becomes
     await dlg.getByText("In this hub: Pump study/packages/labnotes").waitFor();
+    await shoot(page, "make-package");
     await dlg.getByRole("button", { name: "Make package" }).click();
     await page.getByText("labnotes 0.1.0 made").waitFor({ timeout: 10_000 });
     await page.getByText("in Pump study/packages/labnotes · installed for you · 1 add-on").waitFor();

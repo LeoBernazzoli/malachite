@@ -524,18 +524,14 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 /* A hub's packages, the question as it opens (malachite#204, HubQuestion.tsx) */
 .hub-question { max-width: 520px; }
 .hub-question-text { margin: 0 0 10px; line-height: 1.45; }
-.hub-question-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
-.hub-question-list label, .hub-question-trust { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
-.hub-question-list label > span { display: grid; gap: 2px; min-width: 0; }
-.hub-question-list small { color: var(--text-muted); overflow-wrap: anywhere; }
-.hub-question-native { margin: 4px 0 0 24px; color: var(--text-muted); font-size: 0.92em; }
-.hub-question-trust { padding-top: 8px; border-top: 1px solid var(--line); }
-.hub-question-foot { margin-right: auto; align-self: center; color: var(--text-muted); }
+/* its rows are the kit's ChoiceList; the foot is the Dialog's */
+.hub-question-list.choice-list { margin: 0 0 10px; }
+.hub-question-trust { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; padding-top: 8px; border-top: 1px solid var(--line); }
 
 /* Settings › Hub › Packages (malachite#204, HubPackagesSettings.tsx): what the hub wants and what you have */
-.hub-packages { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: var(--size-sm); }
-.hub-packages th { text-align: left; font-weight: 500; color: var(--text-muted); font-size: var(--size-xs); padding: 4px 8px; border-bottom: 1px solid var(--line); }
-.hub-packages td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+/* the kit's .table; here only its place and its cells' own (paperboat-ui#224) */
+.hub-packages { margin: 4px 0 10px; }
+.hub-packages td { white-space: normal; overflow-wrap: anywhere; }   /* a long hub folder wraps in the Settings column */
 .hub-packages .hp-name { font-family: var(--font-mono); }
 .hub-packages .hp-ok svg { margin-left: 4px; vertical-align: -2px; color: var(--accent); }
 .hub-packages .hp-not { color: var(--text-muted); }
@@ -547,16 +543,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .hub-remove-stays { margin: 4px 0 0; color: var(--text-muted); }
 /* New note from a template… (malachite#204; new-note-template-p7-3a9f.html): the rows by package, the chosen one's look */
 .template-picker { width: min(560px, calc(100vw - 32px)); }
-.template-list { display: flex; flex-direction: column; gap: 2px; margin: 10px 0; max-height: 46vh; overflow: auto; }
-.template-group { display: flex; align-items: center; gap: 6px; padding: 8px 8px 2px; font-size: var(--size-3xs); color: var(--text-muted); }
-.template-group .pb-icon { width: 13px; height: 13px; }
-.template-row { position: relative; display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--radius-md); border: 1px solid transparent; cursor: pointer; }
-.template-row input { position: absolute; opacity: 0; pointer-events: none; }
-.template-row:has(input:focus-visible) { outline: var(--select-outline); outline-offset: 1px; }
-.template-row b { font-weight: 500; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.template-row small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
-.template-row .pb-icon { width: 15px; height: 15px; color: var(--text-muted); }
-.template-row.on { background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised)); border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised)); }
-.template-row.on b { color: var(--accent-text); }
+/* the rows are the kit's ChoiceList (pick); here only its room */
+.template-list.choice-list { margin: 10px 0; max-height: 46vh; overflow: auto; }
 .template-look { margin: 0; padding: 8px 12px; background: var(--surface-sunken); border-radius: var(--radius-md); font: var(--size-3xs)/1.5 var(--font-mono); color: var(--text-muted); white-space: pre; overflow: auto; max-height: 9.5em; }
-.template-foot { margin-right: auto; align-self: center; color: var(--text-muted); font-size: var(--size-xs); }
+.template-picker .dialog-foot { font-size: var(--size-xs); }

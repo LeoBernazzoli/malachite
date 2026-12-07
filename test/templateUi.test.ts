@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
+import { shoot } from "./shots.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
@@ -88,13 +89,14 @@ else console.log("[]");
     await dlg.getByText("3 templates from 2 packages · in every hub").waitFor();
     // the first is chosen, and its look shows how it starts; another chosen shows its own
     await dlg.locator(".template-look").getByText("Experiment plan", { exact: false }).waitFor();
-    await dlg.locator(".template-row", { hasText: "Run log" }).click();
+    await dlg.locator(".choice-row", { hasText: "Run log" }).click();
     await dlg.locator(".template-look").getByText("tags: run, pump · kind: experiment", { exact: false }).waitFor();
+    await shoot(page, "template-picker");
     // the filter narrows them
     await dlg.getByRole("textbox", { name: "Find a template" }).fill("sizing");
     assert.equal(await dlg.getByRole("radio").count(), 1);
     await dlg.getByRole("textbox", { name: "Find a template" }).fill("");
-    await dlg.locator(".template-row", { hasText: "Run log" }).click();
+    await dlg.locator(".choice-row", { hasText: "Run log" }).click();
 
     // Next… asks the name; the note is made in the open folder and opened
     await dlg.getByRole("button", { name: "Next…" }).click();
