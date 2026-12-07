@@ -823,7 +823,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const embedTargets = async (e: { wiki: boolean; target: string; accept: string | null }): Promise<EmbedTarget[]> => {
     if (!e.wiki) return mediaTargets(e.accept ?? mediaOf(e.target) ?? "image");
     const here = current, files = items.filter((i) => i.path !== here && !isDiagram(i.path) && !i.path.startsWith("."));
-    const link = (p: string, short: string) => (files.some((x) => x.path !== p && baseName(x.path).replace(/\.md$/, "") === short) ? p.replace(/\.md$/, "") : short);
+    // a file as a wikilink names it: its shortest unique name, or as the embed asked about writes it when that names it
+    // too (![[flows/mix.psf]]: from the hub's root), so the picker's "Embedded now" finds it (QA 0.4.0 P1)
+    const asked = e.target.split("#")[0].trim(), byPath = asked.includes("/") && here ? createPath(asked, true, here) : null;
+    const link = (p: string, short: string) => (byPath === p ? asked : files.some((x) => x.path !== p && baseName(x.path).replace(/\.md$/, "") === short) ? p.replace(/\.md$/, "") : short);
     const notes = files.filter((i) => i.type === "md");
     // a note's sections from its text: fetched as the picker opens (shortcut: every note's text, the first 200; an index of headings when hubs grow)
     const texts = await Promise.all(notes.slice(0, 200).map((n) => api.text(n.path).catch(() => "")));

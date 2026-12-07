@@ -623,6 +623,46 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
   }
 });
 
+test("Blocks: an embed written with a folder path (![[flows/mix.psf]], ![[notes/Pump notes#Curve]]): a click shows it first, Embedded now, and Enter keeps it (QA 0.4.0 P1)", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bembedpath-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "test.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes")); fs.mkdirSync(path.join(hub, "flows"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bembedpathtest"\nname = "bembedpath"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "notes", "Pump notes.md"), "# Pump notes\n\nIntro.\n\n## Curve\n\nThe head falls with flow.\n");
+  fs.writeFileSync(path.join(hub, "notes", "Blocks.md"), "# Blocks\n");
+  fs.writeFileSync(path.join(hub, "flows", "mix.psf"), JSON.stringify({ paperboat: 1, station: { name: "barista" }, flow: { nodes: [], edges: [] } }));
+  const NOTE_P = "# Pump test\n\n![[flows/mix.psf]]\n\n![[notes/Pump notes#Curve]]\n";
+  fs.writeFileSync(file, NOTE_P);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/test.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), picker = page.locator(".search.line");
+    await doc.locator(".pm-embed .flowcard").waitFor(); await doc.locator(".pm-embed .notebody", { hasText: "The head falls with flow." }).waitFor();
+    for (const [card, name] of [[".flowcard", /mix\.psf/], [".embedcard", /Pump notes › Curve/]] as const) {
+      await doc.locator(`.pm-embed ${card}`).first().click({ position: { x: 4, y: 4 } });
+      await picker.waitFor();
+      const first = picker.getByRole("option").first();
+      assert.match(await first.textContent() ?? "", name, `${card}: what it embeds comes first`);
+      assert.equal(await first.getAttribute("aria-selected"), "true");
+      await page.keyboard.press("Enter");
+      await picker.waitFor({ state: "detached" });
+      await page.waitForTimeout(500);
+      assert.equal(fs.readFileSync(file, "utf8"), NOTE_P, `${card}: Enter kept it, as written`);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with a caption under it; a file pasted or dropped becomes a block", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bmedia-")));
   const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "photos.md");
