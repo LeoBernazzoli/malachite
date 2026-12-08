@@ -274,3 +274,39 @@ test("in the page: New file lets you pick a type, Malachite's or an installed ap
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("in the page: keys typed at once after New note's Enter go into the new note, never the one before (QA N1)", { skip, timeout: 120_000 }, async () => {
+  const dir = tmp(), hub = path.join(dir, "hub");
+  const bin = path.join(dir, "paperboat");
+  write(hub, { ".malachite/hub.toml": 'id = "h_fasttest"\nname = "fast"\nschema = 3\n', "motor.md": "# Motor notes\n\nThe rack.\n" });
+  fs.writeFileSync(bin, "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(dir, "home"); process.env.XDG_CONFIG_HOME = path.join(dir, "config"); process.env.PAPERBOAT_BIN = bin;
+  const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+    // a busy machine: the new note comes a while after Enter (QA saw ~150 ms; here 600)
+    await page.route("**/api/note", async (route) => { await new Promise((r) => setTimeout(r, 600)); await route.continue(); });
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.getByRole("treeitem", { name: /^motor\.md/ }).click();
+    await page.locator(".pm-doc p", { hasText: "The rack." }).click();
+    await page.locator(".pm-doc.ProseMirror-focused").waitFor({ timeout: 5000 });
+    await page.keyboard.press("Control+n");
+    await page.getByRole("dialog", { name: "New file" }).waitFor();
+    await page.keyboard.type("Fast");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(" typed-at-once");   // at once: the note isn't there yet
+    const fast = path.join(hub, "fast.md");
+    await waitFor(() => fs.existsSync(fast) && /^# Fast typed-at-once$/m.test(fs.readFileSync(fast, "utf8")), 10_000)
+      .catch(() => assert.fail(`the new note: ${fs.existsSync(fast) ? JSON.stringify(fs.readFileSync(fast, "utf8")) : "not made"}`));
+    await new Promise((r) => setTimeout(r, 1500));   // a save of the old note would be on its way by now
+    assert.equal(fs.readFileSync(path.join(hub, "motor.md"), "utf8"), "# Motor notes\n\nThe rack.\n", "nothing went into the note before");
+  } finally {
+    await browser.close();
+    await new Promise((r) => server.close(r));
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

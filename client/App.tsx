@@ -5,7 +5,7 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, focusCommand, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, useBarFit, writeStored,
+  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, focusCommand, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, formatBytes, holdKeys, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, useBarFit, writeStored,
   type Ask, type Command, type CommandMenu, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
@@ -555,13 +555,25 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // New file: a note (its title, id and author), or a file of Malachite's or an installed app's types, started as
   // its kind starts (server/starters.ts); never a Simplicial flow or station (newFileTypes)
   // the note New note or a template just made: once its editor is ready, the caret goes to its title (QA M-N1: the
-  // focus was left on the page, and what the user typed next went nowhere)
-  const made = useRef<string | null>(null);
+  // focus was left on the page, and what the user typed next went nowhere). What is typed from the name's Enter until
+  // then is held (the kit's holdKeys) and typed there: meanwhile the old note's editor has the focus back, and keys
+  // typed at once went into it (QA of 0.3.0, N1). A file of another kind takes no caret: they are dropped.
+  const made = useRef<{ path: string; release: (replay?: boolean) => void } | null>(null);
+  const madeNote = (release: (replay?: boolean) => void, note: boolean) => (r: { path: string; expect?: unknown }) => {
+    reload();
+    made.current?.release(false);
+    if (note) made.current = { path: r.path, release }; else release(false);
+    open(r.path);
+    step({ kind: "create", items: [{ path: r.path, expect: r.expect }] });
+  };
+  const notMade = (release: (replay?: boolean) => void) => (e: unknown) => { release(false); fail(e); };
   const newNote = useCallback((dir = current ? folderOf(current) : "", type = ".md") => setAsk({
     title: "New file", label: "Name", ok: "Create",
     choices: { label: "Type", options: newFileTypes(apps), value: type },
-    run: (name, ext = ".md") => (ext === ".md" ? api.create(dir, name) : api.createFile(newFilePath(dir, name, ext)))
-      .then((r) => { reload(); made.current = r.path; open(r.path); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail),
+    run: (name, ext = ".md") => {
+      const release = holdKeys();
+      return (ext === ".md" ? api.create(dir, name) : api.createFile(newFilePath(dir, name, ext))).then(madeNote(release, ext === ".md"), notMade(release));
+    },
   }), [current, open, reload, fail, apps, fileSteps]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // From a template: the picker (TemplatePicker), then its name asked as New note asks it; the note goes where New note
@@ -578,8 +590,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const dir = current ? folderOf(current) : "";
     setAsk({
       title: `New note from ${t.title}`, note: (name) => templateAskNote(dir, { name: t.name, package: t.from }, t.title, name), label: "Name", ok: "Make the note",
-      run: (name) => api.createFrom(dir, name, { name: t.name, file: t.file })
-        .then((r) => { reload(); made.current = r.path; open(r.path); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail),
+      run: (name) => {
+        const release = holdKeys();
+        return api.createFrom(dir, name, { name: t.name, file: t.file }).then(madeNote(release, true), notMade(release));
+      },
     });
   };
 
@@ -1304,7 +1318,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                   <PropsEditor props={liveProps} sealed={note.sealed || ro} onChange={setProps}
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
-                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} path={note.path} states={docStates} onReady={(a) => { blocksApi.current = a; if (made.current === note.path) { made.current = null; a.start(); } }} onRunAll={() => { if (note.cells.length && !note.sealed) runAll(); }} say={(title, detail) => show({ title, detail })} palette={codePalette} text={draft.current?.path === note.path ? draft.current.text : note.text}
+                  <BlockEditor key={`${note.path}:${note.sealed}:${restored}`} path={note.path} states={docStates} onReady={(a) => { blocksApi.current = a; if (made.current?.path === note.path) { const { release } = made.current; made.current = null; a.start(); release(); } }} onRunAll={() => { if (note.cells.length && !note.sealed) runAll(); }} say={(title, detail) => show({ title, detail })} palette={codePalette} text={draft.current?.path === note.path ? draft.current.text : note.text}
                     readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
                     links={{ targets: () => embedTargets({ wiki: true, target: "", accept: null }), creatable: embedCreatable, create: embedCreate,
                       look: linkLook, follow: followLink }}
