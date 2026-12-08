@@ -9,6 +9,7 @@ import os from "node:os";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { reveal, serverHello } from "@paperboatlab/ui/app-server";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Index } from "./index.ts";
 import { bodyHash, parse, type Lang } from "./note.ts";
@@ -43,6 +44,8 @@ export type Workspace = { kind: "hub"; root: string; name: string; hub: string; 
 export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new Control(), ask?: string) {
   const clients = new Set<http.ServerResponse>();
   const emit = (e: Record<string, unknown>) => { const s = `data: ${JSON.stringify(e)}\n\n`; for (const c of clients) c.write(s); };
+  // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA U2)
+  const hello = serverHello();
   // the folders this server's make wrote, by their real path: Install it for me now and Save as .pbpkg… take only these,
   // so the page installs or packs nothing but what it just made (malachite#226, as Simplicial's and Articula's servers)
   const madeHere = new Set<string>();
@@ -134,6 +137,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
       if (url.pathname === "/events") {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
         res.write(": malachite\n\n");
+        res.write(hello);
         clients.add(res);
         req.on("close", () => clients.delete(res));
         return;
@@ -456,7 +460,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         }
         case "POST /api/reveal": {   // the folder in the OS file manager (this server runs on the user's machine)
           const abs = hub.resolve(String(body.path)), dir = fs.statSync(abs).isDirectory() ? abs : path.dirname(abs);
-          spawn(process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open", [dir], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+          reveal(dir);   // the kit's: without the session's tag, so its stop leaves the file manager alone
           return send(res, 200, {});
         }
         case "GET /api/log": return send(res, 200, hub.events(Number(url.searchParams.get("limit") ?? 200)));

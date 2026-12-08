@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # usage: scripts/pack.sh <out dir> : packs the built app (npm run build first) as <out dir>/malachite-<version>.tar.gz,
 # the asset `paperboat app install malachite` unpacks (one top folder: bin/, server/, dist/, ...), and prints its path.
-# The server imports node: builtins and the kit's node-only trash-server (FolderTrash, malachite#209): the tarball
-# ships that one kit module, and a server import of a package it lacks fails here (0.2.0's server didn't start).
+# The server imports node: builtins and the kit's node-only trash-server (FolderTrash, malachite#209) and app-server (serverHello, reveal): the tarball
+# ships those kit modules, and a server import of a package it lacks fails here (0.2.0's server didn't start).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$(realpath -m "$1")
@@ -15,7 +15,7 @@ cp node_modules/@paperboatlab/ui/src/marks/malachite/icon.png "$top/icon.png"  #
 kit=$top/node_modules/@paperboatlab/ui
 mkdir -p "$kit/src"
 cp node_modules/@paperboatlab/ui/{package.json,LICENSE} "$kit/"
-cp node_modules/@paperboatlab/ui/src/trash-server.{js,d.ts} "$kit/src/"
+cp node_modules/@paperboatlab/ui/src/{trash-server,app-server}.{js,d.ts} "$kit/src/"
 for m in $(grep -hE '^(import|export|\}).* from "[^"]+";?$|import\("[^"]+"\)' server/*.ts | grep -oE '"[^"]+"' | tr -d '"' | grep -v -e '^node:' -e '^\.' | sort -u); do
   (cd "$top/server" && node --input-type=module -e "await import('$m')") >&2 || { echo "pack.sh: the server imports $m, which the tarball lacks" >&2; exit 1; }
 done

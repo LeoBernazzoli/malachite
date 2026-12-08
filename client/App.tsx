@@ -13,7 +13,7 @@ import { DocStates, Editor, EditorSettingsPane, EditorTabs, afterClose, reloadTe
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, editUndoLabels, fileIconFor, undoFocus, useFileHistory, type FileEntry, type FileStep } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
-import { AppSwitcher, Morph, NotAHub, useSettings, Start, focusFiles, hubCommands, openElsewhere, switchItems, type SwitchItem, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
+import { AppSwitcher, Morph, NotAHub, ServerGone, useSettings, Start, focusFiles, hubCommands, openElsewhere, switchItems, type SwitchItem, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { join, patch, split } from "../server/frontmatter.ts";
@@ -1435,6 +1435,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         paperboat={about.paperboat} repo="paperboatlab/malachite" credits={CREDITS} onClose={() => setAbout(null)}
         info={[about.format && `hub format ${about.format}`, __COMMIT__ && `commit ${__COMMIT__}`].filter(Boolean).join(" · ") || undefined} />}
       <Toasts toasts={toasts} onDismiss={dismiss} />
+      <ServerGone app="Malachite" />
     </div>
   );
 }
