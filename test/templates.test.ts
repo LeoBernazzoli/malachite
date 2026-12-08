@@ -44,7 +44,7 @@ test("addons.toml declares the kind with its commands, and the release ships it"
   const t = fs.readFileSync(path.join(root, "addons.toml"), "utf8");
   for (const line of ['kind    = "template"', 'install = ["template", "install", "{name}", "--path", "{dir}"]', 'remove  = ["template", "uninstall", "{name}"]',
     'list    = ["template", "list", "--json"]', 'make    = [".md"]', 'scope   = "user"']) assert.ok(t.includes(line), line);
-  assert.match(fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8"), /commands\.toml addons\.toml/);
+  assert.match(fs.readFileSync(path.join(root, "scripts", "pack.sh"), "utf8"), /commands\.toml addons\.toml/);  // the release packs with it
 });
 
 // New note › From a template (its picker: templateUi.test.ts): the server makes the note from a template's text, as

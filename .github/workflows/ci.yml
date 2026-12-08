@@ -24,3 +24,14 @@ jobs:
       - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test
         env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples" }
+
+  # the release tarball, packed as a tag packs it and started from it alone (no checkout or node_modules above it): a
+  # server import the tarball doesn't ship fails a pull request, not a tag (v0.2.0 didn't start: malachite#257)
+  tarball:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build
+      - run: scripts/sandbox.sh -- scripts/pack-check.sh "$(scripts/pack.sh "$RUNNER_TEMP/pack")"
