@@ -53,7 +53,8 @@ not offered, and an example offers none of this.
 New note from a template
 ------------------------
 
-**New note**, the key in the bar, makes a blank note (as :kbd:`Ctrl N` does); its caret (▾) has **Blank note** and
+**New note**, the key in the bar, makes a blank note (as :kbd:`Ctrl N` does), and the caret waits at the end of its
+title, so you can type straight away; its caret (▾) has **Blank note** and
 **From a template…**, with how many templates you have (*5 templates*). **From a template…**, like **Note › New note
 from a template…** and :kbd:`Ctrl K`, lists the templates installed, by the package that brought them (*labnotes
 0.2.0*, *mytools 0.3.0 · from hub Pump study*): each its first heading and file, with a look at how the chosen one

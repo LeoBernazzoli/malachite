@@ -262,6 +262,11 @@ test("in the page: New file lets you pick a type, Malachite's or an installed ap
     await make("Pump check", "Note");  // a note: its title, id and author, as New note made them
     await waitFor(() => fs.existsSync(path.join(hub, "pump-check.md")));
     assert.match(fs.readFileSync(path.join(hub, "pump-check.md"), "utf8"), /# Pump check/);
+    // the new note has the focus, the caret at the end of its title: what the user types lands there (QA M-N1)
+    await page.locator(".pm-doc.ProseMirror-focused").waitFor({ timeout: 5000 });
+    await page.keyboard.type(" today");
+    const pump = () => fs.readFileSync(path.join(hub, "pump-check.md"), "utf8");
+    await waitFor(() => /^# Pump check today$/m.test(pump()), 10_000).catch(() => assert.fail(`typed into the title: ${JSON.stringify(pump())}`));
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));

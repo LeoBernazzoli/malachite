@@ -113,6 +113,12 @@ export const blockKeys = keymap({
 export const blockEscape = keymap({
   Escape: run((s) => { const r = selectedBlocks(s); if (r) return into(s.tr, r.from); const c = caretBlock(s); return c && s.tr.setMeta(key, c); }),
 });
+/** While Files or Links lies over the note (a narrow window, the kit's usePanelFit), Esc is the panel's first: the
+ *  editor leaves it alone (no block selected, no parent node) and the panel folds; the next Esc comes to the editor.
+ *  The kit's canvas keys do the same. First among the editor's plugins. */
+export const overlayEscape = new Plugin({
+  props: { handleDOMEvents: { keydown: (_v, e) => e.key === "Escape" && !e.defaultPrevented && !!document.querySelector(".panel.side.overlay") } },
+});
 /** With blocks selected: the one before or after (or, with Shift, the selection grown by it). */
 function step(s: EditorState, dir: -1 | 1, grow: boolean): Transaction | null {
   const r = selectedBlocks(s);

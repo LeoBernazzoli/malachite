@@ -23,7 +23,7 @@ import { plugins } from "./rules.ts";
 import { GapCursor, gapKeys, gapPlugins } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./grid.tsx";
-import { Handles, blockEscape, blockKeys, blockSelection } from "./handles.tsx";
+import { Handles, blockEscape, blockKeys, blockSelection, overlayEscape } from "./handles.tsx";
 import { mediaOf } from "../files.tsx";
 import { EmbedView, inlineMedia, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embed.ts";
 
@@ -75,6 +75,9 @@ export type BlockApi = {
   caretAt: (x: number, y: number) => void;
   /** Ctrl F's bar (Edit › Find and replace, the window's: a read-only note takes no keys of its own). */
   find: () => void;
+  /** A note just made (New note, From a template): the focus in it, the caret at the end of its title (its first
+   *  block, a heading), else at the start of its body. */
+  start: () => void;
   /** The note changed on disk while it shows (git, another editor): its text drawn again in place, as one step
    *  Ctrl Z takes back. Returns whether anything changed. */
   reload: (text: string) => boolean;
@@ -328,7 +331,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   };
   useEffect(() => {
     const kept = path && states ? states.take<KeptBlocks>(`${path}#blocks`, text) : undefined;
-    const mounted = [keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, ...gapPlugins, gapKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()];
+    const mounted = [overlayEscape, keymap({ "Mod-Shift-Enter": () => { runAllRef.current?.(); return !!runAllRef.current; } }), findMarks, codeHighlight(() => paletteRef.current), callouts, missingLinks((t, w) => linksRef.current?.look?.(t, w)), blockSelection, blockKeys, ...gapPlugins, gapKeys, inlineKeys(act), snippetKeys, gridKeys, gridPaste, ...gridPlugins, equationKeys, equationPlugin, blockEscape, ...plugins()];
     // the history kept for this note: this mount's plugins over the kept state (prosemirror-history's field carries
     // over by its key); a note changed on disk meanwhile comes in as one more step
     let state = kept ? kept.data.state.reconfigure({ plugins: mounted }) : EditorState.create({ doc: parse(text), plugins: mounted });
@@ -430,6 +433,13 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
         view.focus();
       },
       find: () => setFinding(true),
+      start: () => {
+        if (view.isDestroyed) return;
+        const first = view.state.doc.firstChild;
+        const at = first?.type.name === "heading" ? first.nodeSize - 1 : 1;
+        view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(Math.min(at, view.state.doc.content.size)))).scrollIntoView());
+        view.focus();
+      },
       reload: (t) => { if (view.isDestroyed) return false; const tr = reloadStep(view.state, t); if (tr) view.dispatch(tr); return !!tr; },
     });
     if (kept) view.dispatch(view.state.tr.scrollIntoView());   // the caret where it was, in sight

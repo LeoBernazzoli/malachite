@@ -42,7 +42,11 @@ and, after them, the hub you work in: its menu switches to another hub, makes a 
 one (back to Start). Below it, the Files panel on the left, the note in the middle and the links on the right;
 Ctrl B and Ctrl Alt B hide or show the side panels, and focus mode (Ctrl Shift F, View › Focus mode) collapses both
 at once, leaving the note, until the same key opens them again as they were. In a window narrower than 860 px
-the rail's pages and tools move to a bar along the bottom, and the panels take the whole width. The keys:
+the rail's pages and tools move to a bar along the bottom, and the panels take the whole width. The note keeps at
+least 360 px: in a window too narrow for Files and Links beside it, they fold to their slim bars, Links first, the
+one you opened last kept while it fits. A folded panel opened again (its slim bar, its key, View or the Panels key)
+lies over the note without squeezing it; :kbd:`Escape` or a click in the note folds it again. Widen the window and
+the panels come back as you left them. The keys:
 
 .. list-table::
    :header-rows: 1

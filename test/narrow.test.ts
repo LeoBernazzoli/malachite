@@ -2,6 +2,11 @@
 // window, and the note column spans the window: no blank column where the rail stood, with Files and Links open or
 // collapsed and in focus mode (Ctrl Shift F). The wide layout keeps the rail at the left. Needs the built page
 // (npm run build) and a Chrome or Chromium: set CHROME, or have one where Linux keeps it. Skipped without either.
+// The second test: the note keeps its width (the kit's usePanelFit). With Files and Links open, at 1280 px both are
+// docked as before; narrower, Links and then Files fold to their slim bars so the note keeps NOTE_MIN (or all the room
+// left once both are slim bars), no panel covers another, and nothing runs past the window's right edge but the top
+// bar's keys. A folded panel opened again lies over the note without squeezing it; Esc or a click in the note folds
+// it. Focus mode still folds both; wide again, both are docked. PB_SHOTS=<dir> saves the screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -16,6 +21,7 @@ const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromi
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
 const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
 
+const NOTE_MIN = 360;   // the note's minimum (App.tsx NOTE_MIN)
 type Rect = { x: number; y: number; w: number; h: number };
 const rect = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => {
   const r = e.getBoundingClientRect();
@@ -78,6 +84,130 @@ test("below 860 px the note column spans the window and the rail is a bar at the
       await page.setViewportSize({ width: 1280, height: 800 });
       await settle();
     }
+  } finally {
+    await browser.close();
+    await new Promise((r) => server.close(r));
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+type Box = Rect & { name: string };
+const box = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => {
+  const r = e.getBoundingClientRect();
+  return { name: e.getAttribute("aria-label") ?? e.className, x: r.x, y: r.y, w: r.width, h: r.height };
+}) as Promise<Box>;
+const cards = async (page: Page) => ({
+  files: await box(page, '.panel[aria-label="Files"]'),
+  bay: await box(page, ".notes-page > .bay"),
+  note: await box(page, ".panel.note"),
+  links: await box(page, '.panel[aria-label="Links"]'),
+});
+/** Cards side by side that overlap: one starts before the one to its right ends. */
+const overlaps = (row: Box[]) => row.flatMap((a) => row.filter((b) => a !== b && a.x < b.x && a.x + a.w > b.x + 0.5).map((b) => `${a.name} over ${b.name}`));
+/** What runs past the window's right edge, the top bar's keys aside (they wait on the owner's choice): the page's
+ *  scroll width, and any shown element outside the bar that ends past the edge. */
+const past = (page: Page) => page.evaluate(() => {
+  const w = window.innerWidth, out: string[] = [];
+  for (const e of document.querySelectorAll<HTMLElement>(".win > :not(.bar), .win > :not(.bar) *")) {
+    if (e.closest("[inert]") || !e.getClientRects().length) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width > 0 && r.right > w + 0.5) out.push(`${e.tagName.toLowerCase()}.${[...e.classList].join(".")} to ${Math.round(r.right)}`);
+  }
+  for (const e of document.querySelectorAll<HTMLElement>(".pages, .notes-page, .notes-page > .bay, .panel.note"))
+    if (e.scrollWidth > e.clientWidth + 1) out.push(`${e.className} scrolls (${e.scrollWidth} of ${e.clientWidth})`);
+  return out;
+});
+
+test("a narrow window: Files and Links fold so the note keeps its width, and nothing changes at 1280 px", { skip, timeout: 240_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-fit-")));
+  const hub = path.join(tmp, "hub");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_fittest"\nname = "fit"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "pendulum.md"), "# Pendulum\n\n" + "A mass on a string swings back and forth; its period depends on the length of the string. ".repeat(3) + "\n\nSee [[spring]].\n");
+  fs.writeFileSync(path.join(hub, "spring.md"), "spring links to [[pendulum]]\n");
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = standInCli(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.getByRole("treeitem", { name: /^pendulum/ }).first().click();
+    await page.locator(".pm-doc").waitFor();
+    const settle = () => page.waitForTimeout(900);   // the panels' slide
+    const shot = async (name: string) => { if (process.env.PB_SHOTS) await page.screenshot({ path: path.join(process.env.PB_SHOTS, `malachite-fit-${name}.png`) }); };
+    const size = async (width: number) => { await page.setViewportSize({ width, height: 800 }); await settle(); };
+    const slim = (b: Box) => b.w <= 40;
+    const inNote = () => page.locator(".pm-doc p").first().click({ position: { x: 4, y: 4 } });
+
+    for (const width of [1280, 879, 720, 480]) {
+      await size(width);
+      await shot(`open-${width}`);
+      const c = await cards(page);
+      if (width === 1280) assert.ok(!slim(c.files) && !slim(c.links), `at 1280 Files and Links docked as before (${JSON.stringify(c)})`);
+      assert.ok(c.note.w >= NOTE_MIN - 0.5 || (slim(c.files) && slim(c.links)), `at ${width} the note keeps ${NOTE_MIN} px, or Files and Links are slim bars (${JSON.stringify(c)})`);
+      assert.deepEqual(overlaps([c.files, c.bay, c.links]), [], `at ${width} no panel covers another`);
+      assert.deepEqual(await past(page), [], `at ${width} nothing runs past the window's right edge`);
+      const foot = await box(page, ".efoot");
+      assert.ok(foot.h <= 56, `at ${width} the note's foot takes two rows at most (${foot.h} px)`);
+    }
+
+    // 720: Files kept, Links folded; Links opened again lies over the note, which keeps its width; a click in the note
+    // folds it, and so do its key again and Esc
+    await size(720);
+    const c = await cards(page);
+    assert.ok(!slim(c.files) && slim(c.links), `at 720 Files is kept and Links folded (${JSON.stringify(c)})`);
+    await page.getByRole("button", { name: "Show Links" }).click();
+    await settle();
+    const over = await box(page, '.panel[aria-label="Links"] > .panel-inner');
+    const now = await cards(page);
+    assert.ok(over.w >= 200 && over.x < now.note.x + now.note.w, `the Links card lies over the note (${JSON.stringify(over)})`);
+    assert.equal(now.note.w, c.note.w, "the note isn't squeezed");
+    assert.deepEqual(await past(page), [], "the Links card stays in the window");
+    await shot("overlay-720");
+    await inNote();
+    await settle();
+    assert.equal(await page.locator(".panel.overlay").count(), 0, "a click in the note folds it again");
+    await page.keyboard.press("Control+Alt+KeyB");
+    await settle();
+    assert.equal(await page.locator('.panel.overlay[aria-label="Links"]').count(), 1, "Ctrl Alt B: over the note");
+    await page.keyboard.press("Control+Alt+KeyB");
+    await settle();
+    assert.equal(await page.locator(".panel.overlay").count(), 0, "Ctrl Alt B again: folded");
+    await page.keyboard.press("Control+Alt+KeyB");
+    await settle();
+    await page.keyboard.press("Escape");
+    await settle();
+    assert.equal(await page.locator(".panel.overlay").count(), 0, "Esc in the note folds it");
+
+    // 480: both folded; Files opened again lies over the note, Esc folds it
+    await size(480);
+    await page.getByRole("button", { name: "Show Files" }).click();
+    await settle();
+    assert.equal(await page.locator('.panel.overlay[aria-label="Files"]').count(), 1, "at 480 Files opens over the note");
+    assert.deepEqual(await past(page), [], "the Files card stays in the window");
+    await shot("overlay-480");
+    await page.keyboard.press("Escape");
+    await settle();
+    assert.equal(await page.locator(".panel.overlay").count(), 0, "Esc in the card folds it");
+
+    // focus mode at 480 folds both, and gives them back as they were
+    await inNote();
+    await page.keyboard.press("Control+Shift+KeyF");
+    await settle();
+    await shot("focus-480");
+    let f = await cards(page);
+    assert.ok(slim(f.files) && slim(f.links), "focus mode at 480: Files and Links folded");
+    assert.deepEqual(await past(page), [], "focus mode at 480: nothing past the edge");
+    await page.keyboard.press("Control+Shift+KeyF");
+    await settle();
+
+    // wide again: the layout the user had, both docked
+    await size(1280);
+    f = await cards(page);
+    assert.ok(!slim(f.files) && !slim(f.links), `wide again, Files and Links docked (${JSON.stringify(f)})`);
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
