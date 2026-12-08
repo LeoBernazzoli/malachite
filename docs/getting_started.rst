@@ -15,8 +15,8 @@ A folder named on the command line opens as a hub: its settings are written on f
 To try it on an example hub, press Ctrl K and pick **Open example: Tank Lab** (or run
 ``paperboat example open malachite/tank-lab``): it opens where it is, in a new window, with a line at the
 top saying it is an example. An example is read-only: its notes don't take typing, and nothing saves,
-renames, moves, deletes or adds a file in it; its cells run, and their outputs are kept outside it (in
-Paperboat's cache), so the example stays exactly as it came. It keeps no versions and isn't added to the
+renames, moves, deletes or adds a file in it; its cells run but write nothing into it, and their outputs are kept
+outside it (in Paperboat's cache), so the example stays exactly as it came. It keeps no versions and isn't added to the
 hubs Paperboat knows. Click **copy it to <folder>** to change it: the copy goes next to the hub you opened
 it from (with no hub open, Malachite asks for a folder), becomes a hub of your own and opens in a new window.
 The examples are those of
@@ -25,7 +25,7 @@ of your Paperboat packages; the list needs the Paperboat CLI.
 
 An example that came with a package shows the package's name beside it, in the search and on that line. The examples
 of packages you don't have yet are listed after the rest, under **Examples in packages to install**
-(``paperboat example list --app malachite --index``, from Paperboat's next release:
+(``paperboat example list --app malachite --index``, from Paperboat 0.5.0:
 `paperboat#427 <https://github.com/paperboatlab/paperboat/pull/427>`_; Paperboat 0.4.0 lists none). Opening one says what its
 package adds and offers **Install and open**: the package installs for you, then the example opens.
 
@@ -46,7 +46,13 @@ the rail's pages and tools move to a bar along the bottom, and the panels take t
 least 360 px: in a window too narrow for Files and Links beside it, they fold to their slim bars, Links first, the
 one you opened last kept while it fits. A folded panel opened again (its slim bar, its key, View or the Panels key)
 lies over the note without squeezing it; :kbd:`Escape` or a click in the note folds it again. Widen the window and
-the panels come back as you left them. The keys:
+the panels come back as you left them.
+
+When the bar's keys no longer fit (it is measured, not set at a fixed width), they show their icons only: **New note**
+loses its label, the hub's well shows its glyph, and each key names itself and its keys in a tooltip when the pointer
+rests on it. The menus become one **Menu** key, each menu a submenu of it; :kbd:`Alt` alone or :kbd:`F10` opens it,
+its first item focused. Still short of room, the word *Malachite* goes too and Malachite's mark stays. In a window wide
+enough for the full bar nothing changes. The keys:
 
 .. list-table::
    :header-rows: 1
@@ -54,7 +60,8 @@ the panels come back as you left them. The keys:
    * - Keys
      - Does
    * - Ctrl N
-     - New note: a blank one (the New note key's caret has From a template…)
+     - New note: a blank one (the New note key's caret has From a template…); what you type right after the name's
+       Enter goes into the new note's title (Notes › New note from a template)
    * - Ctrl O
      - Open file…: a picker over the hub
    * - Ctrl Shift O
@@ -69,13 +76,16 @@ the panels come back as you left them. The keys:
    * - Del, F2
      - In Files: Move to trash (no question: Ctrl Z brings it back), Rename…
    * - Ctrl Enter
-     - Run the cell the caret is in (Cells › Running cells)
+     - Run the cell the caret is in (Cells › Running cells), as Ctrl Enter runs the cell in Julix
    * - Ctrl Shift Enter
-     - Run all cells: every cell of the note, from the top (Note › Run all cells)
+     - Run all cells: every cell of the note, from the top (Note › Run all cells), as Ctrl Shift Enter runs the whole
+       script in Julix
    * - Ctrl K
      - Search the hub, run a command or open an example (on Start too)
    * - Ctrl B, Ctrl Alt B
      - Show or hide the files and the links
+   * - Alt, F10
+     - Open the Menu key, in a bar too narrow for the menus (Alt pressed and released alone)
    * - Ctrl Shift F
      - Focus mode (View › Focus mode; Cmd Shift F on a Mac): the files and the links collapse, the note stays; the same
        key opens them again as they were. It works with the focus in a note too; Esc doesn't leave it
@@ -92,6 +102,13 @@ the panels come back as you left them. The keys:
 
 In a browser, Open folder… and Open file… take a typed path; in a Paperboat window they open the
 system's dialog.
+
+**When Malachite stops.** A window whose Malachite stopped (``paperboat app stop malachite``, or its session ended)
+and that nothing answers for any more, or whose address another server answers now (Malachite started again, or
+another Paperboat's), says so at once with a card, *Malachite stopped*. The other server knows nothing of the hub the
+window shows, so the window doesn't carry on: while the card shows, no key, menu, search or click of the window runs.
+The card has two keys only, **Reload** (the page as the server then serves it) and, in a Paperboat window, **Close
+window**; :kbd:`Escape` doesn't close it. Reload once Malachite runs again.
 
 Settings (File › Settings…, the rail's Settings, Ctrl ,) is one window with a page per subject:
 General (the theme, Light, Dark or System, and the interface scale, Compact (75 %), Default or Large (125 %), which sizes text, icons and keys alike;

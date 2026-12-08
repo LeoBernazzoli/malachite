@@ -14,7 +14,8 @@ note of the hub shares the language's session: a variable set in one note is the
 In the note, :kbd:`Ctrl Enter` runs the cell the caret is in, as its **Run** does (in **Edit source** too, where the
 cell is text). **Note › Run all cells** (:kbd:`Ctrl Shift Enter`, in the note or in Edit source) runs the note's cells
 from the top, in order whatever their language; once a
-cell fails or is stopped, the cells after it are skipped and keep the outputs they had.
+cell fails or is stopped, the cells after it are skipped and keep the outputs they had. The keys are Julix's:
+:kbd:`Ctrl Enter` runs a cell there too, and :kbd:`Ctrl Shift Enter` the whole script.
 
 **Stop** interrupts the running cell. A cell that doesn't stop within 3 s (a Julia loop that never
 allocates or yields) restarts its session, and says so. **Note › Restart the Julia session** (or
@@ -23,7 +24,8 @@ Python) starts afresh: the variables are gone.
 Where a cell's files go
 -----------------------
 
-A cell runs in its note's folder, and a run card in its file's, so a relative path lands beside the note:
+From 0.3.0, cells write into the hub you opened. A cell runs in its note's folder, and a run card in its file's, so a
+relative path lands beside the note:
 ``plt.savefig("figure.svg")`` or ``CSV.write("results.csv", df)`` in ``notes/tank.md`` writes
 ``notes/figure.svg`` or ``notes/results.csv``, and ``out/data.csv`` writes ``notes/out/data.csv``. An absolute
 path, or ``../``, reaches any folder of the hub. The files are yours: written as you, in the hub you opened, and they
@@ -33,8 +35,9 @@ into an ``out/`` folder (:doc:`hubs`).
 
 A cell can't write the hub's own folder, ``.malachite/``: its settings, the history bundles, the kept outputs, the
 trash. Writing, adding, removing or renaming anything there fails with *Read-only file system*. Paperboat
-mounts the folder read-only over the hub in the runtime's container, which needs Paperboat 0.6.0 or later. With an
-older Paperboat, a cell writes nothing in the hub, as before, and the first write it refuses says so. Natively, with no
+mounts the folder read-only over the hub in the runtime's container, which needs Paperboat 0.6.0 or later
+(Paperboat's next release). With an older Paperboat (0.5.0 and before), a cell writes nothing in the hub, as with
+Malachite 0.2.1, and the first write it refuses says so. Natively, with no
 container engine, the runtime is your own process: a cell writes the hub, and nothing keeps it out of ``.malachite/``.
 
 In an example, a cell writes nothing. A write into it fails with *is read-only: it is an example; copy it to change
@@ -55,6 +58,24 @@ the last good result, which is kept until a run works or **Clear output** forget
 isn't read: its card says it is too big to run in a note.
 Its menu has **Open**, **Copy path**, **Rerun** and **Clear output**. In an example a card runs, and its
 output is kept outside the example, as a cell's.
+
+The other apps' files in a note
+-------------------------------
+
+A note brings together what the other Paperboat apps make in the hub, each embedded with ``![[…]]`` (:doc:`notes`,
+Links and embeds):
+
+- **A Julix script**, ``![[models/tank_step.jl]]``: a run card (above). It runs in the note, in the hub's Julia
+  session and in the script's folder as Julix runs it; its path opens it in Julix.
+- **An Articula model**, ``![[models/Tank.mo]]``: the class it declares, in its package, its description and the
+  classes inside. It doesn't run in the note: **Open in Articula** opens it there, where its diagram is drawn and it
+  runs.
+- **A Simplicial flow**, ``![[flows/mix.psf]]``: its blocks and wires, drawn read-only (:doc:`notes`, Simplicial flows
+  in a note). **Open in Simplicial** opens it there to run or edit it.
+
+In an example, the model's and the flow's key is **Copy to Articula** or **Copy to Simplicial**. Without the app
+installed, the file opens in Malachite. A cell reads what the apps write in the hub by its path, as any file: an FMU,
+a linear model or a gain that Articula or Julix exports into an ``out/`` folder, say.
 
 Outputs
 -------
