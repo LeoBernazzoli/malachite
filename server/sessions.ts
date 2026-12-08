@@ -2,11 +2,13 @@
 // a live namespace shared by the hub's notes, as a Jupyter kernel is). Malachite runs no code itself
 // (pb#415 §9): it asks paperboatd for the lease and speaks the protocol. Outputs are kept beside the
 // note in `.malachite/out/<note id>/<cell hash>.json` (decision 16), with the runtime that made them; an
-// example's in its state folder outside it (Hub.state). A container mounts the project read-only (paperboatd's
-// default policy: no `writable_project`). An example's runtimes are asked for with `readonly` (pb#91), which
-// paperboatd keeps on every backend (`:ro`, Landlock natively on Linux, else it refuses the backend), so a cell
-// can't write into it however it names the path. A Julia session starts once the hub's Manifest is installed in
-// its deps volume (packages.ts).
+// example's in its state folder outside it (Hub.state). A cell writes into the hub the user opened, beside its
+// note (the owner, 2026-12-08: "Yes, like Julix"): its session asks for `policy.writable_project`, and for the hub's
+// own folder, `.malachite`, to stay read-only (`readonly_paths`, paperboat 0.6.0; an older paperboatd keeps the hub
+// read-only to cells, as before, since it can't). An example's runtimes are asked for
+// with `readonly` (pb#91), which paperboatd keeps on every backend (`:ro`, Landlock natively on Linux, else it
+// refuses the backend), so a cell can't write into it however it names the path. A Julia session starts once the
+// hub's Manifest is installed in its deps volume (packages.ts), whose lease keeps the project read-only.
 import fs from "node:fs";
 import path from "node:path";
 import { Control, type Lease } from "./control.ts";
@@ -31,7 +33,7 @@ export type Run = {
 };
 /** `ended`: why it was stopped (a restart, an interrupt that didn't stop the cell, the hub closing), which the
  *  cell it ends says instead of "the runtime ended". */
-type Session = { lease: Lease; rt: Runtime; cwd?: string; ended?: string };
+type Session = { lease: Lease; rt: Runtime; cwd?: string; ended?: string; readOnlyWhy?: string };
 /** A session as it starts and runs: its lease is known before the runtime answers, and the start can be
  *  stopped (an interrupt, a restart, the runtime ending) instead of waiting out the connect. `notice`: what
  *  the first cell says before its output (the hub's packages couldn't be installed). */
@@ -42,6 +44,23 @@ function chdir(lang: Lang, dir: string): string {
   const s = JSON.stringify(dir);
   return lang === "julia" ? `cd(joinpath(ENV["PAPERBOAT_PROJECT"], ${s.replaceAll("$", "\\$")})); nothing` : `import os as _pb_os; _pb_os.chdir(_pb_os.path.join(_pb_os.environ["PAPERBOAT_PROJECT"], ${s})); del _pb_os`;
 }
+
+/** What a cell's session asks for beside its project. A hub the user opened is theirs: a cell writes into it
+ *  (`policy.writable_project`), its files the user's own. Never into the hub's own folder, `.malachite` (its id and
+ *  settings, the history bundles every machine merges in, the kept outputs, the trash, the log): paperboatd mounts it
+ *  read-only over the hub in a container (`readonly_paths`, paperboat 0.6.0). So the hub is writable only when
+ *  paperboatd says it keeps `readonly_paths` (`hello`'s `features`); an older one would ignore the field and leave
+ *  `.malachite` to the cell, so the session keeps the hub read-only there, as before (natively the runtime is the
+ *  user's own process either way). An example is `readonly` (`packages.ts`). */
+export const sessionAccess = (hub: Pick<Hub, "example">, features: readonly string[] = []) =>
+  hub.example ? readonly(hub)
+  : features.includes("readonly_paths") ? { policy: { writable_project: true }, readonly_paths: [".malachite"] }
+  : {};
+
+/** What a cell whose write the read-only hub refused says, once a session, when the hub could have been writable. */
+export const OLD_PAPERBOATD = (version: string) =>
+  `Malachite: this hub is read-only to cells: paperboatd ${version || "(unknown)"} can't keep the hub's .malachite folder safe from them. Paperboat 0.6.0 or later lets a cell write beside its note.\n`;
+const READ_ONLY_FS = /read-only file system/i;
 
 const NAME: Record<Lang, string> = { julia: "Julia", python: "Python" };
 /** A figure the app draws itself (paperboat/docs/runtime.md "Figures": JulixPlot's) comes with no picture.
@@ -112,14 +131,24 @@ export class Sessions {
   private async start(lang: Lang, entry: Entry): Promise<Session> {
     if (lang === "julia") await this.packages(entry);
     entry.abort.signal.throwIfAborted();
-    const lease = await this.control.call<Lease>("acquire", { runtime: lang, mode: "session", project: this.hub.root, ...readonly(this.hub), owner: `malachite:${this.hub.name}` });
+    const hello = this.hub.example ? undefined : await this.control.call<{ version?: string; features?: string[] }>("hello");
+    const access = sessionAccess(this.hub, hello?.features);
+    const ask = (a: object) => this.control.call<Lease>("acquire", { runtime: lang, mode: "session", project: this.hub.root, ...a, owner: `malachite:${this.hub.name}` });
+    let lease = await ask(access);
+    let readOnlyWhy = hello && !("policy" in access) ? OLD_PAPERBOATD(hello.version ?? "") : undefined;
+    // asked for, but not kept in a container (.malachite not there when it started): read-only after all
+    if ("policy" in access && lease.backend !== "native" && lease.state !== "failed" && !lease.readonly_paths?.includes(".malachite")) {
+      await this.control.call("release", { lease: lease.id, stop: true }).catch(() => {});
+      lease = await ask({});
+      readOnlyWhy = "Malachite: this hub is read-only to cells: paperboatd couldn't keep its .malachite folder safe from them.\n";
+    }
     entry.lease = lease.id;
     try {
       if (lease.state === "failed") throw new Error(lease.error ?? `${lang} failed to start`);
       entry.abort.signal.throwIfAborted();
       const rt = await Runtime.connect(path.join(lease.ipc, "runtime.sock"), 120_000, entry.abort.signal);
       rt.onClose = () => { if (this.sessions.get(lang) === entry) this.drop(lang); };
-      entry.session = { lease, rt };
+      entry.session = { lease, rt, readOnlyWhy };
       this.emit({ type: "session", lang, state: "running" });
       return entry.session;
     } catch (e) {
@@ -241,7 +270,13 @@ export class Sessions {
         if (result?.data) run.outputs.push({ type: "result", data: await this.picture(s, result.data) });
         run.state = "done";
       } catch (e) {
-        run.outputs.push({ type: "error", error: await this.why(cell.lang, e, s) });
+        const error = await this.why(cell.lang, e, s);
+        // a write the read-only hub refused, where a newer paperboatd would have let it: say why, once a session
+        if (s?.readOnlyWhy && READ_ONLY_FS.test(`${error.message}\n${error.traceback ?? ""}`)) {
+          run.outputs.push({ type: "stream", name: "stderr", text: s.readOnlyWhy });
+          s.readOnlyWhy = undefined;
+        }
+        run.outputs.push({ type: "error", error });
         run.state = "failed";
       }
       run.ms = Date.now() - t0;

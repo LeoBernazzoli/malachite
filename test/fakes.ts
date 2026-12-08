@@ -6,7 +6,7 @@ import zlib from "node:zlib";
 const frame = (m: object) => { const b = Buffer.from(JSON.stringify(m)); const h = Buffer.alloc(4); h.writeUInt32LE(b.length); return Buffer.concat([h, b]); };
 const isChdir = (code: string) => code.includes("PAPERBOAT_PROJECT");
 
-/** A session runtime. `fail` fails, `hang` never answers, `die` ends the process, `slow` answers after 300 ms,
+/** A session runtime. `fail` fails, `write` fails as a write into a read-only folder does, `hang` never answers, `die` ends the process, `slow` answers after 300 ms,
  *  `figure` is a JulixPlot figure (whose SVG it prints when asked), anything else prints itself. `evals` gets every cell's code as it arrives,
  *  `dirs` the folder of each change of folder. */
 export function fakeRuntime(sock: string, evals: string[], dirs: string[] = []) {
@@ -21,7 +21,8 @@ export function fakeRuntime(sock: string, evals: string[], dirs: string[] = []) 
         const code = String(m.args?.code ?? "");
         if (m.op === "eval" && !isChdir(code)) evals.push(code);
         if (m.op === "eval" && isChdir(code)) dirs.push(JSON.parse(/"PAPERBOAT_PROJECT"\], ("(?:[^"\\]|\\.)*")\)/.exec(code)![1]));
-        if (code === "fail") c.write(frame({ id: m.id, ok: false, error: { type: "ValueError", message: "no" } }));
+        if (code.startsWith("write")) c.write(frame({ id: m.id, ok: false, error: { type: "OSError", message: "[Errno 30] Read-only file system: 'figure.svg'" } }));
+        else if (code === "fail") c.write(frame({ id: m.id, ok: false, error: { type: "ValueError", message: "no" } }));
         else if (code === "hang") { /* busy */ }
         else if (code === "die") c.destroy();
         else if (code === "figure") c.write(frame({ id: m.id, ok: true, result: { data: { "text/plain": "Figure(600×450)", "application/vnd.paperboat.figure+json": '{"scene":{}}' } } }));
@@ -33,9 +34,10 @@ export function fakeRuntime(sock: string, evals: string[], dirs: string[] = []) 
   }).listen(sock);
 }
 
-/** paperboatd: session leases on the fake runtime; exec leases end on the first `ps` with `execLog` as their
+/** paperboatd (0.6.0 unless `version`; its `hello` has `features`, `["readonly_paths"]` unless given, which its
+ *  leases keep unless `keeps` is false): session leases on the fake runtime; exec leases end on the first `ps` with `execLog` as their
  *  log (the nth exec lease the nth of a list, its last for the rest); `volumes` answers `volumes`. Every request lands in `calls`. */
-export function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: any }[]; volumes?: object[]; execLog?: string | string[]; execError?: string }) {
+export function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: any }[]; volumes?: object[]; execLog?: string | string[]; execError?: string; version?: string; features?: string[]; keeps?: boolean }) {
   const leases = new Map<string, any>();
   let n = 0, execs = 0;
   return net.createServer((c) => {
@@ -51,9 +53,12 @@ export function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; 
         if (m.op === "acquire") {
           const id = `l-${++n}`, runtime = m.args.runtime === "julia" ? "julia@1.11.9" : "python@3.12";
           const logs = [o.execLog ?? "  Installed Example ─ v0.5.5\nMALACHITE-DONE\n"].flat(), log = m.args.mode === "exec" ? logs[Math.min(execs++, logs.length - 1)] : "Segmentation fault\n";
-          leases.set(id, { id, runtime, mode: m.args.mode, owner: m.args.owner, backend: "podman", state: "running", ipc, project: m.args.project, log });
+          const features = o.features ?? ["readonly_paths"], keeps = features.includes("readonly_paths") && o.keeps !== false;
+          leases.set(id, { id, runtime, mode: m.args.mode, owner: m.args.owner, backend: "podman", state: "running", ipc, project: m.args.project, log,
+            ...(features.includes("readonly_paths") && { readonly_paths: keeps ? m.args.readonly_paths ?? [] : [] }) });
           result = leases.get(id);
-        } else if (m.op === "ps") {
+        } else if (m.op === "hello") result = { protocol: "paperboat-control/0", version: o.version ?? "0.6.0", features: o.features ?? ["readonly_paths"] };
+        else if (m.op === "ps") {
           result = [...leases.values()];
           for (const l of leases.values()) if (l.mode === "exec") Object.assign(l, o.execError ? { state: "failed", error: o.execError } : { state: "exited" });
         } else if (m.op === "logs") result = { text: leases.get(m.args.lease)?.log ?? "" };

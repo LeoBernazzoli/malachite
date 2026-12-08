@@ -122,7 +122,12 @@ flowchart LR
   which the toast offers (`restart`: the languages). The server sets `PAPERBOAT_FROM=malachite` when `app open` didn't, so its own
   changes reach the Launcher's bell as from Malachite.
 - `server/sessions.ts`: `Sessions`: one session lease per language for the hub; cells queue per
-  language, run in their note's folder (a run card in its file's), and their outputs are written to
+  language, run in their note's folder (a run card in its file's), and write into the hub: a hub the user opened
+  is the user's (the owner, 2026-12-08), so its lease asks for `policy.writable_project` and for `.malachite`
+  read-only over it (`sessionAccess`: `readonly_paths`, kept in a container, not natively), and a
+  relative path lands beside the note, the file the user's own. Only when paperboatd keeps `readonly_paths` (0.6.0 on:
+  `hello`'s `features`, and the lease lists `.malachite`); otherwise the hub stays read-only to cells, and the first
+  write refused says why. An example's asks for `readonly`. Their outputs are written to
   `.malachite/out/<note id>/<cell hash>.json` with the runtime, image digest and backend that made them.
   Interrupt answers at once: SIGINT through the daemon, and no answer within 3 s restarts the session; a
   cell still waiting for its session stops the start. A start also stops when its lease's runtime ends,

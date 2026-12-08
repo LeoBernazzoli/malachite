@@ -35,6 +35,68 @@ test("a Python cell runs in a session lease, in its note's folder", { skip: !dae
   }
 });
 
+// The owner, 2026-12-08 ("Yes, like Julix"): a cell writes into the hub the user opened, beside its note, the user's own
+// files; never into the hub's own .malachite, which paperboatd (0.6.0 on, `hello`'s features) mounts read-only over the
+// hub in a container. An older paperboatd can't, so there the hub stays read-only to cells, and a refused write says
+// why. On main before this, the save failed with "Read-only file system" and nothing said why (papoatlab QA, qa-am-050).
+test("a cell writes into the hub the user opened, beside its note, as the user; not into .malachite", { skip: !daemon && "no paperboatd", timeout: 300_000 }, async (t) => {
+  const hub = new Hub(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-e2e-writes-"))));
+  fs.mkdirSync(path.join(hub.root, "notes"));
+  const p = hub.create("notes", "Plot");
+  const toml = fs.readFileSync(path.join(hub.root, ".malachite", "hub.toml"), "utf8");
+  hub.write(p, `${hub.read(p)}\`\`\`python
+import os, shutil
+open("figure.svg", "w").write("<svg/>")
+os.makedirs("out", exist_ok=True)
+open(os.path.join("out", "data.csv"), "w").write("a,b\\n1,2\\n")
+refused = []
+def swap():
+    os.rename("../.malachite", "../old")
+    os.symlink("old", "../.malachite")
+for what, f in [("overwrite", lambda: open("../.malachite/hub.toml", "w").write("x")), ("new file", lambda: open("../.malachite/mine.txt", "w").write("x")),
+                ("remove", lambda: os.remove("../.malachite/hub.toml")), ("rename", lambda: os.rename("../.malachite", "../moved")),
+                ("rmtree", lambda: shutil.rmtree("../.malachite")), ("swap for a link", swap)]:
+    try:
+        f()
+    except OSError:
+        refused.append(what)
+print("refused", ",".join(refused))
+\`\`\`
+`);
+  const control = new Control(), s = new Sessions(hub, control, () => {});
+  try {
+    const hello = await control.call<{ version: string; features?: string[] }>("hello");
+    const run = s.run(p, parse(hub.read(p)).cells[0].hash);
+    while (run.state !== "done" && run.state !== "failed") await new Promise((r) => setTimeout(r, 50));
+    const out = run.outputs.map((o) => (o.type === "stream" ? o.text : "")).join("");
+    const lease = (await control.call<{ owner: string; backend: string; readonly?: boolean; readonly_paths?: string[]; weakened?: string[] }[]>("ps")).find((l) => l.owner === `malachite:${hub.name}`);
+    assert.ok(lease, "its lease");
+    assert.notEqual(lease.readonly, true);
+    if (!hello.features?.includes("readonly_paths") && lease.backend !== "native") {
+      // paperboat before 0.6.0: read-only to cells, and the refused write says why, in one line
+      assert.equal(run.state, "failed", JSON.stringify(run.outputs));
+      assert.match(out, /^Malachite: this hub is read-only to cells: paperboatd .* can't keep the hub's \.malachite folder safe .*Paperboat 0\.6\.0 or later.*$/m, out);
+      assert.ok(!fs.existsSync(path.join(hub.root, "notes", "figure.svg")));
+      return t.diagnostic(`paperboatd ${hello.version} keeps no readonly_paths: the hub is read-only to cells`);
+    }
+    assert.equal(run.state, "done", JSON.stringify(run.outputs));
+    for (const f of ["figure.svg", "out", path.join("out", "data.csv")]) {
+      const st = fs.statSync(path.join(hub.root, "notes", f));
+      assert.deepEqual([st.uid, st.gid], [process.getuid!(), process.getgid!()], `${f} is the user's (${lease.backend})`);
+    }
+    assert.equal(fs.readFileSync(path.join(hub.root, "notes", "out", "data.csv"), "utf8"), "a,b\n1,2\n");
+    assert.deepEqual(lease.weakened, ["writable project"]);
+    if (lease.backend === "native") return t.diagnostic(`natively nothing keeps .malachite (the runtime is the user's own process): ${out.trim()}`);
+    assert.deepEqual(lease.readonly_paths, [".malachite"]);
+    assert.match(out, /^refused overwrite,new file,remove,rename,rmtree,swap for a link$/m, out);
+    assert.equal(fs.readFileSync(path.join(hub.root, ".malachite", "hub.toml"), "utf8"), toml, "the hub's settings as they were");
+    assert.ok(fs.lstatSync(path.join(hub.root, ".malachite")).isDirectory(), ".malachite is still the folder");
+    for (const f of [path.join(".malachite", "mine.txt"), "moved", "old"]) assert.ok(!fs.existsSync(path.join(hub.root, f)), f);
+  } finally {
+    s.close();
+  }
+});
+
 test("a cell in an example where it is runs, and writes nothing in its folder", { skip: !daemon && "no paperboatd", timeout: 300_000 }, async () => {
   const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-e2e-examples-"))), dir = path.join(top, "malachite", "lab");
   fs.mkdirSync(path.join(dir, ".malachite"), { recursive: true });

@@ -95,7 +95,7 @@ test("a cell runs in a session lease and its output is kept beside the note", as
   assert.equal(run.state, "done");
   assert.deepEqual(run.outputs, [{ type: "stream", name: "stdout", text: "hi\n" }, { type: "display", data: { "text/plain": "<plot>", "image/png": "iVBOR" } }, { type: "result", data: { "text/plain": "2" } }]);
   assert.deepEqual(run.runtime, { name: "python", version: "3.12.16", backend: "podman", digest: "sha256:abc", verified: "unsigned" });
-  assert.deepEqual(calls.slice(0, 2), ["subscribe", "acquire"]);
+  assert.deepEqual(calls.slice(0, 3), ["subscribe", "hello", "acquire"]);   // hello: may the hub be writable (paperboat 0.6.0)
   const id = (await import("../server/note.ts")).split(hub.read(p)).props.id as string;
   const saved: Run = s.outputs(id)[hash];
   assert.equal(saved.state, "done");
