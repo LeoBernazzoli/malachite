@@ -3,11 +3,22 @@
 # would, alone (unpacked in a fresh folder, no repo or node_modules of this checkout above it), makes a hub with its
 # own CLI, starts its server in that hub and checks it answers: the page, the workspace and the trash (the kit's).
 set -euo pipefail
-scripts/sandbox.sh --check
+pid=
+# what the check starts, it stops: the server, and the sandbox's paperboatd and podman pause process when the server's
+# paperboat calls (or --check's podman info) started them; kept when they ran before (an npm test of the same sandbox)
+pause=${XDG_RUNTIME_DIR:-/nonexistent}/libpod/tmp/pause.pid
+had_daemon=$(paperboat daemon status >/dev/null 2>&1 && echo 1 || true)
+had_pause=$([ -f "$pause" ] && kill -0 "$(cat "$pause")" 2>/dev/null && echo 1 || true)
+scripts/sandbox.sh --check  # its podman info starts the pause process
 tgz=$(realpath "$1")
 here=$(mktemp -d)
-pid=
-trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null; rm -rf "$here"' EXIT
+stop() {
+  [ -z "$pid" ] || { kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null || true; }
+  [ -n "$had_daemon" ] || ! command -v paperboat >/dev/null || paperboat daemon stop >/dev/null 2>&1 || true
+  [ -n "$had_pause" ] || [ ! -f "$pause" ] || kill "$(cat "$pause")" 2>/dev/null || true
+  rm -rf "$here"
+}
+trap stop EXIT
 tar -xzf "$tgz" -C "$here"
 app=$(echo "$here"/malachite-*)
 cd "$here"  # nothing of the checkout's on the way up
