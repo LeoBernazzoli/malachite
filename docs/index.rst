@@ -7,6 +7,7 @@ Markdown notes and the files around them: Articula's models, Simplicial's statio
 scripts.
 
 .. toctree::
+   :hidden:
    :maxdepth: 1
 
    getting_started
