@@ -5,7 +5,7 @@
 # ships those kit modules, and a server import of a package it lacks fails here (0.2.0's server didn't start).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out=$(realpath -m "$1")
+out=$(mkdir -p "$1" && cd "$1" && pwd -P)  # macOS's realpath has no -m
 v=$(node -p 'require("./package.json").version')
 top=$out/malachite-$v
 rm -rf "$top" "$top.tar.gz"
