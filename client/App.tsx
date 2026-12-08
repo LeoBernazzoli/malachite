@@ -5,7 +5,7 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, focusCommand, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, focusCommand, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, useBarFit, writeStored,
   type Ask, type Command, type CommandMenu, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
@@ -116,10 +116,9 @@ const opened = exampleFromUrl(location.search);
 // The note's minimum width: about 45 characters of its prose at the usual size, the shortest line that still reads as
 // a paragraph (app.css lays the note's foot on two rows there). In a narrower window Files and Links fold to their slim
 // bars (the kit's usePanelFit), the last opened kept while it fits, Files before Links when neither has been opened.
-// What the row takes besides: the rail (a bar at the bottom below the kit's 860 px, app.css), the frame's gutters,
-// the bay's padding round the note.
-const NOTE_MIN = 360, FILES_W = 262, LINKS_W = 300, GUTTER = 14, BAY_PAD = 2 * (GUTTER + 1);
-const rowFixed = (rail: number) => (width: number) => (width > 860 ? rail + GUTTER : 2 * GUTTER) + BAY_PAD;
+// What the row takes besides: the rail (the kit's `rail`, a bar at the bottom below its RAIL_BREAK), the frame's
+// gutter after it, the bay's padding round the note.
+const NOTE_MIN = 360, FILES_W = 262, LINKS_W = 300, GUTTER = 14, ROW_FIXED = GUTTER + 2 * (GUTTER + 1);
 const LAYOUT = { l: [4, 4, 14, 36], m: [20, 4, 26, 36], r: [48, 4, 12, 36] } as const satisfies Record<string, [number, number, number, number]>;
 
 const OWN = "the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub";
@@ -166,8 +165,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // Files and Links as laid out: those the window has no room for folded, one opened again lying over the note. Every
   // show or hide of either goes through it (Ctrl B, Ctrl Alt B, View, the Panels key, their hide keys and slim bars);
   // the fold is never stored, so a wider window gives back what the user had
-  const fit = usePanelFit({ hidden: panelsHidden, onHidden: setPanelsHidden, panels: { r: LINKS_W, l: FILES_W }, main: NOTE_MIN, fixed: rowFixed(wide ? 208 : 52) });
-  const { set: setPanel, toggle: togglePanel } = fit;
+  const fit = usePanelFit({ hidden: panelsHidden, onHidden: setPanelsHidden, panels: { r: LINKS_W, l: FILES_W }, main: NOTE_MIN, fixed: ROW_FIXED, rail: wide ? 208 : 52 });
   const [trashOpen, setTrashOpen] = useState(false), [trashVersion, setTrashVersion] = useState(0);
   // the open tabs, kept per hub (read when the hub opens)
   const [tabs, setTabs] = useState<string[]>([]);
@@ -1125,8 +1123,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       run: () => { if (mode === "blocks") blocksApi.current?.find(); else { const v = liveView.current; if (v) { openSearchPanel(v); } } } },
     { id: "edit.search", label: ws ? `Search ${hub?.name ?? "the hub"}…` : "Run a command…", menu: "edit", group: "find", shortcut: "Ctrl K", chord: { key: "k", ctrl: true }, quiet: true, run: () => setSearch((o) => !o) },
     ...(["notes", "views", "graph", "log"] as Page[]).map((p, i): Command => ({ id: `view.${p}`, label: `${p[0].toUpperCase()}${p.slice(1)}`, menu: "view", group: "pages", shortcut: `Alt ${i + 1}`, checked: !!ws && page === p, ...noHub, run: () => setPage(p) })),
-    { id: "view.files", label: "Files", menu: "view", group: "panels", shortcut: "Ctrl B", chord: { key: "b", ctrl: true }, checked: !!ws && fit.shown("l"), ...noHub, run: () => togglePanel("l") },
-    { id: "view.links", label: "Links", menu: "view", group: "panels", shortcut: "Ctrl Alt B", chord: { key: "b", ctrl: true, alt: true }, checked: !!ws && fit.shown("r"), ...noHub, run: () => togglePanel("r") },
+    { id: "view.files", label: "Files", menu: "view", group: "panels", shortcut: "Ctrl B", chord: { key: "b", ctrl: true }, checked: !!ws && fit.shown("l"), ...noHub, run: () => fit.toggle("l") },
+    { id: "view.links", label: "Links", menu: "view", group: "panels", shortcut: "Ctrl Alt B", chord: { key: "b", ctrl: true, alt: true }, checked: !!ws && fit.shown("r"), ...noHub, run: () => fit.toggle("r") },
     { ...focusCommand({ on: !!ws && focusMode.on, onToggle: focusMode.toggle }), ...noHub },
     ...(["important", "all"] as const).map((v): Command => ({ id: `view.${v}Files`, label: `Show ${v} files`, menu: "view", group: "files", checked: !!ws && shownFiles === v, ...noHub, run: () => setShownFiles(v) })),
     // the note's Markdown, raw (CodeMirror), and back: the one way to the source (malachite#141)
@@ -1215,12 +1213,14 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const t = current ? extOf(current) : "";
   const liveProps = useMemo(() => (note ? split(front?.path === note.path ? front.text : note.text).props : {}), [note, front]);
   const nRunning = Object.values(running).filter(Boolean).length;
+  // in a window too narrow for the bar's keys: icons only (the kit's useBarFit; New note's name its .bar-label)
+  const bar = useBarFit();
   const mdCount = items.filter((i) => i.type === "md").length;
 
   return (
     <div className={`win frame${ws ? "" : " start"}`}>
       <Morph app="malachite" label="Malachite" before={settle} />
-      <header className="bar">
+      <header ref={bar} className="bar">
         <span className="lk"><AppMark app="malachite" size={26} idle label="Malachite" /><span className="wm">Malachite</span></span>
         <MenuBar commands={commands} menus={MENUS} />
         {ws && <WorkspaceWell workspace={ws} home={home} recent={recentItems} hubs={hubs.map(kitHub)} opening={opener.opening} onOpenFolder={openFolder} onConnect={() => setDlg("connect")}
@@ -1228,14 +1228,14 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         <span className="bend">
           {/* New note (the kit SplitKey, the owner's choice 2026-12-07): its press a blank note; its caret Blank note and
               From a template…, greyed with why when there is none */}
-          {ws && page === "notes" && !ro && <SplitKey kind="primary" icon="new-file" menu="New note" onClick={() => newNote()} items={[
+          {ws && page === "notes" && !ro && <SplitKey kind="primary" icon="new-file" menu="New note" aria-label="New note" data-tip-keys="Ctrl N" onClick={() => newNote()} items={[
             { id: "blank", label: "Blank note", shortcut: "Ctrl N", run: () => newNote() },
             shelf.some((t) => t.notes.length)
               ? { id: "template", label: "From a template…", meta: templateCount(shelf), run: fromTemplate }
-              : { id: "template", label: "From a template…", disabled: true, why: NO_TEMPLATES, run: () => {} }]}>New note</SplitKey>}
+              : { id: "template", label: "From a template…", disabled: true, why: NO_TEMPLATES, run: () => {} }]}><span className="bar-label">New note</span></SplitKey>}
           <Runtimes running={nRunning} version={peekVersion} />
           <Notifications {...notes} />
-          {ws && page === "notes" && <PanelsKey layout={LAYOUT} onToggle={togglePanel}
+          {ws && page === "notes" && <PanelsKey layout={LAYOUT} onToggle={fit.toggle}
             panels={[{ id: "l", label: "Files", keys: "Ctrl B", shown: fit.shown("l") }, { id: "r", label: "Links", keys: "Ctrl Alt B", shown: fit.shown("r") }]} />}
           <WindowKeys />
         </span>
@@ -1266,7 +1266,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           onHide={() => needs.hide(NEEDS)} />}
         {page === "notes" && (
           <div className="notes-page">
-            <Panel name={trashOpen ? "Trash" : "Files"} count={trashOpen ? (hub ? kept(hub.keep) : undefined) : `${shownItems.length}`} side="left" hidden={!!fit.hidden.l} overlay={fit.overlay === "l"} onFold={() => fit.fold("l")} onHidden={(h) => setPanel("l", h)} icon="a-notes" width={FILES_W}
+            <Panel name={trashOpen ? "Trash" : "Files"} count={trashOpen ? (hub ? kept(hub.keep) : undefined) : `${shownItems.length}`} side="left" {...fit.panel("l")} icon="a-notes" width={FILES_W}
               tools={<>
                 {!trashOpen && <Key size="sm" kind="quiet" round icon="filter" label="Important files only" aria-pressed={!allFiles} onClick={() => setShownFiles(allFiles ? "important" : "all")} />}
                 {!trashOpen && !ro && <><Key size="sm" kind="quiet" round icon="new-file" label="New file (Ctrl N)" onClick={() => newNote("")} /><Key size="sm" kind="quiet" round icon="new-folder" label="New folder" onClick={() => actions.newFolder("")} /></>}
@@ -1341,7 +1341,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             </section>
             </div>
 
-            <Panel name="Links" side="right" hidden={!!fit.hidden.r} overlay={fit.overlay === "r"} onFold={() => fit.fold("r")} onHidden={(h) => setPanel("r", h)} icon="references" width={LINKS_W}>
+            <Panel name="Links" side="right" {...fit.panel("r")} icon="references" width={LINKS_W}>
               <LinksCard links={links} self={current ?? ""} onOpen={glance} onCreate={(n) => onLink(createPath(n, true, current ?? ""), true)}
                 onRestore={(v) => current && setAsk({ title: `Restore ${baseName(current)} as it was ${v.time.slice(0, 16).replace("T", " ")}?`, note: "The current version stays in its versions; you can come back to it.", ok: "Restore",
                   run: () => api.restoreVersion(v.id, current).then(() => api.note(current)).then((n) => { setNote(n); setFront(null); dropDraft(); setRestored((k) => k + 1); reload(); api.links(current).then(setLinks, () => {}); }, fail) })}

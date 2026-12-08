@@ -2,7 +2,7 @@
 // a file's icon) is its handle, no +. Drag it to move the block; click it for the block's menu (Add a block below,
 // Delete, Duplicate, Move, Turn into). Blocks are selected with Esc, a Shift click on a handle or a drag down the
 // margin; then Alt Shift ↑↓ moves them, Backspace deletes them, Ctrl D duplicates them. Each is one undo step.
-import { Icon, Menu, type IconName, type MenuEntry } from "@paperboatlab/ui";
+import { Icon, Menu, panelOverlayOpen, type IconName, type MenuEntry } from "@paperboatlab/ui";
 import { fileIconFor } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { keymap } from "prosemirror-keymap";
@@ -117,7 +117,7 @@ export const blockEscape = keymap({
  *  editor leaves it alone (no block selected, no parent node) and the panel folds; the next Esc comes to the editor.
  *  The kit's canvas keys do the same. First among the editor's plugins. */
 export const overlayEscape = new Plugin({
-  props: { handleDOMEvents: { keydown: (_v, e) => e.key === "Escape" && !e.defaultPrevented && !!document.querySelector(".panel.side.overlay") } },
+  props: { handleDOMEvents: { keydown: (_v, e) => e.key === "Escape" && !e.defaultPrevented && panelOverlayOpen() } },
 });
 /** With blocks selected: the one before or after (or, with Shift, the selection grown by it). */
 function step(s: EditorState, dir: -1 | 1, grow: boolean): Transaction | null {
