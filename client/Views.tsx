@@ -1,6 +1,8 @@
 // The Views page (the mockup's): the hub's notes by their front matter, as Board, List or Timeline. A view
 // is a file (views/<name>.toml, client/views.ts); changing a saved one rewrites it, and moving a card to
 // another column sets that property on the note.
+import type { ToastNews } from "@paperboatlab/ui";
+import { toast } from "./help.ts";
 import { Icon, Key, MenuKey, Panel, Segmented, parseToml, type MenuEntry } from "@paperboatlab/ui";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Item } from "./api.ts";
@@ -15,14 +17,14 @@ const short = (d: number) => new Date(d).toLocaleDateString("en", { month: "shor
 const initials = (s: string) => s.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 
 /** `readOnly` (an example where it is): a view changes on the page only, never saved, and no card moves. */
-export function ViewsPage({ items, onOpen, ask, fail, readOnly }: { items: Item[]; onOpen: (p: string) => void; ask: Ask; fail: (e: Error) => void; readOnly?: boolean }) {
+export function ViewsPage({ items, onOpen, ask, fail, show, readOnly, help }: { items: Item[]; onOpen: (p: string) => void; ask: Ask; fail: (e: Error) => void; show: (t: ToastNews) => void; readOnly?: boolean; help?: string }) {
   const files = items.filter((i) => isView(i.path));
   const [views, setViews] = useState<View[]>([]);
   // a view file read again when it changes (anyone's edit); a broken one says where and is left out
   const stamp = files.map((f) => `${f.path}@${f.mtime}`).join("|");
   useEffect(() => {
     Promise.all(files.map((f) => api.text(f.path).then((t) => {
-      try { return readView(f.path, parseToml(t)); } catch (e) { fail(new Error(`${f.path}: ${(e as Error).message}`)); return null; }
+      try { return readView(f.path, parseToml(t)); } catch (e) { show(toast("malachite.msg.view-unreadable", { path: f.path, error: (e as Error).message })); return null; }
     }))).then((vs) => setViews(vs.filter((v): v is View => !!v)), fail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp]);
@@ -56,7 +58,7 @@ export function ViewsPage({ items, onOpen, ask, fail, readOnly }: { items: Item[
   ];
 
   return (
-    <Panel name={view.name} count={`${shown.length} notes · ${view.path ?? "not saved"}`} className="views"
+    <Panel help={help} name={view.name} count={`${shown.length} notes · ${view.path ?? "not saved"}`} className="views"
       tools={<>
         {!view.path && !readOnly && <Key size="sm" onClick={() => ask("Save view", view.name === DEFAULT.name && views.length ? "" : view.name, "Save", save)}>Save view</Key>}
         <MenuKey plain align="end" menu="Views" className="chip" items={picker}>Views<Icon name="chevron-down" size={12} /></MenuKey>

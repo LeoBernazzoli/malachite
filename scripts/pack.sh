@@ -10,7 +10,7 @@ v=$(node -p 'require("./package.json").version')
 top=$out/malachite-$v
 rm -rf "$top" "$top.tar.gz"
 mkdir -p "$top"
-cp -r bin server dist package.json LICENSE README.md commands.toml addons.toml "$top/"
+cp -r bin server shared dist package.json LICENSE README.md commands.toml addons.toml "$top/"  # shared/: the message catalogue the server says its refusals from
 cp node_modules/@paperboatlab/ui/src/marks/malachite/icon.png "$top/icon.png"  # the desktop entry's icon (paperboat app install)
 kit=$top/node_modules/@paperboatlab/ui
 mkdir -p "$kit/src"

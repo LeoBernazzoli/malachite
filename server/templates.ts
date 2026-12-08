@@ -5,13 +5,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { HubError, NOTE_OWN, paperboatHome } from "./hub.ts";
 import { split } from "./frontmatter.ts";
+import { say } from "../shared/messages.ts";
 
 export const templatesDir = () => path.join(paperboatHome(), "templates");
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const MAX = 1024 * 1024;   // a note bigger than this isn't a template
 
 function dirOf(name: string): string {
-  if (!NAME.test(name)) throw new HubError(`'${name}' isn't a template name (letters, digits, . _ -)`);
+  if (!NAME.test(name)) throw new HubError(say("malachite.msg.template-name", { name }));
   return path.join(templatesDir(), name);
 }
 
@@ -37,7 +38,7 @@ export function titleOf(text: string, file: string): string {
 
 export function install(name: string, from: string): string[] {
   const to = dirOf(name);
-  if (!fs.statSync(from, { throwIfNoEntry: false })?.isDirectory()) throw new HubError(`${from} isn't a folder`);
+  if (!fs.statSync(from, { throwIfNoEntry: false })?.isDirectory()) throw new HubError(say("malachite.msg.not-a-folder", { path: from }));
   const notes = notesIn(from);
   const stage = `${to}.new-${process.pid}`;
   fs.rmSync(stage, { recursive: true, force: true });
@@ -66,7 +67,7 @@ export function list(): Template[] {
 /** A template's text, by its add-on's name and its file there: only a note it has (never a path out of it). */
 export function read(name: string, file: string): string {
   const dir = dirOf(name);
-  if (!fs.existsSync(dir) || !notesIn(dir).includes(file)) throw new HubError(`no template ${name}/${file} · malachite template list`, 404);
+  if (!fs.existsSync(dir) || !notesIn(dir).includes(file)) throw new HubError(say("malachite.msg.no-template", { name, file }), 404);
   return fs.readFileSync(path.join(dir, file), "utf8");
 }
 

@@ -1,0 +1,234 @@
+{
+  "schema": "paperboat-keys/1",
+  "app": "malachite",
+  "version": "0.2.1",
+  "keys": [
+    {
+      "keys": "Ctrl N",
+      "mac": "⌘ N",
+      "command": "file.new",
+      "label": "New note",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl O",
+      "mac": "⌘ O",
+      "command": "file.open",
+      "label": "Open file…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Shift O",
+      "mac": "⌘ Shift O",
+      "command": "file.openFolder",
+      "label": "Open folder…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl S",
+      "mac": "⌘ S",
+      "command": "file.save",
+      "label": "Save",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Shift S",
+      "mac": "⌘ Shift S",
+      "command": "file.saveAs",
+      "label": "Save as…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl W",
+      "mac": "⌘ W",
+      "command": "file.close",
+      "label": "Close file",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl ,",
+      "mac": "⌘ ,",
+      "command": "file.settings",
+      "label": "Settings…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Z",
+      "mac": "⌘ Z",
+      "command": "edit.undo",
+      "label": "Undo",
+      "menu": "Edit",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Shift Z",
+      "mac": "⌘ Shift Z",
+      "command": "edit.redo",
+      "label": "Redo",
+      "menu": "Edit",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl F",
+      "mac": "⌘ F",
+      "command": "edit.find",
+      "label": "Find and replace…",
+      "menu": "Edit",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl K",
+      "mac": "⌘ K",
+      "command": "edit.search",
+      "label": "Run a command…",
+      "menu": "Edit",
+      "where": "window"
+    },
+    {
+      "keys": "Alt 1",
+      "mac": "Option 1",
+      "command": "view.notes",
+      "label": "Notes",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Alt 2",
+      "mac": "Option 2",
+      "command": "view.views",
+      "label": "Views",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Alt 3",
+      "mac": "Option 3",
+      "command": "view.graph",
+      "label": "Graph",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Alt 4",
+      "mac": "Option 4",
+      "command": "view.log",
+      "label": "Log",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl B",
+      "mac": "⌘ B",
+      "command": "view.files",
+      "label": "Files",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Alt B",
+      "mac": "⌘ Option B",
+      "command": "view.links",
+      "label": "Links",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Shift F",
+      "mac": "⌘ Shift F",
+      "command": "view.focus",
+      "label": "Focus mode",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl =",
+      "mac": "⌘ =",
+      "command": "view.bigger",
+      "label": "Bigger note text",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl -",
+      "mac": "⌘ -",
+      "command": "view.smaller",
+      "label": "Smaller note text",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl 0",
+      "mac": "⌘ 0",
+      "command": "view.usual",
+      "label": "Note text at its usual size",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Shift Enter",
+      "mac": "⌘ Shift Enter",
+      "command": "note.runall",
+      "label": "Run all cells",
+      "menu": "Note",
+      "where": "editor"
+    },
+    {
+      "keys": "F1",
+      "mac": "F1",
+      "command": "help.docs",
+      "label": "Malachite docs",
+      "does": "On a panel, page or dialog: its page in the Interface reference. Elsewhere: Malachite's docs",
+      "menu": "Help",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl /",
+      "mac": "⌘ /",
+      "command": "help.keys",
+      "label": "Keyboard shortcuts",
+      "menu": "Help",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Shift E",
+      "mac": "⌘ Shift E",
+      "command": "hub.files",
+      "label": "Show files",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Alt A",
+      "mac": "Option A",
+      "command": "hub.switch",
+      "label": "Switch app…",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Enter",
+      "mac": "⌘ Enter",
+      "command": "note.runCell",
+      "label": "Run the cell at the caret",
+      "menu": "Note",
+      "where": "editor"
+    }
+  ]
+}

@@ -1,0 +1,1066 @@
+{
+  "schema": "paperboat-help-ids/1",
+  "app": "malachite",
+  "version": "0.2.1",
+  "ids": [
+    {
+      "id": "malachite.page.start",
+      "kind": "page",
+      "title": "Start"
+    },
+    {
+      "id": "malachite.panel.rail",
+      "kind": "panel",
+      "title": "Rail"
+    },
+    {
+      "id": "malachite.panel.example-banner",
+      "kind": "panel",
+      "title": "Example banner"
+    },
+    {
+      "id": "malachite.panel.hub-needs",
+      "kind": "panel",
+      "title": "The hub's packages"
+    },
+    {
+      "id": "malachite.page.notes",
+      "kind": "page",
+      "title": "Notes"
+    },
+    {
+      "id": "malachite.panel.files",
+      "kind": "panel",
+      "title": "Files",
+      "parent": "malachite.page.notes"
+    },
+    {
+      "id": "malachite.panel.trash",
+      "kind": "panel",
+      "title": "Trash",
+      "parent": "malachite.page.notes"
+    },
+    {
+      "id": "malachite.panel.note",
+      "kind": "panel",
+      "title": "Note",
+      "parent": "malachite.page.notes"
+    },
+    {
+      "id": "malachite.panel.links",
+      "kind": "panel",
+      "title": "Links",
+      "parent": "malachite.page.notes"
+    },
+    {
+      "id": "malachite.page.views",
+      "kind": "page",
+      "title": "Views"
+    },
+    {
+      "id": "malachite.page.graph",
+      "kind": "page",
+      "title": "Graph"
+    },
+    {
+      "id": "malachite.page.log",
+      "kind": "page",
+      "title": "Activity log"
+    },
+    {
+      "id": "malachite.dialog.search",
+      "kind": "dialog",
+      "title": "Search (Ctrl K)"
+    },
+    {
+      "id": "malachite.dialog.settings",
+      "kind": "dialog",
+      "title": "Settings"
+    },
+    {
+      "id": "malachite.dialog.about",
+      "kind": "dialog",
+      "title": "About Malachite"
+    },
+    {
+      "id": "malachite.dialog.connect-hub",
+      "kind": "dialog",
+      "title": "Connect to a hub"
+    },
+    {
+      "id": "malachite.dialog.new-hub",
+      "kind": "dialog",
+      "title": "New hub"
+    },
+    {
+      "id": "malachite.dialog.not-a-hub",
+      "kind": "dialog",
+      "title": "Not a hub"
+    },
+    {
+      "id": "malachite.dialog.server-gone",
+      "kind": "dialog",
+      "title": "Malachite stopped (another took its place)"
+    },
+    {
+      "id": "malachite.dialog.typed-path",
+      "kind": "dialog",
+      "title": "Type a path"
+    },
+    {
+      "id": "malachite.dialog.open-from-hub",
+      "kind": "dialog",
+      "title": "Open from the hub"
+    },
+    {
+      "id": "malachite.dialog.save-to-hub",
+      "kind": "dialog",
+      "title": "Save as, in the hub"
+    },
+    {
+      "id": "malachite.dialog.unsaved",
+      "kind": "dialog",
+      "title": "Save changes?"
+    },
+    {
+      "id": "malachite.dialog.new-file",
+      "kind": "dialog",
+      "title": "New file"
+    },
+    {
+      "id": "malachite.dialog.new-folder",
+      "kind": "dialog",
+      "title": "New folder"
+    },
+    {
+      "id": "malachite.dialog.template-picker",
+      "kind": "dialog",
+      "title": "New note from a template"
+    },
+    {
+      "id": "malachite.dialog.template-name",
+      "kind": "dialog",
+      "title": "Name the note from a template"
+    },
+    {
+      "id": "malachite.dialog.rename",
+      "kind": "dialog",
+      "title": "Rename"
+    },
+    {
+      "id": "malachite.dialog.move-folder",
+      "kind": "dialog",
+      "title": "Move a large folder"
+    },
+    {
+      "id": "malachite.dialog.seal",
+      "kind": "dialog",
+      "title": "Seal a note"
+    },
+    {
+      "id": "malachite.dialog.property-value",
+      "kind": "dialog",
+      "title": "A property's value"
+    },
+    {
+      "id": "malachite.dialog.restore-version",
+      "kind": "dialog",
+      "title": "Restore a version"
+    },
+    {
+      "id": "malachite.dialog.empty-trash",
+      "kind": "dialog",
+      "title": "Empty the trash"
+    },
+    {
+      "id": "malachite.dialog.view-name",
+      "kind": "dialog",
+      "title": "Name a view"
+    },
+    {
+      "id": "malachite.dialog.rename-hub",
+      "kind": "dialog",
+      "title": "Rename the hub"
+    },
+    {
+      "id": "malachite.dialog.remove-hub",
+      "kind": "dialog",
+      "title": "Remove a hub from your list"
+    },
+    {
+      "id": "malachite.dialog.hub-question",
+      "kind": "dialog",
+      "title": "A hub's packages"
+    },
+    {
+      "id": "malachite.dialog.make-package",
+      "kind": "dialog",
+      "title": "Make a package"
+    },
+    {
+      "id": "malachite.dialog.choose-folder",
+      "kind": "dialog",
+      "title": "Choose a folder"
+    },
+    {
+      "id": "malachite.dialog.example-offer",
+      "kind": "dialog",
+      "title": "Open an example of a package you don't have"
+    },
+    {
+      "id": "malachite.dialog.app-switcher",
+      "kind": "dialog",
+      "title": "Switch app"
+    },
+    {
+      "id": "malachite.msg.hub-not-opened",
+      "kind": "message",
+      "title": "Couldn't open the hub"
+    },
+    {
+      "id": "malachite.msg.conflict-copy",
+      "kind": "message",
+      "title": "A conflict copy in {hub}"
+    },
+    {
+      "id": "malachite.msg.conflict-copies",
+      "kind": "message",
+      "title": "{count} conflict copies in {hub}"
+    },
+    {
+      "id": "malachite.msg.hub-schema-newer",
+      "kind": "message",
+      "title": "this hub has schema {schema}; this Malachite reads {reads}. Update Malachite."
+    },
+    {
+      "id": "malachite.msg.hub-package-installed",
+      "kind": "message",
+      "title": "{name} {version} installed from hub {hub}"
+    },
+    {
+      "id": "malachite.msg.hub-package-updated",
+      "kind": "message",
+      "title": "{name} updated to {version} from hub {hub}"
+    },
+    {
+      "id": "malachite.msg.hub-package-clash",
+      "kind": "message",
+      "title": "{name} from {hub} isn't installed"
+    },
+    {
+      "id": "malachite.msg.hub-package-failed",
+      "kind": "message",
+      "title": "{name} {version} from hub {hub} isn't installed"
+    },
+    {
+      "id": "malachite.msg.hub-packages-unreadable",
+      "kind": "message",
+      "title": "{hub}'s packages can't be read"
+    },
+    {
+      "id": "malachite.msg.hub-package-not-installed",
+      "kind": "message",
+      "title": "{name} isn't installed"
+    },
+    {
+      "id": "malachite.msg.package-removed",
+      "kind": "message",
+      "title": "{name} removed"
+    },
+    {
+      "id": "malachite.msg.package-not-removed",
+      "kind": "message",
+      "title": "{name} isn't removed"
+    },
+    {
+      "id": "malachite.msg.hub-packages-error",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "malachite.msg.hub-no-id",
+      "kind": "message",
+      "title": "{hub} has no id to trust it by"
+    },
+    {
+      "id": "malachite.msg.not-a-package",
+      "kind": "message",
+      "title": "{spec} isn't a package"
+    },
+    {
+      "id": "malachite.msg.package-not-in-folder",
+      "kind": "message",
+      "title": "{path} isn't in the hub"
+    },
+    {
+      "id": "malachite.msg.package-name",
+      "kind": "message",
+      "title": "{name} isn't a package name: a-z, 0-9 and -"
+    },
+    {
+      "id": "malachite.msg.package-not-yours",
+      "kind": "message",
+      "title": "you don't have {name}: install it first (the Launcher's Packages page)"
+    },
+    {
+      "id": "malachite.msg.package-in-hub",
+      "kind": "message",
+      "title": "{name} is in {hub} already"
+    },
+    {
+      "id": "malachite.msg.package-not-in-hub",
+      "kind": "message",
+      "title": "{name} isn't in {hub}"
+    },
+    {
+      "id": "malachite.msg.make-package-unavailable",
+      "kind": "message",
+      "title": "Make a package…"
+    },
+    {
+      "id": "malachite.msg.not-made-here",
+      "kind": "message",
+      "title": "{path} isn't a package made here"
+    },
+    {
+      "id": "malachite.msg.no-files-to-make",
+      "kind": "message",
+      "title": "no files to make it from"
+    },
+    {
+      "id": "malachite.msg.not-a-licence",
+      "kind": "message",
+      "title": "{licence} isn't a licence"
+    },
+    {
+      "id": "malachite.msg.which-folder",
+      "kind": "message",
+      "title": "which folder? one that is there"
+    },
+    {
+      "id": "malachite.msg.not-a-folder",
+      "kind": "message",
+      "title": "{path} isn't a folder"
+    },
+    {
+      "id": "malachite.msg.no-hub-open",
+      "kind": "message",
+      "title": "no hub is open"
+    },
+    {
+      "id": "malachite.msg.no-such-hub",
+      "kind": "message",
+      "title": "no such hub"
+    },
+    {
+      "id": "malachite.msg.hub-folder-missing",
+      "kind": "message",
+      "title": "can't find {name}'s folder ({path}) · paperboat hub move {name} <folder> points to where it is now"
+    },
+    {
+      "id": "malachite.msg.whole-path",
+      "kind": "message",
+      "title": "a whole path: from / or ~"
+    },
+    {
+      "id": "malachite.msg.path-not-there",
+      "kind": "message",
+      "title": "{path} isn't there"
+    },
+    {
+      "id": "malachite.msg.folder-in-example",
+      "kind": "message",
+      "title": "{name} is in the example {example}: copy it to change it"
+    },
+    {
+      "id": "malachite.msg.folder-not-a-hub",
+      "kind": "message",
+      "title": "{name} isn't a hub"
+    },
+    {
+      "id": "malachite.msg.hub-folder-exists",
+      "kind": "message",
+      "title": "{path} exists: pick another name"
+    },
+    {
+      "id": "malachite.msg.example-read-only",
+      "kind": "message",
+      "title": "{name} is an example: copy it to change it"
+    },
+    {
+      "id": "malachite.msg.example-needs-package",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "malachite.msg.not-a-version",
+      "kind": "message",
+      "title": "{version} isn't a version"
+    },
+    {
+      "id": "malachite.msg.not-into-example",
+      "kind": "message",
+      "title": "not into an example ({example}): copy it to a folder of yours"
+    },
+    {
+      "id": "malachite.msg.example-copied",
+      "kind": "message",
+      "title": "Copied to {path}"
+    },
+    {
+      "id": "malachite.msg.example-installing",
+      "kind": "message",
+      "title": "Installing {package}"
+    },
+    {
+      "id": "malachite.msg.example-installed",
+      "kind": "message",
+      "title": "{package} installed"
+    },
+    {
+      "id": "malachite.msg.example-not-installed",
+      "kind": "message",
+      "title": "{package} wasn't installed"
+    },
+    {
+      "id": "malachite.msg.example-copy-to-app",
+      "kind": "message",
+      "title": "{hub} is an example: copy the file to {app} instead"
+    },
+    {
+      "id": "malachite.msg.app-not-installed",
+      "kind": "message",
+      "title": "{app} is not installed · paperboat app install {app}"
+    },
+    {
+      "id": "malachite.msg.opened-in-app",
+      "kind": "message",
+      "title": "Opened in {app}"
+    },
+    {
+      "id": "malachite.msg.copied-to-app",
+      "kind": "message",
+      "title": "Copied to {app}"
+    },
+    {
+      "id": "malachite.msg.keep-values",
+      "kind": "message",
+      "title": "keep is one of {values}"
+    },
+    {
+      "id": "malachite.msg.setting-empty",
+      "kind": "message",
+      "title": "{key} can't be empty or hold quotes"
+    },
+    {
+      "id": "malachite.msg.not-a-hub-setting",
+      "kind": "message",
+      "title": "{key} is not a hub setting (name, author, keep, ignore)"
+    },
+    {
+      "id": "malachite.msg.hub-moved-how",
+      "kind": "message",
+      "title": "Move the hub"
+    },
+    {
+      "id": "malachite.msg.hub-own",
+      "kind": "message",
+      "title": "{path} is the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub"
+    },
+    {
+      "id": "malachite.msg.bad-path",
+      "kind": "message",
+      "title": "bad path"
+    },
+    {
+      "id": "malachite.msg.outside-hub",
+      "kind": "message",
+      "title": "outside the hub"
+    },
+    {
+      "id": "malachite.msg.file-not-found",
+      "kind": "message",
+      "title": "{path} not found"
+    },
+    {
+      "id": "malachite.msg.not-a-file",
+      "kind": "message",
+      "title": "{path} is not a file"
+    },
+    {
+      "id": "malachite.msg.file-exists",
+      "kind": "message",
+      "title": "{path} exists"
+    },
+    {
+      "id": "malachite.msg.file-made-meanwhile",
+      "kind": "message",
+      "title": "{path} exists: something else made it just now"
+    },
+    {
+      "id": "malachite.msg.not-started-here",
+      "kind": "message",
+      "title": "{name} isn't a file Malachite starts: a note, a diagram, a .jl, .py, .psf, .mo or .csv"
+    },
+    {
+      "id": "malachite.msg.not-written-here",
+      "kind": "message",
+      "title": "{target} isn't written yet"
+    },
+    {
+      "id": "malachite.msg.not-in-example",
+      "kind": "message",
+      "title": "{target} isn't in the example"
+    },
+    {
+      "id": "malachite.msg.hub-cant-move",
+      "kind": "message",
+      "title": "the hub itself can't move"
+    },
+    {
+      "id": "malachite.msg.diagrams-not-moved",
+      "kind": "message",
+      "title": "{path} not moved: its diagrams couldn't go with it ({error})"
+    },
+    {
+      "id": "malachite.msg.hub-cant-trash",
+      "kind": "message",
+      "title": "the hub itself can't go to the trash"
+    },
+    {
+      "id": "malachite.msg.file-refused",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "malachite.msg.file-gone",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "malachite.msg.file-in-the-way",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "malachite.msg.not-in-trash",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "malachite.msg.restored-renamed",
+      "kind": "message",
+      "title": "Restored under a new name"
+    },
+    {
+      "id": "malachite.msg.view-unreadable",
+      "kind": "message",
+      "title": "Couldn't read a view"
+    },
+    {
+      "id": "malachite.msg.not-saved-example",
+      "kind": "message",
+      "title": "Not saved: {why}"
+    },
+    {
+      "id": "malachite.msg.not-saved-read-only",
+      "kind": "message",
+      "title": "Not saved: the example is read-only"
+    },
+    {
+      "id": "malachite.msg.not-saved-sealed",
+      "kind": "message",
+      "title": "Not saved: the note is sealed"
+    },
+    {
+      "id": "malachite.msg.not-saved",
+      "kind": "message",
+      "title": "Not saved"
+    },
+    {
+      "id": "malachite.msg.saved-again",
+      "kind": "message",
+      "title": "Saved"
+    },
+    {
+      "id": "malachite.msg.save-failed",
+      "kind": "message",
+      "title": "Couldn't save {name}"
+    },
+    {
+      "id": "malachite.msg.note-sealed",
+      "kind": "message",
+      "title": "{path} is sealed"
+    },
+    {
+      "id": "malachite.msg.already-sealed",
+      "kind": "message",
+      "title": "{path} is already sealed"
+    },
+    {
+      "id": "malachite.msg.seal-by-writing",
+      "kind": "message",
+      "title": "a note is sealed with Seal, not by writing"
+    },
+    {
+      "id": "malachite.msg.not-a-property",
+      "kind": "message",
+      "title": "{key} is not a property to set"
+    },
+    {
+      "id": "malachite.msg.sealed-cards",
+      "kind": "message",
+      "title": "{path} is sealed: its cards keep their outputs"
+    },
+    {
+      "id": "malachite.msg.adding",
+      "kind": "message",
+      "title": "Adding {what}"
+    },
+    {
+      "id": "malachite.msg.added",
+      "kind": "message",
+      "title": "Added {what}"
+    },
+    {
+      "id": "malachite.msg.not-added-error",
+      "kind": "message",
+      "title": "Couldn't add it"
+    },
+    {
+      "id": "malachite.msg.not-added",
+      "kind": "message",
+      "title": "Not added"
+    },
+    {
+      "id": "malachite.msg.media-saved",
+      "kind": "message",
+      "title": "Saved"
+    },
+    {
+      "id": "malachite.msg.upload-name",
+      "kind": "message",
+      "title": "{path}: a file name with its type, outside dot folders"
+    },
+    {
+      "id": "malachite.msg.upload-too-large",
+      "kind": "message",
+      "title": "too large: 2 GiB at most"
+    },
+    {
+      "id": "malachite.msg.backup-kept",
+      "kind": "message",
+      "title": "Kept the old drawing as {path}"
+    },
+    {
+      "id": "malachite.msg.not-converted",
+      "kind": "message",
+      "title": "Not converted"
+    },
+    {
+      "id": "malachite.msg.not-a-flowchart",
+      "kind": "message",
+      "title": "Not converted"
+    },
+    {
+      "id": "malachite.msg.converted",
+      "kind": "message",
+      "title": "Converted to {path}"
+    },
+    {
+      "id": "malachite.msg.nothing-drawn",
+      "kind": "message",
+      "title": "Nothing drawn"
+    },
+    {
+      "id": "malachite.msg.diagram-saved",
+      "kind": "message",
+      "title": "Saved {path}"
+    },
+    {
+      "id": "malachite.msg.drawing-saved",
+      "kind": "message",
+      "title": "Saved {path}"
+    },
+    {
+      "id": "malachite.msg.table-copied",
+      "kind": "message",
+      "title": "Copied {rows} rows as tab-separated"
+    },
+    {
+      "id": "malachite.msg.table-not-copied",
+      "kind": "message",
+      "title": "Couldn't copy"
+    },
+    {
+      "id": "malachite.msg.table-deleted",
+      "kind": "message",
+      "title": "Deleted the table"
+    },
+    {
+      "id": "malachite.msg.table-pasted",
+      "kind": "message",
+      "title": "Pasted {rows} × {cols}"
+    },
+    {
+      "id": "malachite.msg.session-starting",
+      "kind": "message",
+      "title": "Starting the {lang} session"
+    },
+    {
+      "id": "malachite.msg.session-started",
+      "kind": "message",
+      "title": "{lang} session started"
+    },
+    {
+      "id": "malachite.msg.session-not-started",
+      "kind": "message",
+      "title": "{lang} session didn't start"
+    },
+    {
+      "id": "malachite.msg.no-session",
+      "kind": "message",
+      "title": "no {lang} session runs"
+    },
+    {
+      "id": "malachite.msg.cell-gone",
+      "kind": "message",
+      "title": "that cell changed or is gone: run it again"
+    },
+    {
+      "id": "malachite.msg.cell-too-big",
+      "kind": "message",
+      "title": "{file} is too big to run in a note (over {max} MB)"
+    },
+    {
+      "id": "malachite.msg.package-updated",
+      "kind": "message",
+      "title": "{name} updated to {version}"
+    },
+    {
+      "id": "malachite.msg.packages-updated",
+      "kind": "message",
+      "title": "{count} packages updated"
+    },
+    {
+      "id": "malachite.msg.package-ready",
+      "kind": "message",
+      "title": "{name} is ready"
+    },
+    {
+      "id": "malachite.msg.packages-ready",
+      "kind": "message",
+      "title": "{count} packages are ready"
+    },
+    {
+      "id": "malachite.msg.packages-removed",
+      "kind": "message",
+      "title": "{names} removed"
+    },
+    {
+      "id": "malachite.msg.paperboatd-not-running",
+      "kind": "message",
+      "title": "paperboatd is not running ({socket})"
+    },
+    {
+      "id": "malachite.msg.paperboatd-not-found",
+      "kind": "message",
+      "title": "paperboatd not found: install Paperboat (the paperboat-cli package) or set PAPERBOATD"
+    },
+    {
+      "id": "malachite.msg.paperboatd-start-failed",
+      "kind": "message",
+      "title": "paperboatd couldn't start ({path}: {error}): install Paperboat (the paperboat-cli package), or set PAPERBOATD to its paperboatd"
+    },
+    {
+      "id": "malachite.msg.paperboatd-no-answer",
+      "kind": "message",
+      "title": "paperboatd did not start ({error}); see {log}"
+    },
+    {
+      "id": "malachite.msg.paperboatd-went-away",
+      "kind": "message",
+      "title": "paperboatd went away"
+    },
+    {
+      "id": "malachite.msg.paperboatd-refused",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "malachite.msg.no-cli",
+      "kind": "message",
+      "title": "this needs the paperboat CLI on PATH"
+    },
+    {
+      "id": "malachite.msg.cli-no-answer",
+      "kind": "message",
+      "title": "paperboat {command}: no answer in {seconds} s"
+    },
+    {
+      "id": "malachite.msg.cli-refused",
+      "kind": "message",
+      "title": "paperboat {command}: {error}"
+    },
+    {
+      "id": "malachite.msg.example-copy-first",
+      "kind": "message",
+      "title": "{path} is the example {example}, read-only · paperboat example copy {example} --to <folder> makes a hub of it"
+    },
+    {
+      "id": "malachite.msg.template-install-usage",
+      "kind": "message",
+      "title": "malachite template install <name> --path <folder>"
+    },
+    {
+      "id": "malachite.msg.template-uninstall-usage",
+      "kind": "message",
+      "title": "malachite template uninstall <name>"
+    },
+    {
+      "id": "malachite.msg.template-not-a-command",
+      "kind": "message",
+      "title": "malachite template {verb}: not a command (install, uninstall, list)"
+    },
+    {
+      "id": "malachite.msg.hub-which",
+      "kind": "message",
+      "title": "which {what}? paperboat hub {verb} <{what}>"
+    },
+    {
+      "id": "malachite.msg.cli-not-a-command",
+      "kind": "message",
+      "title": "malachite {group}: not a command (hub …, template …)"
+    },
+    {
+      "id": "malachite.msg.hub-not-a-command",
+      "kind": "message",
+      "title": "paperboat hub {verb}: not a command (list, show, new, add, rename, config, move, history, restore, trust, untrust, remove)"
+    },
+    {
+      "id": "malachite.msg.cloud-hub-new",
+      "kind": "message",
+      "title": "Google Drive hubs come with Malachite's Drive sync (paperboat#16); make it here and move it later"
+    },
+    {
+      "id": "malachite.msg.cloud-hub-move",
+      "kind": "message",
+      "title": "Google Drive hubs come with Malachite's Drive sync (paperboat#16)"
+    },
+    {
+      "id": "malachite.msg.hub-already",
+      "kind": "message",
+      "title": "{path} is a hub already · paperboat hub add {path}"
+    },
+    {
+      "id": "malachite.msg.not-a-hub",
+      "kind": "message",
+      "title": "{path} is not a hub · paperboat hub new <name> --in {path} makes it one"
+    },
+    {
+      "id": "malachite.msg.not-a-hub-key",
+      "kind": "message",
+      "title": "{key} is not a hub setting: {keys} (keep: {keep})"
+    },
+    {
+      "id": "malachite.msg.hub-id-differs",
+      "kind": "message",
+      "title": "{path} is not {name} (its id differs)"
+    },
+    {
+      "id": "malachite.msg.folder-exists",
+      "kind": "message",
+      "title": "{path} exists: name a new folder"
+    },
+    {
+      "id": "malachite.msg.hub-open-elsewhere",
+      "kind": "message",
+      "title": "Malachite has {name} open: close it first (paperboat app stop malachite)"
+    },
+    {
+      "id": "malachite.msg.hub-name-not-folder",
+      "kind": "message",
+      "title": "\"{name}\" is a hub's name, not a folder: paperboat hub new <name> --in <folder>"
+    },
+    {
+      "id": "malachite.msg.hub-name-ambiguous",
+      "kind": "message",
+      "title": "{count} hubs are called {name}: name one by its folder ({paths})"
+    },
+    {
+      "id": "malachite.msg.no-hub-named",
+      "kind": "message",
+      "title": "no hub {name} · paperboat hub list shows them"
+    },
+    {
+      "id": "malachite.msg.template-name",
+      "kind": "message",
+      "title": "'{name}' isn't a template name (letters, digits, . _ -)"
+    },
+    {
+      "id": "malachite.msg.no-template",
+      "kind": "message",
+      "title": "no template {name}/{file} · malachite template list"
+    },
+    {
+      "id": "malachite.msg.bad-request",
+      "kind": "message",
+      "title": "{why}"
+    },
+    {
+      "id": "malachite.msg.wrong-host",
+      "kind": "message",
+      "title": "wrong host"
+    },
+    {
+      "id": "malachite.msg.wrong-origin",
+      "kind": "message",
+      "title": "wrong origin"
+    },
+    {
+      "id": "malachite.msg.too-large",
+      "kind": "message",
+      "title": "too large"
+    },
+    {
+      "id": "malachite.msg.server-failed",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "kit.msg.failed",
+      "kind": "message",
+      "title": "Couldn't do that"
+    },
+    {
+      "id": "kit.msg.copied",
+      "kind": "message",
+      "title": "{what} copied"
+    },
+    {
+      "id": "kit.msg.step-done",
+      "kind": "message",
+      "title": "Done: {step}"
+    },
+    {
+      "id": "kit.msg.step-undone",
+      "kind": "message",
+      "title": "Undone: {step}"
+    },
+    {
+      "id": "kit.msg.trashed",
+      "kind": "message",
+      "title": "Moved {what} to the trash"
+    },
+    {
+      "id": "kit.msg.trashed-changed",
+      "kind": "message",
+      "title": "Moved {what} to the trash"
+    },
+    {
+      "id": "kit.msg.trashed-undo",
+      "kind": "message",
+      "title": "Moved {what} to the trash"
+    },
+    {
+      "id": "kit.msg.renamed",
+      "kind": "message",
+      "title": "Renamed {from} to {to}"
+    },
+    {
+      "id": "kit.msg.moved",
+      "kind": "message",
+      "title": "Moved {what} to {where}"
+    },
+    {
+      "id": "kit.msg.duplicated",
+      "kind": "message",
+      "title": "Duplicated {what}"
+    },
+    {
+      "id": "kit.msg.created",
+      "kind": "message",
+      "title": "Created {what}"
+    },
+    {
+      "id": "kit.msg.restored",
+      "kind": "message",
+      "title": "Restored {what}"
+    },
+    {
+      "id": "kit.msg.renamed-back",
+      "kind": "message",
+      "title": "Renamed {to} back to {from}"
+    },
+    {
+      "id": "kit.msg.moved-back",
+      "kind": "message",
+      "title": "Moved {what} back to {where}"
+    },
+    {
+      "id": "kit.msg.step-failed",
+      "kind": "message",
+      "title": "Couldn't {undo} the {step}"
+    },
+    {
+      "id": "kit.msg.make-files-unreadable",
+      "kind": "message",
+      "title": "Can't read the files"
+    },
+    {
+      "id": "kit.msg.package-not-made",
+      "kind": "message",
+      "title": "{name} can't be made"
+    },
+    {
+      "id": "kit.msg.package-made",
+      "kind": "message",
+      "title": "{name} made"
+    },
+    {
+      "id": "kit.msg.package-making",
+      "kind": "message",
+      "title": "Making {name}"
+    },
+    {
+      "id": "kit.msg.package-installing",
+      "kind": "message",
+      "title": "Making {name}"
+    },
+    {
+      "id": "kit.msg.package-installed",
+      "kind": "message",
+      "title": "{name} made"
+    },
+    {
+      "id": "kit.msg.package-no-addon",
+      "kind": "message",
+      "title": "{name} made"
+    },
+    {
+      "id": "kit.msg.package-not-installed",
+      "kind": "message",
+      "title": "{name} made"
+    },
+    {
+      "id": "kit.msg.package-saving",
+      "kind": "message",
+      "title": "Saving {file}"
+    },
+    {
+      "id": "kit.msg.package-saved",
+      "kind": "message",
+      "title": "Saved {file}"
+    },
+    {
+      "id": "kit.msg.package-not-saved",
+      "kind": "message",
+      "title": "Can't save {file}"
+    },
+    {
+      "id": "kit.msg.launcher-not-opened",
+      "kind": "message",
+      "title": "Can't open the Launcher"
+    }
+  ]
+}

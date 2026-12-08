@@ -11,6 +11,7 @@ import type { HubPlace as Place } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { eventStream, httpSettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
+import { docsUrl } from "./help.ts";
 /** A hub's packages as it opens (server/hubPackages.ts's Opened). */
 export type HubPackages = {
   hub: string; author: string; trusted: boolean; installed: Installed[]; failed: { name: string; version: string; why: string }[];
@@ -56,7 +57,8 @@ const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 41
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({ error: r.statusText }));
-  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { body: j, status: r.status, reason: REASONS[r.status] ?? "refused", install: j.install });
+  // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
+  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { body: j, status: r.status, reason: REASONS[r.status] ?? "refused", install: j.install, ...(j.id ? { id: j.id, help: docsUrl(j.id) } : {}) });
   return j as T;
 }
 const q = (p: string) => encodeURIComponent(p);
@@ -174,7 +176,7 @@ export const api = {
   upload: async (p: string, body: Blob, replace = false) => {
     const r = await fetch(`/api/upload?path=${q(p)}${replace ? "&replace=1" : ""}`, { method: "POST", body });
     const j = await r.json().catch(() => ({ error: r.statusText }));
-    if (!r.ok) throw new Error(j.error ?? r.statusText);
+    if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), j.id ? { id: j.id, help: docsUrl(j.id) } : {});
     return j as { path: string };
   },
 };

@@ -2,10 +2,10 @@
 // the approved mockup says them (hub-packages-p7-3a9f.html): the question for a hub that isn't yours, a row per
 // package with what it adds and "unverified" (it comes from the hub's folder, not an index), a toolkit's native-code
 // line, Trust this hub; and the toasts for what installed, a clash that changed nothing, and a refusal.
+import { say, type Said } from "../shared/messages.ts";
 
 export type Ask = { name: string; version: string; update: boolean; adds: string; native: boolean; ticked: boolean; folder?: string };
 export type Installed = { name: string; version: string; update: boolean; addons: number };
-export type ToastWords = { title: string; detail: string; state: "done" | "failed" };
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -33,22 +33,22 @@ export function fromWords(from: string | null): string {
   return from;
 }
 
-export const installedToast = (hub: string, x: Installed): ToastWords => x.update
-  ? { title: `${x.name} updated to ${x.version} from hub ${hub}`, detail: `the hub changed it · ${count(x.addons, "add-on")}`, state: "done" }
-  : { title: `${x.name} ${x.version} installed from hub ${hub}`, detail: count(x.addons, "add-on"), state: "done" };
+/** The toasts, as the catalogue says them (shared/messages.ts): the page shows them with `news`. */
+export const installedToast = (hub: string, x: Installed): Said => x.update
+  ? say("malachite.msg.hub-package-updated", { name: x.name, version: x.version, hub, addons: count(x.addons, "add-on") })
+  : say("malachite.msg.hub-package-installed", { name: x.name, version: x.version, hub, addons: count(x.addons, "add-on") });
 
-export const clashToast = (hub: string, x: { name: string; have: string | null; from: string | null }): ToastWords =>
-  ({ title: `${x.name} from ${hub} isn't installed`, detail: `you have ${x.name}${x.have ? ` ${x.have}` : ""} from ${fromWords(x.from)} · nothing was changed`, state: "failed" });
+export const clashToast = (hub: string, x: { name: string; have: string | null; from: string | null }): Said =>
+  say("malachite.msg.hub-package-clash", { name: x.name, hub, have: `${x.name}${x.have ? ` ${x.have}` : ""}`, from: fromWords(x.from) });
 
 /** A refusal in the CLI's words, without its "paperboat package install:" lead-in. */
-export const failedToast = (hub: string, x: { name: string; version: string; why: string }): ToastWords =>
-  ({ title: `${x.name} ${x.version} from hub ${hub} isn't installed`, detail: `${x.why.replace(/^paperboat [\w-]+ [\w-]+: /, "").trim()} · nothing was changed`, state: "failed" });
+export const failedToast = (hub: string, x: { name: string; version: string; why: string }): Said =>
+  say("malachite.msg.hub-package-failed", { name: x.name, version: x.version, hub, error: x.why.replace(/^paperboat [\w-]+ [\w-]+: /, "").trim() });
 
 /** The hub's [packages] that `paperboat package check` can't read (a range it doesn't take, malachite#233): said, in its
  *  words, rather than nothing at all, since none of the hub's needs can be checked then. */
-export const unreadToast = (hub: string, e: unknown): ToastWords =>
-  ({ title: `${hub}'s packages can't be read`, state: "failed",
-    detail: `${String((e as Error)?.message ?? e).replace(/^paperboat [\w-]+ [\w-]+: /, "").trim()} · fix [packages] in .malachite/hub.toml; the hub opens without them` });
+export const unreadToast = (hub: string, e: unknown): Said =>
+  say("malachite.msg.hub-packages-unreadable", { hub, error: String((e as Error)?.message ?? e).replace(/^paperboat [\w-]+ [\w-]+: /, "").trim() });
 
 /** What removing a hub from your list offers (hub-packages-p7-3a9f.html, section 2): the server's broughtBy. */
 export type Brought = { remove: { name: string; version: string }[]; stays: { name: string; why: string }[] };

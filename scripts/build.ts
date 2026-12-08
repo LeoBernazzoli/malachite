@@ -27,11 +27,16 @@ fs.writeFileSync(path.join(dist, "index.html"), `<!doctype html>
 const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
 let commit = "";
 try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* not a checkout */ }
+// the docs F1 and Learn more open (client/help.ts): this release's, when the commit is its tag (a release's build);
+// else next, main's docs
+let tag = process.env.GITHUB_REF_TYPE === "tag" ? process.env.GITHUB_REF_NAME ?? "" : "";
+if (!tag) try { tag = execFileSync("git", ["describe", "--exact-match", "--tags", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* no tag here */ }
+const docs = tag.replace(/-.*$/, "") === `v${version}` ? version : "next";
 const options: esbuild.BuildOptions = {
   entryPoints: [path.join(root, "client/main.tsx")],
   bundle: true, format: "esm", outdir: dist, jsx: "automatic", target: "es2022", minify: !process.argv.includes("--watch"),
   sourcemap: true, loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" }, assetNames: "fonts/[name]-[hash]", logLevel: "warning",
-  define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit) },
+  define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit), __DOCS__: JSON.stringify(docs) },
 };
 if (process.argv.includes("--watch")) { await (await esbuild.context(options)).watch(); console.log("watching client/ → dist/"); }
 else await esbuild.build(options);

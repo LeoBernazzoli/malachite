@@ -232,6 +232,20 @@ flowchart LR
   declares, read with patterns). Read leaves a `file-slot` for them as for a flow (`markdown.ts`), Live's embed widget
   the same; App's `embedFor` picks the card. A note shown inside another renders `flat`: its embeds are links, so
   nothing nests. The card's Open is its app's (`OWNER`), or a tab here.
+- **Help ids, messages and the docs export** (paperboat-ui `docs/export.md`): `client/help.ts` names every panel, page
+  and dialog (`INTERFACE`, `HELP.<name>`, in window order): the kit's `Panel` and `Dialog` take it as `data-help` (a kit
+  dialog or an `AskDialog` through `HelpScope` or `help`; the rail and the notices through a `display: contents`
+  wrapper), and F1 opens `https://paperboatlab.org/docs/malachite/<docs>/help/<id>.html` for the one around the focus
+  (the kit's `helpAtFocus`), else Malachite's docs. F1's entry (`help.docs`' `keyDoes`) says so in Settings › Shortcuts
+  and `keys.json`. `<docs>` is `__DOCS__` (`scripts/build.ts`): a release's version when the commit is its tag, else
+  `next`. `shared/messages.ts` is the message catalogue, run by the page and the server alike: every toast the page
+  shows (`toast(id, values)`, or `news(said)` for one the server worded) and every refusal the server sends
+  (`HubError`, `ControlError`, `NoSession`, the packages news: `say(id, values)`, sent as `{error, id}`), each with what
+  it means and what to do; a toast of one has Learn more on its page. The window is in the kit's `DocsScope`
+  (`docsAt()`), so the kit's own toasts (Files' undo history, a failure) link to their entries in Malachite's docs.
+  `client/commands.ts` is the command registry (`malachiteCommands`), pure, so `npm run docs:export`
+  (`scripts/docs-export.ts`) writes the keys, the Ctrl K commands, the settings, the messages and the help ids to
+  `docs/export/` from the code (committed; CI fails when it is stale), where the docs build reads them.
 - **From the kit** (`@paperboatlab/ui`): the shell's parts (the bar `.win > .bar`, MenuBar and the command
   registry, WindowKeys, Rail, Panel, PanelsKey, Search, Menu, Dialog, Settings, ThemeSetting, ShortcutList, Toasts, Notifications,
   RuntimesKey), the one file workflow (`/workspace`: Start, WorkspaceWell, fileMenu, recentMenu, NotAHub,

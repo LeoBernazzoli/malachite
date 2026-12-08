@@ -21,6 +21,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run docs:export -- --check   # docs/export/ is what the code makes now (paperboat-ui docs/export.md)
       - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test
         env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples" }

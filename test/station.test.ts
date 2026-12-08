@@ -152,11 +152,11 @@ test("GET /api/station: what the package holds and the hub's flows on it; 404 an
     const ok = await get("stations/bar.pst");
     assert.equal(ok.status, 200);
     assert.deepEqual([ok.json.name, ok.json.flows, ok.json.graph.groups[0].label], ["barista", ["flows/a.psf"], "Pour Base"]);
-    assert.deepEqual(await get("stations/none.pst"), { status: 404, json: { error: "stations/none.pst not found" } });
-    assert.deepEqual(await get("stations/bad.pst"), { status: 422, json: { error: "it isn't a station package (not a zip)" } });
+    assert.deepEqual(await get("stations/none.pst"), { status: 404, json: { error: "stations/none.pst not found", id: "malachite.msg.file-not-found" } });
+    assert.deepEqual(await get("stations/bad.pst"), { status: 422, json: { error: "it isn't a station package (not a zip)", id: "malachite.msg.bad-request" } });
     // a malicious descriptor: refused with a reason, and the server's objects untouched
     fs.writeFileSync(path.join(hub, "stations/evil.pst"), zip({ "PACKAGE.json": JSON.stringify({ name: "evil" }), "descriptor.toml": 'constructor.prototype.sealed = true\n[__proto__]\npolluted = "yes"\n' }));
-    assert.deepEqual(await get("stations/evil.pst"), { status: 422, json: { error: "descriptor.toml, line 1: a key named constructor" } });
+    assert.deepEqual(await get("stations/evil.pst"), { status: 422, json: { error: "descriptor.toml, line 1: a key named constructor", id: "malachite.msg.bad-request" } });
     assert.deepEqual([({} as Record<string, unknown>).sealed, ({} as Record<string, unknown>).polluted], [undefined, undefined]);
   } finally { server.close(); }
 });

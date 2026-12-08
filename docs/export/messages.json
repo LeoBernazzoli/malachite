@@ -1,0 +1,1961 @@
+{
+  "schema": "paperboat-messages/1",
+  "app": "malachite",
+  "version": "0.2.1",
+  "messages": [
+    {
+      "id": "malachite.msg.hub-not-opened",
+      "level": "error",
+      "from": "page",
+      "title": "Couldn't open the hub",
+      "detail": "{error} · the terminal running malachite says why",
+      "params": {
+        "error": "why, as the server said it"
+      },
+      "meaning": "Malachite couldn't read the hub it was asked to open: its folder, its settings or its index.",
+      "fix": "Read the reason; the terminal that runs malachite (or the Launcher's log) has the rest. Fix it, then open the hub again."
+    },
+    {
+      "id": "malachite.msg.conflict-copy",
+      "level": "error",
+      "from": "page",
+      "title": "A conflict copy in {hub}",
+      "detail": "{files} · two machines changed the same file: keep what you want, trash the other",
+      "params": {
+        "hub": "the hub",
+        "files": "the copy's name"
+      },
+      "meaning": "A sync client (Dropbox, Drive, Syncthing) found the same file changed on two machines and kept both. Files marks the copy.",
+      "fix": "Open both, keep what you want in one, and move the other to the trash."
+    },
+    {
+      "id": "malachite.msg.conflict-copies",
+      "level": "error",
+      "from": "page",
+      "title": "{count} conflict copies in {hub}",
+      "detail": "{files} · two machines changed the same file: keep what you want, trash the other",
+      "params": {
+        "count": "how many",
+        "hub": "the hub",
+        "files": "the first three copies' names"
+      },
+      "meaning": "A sync client found files changed on two machines and kept both versions of each. Files marks the copies.",
+      "fix": "Open each pair, keep what you want in one, and move the other to the trash."
+    },
+    {
+      "id": "malachite.msg.hub-schema-newer",
+      "level": "error",
+      "from": "server",
+      "title": "this hub has schema {schema}; this Malachite reads {reads}. Update Malachite.",
+      "params": {
+        "schema": "the hub's format",
+        "reads": "the newest format this Malachite reads"
+      },
+      "meaning": "A newer Malachite wrote this hub's settings; this one would misread them, so it doesn't open the hub.",
+      "fix": "Update Malachite (Paperboat Launcher › Apps), then open the hub again."
+    },
+    {
+      "id": "malachite.msg.hub-package-installed",
+      "level": "done",
+      "from": "page",
+      "title": "{name} {version} installed from hub {hub}",
+      "detail": "{addons}",
+      "params": {
+        "name": "the package",
+        "version": "its version",
+        "hub": "the hub",
+        "addons": "how many add-ons it added"
+      },
+      "meaning": "The hub needs this package, and it is now installed for you. It stays after the hub closes.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.hub-package-updated",
+      "level": "done",
+      "from": "page",
+      "title": "{name} updated to {version} from hub {hub}",
+      "detail": "the hub changed it · {addons}",
+      "params": {
+        "name": "the package",
+        "version": "its new version",
+        "hub": "the hub",
+        "addons": "how many add-ons"
+      },
+      "meaning": "The hub's own copy of the package changed, and the version you have followed it.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.hub-package-clash",
+      "level": "error",
+      "from": "page",
+      "title": "{name} from {hub} isn't installed",
+      "detail": "you have {have} from {from} · nothing was changed",
+      "params": {
+        "name": "the package",
+        "hub": "the hub",
+        "have": "the package and the version you have",
+        "from": "where yours came from"
+      },
+      "meaning": "You already have a package of that name from somewhere else; Malachite never replaces it with the hub's.",
+      "fix": "Keep yours, or remove it in Paperboat Launcher › Packages and open the hub again to take the hub's."
+    },
+    {
+      "id": "malachite.msg.hub-package-failed",
+      "level": "error",
+      "from": "page",
+      "title": "{name} {version} from hub {hub} isn't installed",
+      "detail": "{error} · nothing was changed",
+      "params": {
+        "name": "the package",
+        "version": "its version",
+        "hub": "the hub",
+        "error": "why, as paperboat package install said"
+      },
+      "meaning": "Installing one of the hub's packages failed; the rest of the hub opened.",
+      "fix": "Read the reason, fix it, then install it from the hub's notice or Settings › Hub › Packages."
+    },
+    {
+      "id": "malachite.msg.hub-packages-unreadable",
+      "level": "error",
+      "from": "page",
+      "title": "{hub}'s packages can't be read",
+      "detail": "{error} · fix [packages] in .malachite/hub.toml; the hub opens without them",
+      "params": {
+        "hub": "the hub",
+        "error": "what paperboat package check couldn't read"
+      },
+      "meaning": "The hub's [packages] list holds something the CLI can't read (a version range it doesn't take), so none of its needs can be checked.",
+      "fix": "Fix [packages] in .malachite/hub.toml (paperboat hub config, or Settings › Hub › Packages), then open the hub again."
+    },
+    {
+      "id": "malachite.msg.hub-package-not-installed",
+      "level": "error",
+      "from": "page",
+      "title": "{name} isn't installed",
+      "detail": "{error}",
+      "params": {
+        "name": "the package",
+        "error": "why, from its install"
+      },
+      "meaning": "The hub's notice lists what it needs; this one isn't installed, and the line says why.",
+      "fix": "Read the reason; install it again from the notice, or from Paperboat Launcher › Packages."
+    },
+    {
+      "id": "malachite.msg.package-removed",
+      "level": "done",
+      "from": "page",
+      "title": "{name} removed",
+      "detail": "only {hub} brought it",
+      "params": {
+        "name": "the package",
+        "hub": "the hub removed from your list"
+      },
+      "meaning": "You removed a hub from your list and chose to remove the packages only it brought.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.package-not-removed",
+      "level": "error",
+      "from": "page",
+      "title": "{name} isn't removed",
+      "detail": "{error}",
+      "params": {
+        "name": "the package",
+        "error": "why, as paperboat package remove said"
+      },
+      "meaning": "The hub left your list, but one of the packages only it brought couldn't be removed.",
+      "fix": "Read the reason; remove it in Paperboat Launcher › Packages."
+    },
+    {
+      "id": "malachite.msg.hub-packages-error",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "what hub.toml's [packages] holds that Malachite can't read or write"
+      },
+      "meaning": "The hub's [packages] list in .malachite/hub.toml can't be read or changed as asked.",
+      "fix": "Fix the line in .malachite/hub.toml (paperboat hub config), then try again."
+    },
+    {
+      "id": "malachite.msg.hub-no-id",
+      "level": "error",
+      "from": "server",
+      "title": "{hub} has no id to trust it by",
+      "params": {
+        "hub": "the hub"
+      },
+      "meaning": "Trust is kept by a hub's id, and this hub has none (an old hub, or its hub.toml was edited).",
+      "fix": "Open the hub in Malachite once: it gives the hub an id. Then trust it."
+    },
+    {
+      "id": "malachite.msg.not-a-package",
+      "level": "error",
+      "from": "server",
+      "title": "{spec} isn't a package",
+      "params": {
+        "spec": "name@version, as asked"
+      },
+      "meaning": "A package is named a-z, 0-9 and -, with a version of letters, digits and . + -.",
+      "fix": "Check the hub's [packages] list."
+    },
+    {
+      "id": "malachite.msg.package-not-in-folder",
+      "level": "error",
+      "from": "server",
+      "title": "{path} isn't in the hub",
+      "params": {
+        "path": "the package folder asked for"
+      },
+      "meaning": "The hub's own package must be in its packages/ folder.",
+      "fix": "Put the package in the hub's packages/, or install it from an index."
+    },
+    {
+      "id": "malachite.msg.package-name",
+      "level": "error",
+      "from": "server",
+      "title": "{name} isn't a package name: a-z, 0-9 and -",
+      "params": {
+        "name": "the name given"
+      },
+      "meaning": "A package's name is lower-case letters, digits and dashes, up to 64.",
+      "fix": "Change the name."
+    },
+    {
+      "id": "malachite.msg.package-not-yours",
+      "level": "error",
+      "from": "server",
+      "title": "you don't have {name}: install it first (the Launcher's Packages page)",
+      "params": {
+        "name": "the package"
+      },
+      "meaning": "A hub lists only packages you have installed.",
+      "fix": "Install it in Paperboat Launcher › Packages, then add it to the hub."
+    },
+    {
+      "id": "malachite.msg.package-in-hub",
+      "level": "error",
+      "from": "server",
+      "title": "{name} is in {hub} already",
+      "params": {
+        "name": "the package",
+        "hub": "the hub"
+      },
+      "meaning": "The hub lists that package already.",
+      "fix": "Nothing to do; change its version in .malachite/hub.toml if you need another."
+    },
+    {
+      "id": "malachite.msg.package-not-in-hub",
+      "level": "error",
+      "from": "server",
+      "title": "{name} isn't in {hub}",
+      "params": {
+        "name": "the package",
+        "hub": "the hub"
+      },
+      "meaning": "The hub doesn't list that package, so there is nothing to take off.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.make-package-unavailable",
+      "level": "error",
+      "from": "page",
+      "title": "Make a package…",
+      "detail": "{why}",
+      "params": {
+        "why": "why not now: no hub open, or an example"
+      },
+      "meaning": "A package is made from a hub's files, and an example can't be changed.",
+      "fix": "Open a hub of yours (or copy the example), then make it."
+    },
+    {
+      "id": "malachite.msg.not-made-here",
+      "level": "error",
+      "from": "server",
+      "title": "{path} isn't a package made here",
+      "params": {
+        "path": "the folder"
+      },
+      "meaning": "Install and Save as .pbpkg take only a package this Malachite made.",
+      "fix": "Make it first, then install it."
+    },
+    {
+      "id": "malachite.msg.no-files-to-make",
+      "level": "error",
+      "from": "server",
+      "title": "no files to make it from",
+      "meaning": "A package needs at least one file.",
+      "fix": "Choose files in Files first."
+    },
+    {
+      "id": "malachite.msg.not-a-licence",
+      "level": "error",
+      "from": "server",
+      "title": "{licence} isn't a licence",
+      "params": {
+        "licence": "what was given"
+      },
+      "meaning": "The licence must be an SPDX id.",
+      "fix": "Pick one from the list."
+    },
+    {
+      "id": "malachite.msg.which-folder",
+      "level": "error",
+      "from": "server",
+      "title": "which folder? one that is there",
+      "meaning": "The folder to make the package into isn't there.",
+      "fix": "Choose a folder that exists."
+    },
+    {
+      "id": "malachite.msg.not-a-folder",
+      "level": "error",
+      "from": "server",
+      "title": "{path} isn't a folder",
+      "params": {
+        "path": "the path given"
+      },
+      "meaning": "The path names a file, or nothing.",
+      "fix": "Choose a folder that exists."
+    },
+    {
+      "id": "malachite.msg.no-hub-open",
+      "level": "error",
+      "from": "server",
+      "title": "no hub is open",
+      "meaning": "That works on the open hub, and this window has none.",
+      "fix": "Open a hub first (File › Connect to a hub…)."
+    },
+    {
+      "id": "malachite.msg.no-such-hub",
+      "level": "error",
+      "from": "server",
+      "title": "no such hub",
+      "meaning": "Your list of hubs has no hub with that id: it was removed meanwhile.",
+      "fix": "Open it by its folder (File › Open folder…)."
+    },
+    {
+      "id": "malachite.msg.hub-folder-missing",
+      "level": "error",
+      "from": "server",
+      "title": "can't find {name}'s folder ({path}) · paperboat hub move {name} <folder> points to where it is now",
+      "params": {
+        "name": "the hub",
+        "path": "where it was"
+      },
+      "meaning": "The hub's folder isn't where your list says: it was moved, renamed or deleted, or its drive isn't there.",
+      "fix": "Run paperboat hub move with the folder's new place, or plug the drive in. If it is gone, remove it from your list."
+    },
+    {
+      "id": "malachite.msg.whole-path",
+      "level": "error",
+      "from": "server",
+      "title": "a whole path: from / or ~",
+      "meaning": "A typed path must say where it starts.",
+      "fix": "Type it from / or ~."
+    },
+    {
+      "id": "malachite.msg.path-not-there",
+      "level": "error",
+      "from": "server",
+      "title": "{path} isn't there",
+      "params": {
+        "path": "the path typed or remembered"
+      },
+      "meaning": "Nothing is at that path now; Open recent forgets it.",
+      "fix": "Check the path, or open the folder where it is now."
+    },
+    {
+      "id": "malachite.msg.folder-in-example",
+      "level": "error",
+      "from": "server",
+      "title": "{name} is in the example {example}: copy it to change it",
+      "params": {
+        "name": "the folder",
+        "example": "the example's id"
+      },
+      "meaning": "An example is read-only: a folder in it can't become a hub.",
+      "fix": "Copy the example to a folder of yours (its banner's Copy), then work there."
+    },
+    {
+      "id": "malachite.msg.folder-not-a-hub",
+      "level": "info",
+      "from": "server",
+      "title": "{name} isn't a hub",
+      "params": {
+        "name": "the folder"
+      },
+      "meaning": "Malachite works in hubs only; the folder has no .malachite/ yet. Malachite asks to make it one.",
+      "fix": "Make it a hub, or open a hub instead."
+    },
+    {
+      "id": "malachite.msg.hub-folder-exists",
+      "level": "error",
+      "from": "server",
+      "title": "{path} exists: pick another name",
+      "params": {
+        "path": "the folder New hub would make"
+      },
+      "meaning": "New hub makes a folder by its name in ~/Documents/paperboat, and one of that name is there.",
+      "fix": "Pick another name, or open that folder as a hub."
+    },
+    {
+      "id": "malachite.msg.example-read-only",
+      "level": "error",
+      "from": "server",
+      "title": "{name} is an example: copy it to change it",
+      "params": {
+        "name": "the example"
+      },
+      "meaning": "An example opens where it is, read-only, so it stays as its package made it.",
+      "fix": "Copy it (the banner's Copy) and change the copy."
+    },
+    {
+      "id": "malachite.msg.example-needs-package",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "paperboat example open's words"
+      },
+      "meaning": "The example belongs to a package you don't have. Malachite offers to install it.",
+      "fix": "Install and open, from the offer."
+    },
+    {
+      "id": "malachite.msg.not-a-version",
+      "level": "error",
+      "from": "server",
+      "title": "{version} isn't a version",
+      "params": {
+        "version": "what was given"
+      },
+      "meaning": "A version is letters, digits and . + -.",
+      "fix": "Pick the package again from Ctrl K."
+    },
+    {
+      "id": "malachite.msg.not-into-example",
+      "level": "error",
+      "from": "server",
+      "title": "not into an example ({example}): copy it to a folder of yours",
+      "params": {
+        "example": "the example's id"
+      },
+      "meaning": "An example can't take a copy: it is read-only.",
+      "fix": "Choose a folder of yours."
+    },
+    {
+      "id": "malachite.msg.example-copied",
+      "level": "done",
+      "from": "page",
+      "title": "Copied to {path}",
+      "detail": "It opens in a new window",
+      "params": {
+        "path": "the copy"
+      },
+      "meaning": "The example is copied to a folder of yours, as a hub you can change.",
+      "fix": "Nothing to do; work in the new window."
+    },
+    {
+      "id": "malachite.msg.example-installing",
+      "level": "info",
+      "from": "page",
+      "title": "Installing {package}",
+      "detail": "for the example {example}",
+      "params": {
+        "package": "the package",
+        "example": "the example"
+      },
+      "meaning": "The package the example comes with is being installed.",
+      "fix": "Nothing to do; the example opens once it is in."
+    },
+    {
+      "id": "malachite.msg.example-installed",
+      "level": "done",
+      "from": "page",
+      "title": "{package} installed",
+      "detail": "opening {example}",
+      "params": {
+        "package": "the package and its version",
+        "example": "the example"
+      },
+      "meaning": "The package is installed; its example opens now.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.example-not-installed",
+      "level": "error",
+      "from": "page",
+      "title": "{package} wasn't installed",
+      "detail": "{error}",
+      "params": {
+        "package": "the package",
+        "error": "why, as paperboat package install said"
+      },
+      "meaning": "Installing the example's package failed, so the example doesn't open.",
+      "fix": "Read the reason, fix it, then try again from Ctrl K."
+    },
+    {
+      "id": "malachite.msg.example-copy-to-app",
+      "level": "error",
+      "from": "server",
+      "title": "{hub} is an example: copy the file to {app} instead",
+      "params": {
+        "hub": "the example",
+        "app": "the app"
+      },
+      "meaning": "An app works in the hub when it opens a hub's file; an example can't be changed.",
+      "fix": "Use Copy to the app: it gets a copy in its own folder."
+    },
+    {
+      "id": "malachite.msg.app-not-installed",
+      "level": "error",
+      "from": "server",
+      "title": "{app} is not installed · paperboat app install {app}",
+      "params": {
+        "app": "the app"
+      },
+      "meaning": "The file belongs to an app you don't have.",
+      "fix": "Install the app (the command, or Paperboat Launcher › Apps), then open the file again."
+    },
+    {
+      "id": "malachite.msg.opened-in-app",
+      "level": "done",
+      "from": "page",
+      "title": "Opened in {app}",
+      "detail": "{app} works in {hub}",
+      "params": {
+        "app": "the app",
+        "hub": "the hub"
+      },
+      "meaning": "The file opened in its app, in a new window, on this hub: what you change there is in the hub.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.copied-to-app",
+      "level": "done",
+      "from": "page",
+      "title": "Copied to {app}",
+      "detail": "{path} · not in the hub",
+      "params": {
+        "app": "the app",
+        "path": "the copy"
+      },
+      "meaning": "A copy of the file is in the app's own folder, outside the hub; the hub's file stays as it was.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.keep-values",
+      "level": "error",
+      "from": "server",
+      "title": "keep is one of {values}",
+      "params": {
+        "values": "what keep takes"
+      },
+      "meaning": "How long the hub keeps versions and trash is one of a few choices.",
+      "fix": "Pick one from Settings › Hub."
+    },
+    {
+      "id": "malachite.msg.setting-empty",
+      "level": "error",
+      "from": "server",
+      "title": "{key} can't be empty or hold quotes",
+      "params": {
+        "key": "name or author"
+      },
+      "meaning": "The hub's name and author are written into hub.toml as they are.",
+      "fix": "Type it without quotes or line breaks."
+    },
+    {
+      "id": "malachite.msg.not-a-hub-setting",
+      "level": "error",
+      "from": "server",
+      "title": "{key} is not a hub setting (name, author, keep, ignore)",
+      "params": {
+        "key": "what was asked"
+      },
+      "meaning": "A hub has four settings.",
+      "fix": "Use one of them."
+    },
+    {
+      "id": "malachite.msg.hub-moved-how",
+      "level": "info",
+      "from": "page",
+      "title": "Move the hub",
+      "detail": "Close it first, then: paperboat hub move {hub} <folder>",
+      "params": {
+        "hub": "the hub"
+      },
+      "meaning": "Moving a hub's folder is the CLI's, while no app has it open.",
+      "fix": "Close the hub, then run the command with the new folder."
+    },
+    {
+      "id": "malachite.msg.hub-own",
+      "level": "error",
+      "from": "server",
+      "title": "{path} is the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub",
+      "params": {
+        "path": "the file or folder"
+      },
+      "meaning": "The hub's own folder holds its id, settings and history; Malachite never changes it as a file.",
+      "fix": "Change the hub's settings in Settings › Hub (or paperboat hub config)."
+    },
+    {
+      "id": "malachite.msg.bad-path",
+      "level": "error",
+      "from": "server",
+      "title": "bad path",
+      "meaning": "The path is empty or holds a character no path may.",
+      "fix": "Type the path again."
+    },
+    {
+      "id": "malachite.msg.outside-hub",
+      "level": "error",
+      "from": "server",
+      "title": "outside the hub",
+      "meaning": "The path leads out of the hub (through .. or a link); Malachite only touches what is inside it.",
+      "fix": "Choose a file inside the hub."
+    },
+    {
+      "id": "malachite.msg.file-not-found",
+      "level": "error",
+      "from": "server",
+      "title": "{path} not found",
+      "params": {
+        "path": "the file"
+      },
+      "meaning": "The file isn't there now: something outside Malachite moved or deleted it.",
+      "fix": "Nothing changed; Files shows what is there."
+    },
+    {
+      "id": "malachite.msg.not-a-file",
+      "level": "error",
+      "from": "server",
+      "title": "{path} is not a file",
+      "params": {
+        "path": "the path"
+      },
+      "meaning": "The path names a folder.",
+      "fix": "Choose a file."
+    },
+    {
+      "id": "malachite.msg.file-exists",
+      "level": "error",
+      "from": "server",
+      "title": "{path} exists",
+      "params": {
+        "path": "the file"
+      },
+      "meaning": "A file of that name is there already.",
+      "fix": "Pick another name, or open that file."
+    },
+    {
+      "id": "malachite.msg.file-made-meanwhile",
+      "level": "error",
+      "from": "server",
+      "title": "{path} exists: something else made it just now",
+      "params": {
+        "path": "the file"
+      },
+      "meaning": "Between the check and the write, another program made the file; it is kept as it is.",
+      "fix": "Open it, or pick another name."
+    },
+    {
+      "id": "malachite.msg.not-started-here",
+      "level": "error",
+      "from": "server",
+      "title": "{name} isn't a file Malachite starts: a note, a diagram, a .jl, .py, .psf, .mo or .csv",
+      "params": {
+        "name": "the file's name"
+      },
+      "meaning": "A link to a file not written yet creates it only when Malachite knows how to start a file of its kind.",
+      "fix": "Make the file in its app, or change the link."
+    },
+    {
+      "id": "malachite.msg.not-written-here",
+      "level": "error",
+      "from": "page",
+      "title": "{target} isn't written yet",
+      "detail": "Malachite starts notes, diagrams and .jl, .py, .psf, .mo and .csv files",
+      "params": {
+        "target": "the link's target"
+      },
+      "meaning": "The link names a file that isn't there, of a kind Malachite doesn't start.",
+      "fix": "Make the file in its app, or change the link."
+    },
+    {
+      "id": "malachite.msg.not-in-example",
+      "level": "error",
+      "from": "page",
+      "title": "{target} isn't in the example",
+      "detail": "{why}",
+      "params": {
+        "target": "the link's target",
+        "why": "that the example is read-only"
+      },
+      "meaning": "The link names a file the example doesn't have, and an example can't take a new one.",
+      "fix": "Copy the example (its banner's Copy) to make the file in the copy."
+    },
+    {
+      "id": "malachite.msg.hub-cant-move",
+      "level": "error",
+      "from": "server",
+      "title": "the hub itself can't move",
+      "meaning": "Rename and move take a file or folder in the hub, not the hub.",
+      "fix": "Move the hub with paperboat hub move."
+    },
+    {
+      "id": "malachite.msg.diagrams-not-moved",
+      "level": "error",
+      "from": "server",
+      "title": "{path} not moved: its diagrams couldn't go with it ({error})",
+      "params": {
+        "path": "the note",
+        "error": "why"
+      },
+      "meaning": "A note's diagrams move with it; one couldn't, so nothing moved.",
+      "fix": "Read the reason (a name taken where they would go), fix it, then move the note again."
+    },
+    {
+      "id": "malachite.msg.hub-cant-trash",
+      "level": "error",
+      "from": "server",
+      "title": "the hub itself can't go to the trash",
+      "meaning": "The trash takes what is in the hub.",
+      "fix": "Remove the hub from your list in Settings › Hub instead."
+    },
+    {
+      "id": "malachite.msg.file-refused",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "what is in the way, in Files' words"
+      },
+      "meaning": "Files refused a rename, move, trash or restore: the target is inside itself, outside the hub, or the trash.",
+      "fix": "Read the reason and choose another place."
+    },
+    {
+      "id": "malachite.msg.file-gone",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "which file isn't there now"
+      },
+      "meaning": "The file isn't there now: something outside Malachite moved or deleted it.",
+      "fix": "Nothing changed; Files shows what is there."
+    },
+    {
+      "id": "malachite.msg.file-in-the-way",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "which file is in the way"
+      },
+      "meaning": "Another file is where this one would go (an undo, a move, a restore).",
+      "fix": "Rename or move the other file first."
+    },
+    {
+      "id": "malachite.msg.not-in-trash",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "which entry"
+      },
+      "meaning": "The trash entry is gone: emptied, or kept past the hub's keep.",
+      "fix": "Nothing to restore."
+    },
+    {
+      "id": "malachite.msg.restored-renamed",
+      "level": "done",
+      "from": "page",
+      "title": "Restored under a new name",
+      "detail": "{was} as {path}: its name was taken",
+      "params": {
+        "was": "its name in the trash",
+        "path": "the name it has now"
+      },
+      "meaning": "A file came back from the trash where another of its name is now, so it took a new name.",
+      "fix": "Nothing to do; rename either if you like."
+    },
+    {
+      "id": "malachite.msg.view-unreadable",
+      "level": "error",
+      "from": "page",
+      "title": "Couldn't read a view",
+      "detail": "{path}: {error}",
+      "params": {
+        "path": "the view's file",
+        "error": "what its TOML holds that Malachite can't read"
+      },
+      "meaning": "A view's .toml file in views/ is broken, so Views leaves it out.",
+      "fix": "Fix the file (or remove it); Views reads it again as it changes."
+    },
+    {
+      "id": "malachite.msg.not-saved-example",
+      "level": "error",
+      "from": "page",
+      "title": "Not saved: {why}",
+      "detail": "the banner's Copy makes one to change",
+      "params": {
+        "why": "that the hub is an example"
+      },
+      "meaning": "An example is read-only; what you typed isn't written.",
+      "fix": "Copy the example (its banner's Copy) and change the copy."
+    },
+    {
+      "id": "malachite.msg.not-saved-read-only",
+      "level": "error",
+      "from": "page",
+      "title": "Not saved: the example is read-only",
+      "detail": "{why} (the banner's Copy)",
+      "params": {
+        "why": "that the hub is an example"
+      },
+      "meaning": "Save (Ctrl S, :w) in an example writes nothing.",
+      "fix": "Copy the example (its banner's Copy) and change the copy."
+    },
+    {
+      "id": "malachite.msg.not-saved-sealed",
+      "level": "error",
+      "from": "page",
+      "title": "Not saved: the note is sealed",
+      "detail": "its body is frozen: corrections go in a new note",
+      "meaning": "A sealed note's body is frozen and hashed; it takes no edits.",
+      "fix": "Write the correction in a new note and link it."
+    },
+    {
+      "id": "malachite.msg.not-saved",
+      "level": "error",
+      "from": "page",
+      "title": "Not saved",
+      "detail": "{why}",
+      "params": {
+        "why": "that the hub is an example"
+      },
+      "meaning": "Save as… in an example writes nothing: an example is read-only.",
+      "fix": "Copy the example and save in the copy."
+    },
+    {
+      "id": "malachite.msg.saved-again",
+      "level": "done",
+      "from": "page",
+      "title": "Saved",
+      "detail": "{path}",
+      "params": {
+        "path": "the file"
+      },
+      "meaning": "A save that failed went through now; what you typed is in the file.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.save-failed",
+      "level": "error",
+      "from": "page",
+      "title": "Couldn't save {name}",
+      "detail": "{error} · what you typed is still here; Ctrl S tries again",
+      "params": {
+        "name": "the file's name",
+        "error": "why, as the server said it"
+      },
+      "meaning": "Malachite couldn't write the file. What you typed is still in the editor.",
+      "fix": "Read the reason; once it is fixed, Ctrl S (or the next pause in your typing) saves it."
+    },
+    {
+      "id": "malachite.msg.note-sealed",
+      "level": "error",
+      "from": "server",
+      "title": "{path} is sealed",
+      "params": {
+        "path": "the note"
+      },
+      "meaning": "A sealed note's body is frozen; it can't be written or have its properties changed.",
+      "fix": "Write a new note for the correction."
+    },
+    {
+      "id": "malachite.msg.already-sealed",
+      "level": "error",
+      "from": "server",
+      "title": "{path} is already sealed",
+      "params": {
+        "path": "the note"
+      },
+      "meaning": "The note was sealed before.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.seal-by-writing",
+      "level": "error",
+      "from": "server",
+      "title": "a note is sealed with Seal, not by writing",
+      "meaning": "The text written has sealed: in its front matter; only Seal… seals a note, with its hash.",
+      "fix": "Take sealed: out of the front matter and use Note › Seal…."
+    },
+    {
+      "id": "malachite.msg.not-a-property",
+      "level": "error",
+      "from": "server",
+      "title": "{key} is not a property to set",
+      "params": {
+        "key": "the property"
+      },
+      "meaning": "A property's name is a word; id, sealed, sealed_by and hash are the note's own.",
+      "fix": "Use another name."
+    },
+    {
+      "id": "malachite.msg.sealed-cards",
+      "level": "error",
+      "from": "server",
+      "title": "{path} is sealed: its cards keep their outputs",
+      "params": {
+        "path": "the note"
+      },
+      "meaning": "A sealed note's run cards are part of what was sealed.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.adding",
+      "level": "info",
+      "from": "page",
+      "title": "Adding {what}",
+      "params": {
+        "what": "the file's name, or how many"
+      },
+      "meaning": "Files dropped or pasted into the note are being copied into the hub beside it.",
+      "fix": "Nothing to do; wait for it."
+    },
+    {
+      "id": "malachite.msg.added",
+      "level": "done",
+      "from": "page",
+      "title": "Added {what}",
+      "detail": "{where}",
+      "params": {
+        "what": "a file, or how many",
+        "where": "the folder they are in"
+      },
+      "meaning": "The files are in the hub beside the note, and the note embeds or links them.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.not-added-error",
+      "level": "error",
+      "from": "page",
+      "title": "Couldn't add it",
+      "detail": "{error} · the note is unchanged",
+      "params": {
+        "error": "why"
+      },
+      "meaning": "Copying the files into the hub failed; the note wasn't changed.",
+      "fix": "Read the reason (too large, a name taken), then drop them again."
+    },
+    {
+      "id": "malachite.msg.not-added",
+      "level": "error",
+      "from": "page",
+      "title": "Not added",
+      "detail": "{why}",
+      "params": {
+        "why": "that the hub is an example"
+      },
+      "meaning": "An example can't take new files.",
+      "fix": "Copy the example and add them to the copy."
+    },
+    {
+      "id": "malachite.msg.media-saved",
+      "level": "done",
+      "from": "page",
+      "title": "Saved",
+      "detail": "{path} · the original is in the trash",
+      "params": {
+        "path": "the picture"
+      },
+      "meaning": "The edited picture is saved over the original, which is in the hub's trash.",
+      "fix": "Nothing to do; restore the original from the trash if you want it back."
+    },
+    {
+      "id": "malachite.msg.upload-name",
+      "level": "error",
+      "from": "server",
+      "title": "{path}: a file name with its type, outside dot folders",
+      "params": {
+        "path": "the name asked for"
+      },
+      "meaning": "A file added to the hub needs a type (.png, .csv) and can't go in a folder whose name starts with a dot.",
+      "fix": "Rename the file, or drop it elsewhere."
+    },
+    {
+      "id": "malachite.msg.upload-too-large",
+      "level": "error",
+      "from": "server",
+      "title": "too large: 2 GiB at most",
+      "meaning": "Malachite takes files of up to 2 GiB into a hub.",
+      "fix": "Copy a larger file into the hub's folder yourself."
+    },
+    {
+      "id": "malachite.msg.backup-kept",
+      "level": "done",
+      "from": "page",
+      "title": "Kept the old drawing as {path}",
+      "detail": "Done writes the new one",
+      "params": {
+        "path": "the copy"
+      },
+      "meaning": "Malachite couldn't read the diagram, so it kept it beside itself before you draw it again.",
+      "fix": "Nothing to do; delete the copy once you don't need it."
+    },
+    {
+      "id": "malachite.msg.not-converted",
+      "level": "error",
+      "from": "page",
+      "title": "Not converted",
+      "detail": "{why}",
+      "params": {
+        "why": "that the note is sealed, or an example"
+      },
+      "meaning": "Convert to a drawing writes a new file and changes the note, which a sealed note or an example doesn't allow.",
+      "fix": "Copy the example, or convert in a note that isn't sealed."
+    },
+    {
+      "id": "malachite.msg.not-a-flowchart",
+      "level": "error",
+      "from": "page",
+      "title": "Not converted",
+      "detail": "only a Mermaid flowchart (flowchart or graph) converts to a drawing",
+      "meaning": "Convert to a drawing reads flowcharts only; other Mermaid diagrams stay as code.",
+      "fix": "Keep it as Mermaid, or draw it with '/' Diagram."
+    },
+    {
+      "id": "malachite.msg.converted",
+      "level": "done",
+      "from": "page",
+      "title": "Converted to {path}",
+      "detail": "{shapes} shapes, {arrows} arrows · Ctrl Z brings the fence back",
+      "params": {
+        "path": "the drawing",
+        "shapes": "how many shapes",
+        "arrows": "how many arrows"
+      },
+      "meaning": "The flowchart is a drawing now, in its own .diagram.svg beside the note, which embeds it.",
+      "fix": "Nothing to do; Ctrl Z brings the fence back."
+    },
+    {
+      "id": "malachite.msg.nothing-drawn",
+      "level": "info",
+      "from": "page",
+      "title": "Nothing drawn",
+      "detail": "no file written, the note unchanged",
+      "meaning": "The new diagram was left empty, so nothing was written.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.diagram-saved",
+      "level": "done",
+      "from": "page",
+      "title": "Saved {path}",
+      "detail": "{shapes} shapes, {arrows} arrows · Edit on its picture changes it",
+      "params": {
+        "path": "the drawing",
+        "shapes": "how many shapes",
+        "arrows": "how many arrows"
+      },
+      "meaning": "The new diagram is written beside the note, which embeds it.",
+      "fix": "Nothing to do; Edit on its picture changes it."
+    },
+    {
+      "id": "malachite.msg.drawing-saved",
+      "level": "done",
+      "from": "page",
+      "title": "Saved {path}",
+      "params": {
+        "path": "the drawing"
+      },
+      "meaning": "The diagram is saved.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.table-copied",
+      "level": "done",
+      "from": "page",
+      "title": "Copied {rows} rows as tab-separated",
+      "detail": "paste them into a spreadsheet",
+      "params": {
+        "rows": "how many rows"
+      },
+      "meaning": "The table is on the clipboard, a tab between cells.",
+      "fix": "Paste it where you need it."
+    },
+    {
+      "id": "malachite.msg.table-not-copied",
+      "level": "error",
+      "from": "page",
+      "title": "Couldn't copy",
+      "meaning": "The clipboard refused the table (a page served over plain http has none).",
+      "fix": "Select the table's text and copy it."
+    },
+    {
+      "id": "malachite.msg.table-deleted",
+      "level": "done",
+      "from": "page",
+      "title": "Deleted the table",
+      "detail": "Ctrl Z brings it back",
+      "meaning": "The table is gone from the note.",
+      "fix": "Ctrl Z brings it back."
+    },
+    {
+      "id": "malachite.msg.table-pasted",
+      "level": "done",
+      "from": "page",
+      "title": "Pasted {rows} × {cols}",
+      "detail": "{grew}Ctrl Z takes it back",
+      "params": {
+        "rows": "rows pasted",
+        "cols": "columns pasted",
+        "grew": "\"the table grew by … · \", or nothing"
+      },
+      "meaning": "Cells from the clipboard are in the table; it grew where it had to.",
+      "fix": "Nothing to do; Ctrl Z takes it back."
+    },
+    {
+      "id": "malachite.msg.session-starting",
+      "level": "info",
+      "from": "page",
+      "title": "Starting the {lang} session",
+      "detail": "{step}",
+      "params": {
+        "lang": "Julia or Python",
+        "step": "what the start does: the hub's packages, the runtime downloaded, or \"the cell runs once it is up\""
+      },
+      "meaning": "A cell asked for the hub's session in its language, and it is starting; the cell runs once it is up.",
+      "fix": "Nothing to do. The first start after an install takes longest."
+    },
+    {
+      "id": "malachite.msg.session-started",
+      "level": "done",
+      "from": "page",
+      "title": "{lang} session started",
+      "params": {
+        "lang": "Julia or Python"
+      },
+      "meaning": "The hub's session in that language is running.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.session-not-started",
+      "level": "error",
+      "from": "page",
+      "title": "{lang} session didn't start",
+      "detail": "{error} · the Runtimes key in the bar",
+      "params": {
+        "lang": "Julia or Python",
+        "error": "why, as paperboatd said it"
+      },
+      "meaning": "The hub's session couldn't start, so the cell didn't run.",
+      "fix": "Read the reason; the Runtimes key in the bar shows the runtimes. Install or fix the runtime, then run the cell again."
+    },
+    {
+      "id": "malachite.msg.no-session",
+      "level": "error",
+      "from": "server",
+      "title": "no {lang} session runs",
+      "params": {
+        "lang": "julia or python"
+      },
+      "meaning": "The editor asks the running session to lint and complete; none runs in that language yet.",
+      "fix": "Run a cell: it starts the session."
+    },
+    {
+      "id": "malachite.msg.cell-gone",
+      "level": "error",
+      "from": "server",
+      "title": "that cell changed or is gone: run it again",
+      "meaning": "The cell changed between the click and the run (typing, a save).",
+      "fix": "Run it again."
+    },
+    {
+      "id": "malachite.msg.cell-too-big",
+      "level": "error",
+      "from": "server",
+      "title": "{file} is too big to run in a note (over {max} MB)",
+      "params": {
+        "file": "the embedded file",
+        "max": "the limit"
+      },
+      "meaning": "A run card runs a file up to a size; this one is larger.",
+      "fix": "Run it in its app (Julix, or a terminal)."
+    },
+    {
+      "id": "malachite.msg.package-updated",
+      "level": "done",
+      "from": "server",
+      "title": "{name} updated to {version}",
+      "detail": "{by}{effect}",
+      "params": {
+        "name": "the package",
+        "version": "its new version",
+        "by": "\"from <package> <version> · \" when a Paperboat package brought it",
+        "effect": "when it takes effect: after a session restart, and what New note › From a template uses"
+      },
+      "meaning": "A package was updated elsewhere (the Launcher, the CLI). A running session keeps the version it loaded.",
+      "fix": "Press Restart to use the new version, or Later."
+    },
+    {
+      "id": "malachite.msg.packages-updated",
+      "level": "done",
+      "from": "server",
+      "title": "{count} packages updated",
+      "detail": "{by}{effect}",
+      "params": {
+        "count": "how many",
+        "by": "as for one package",
+        "effect": "as for one package"
+      },
+      "meaning": "Several packages were updated elsewhere.",
+      "fix": "Press Restart to use them, or Later."
+    },
+    {
+      "id": "malachite.msg.package-ready",
+      "level": "done",
+      "from": "server",
+      "title": "{name} is ready",
+      "detail": "{by}{effect}",
+      "params": {
+        "name": "the package and its version",
+        "by": "as for an update",
+        "effect": "what can use it now: cells, or New note › From a template"
+      },
+      "meaning": "A package was installed elsewhere. Cells can use it now, no restart; a template is in New note › From a template.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.packages-ready",
+      "level": "done",
+      "from": "server",
+      "title": "{count} packages are ready",
+      "detail": "{by}{effect}",
+      "params": {
+        "count": "how many",
+        "by": "as for an update",
+        "effect": "what can use them now"
+      },
+      "meaning": "Several packages were installed elsewhere.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "malachite.msg.packages-removed",
+      "level": "done",
+      "from": "server",
+      "title": "{names} removed",
+      "detail": "{by}a running session keeps what it loaded until it restarts",
+      "params": {
+        "names": "the packages",
+        "by": "as for an update"
+      },
+      "meaning": "Packages were removed elsewhere. A session that loaded one keeps it until it restarts.",
+      "fix": "Nothing to do; restart the session to drop them."
+    },
+    {
+      "id": "malachite.msg.paperboatd-not-running",
+      "level": "error",
+      "from": "server",
+      "title": "paperboatd is not running ({socket})",
+      "params": {
+        "socket": "the control socket Malachite tried"
+      },
+      "meaning": "Malachite starts sessions through paperboatd, Paperboat's daemon, and it isn't running.",
+      "fix": "Start Paperboat (the Launcher starts paperboatd), then run the cell again."
+    },
+    {
+      "id": "malachite.msg.paperboatd-not-found",
+      "level": "error",
+      "from": "server",
+      "title": "paperboatd not found: install Paperboat (the paperboat-cli package) or set PAPERBOATD",
+      "meaning": "Malachite couldn't find paperboatd to start it.",
+      "fix": "Install Paperboat, or set PAPERBOATD to the paperboatd program, and start Malachite again."
+    },
+    {
+      "id": "malachite.msg.paperboatd-start-failed",
+      "level": "error",
+      "from": "server",
+      "title": "paperboatd couldn't start ({path}: {error}): install Paperboat (the paperboat-cli package), or set PAPERBOATD to its paperboatd",
+      "params": {
+        "path": "the paperboatd Malachite ran",
+        "error": "why it failed"
+      },
+      "meaning": "Malachite found paperboatd but couldn't run it.",
+      "fix": "Reinstall Paperboat, or point PAPERBOATD at a working paperboatd."
+    },
+    {
+      "id": "malachite.msg.paperboatd-no-answer",
+      "level": "error",
+      "from": "server",
+      "title": "paperboatd did not start ({error}); see {log}",
+      "params": {
+        "error": "the last error",
+        "log": "paperboatd's log file"
+      },
+      "meaning": "Malachite started paperboatd, but it didn't answer in time.",
+      "fix": "Read paperboatd's log for why, fix it, then run the cell again."
+    },
+    {
+      "id": "malachite.msg.paperboatd-went-away",
+      "level": "error",
+      "from": "server",
+      "title": "paperboatd went away",
+      "meaning": "paperboatd stopped while Malachite was waiting for its answer (it was restarted, or it crashed).",
+      "fix": "Run the cell again; Malachite starts paperboatd when it is needed."
+    },
+    {
+      "id": "malachite.msg.paperboatd-refused",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "paperboatd's own words"
+      },
+      "meaning": "paperboatd refused what Malachite asked (a session, an interrupt, the runtimes).",
+      "fix": "Read its words; they say what is missing."
+    },
+    {
+      "id": "malachite.msg.no-cli",
+      "level": "error",
+      "from": "server",
+      "title": "this needs the paperboat CLI on PATH",
+      "meaning": "Packages, examples, other apps and settings go through the paperboat command, which Malachite can't find.",
+      "fix": "Install Paperboat (the paperboat-cli package), then start Malachite again."
+    },
+    {
+      "id": "malachite.msg.cli-no-answer",
+      "level": "error",
+      "from": "server",
+      "title": "paperboat {command}: no answer in {seconds} s",
+      "params": {
+        "command": "the command",
+        "seconds": "how long Malachite waited"
+      },
+      "meaning": "The paperboat command didn't finish in time (a slow download, a stuck daemon).",
+      "fix": "Try again; if it keeps timing out, run the command in a terminal to see what it waits for."
+    },
+    {
+      "id": "malachite.msg.cli-refused",
+      "level": "error",
+      "from": "server",
+      "title": "paperboat {command}: {error}",
+      "params": {
+        "command": "the command",
+        "error": "its own words"
+      },
+      "meaning": "The paperboat command refused or failed; its words say why.",
+      "fix": "Read them: they name what to change."
+    },
+    {
+      "id": "malachite.msg.example-copy-first",
+      "level": "error",
+      "from": "server",
+      "title": "{path} is the example {example}, read-only · paperboat example copy {example} --to <folder> makes a hub of it",
+      "params": {
+        "path": "the folder",
+        "example": "the example's id"
+      },
+      "meaning": "An example is read-only, so it can't be made a hub where it is.",
+      "fix": "Copy it with the command, then work in the copy."
+    },
+    {
+      "id": "malachite.msg.template-install-usage",
+      "level": "error",
+      "from": "server",
+      "title": "malachite template install <name> --path <folder>",
+      "meaning": "Install a template: its name and the folder its notes are in.",
+      "fix": "Give both."
+    },
+    {
+      "id": "malachite.msg.template-uninstall-usage",
+      "level": "error",
+      "from": "server",
+      "title": "malachite template uninstall <name>",
+      "meaning": "Uninstall a template by its name.",
+      "fix": "Give the name (malachite template list shows them)."
+    },
+    {
+      "id": "malachite.msg.template-not-a-command",
+      "level": "error",
+      "from": "server",
+      "title": "malachite template {verb}: not a command (install, uninstall, list)",
+      "params": {
+        "verb": "what was typed"
+      },
+      "meaning": "malachite template takes install, uninstall or list.",
+      "fix": "Use one of them."
+    },
+    {
+      "id": "malachite.msg.hub-which",
+      "level": "error",
+      "from": "server",
+      "title": "which {what}? paperboat hub {verb} <{what}>",
+      "params": {
+        "what": "what the command needs",
+        "verb": "the command"
+      },
+      "meaning": "The command needs one more word.",
+      "fix": "Give it, as the line shows."
+    },
+    {
+      "id": "malachite.msg.cli-not-a-command",
+      "level": "error",
+      "from": "server",
+      "title": "malachite {group}: not a command (hub …, template …)",
+      "params": {
+        "group": "what was typed"
+      },
+      "meaning": "Malachite's own commands are hub and template.",
+      "fix": "Use one of them (or paperboat hub …)."
+    },
+    {
+      "id": "malachite.msg.hub-not-a-command",
+      "level": "error",
+      "from": "server",
+      "title": "paperboat hub {verb}: not a command (list, show, new, add, rename, config, move, history, restore, trust, untrust, remove)",
+      "params": {
+        "verb": "what was typed"
+      },
+      "meaning": "paperboat hub takes one of the commands listed.",
+      "fix": "Use one of them."
+    },
+    {
+      "id": "malachite.msg.cloud-hub-new",
+      "level": "error",
+      "from": "server",
+      "title": "Google Drive hubs come with Malachite's Drive sync (paperboat#16); make it here and move it later",
+      "meaning": "A hub on Google Drive through Paperboat's own sync isn't there yet.",
+      "fix": "Make the hub on this computer; move it once the sync comes (or put it in a folder your Drive app syncs)."
+    },
+    {
+      "id": "malachite.msg.cloud-hub-move",
+      "level": "error",
+      "from": "server",
+      "title": "Google Drive hubs come with Malachite's Drive sync (paperboat#16)",
+      "meaning": "Moving a hub to Google Drive through Paperboat's own sync isn't there yet.",
+      "fix": "Move it into a folder your Drive app syncs instead."
+    },
+    {
+      "id": "malachite.msg.hub-already",
+      "level": "error",
+      "from": "server",
+      "title": "{path} is a hub already · paperboat hub add {path}",
+      "params": {
+        "path": "the folder"
+      },
+      "meaning": "The folder has a .malachite/ already: it is a hub.",
+      "fix": "Add it to your list with the command shown."
+    },
+    {
+      "id": "malachite.msg.not-a-hub",
+      "level": "error",
+      "from": "server",
+      "title": "{path} is not a hub · paperboat hub new <name> --in {path} makes it one",
+      "params": {
+        "path": "the folder"
+      },
+      "meaning": "paperboat hub add takes a folder that is a hub already.",
+      "fix": "Make it one with paperboat hub new, or add the hub's own folder."
+    },
+    {
+      "id": "malachite.msg.not-a-hub-key",
+      "level": "error",
+      "from": "server",
+      "title": "{key} is not a hub setting: {keys} (keep: {keep})",
+      "params": {
+        "key": "what was asked",
+        "keys": "the settings",
+        "keep": "what keep takes"
+      },
+      "meaning": "paperboat hub config reads and sets a hub's settings, and these are all there are.",
+      "fix": "Use one of them."
+    },
+    {
+      "id": "malachite.msg.hub-id-differs",
+      "level": "error",
+      "from": "server",
+      "title": "{path} is not {name} (its id differs)",
+      "params": {
+        "path": "the folder",
+        "name": "the hub"
+      },
+      "meaning": "The folder is a hub, but another one: its id isn't this hub's.",
+      "fix": "Give the folder this hub is in now."
+    },
+    {
+      "id": "malachite.msg.folder-exists",
+      "level": "error",
+      "from": "server",
+      "title": "{path} exists: name a new folder",
+      "params": {
+        "path": "the folder"
+      },
+      "meaning": "paperboat hub move moves a hub into a new folder, and this one is there.",
+      "fix": "Name a folder that isn't there yet."
+    },
+    {
+      "id": "malachite.msg.hub-open-elsewhere",
+      "level": "error",
+      "from": "server",
+      "title": "Malachite has {name} open: close it first (paperboat app stop malachite)",
+      "params": {
+        "name": "the hub"
+      },
+      "meaning": "A hub can't move while Malachite works in it.",
+      "fix": "Close the hub, or stop Malachite, then move it."
+    },
+    {
+      "id": "malachite.msg.hub-name-not-folder",
+      "level": "error",
+      "from": "server",
+      "title": "\"{name}\" is a hub's name, not a folder: paperboat hub new <name> --in <folder>",
+      "params": {
+        "name": "what was given"
+      },
+      "meaning": "A hub's name can't hold slashes or quotes; the folder goes after --in.",
+      "fix": "Give a name, and the folder with --in."
+    },
+    {
+      "id": "malachite.msg.hub-name-ambiguous",
+      "level": "error",
+      "from": "server",
+      "title": "{count} hubs are called {name}: name one by its folder ({paths})",
+      "params": {
+        "count": "how many",
+        "name": "the name",
+        "paths": "their folders"
+      },
+      "meaning": "Several hubs in your list have that name.",
+      "fix": "Name the hub by its folder instead."
+    },
+    {
+      "id": "malachite.msg.no-hub-named",
+      "level": "error",
+      "from": "server",
+      "title": "no hub {name} · paperboat hub list shows them",
+      "params": {
+        "name": "the name or folder given"
+      },
+      "meaning": "No hub in your list has that name or folder.",
+      "fix": "Run paperboat hub list, and use a name it shows."
+    },
+    {
+      "id": "malachite.msg.template-name",
+      "level": "error",
+      "from": "server",
+      "title": "'{name}' isn't a template name (letters, digits, . _ -)",
+      "params": {
+        "name": "the name given"
+      },
+      "meaning": "A template's name is letters, digits, dots, underscores and dashes.",
+      "fix": "Change the name."
+    },
+    {
+      "id": "malachite.msg.no-template",
+      "level": "error",
+      "from": "server",
+      "title": "no template {name}/{file} · malachite template list",
+      "params": {
+        "name": "the template",
+        "file": "the note in it"
+      },
+      "meaning": "That template, or the note in it, isn't installed.",
+      "fix": "Run malachite template list for what there is, or install it."
+    },
+    {
+      "id": "malachite.msg.bad-request",
+      "level": "error",
+      "from": "server",
+      "title": "{why}",
+      "params": {
+        "why": "what the request lacked, in the API's words"
+      },
+      "meaning": "Malachite's server refused a request its page or a script made: a field missing or of the wrong kind. The page never sends one.",
+      "fix": "Reload the page. If it comes again, report it with what you did."
+    },
+    {
+      "id": "malachite.msg.wrong-host",
+      "level": "error",
+      "from": "server",
+      "title": "wrong host",
+      "meaning": "The request came to Malachite's port under a name it doesn't answer to (a DNS rebinding guard).",
+      "fix": "Open Malachite from the Launcher, or at 127.0.0.1."
+    },
+    {
+      "id": "malachite.msg.wrong-origin",
+      "level": "error",
+      "from": "server",
+      "title": "wrong origin",
+      "meaning": "Another site's page tried to change your hub through Malachite's port; it is refused.",
+      "fix": "Nothing to do; use Malachite's own window."
+    },
+    {
+      "id": "malachite.msg.too-large",
+      "level": "error",
+      "from": "server",
+      "title": "too large",
+      "meaning": "A request over 32 MB of JSON.",
+      "fix": "Split it; a note's text this large belongs in files beside it."
+    },
+    {
+      "id": "malachite.msg.server-failed",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "what failed, in its own words"
+      },
+      "meaning": "Something failed inside Malachite's server that it had no message for.",
+      "fix": "Read the words; the terminal running malachite has the rest. If it comes again, report it with what you did."
+    },
+    {
+      "id": "kit.msg.failed",
+      "level": "error",
+      "from": "kit",
+      "title": "Couldn't do that",
+      "detail": "{error}",
+      "params": {
+        "error": "why, in the words of what failed"
+      },
+      "meaning": "Something you asked for didn't happen; the words under the title say why.",
+      "fix": "Read the reason: it usually names what to change (a name that is taken, a folder that is gone). Then try again."
+    },
+    {
+      "id": "kit.msg.copied",
+      "level": "done",
+      "from": "kit",
+      "title": "{what} copied",
+      "detail": "{text}",
+      "params": {
+        "what": "what was copied (Path)",
+        "text": "the text, cut at 80 characters"
+      },
+      "meaning": "The text is on the clipboard.",
+      "fix": "Nothing to do: paste it where you need it."
+    },
+    {
+      "id": "kit.msg.step-done",
+      "level": "done",
+      "from": "kit",
+      "title": "Done: {step}",
+      "params": {
+        "step": "the step, in the app's words"
+      },
+      "meaning": "A step the app keeps in Files' history was redone.",
+      "fix": "Nothing to do; Undo on the toast or Ctrl Z in Files takes it back."
+    },
+    {
+      "id": "kit.msg.step-undone",
+      "level": "done",
+      "from": "kit",
+      "title": "Undone: {step}",
+      "params": {
+        "step": "the step, in the app's words"
+      },
+      "meaning": "A step the app keeps in Files' history was undone.",
+      "fix": "Nothing to do; Redo on the toast or Ctrl Shift Z in Files does it again."
+    },
+    {
+      "id": "kit.msg.trashed",
+      "level": "done",
+      "from": "kit",
+      "title": "Moved {what} to the trash",
+      "detail": "from {where}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "the folder it was in (none for several)"
+      },
+      "meaning": "The file or folder is in the trash, not deleted: it can come back.",
+      "fix": "Undo on the toast, Ctrl Z in Files, or the trash in Files puts it back."
+    },
+    {
+      "id": "kit.msg.trashed-changed",
+      "level": "warning",
+      "from": "kit",
+      "title": "Moved {what} to the trash",
+      "detail": "changed since {since} · in the trash",
+      "params": {
+        "what": "the file or folder, or how many",
+        "since": "the undo, the copy, or it was made"
+      },
+      "meaning": "Undoing a new file or a duplicate, or redoing a move to the trash, met a file changed since: it went to the trash with the change, so nothing is lost.",
+      "fix": "Restore it from the trash in Files if you want the change back."
+    },
+    {
+      "id": "kit.msg.trashed-undo",
+      "level": "done",
+      "from": "kit",
+      "title": "Moved {what} to the trash",
+      "detail": "in the trash",
+      "params": {
+        "what": "the new file or duplicate, or how many"
+      },
+      "meaning": "Undoing a new file or a duplicate moved it to the trash, not away for good.",
+      "fix": "Redo on the toast or Ctrl Shift Z in Files brings it back."
+    },
+    {
+      "id": "kit.msg.renamed",
+      "level": "done",
+      "from": "kit",
+      "title": "Renamed {from} to {to}",
+      "params": {
+        "from": "the old name",
+        "to": "the new name"
+      },
+      "meaning": "The file or folder has its new name.",
+      "fix": "Undo on the toast or Ctrl Z in Files names it back."
+    },
+    {
+      "id": "kit.msg.moved",
+      "level": "done",
+      "from": "kit",
+      "title": "Moved {what} to {where}",
+      "detail": "was {from}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "the folder it is in now",
+        "from": "where it was (none for several)"
+      },
+      "meaning": "The file or folder is in its new folder.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves it back."
+    },
+    {
+      "id": "kit.msg.duplicated",
+      "level": "done",
+      "from": "kit",
+      "title": "Duplicated {what}",
+      "detail": "as {name}",
+      "params": {
+        "what": "what was copied",
+        "name": "the copy's name (none for several)"
+      },
+      "meaning": "A copy is beside the original.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves the copy to the trash."
+    },
+    {
+      "id": "kit.msg.created",
+      "level": "done",
+      "from": "kit",
+      "title": "Created {what}",
+      "detail": "in {where}",
+      "params": {
+        "what": "the new file or folder",
+        "where": "the folder it is in (none for several)"
+      },
+      "meaning": "The new file or folder is there.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves it to the trash."
+    },
+    {
+      "id": "kit.msg.restored",
+      "level": "done",
+      "from": "kit",
+      "title": "Restored {what}",
+      "detail": "to {where}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "its folder (none for several)"
+      },
+      "meaning": "Undoing a move to the trash put it back where it was.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "kit.msg.renamed-back",
+      "level": "done",
+      "from": "kit",
+      "title": "Renamed {to} back to {from}",
+      "params": {
+        "to": "the name it had",
+        "from": "its first name"
+      },
+      "meaning": "Undoing a rename gave it its first name back.",
+      "fix": "Nothing to do; Redo renames it again."
+    },
+    {
+      "id": "kit.msg.moved-back",
+      "level": "done",
+      "from": "kit",
+      "title": "Moved {what} back to {where}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "the folder it came from"
+      },
+      "meaning": "Undoing a move put it back in its folder.",
+      "fix": "Nothing to do; Redo moves it again."
+    },
+    {
+      "id": "kit.msg.step-failed",
+      "level": "error",
+      "from": "kit",
+      "title": "Couldn't {undo} the {step}",
+      "detail": "{error}{after}",
+      "params": {
+        "undo": "undo or redo",
+        "step": "the step (rename, move, duplicate…)",
+        "error": "why, as the app's server said",
+        "after": "\" · nothing changed\", \" · part of it was done\", or nothing"
+      },
+      "meaning": "The files changed since the step (one is gone, a name is taken), so it can't be undone or redone as it was.",
+      "fix": "Read the reason. If part of it was done, look at the files in Files; the step leaves the history."
+    },
+    {
+      "id": "kit.msg.make-files-unreadable",
+      "level": "error",
+      "from": "kit",
+      "title": "Can't read the files",
+      "detail": "{error}",
+      "params": {
+        "error": "why"
+      },
+      "meaning": "Make a package from these… couldn't read the chosen files.",
+      "fix": "Check they are still there, then try again."
+    },
+    {
+      "id": "kit.msg.package-not-made",
+      "level": "error",
+      "from": "kit",
+      "title": "{name} can't be made",
+      "detail": "{error} · nothing was written",
+      "params": {
+        "name": "the package's name",
+        "error": "why, as paperboat package make said"
+      },
+      "meaning": "paperboat package make refused; nothing was written.",
+      "fix": "Read the reason (a name taken, a file nothing takes), change it, and make it again."
+    },
+    {
+      "id": "kit.msg.package-made",
+      "level": "done",
+      "from": "kit",
+      "title": "{name} made",
+      "detail": "in {place} · {count}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "count": "how many add-ons"
+      },
+      "meaning": "The package is made, not installed (Install it now was off).",
+      "fix": "Show in Packages installs it; Save as .pbpkg… makes a file to share."
+    },
+    {
+      "id": "kit.msg.package-making",
+      "level": "info",
+      "from": "kit",
+      "title": "Making {name}",
+      "detail": "made in {place} · installing it for you…",
+      "params": {
+        "name": "the package's name",
+        "place": "its folder"
+      },
+      "meaning": "The package is made and is being installed.",
+      "fix": "Nothing to do; wait for it."
+    },
+    {
+      "id": "kit.msg.package-installing",
+      "level": "info",
+      "from": "kit",
+      "title": "Making {name}",
+      "detail": "made in {place} · installing: {line}",
+      "params": {
+        "name": "the package's name",
+        "place": "its folder",
+        "line": "the install's latest line"
+      },
+      "meaning": "The package is being installed: the line follows the install.",
+      "fix": "Nothing to do; wait for it."
+    },
+    {
+      "id": "kit.msg.package-installed",
+      "level": "done",
+      "from": "kit",
+      "title": "{name} made",
+      "detail": "in {place} · installed for you · {count}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "count": "how many add-ons went in"
+      },
+      "meaning": "The package is made and installed: its add-ons are in every app that takes them.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "kit.msg.package-no-addon",
+      "level": "warning",
+      "from": "kit",
+      "title": "{name} made",
+      "detail": "in {place} · installed, but no add-on went in · paperboat package status {package}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "package": "the package's name"
+      },
+      "meaning": "The package installed, but none of its add-ons went in: they were skipped or wait for something.",
+      "fix": "Run paperboat package status with its name to see why."
+    },
+    {
+      "id": "kit.msg.package-not-installed",
+      "level": "warning",
+      "from": "kit",
+      "title": "{name} made",
+      "detail": "in {place} · not installed: {error}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "error": "why, as paperboat package install said"
+      },
+      "meaning": "The package is made, but installing it failed.",
+      "fix": "Read the reason, then Show in Packages to install it from the Launcher."
+    },
+    {
+      "id": "kit.msg.package-saving",
+      "level": "info",
+      "from": "kit",
+      "title": "Saving {file}",
+      "params": {
+        "file": "the .pbpkg file"
+      },
+      "meaning": "The package is being packed into one .pbpkg file.",
+      "fix": "Nothing to do; wait for it."
+    },
+    {
+      "id": "kit.msg.package-saved",
+      "level": "done",
+      "from": "kit",
+      "title": "Saved {file}",
+      "detail": "{line}",
+      "params": {
+        "file": "the .pbpkg file",
+        "line": "where it was written"
+      },
+      "meaning": "The package is one .pbpkg file you can share: anyone with Paperboat installs it from the Launcher.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "kit.msg.package-not-saved",
+      "level": "error",
+      "from": "kit",
+      "title": "Can't save {file}",
+      "detail": "{error}",
+      "params": {
+        "file": "the .pbpkg file",
+        "error": "why"
+      },
+      "meaning": "Packing the package into a .pbpkg file failed.",
+      "fix": "Read the reason (a folder that isn't writable), then Save as .pbpkg… again."
+    },
+    {
+      "id": "kit.msg.launcher-not-opened",
+      "level": "error",
+      "from": "kit",
+      "title": "Can't open the Launcher",
+      "detail": "{error}",
+      "params": {
+        "error": "why"
+      },
+      "meaning": "Show in Packages couldn't open Paperboat Launcher.",
+      "fix": "Check Paperboat is installed, then open the Launcher yourself."
+    }
+  ]
+}

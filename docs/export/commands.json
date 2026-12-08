@@ -1,0 +1,548 @@
+{
+  "schema": "paperboat-commands/1",
+  "app": "malachite",
+  "version": "0.2.1",
+  "commands": [
+    {
+      "id": "file.new",
+      "label": "New note",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl N"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "file.open",
+      "label": "Open file…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl O"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "file.openFolder",
+      "label": "Open folder…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl Shift O"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "file.connect",
+      "label": "Open a hub…",
+      "menu": [
+        "File"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "file.save",
+      "label": "Save",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl S"
+      ],
+      "when": "a file is open",
+      "from": "kit"
+    },
+    {
+      "id": "file.saveAs",
+      "label": "Save as…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl Shift S"
+      ],
+      "when": "a file is open",
+      "from": "kit"
+    },
+    {
+      "id": "file.close",
+      "label": "Close file",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl W"
+      ],
+      "when": "a file is open",
+      "from": "kit"
+    },
+    {
+      "id": "file.closeWorkspace",
+      "label": "Close folder",
+      "menu": [
+        "File"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "file.settings",
+      "label": "Settings…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl ,"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "edit.undo",
+      "label": "Undo",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [
+        "Ctrl Z"
+      ]
+    },
+    {
+      "id": "edit.redo",
+      "label": "Redo",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [
+        "Ctrl Shift Z"
+      ]
+    },
+    {
+      "id": "edit.rename",
+      "label": "Rename…",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "when": "a file is open"
+    },
+    {
+      "id": "edit.link",
+      "label": "Copy link",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "when": "a file is open"
+    },
+    {
+      "id": "edit.path",
+      "label": "Copy path",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "when": "a file is open"
+    },
+    {
+      "id": "edit.trash",
+      "label": "Move to trash",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "when": "a file is open"
+    },
+    {
+      "id": "editor.keys.standard",
+      "label": "Editor keys: Standard",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "editor.keys.vim",
+      "label": "Editor keys: Vim",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "editor.keys.helix",
+      "label": "Editor keys: Helix",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "edit.find",
+      "label": "Find and replace…",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [
+        "Ctrl F"
+      ],
+      "when": "a note is open"
+    },
+    {
+      "id": "view.notes",
+      "label": "Notes",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Alt 1"
+      ],
+      "when": "a hub is open"
+    },
+    {
+      "id": "view.views",
+      "label": "Views",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Alt 2"
+      ],
+      "when": "a hub is open"
+    },
+    {
+      "id": "view.graph",
+      "label": "Graph",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Alt 3"
+      ],
+      "when": "a hub is open"
+    },
+    {
+      "id": "view.log",
+      "label": "Log",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Alt 4"
+      ],
+      "when": "a hub is open"
+    },
+    {
+      "id": "view.files",
+      "label": "Files",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl B"
+      ],
+      "when": "a hub is open"
+    },
+    {
+      "id": "view.links",
+      "label": "Links",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl Alt B"
+      ],
+      "when": "a hub is open"
+    },
+    {
+      "id": "view.focus",
+      "label": "Focus mode",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl Shift F"
+      ],
+      "when": "a hub is open",
+      "from": "kit"
+    },
+    {
+      "id": "view.importantFiles",
+      "label": "Show important files",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "when": "a hub is open"
+    },
+    {
+      "id": "view.allFiles",
+      "label": "Show all files",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "when": "a hub is open"
+    },
+    {
+      "id": "view.source",
+      "label": "Edit source",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
+      "id": "view.bigger",
+      "label": "Bigger note text",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl ="
+      ]
+    },
+    {
+      "id": "view.smaller",
+      "label": "Smaller note text",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl -"
+      ]
+    },
+    {
+      "id": "view.usual",
+      "label": "Note text at its usual size",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl 0"
+      ]
+    },
+    {
+      "id": "note.fromTemplate",
+      "label": "New note from a template…",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a hub is open and a template is installed"
+    },
+    {
+      "id": "note.jl",
+      "label": "Insert Julia cell",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
+      "id": "note.py",
+      "label": "Insert Python cell",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
+      "id": "note.table",
+      "label": "Insert table",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
+      "id": "note.diagram",
+      "label": "Insert diagram",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
+      "id": "note.createmissing",
+      "label": "Create all missing",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "the note links files not written yet"
+    },
+    {
+      "id": "note.runall",
+      "label": "Run all cells",
+      "menu": [
+        "Note"
+      ],
+      "keys": [
+        "Ctrl Shift Enter"
+      ],
+      "when": "a note with cells is open"
+    },
+    {
+      "id": "note.seal",
+      "label": "Seal…",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note that isn't sealed is open"
+    },
+    {
+      "id": "note.graph",
+      "label": "Show in graph",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
+      "id": "note.restart.jl",
+      "label": "Restart the Julia session",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a hub is open"
+    },
+    {
+      "id": "note.restart.py",
+      "label": "Restart the Python session",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a hub is open"
+    },
+    {
+      "id": "note.makePackage",
+      "label": "Make a package…",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a hub of yours is open"
+    },
+    {
+      "id": "note.runtimes",
+      "label": "Manage runtimes…",
+      "menu": [
+        "Note"
+      ],
+      "keys": []
+    },
+    {
+      "id": "note.trash",
+      "label": "Show the trash",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a hub is open"
+    },
+    {
+      "id": "note.empty",
+      "label": "Empty the trash…",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a hub is open"
+    },
+    {
+      "id": "help.docs",
+      "label": "Malachite docs",
+      "menu": [
+        "Help"
+      ],
+      "keys": [
+        "F1"
+      ]
+    },
+    {
+      "id": "help.issue",
+      "label": "Report an issue…",
+      "menu": [
+        "Help"
+      ],
+      "keys": []
+    },
+    {
+      "id": "help.keys",
+      "label": "Keyboard shortcuts",
+      "menu": [
+        "Help"
+      ],
+      "keys": [
+        "Ctrl /"
+      ]
+    },
+    {
+      "id": "help.about",
+      "label": "About Malachite",
+      "menu": [
+        "Help"
+      ],
+      "keys": []
+    },
+    {
+      "id": "tab.keep",
+      "label": "Keep open",
+      "menu": [],
+      "keys": [],
+      "when": "the shown tab is a preview",
+      "from": "kit"
+    },
+    {
+      "id": "hub.files",
+      "label": "Show files",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl Shift E"
+      ],
+      "when": "a hub is open",
+      "from": "kit"
+    },
+    {
+      "id": "hub.switch",
+      "label": "Switch app…",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Alt A"
+      ],
+      "when": "a hub is open",
+      "from": "kit"
+    },
+    {
+      "id": "note.runCell",
+      "label": "Run the cell at the caret",
+      "menu": [
+        "Note"
+      ],
+      "keys": [
+        "Ctrl Enter"
+      ]
+    }
+  ]
+}

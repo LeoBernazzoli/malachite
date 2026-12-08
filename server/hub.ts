@@ -10,6 +10,7 @@ import { bodyHash, diagramLinks, join, split } from "./note.ts";
 import { starter } from "./starters.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
+import { say, type MessageId, type Said } from "../shared/messages.ts";
 
 /** `minor`: not one of the user's own files (`Hub.minor`): All files shows it, Important files leaves it out. */
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };
@@ -20,8 +21,15 @@ export type Carried = { moved: { from: string; to: string }[]; copied: { path: s
 /** The hub's `keep` as a time, for the trash: what was trashed longer ago is cleared when the hub opens. */
 const KEEP_MS: Record<string, number | null> = { "90d": 90 * 86400_000, "1y": 365 * 86400_000, always: null };
 /** The kit's trash refusals, as the hub's (their HTTP status: 404 gone, 409 in the way, 410 not in the trash). */
-const asHub = <T>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof TrashError) throw new HubError(e.message, e.status); throw e; } };
-export class HubError extends Error { readonly status: number; constructor(message: string, status = 400) { super(message); this.status = status; } }
+/** The kit's trash refusals by their reason: the words are the kit's, the message the catalogue's. */
+const TRASH_IDS: Record<string, MessageId> = { refused: "malachite.msg.file-refused", missing: "malachite.msg.file-gone", taken: "malachite.msg.file-in-the-way", "trash-gone": "malachite.msg.not-in-trash" };
+const asHub = <T>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof TrashError) throw new HubError(say(TRASH_IDS[e.reason] ?? "malachite.msg.file-refused", { error: e.message }), e.status); throw e; } };
+/** A refusal, in the catalogue's words (shared/messages.ts): the page gets them with the message's id, so its toast
+ *  has Learn more. */
+export class HubError extends Error {
+  readonly status: number; readonly id: MessageId;
+  constructor(said: Said, status = 400) { super(said.title); this.status = status; this.id = said.id; }
+}
 
 const HIDDEN = new Set([".malachite", ".git", "node_modules", ".DS_Store"]);
 export const SCHEMA = 3;   // 1: hub.toml at the root; 2: .malachite/hub.toml, with an id (paperboat#16); 3: the log in .malachite/log/
@@ -194,7 +202,7 @@ export class Hub {
     this.state = this.example ? path.join(paperboatHome(), "cache", "malachite", "examples", ...this.example.id.split("/").map((s) => s.replace(/[^\w.-]+/g, "_"))) : path.join(this.root, ".malachite");
     if (this.example) {   // as it is: its settings read, never written (nor upgraded)
       const c = peek(this.root) ?? { schema: SCHEMA };
-      if (c.schema > SCHEMA) throw new HubError(`this hub has schema ${c.schema}; this Malachite reads ${SCHEMA}. Update Malachite.`);
+      if (c.schema > SCHEMA) throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
       this.conf = {
         id: c.id || `h_${createHash("sha256").update(this.root).digest("hex").slice(0, 12)}`, name: c.name || this.example.name, schema: SCHEMA,
         author: os.userInfo().username, created: c.created || "", keep: "always", ignore: c.ignore ?? ".malachite/out/ out/ *.tmp",
@@ -211,7 +219,7 @@ export class Hub {
     }
     const c = fs.existsSync(file) ? readToml(fs.readFileSync(file, "utf8")) : {};
     if (!fresh && Number(c.schema ?? 1) < 3 && this.moveOldLog()) upgraded = true;
-    if (c.schema && Number(c.schema) > SCHEMA) throw new HubError(`this hub has schema ${c.schema}; this Malachite reads ${SCHEMA}. Update Malachite.`);
+    if (c.schema && Number(c.schema) > SCHEMA) throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
     this.conf = {
       id: c.id || newId("h"), name: c.name || path.basename(this.root), schema: SCHEMA, author: c.author || os.userInfo().username,
       created: c.created || new Date().toISOString(), keep: (KEEP as readonly string[]).includes(c.keep) ? (c.keep as HubConfig["keep"]) : "always",
@@ -246,9 +254,9 @@ export class Hub {
   set(key: HubKey, value: string) {
     this.writable();
     const v = value.trim();
-    if (key === "keep" && !(KEEP as readonly string[]).includes(v)) throw new HubError(`keep is one of ${KEEP.join(", ")}`);
-    if ((key === "name" || key === "author") && (!v || /[\n"]/.test(v))) throw new HubError(`${key} can't be empty or hold quotes`);
-    if (!["name", "author", "keep", "ignore"].includes(key)) throw new HubError(`${key} is not a hub setting (name, author, keep, ignore)`);
+    if (key === "keep" && !(KEEP as readonly string[]).includes(v)) throw new HubError(say("malachite.msg.keep-values", { values: KEEP.join(", ") }));
+    if ((key === "name" || key === "author") && (!v || /[\n"]/.test(v))) throw new HubError(say("malachite.msg.setting-empty", { key }));
+    if (!["name", "author", "keep", "ignore"].includes(key)) throw new HubError(say("malachite.msg.not-a-hub-setting", { key }));
     const from = this.conf[key];
     if (from === v) return;
     (this.conf as Record<HubKey, string>)[key] = v;
@@ -274,7 +282,7 @@ export class Hub {
     try {
       return packagesIn(fs.readFileSync(configFile(this.root), "utf8"));
     } catch (e) {
-      throw new HubError((e as Error).message, 409);
+      throw new HubError(say("malachite.msg.hub-packages-error", { error: (e as Error).message }), 409);
     }
   }
 
@@ -287,7 +295,7 @@ export class Hub {
     try {
       now = value === null ? withoutPackage(was, name) : withPackage(was, name, value);
     } catch (e) {
-      throw new HubError((e as Error).message, 409);
+      throw new HubError(say("malachite.msg.hub-packages-error", { error: (e as Error).message }), 409);
     }
     if (now === null) return false;
     this.put(file, now);
@@ -298,19 +306,19 @@ export class Hub {
   /** Refuses a change to an example (403): it is read as it is; its banner's Copy makes one to change. And one in
    *  or into `.malachite/` (All files shows it): moving or deleting hub.toml would give the hub a new id. */
   writable(...rels: string[]) {
-    if (this.example) throw new HubError(`${this.name} is an example: copy it to change it`, 403);
-    for (const r of rels) if (Hub.own(this.rel(this.real(this.resolve(r))))) throw new HubError(`${r} is the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub`, 403);
+    if (this.example) throw new HubError(say("malachite.msg.example-read-only", { name: this.name }), 403);
+    for (const r of rels) if (Hub.own(this.rel(this.real(this.resolve(r))))) throw new HubError(say("malachite.msg.hub-own", { path: r }), 403);
   }
   /** In the hub's own folder, `.malachite/`. */
   static own = (rel: string) => rel === ".malachite" || rel.startsWith(".malachite/");
 
   /** An absolute path for a hub-relative one, or an error if it leaves the hub. */
   resolve(rel: string): string {
-    if (typeof rel !== "string" || rel.includes("\0")) throw new HubError("bad path");
+    if (typeof rel !== "string" || rel.includes("\0")) throw new HubError(say("malachite.msg.bad-path"));
     const abs = path.resolve(this.root, rel.replace(/^\/+/, ""));
-    if (abs !== this.root && !abs.startsWith(this.root + path.sep)) throw new HubError("outside the hub");
+    if (abs !== this.root && !abs.startsWith(this.root + path.sep)) throw new HubError(say("malachite.msg.outside-hub"));
     const real = this.real(abs);   // a symlink may point out: check where it really lands
-    if (real !== this.root && !real.startsWith(this.root + path.sep)) throw new HubError("outside the hub");
+    if (real !== this.root && !real.startsWith(this.root + path.sep)) throw new HubError(say("malachite.msg.outside-hub"));
     return abs;
   }
   rel = (abs: string) => path.relative(this.root, abs).split(path.sep).join("/");
@@ -402,7 +410,7 @@ export class Hub {
 
   read(rel: string): string {
     const abs = this.resolve(rel);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new HubError(`${rel} not found`, 404);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
     return fs.readFileSync(abs, "utf8");
   }
 
@@ -410,8 +418,8 @@ export class Hub {
   write(rel: string, text: string) {
     this.writable(rel);
     const abs = this.resolve(rel);
-    if (fs.existsSync(abs) && split(fs.readFileSync(abs, "utf8")).props.sealed) throw new HubError(`${rel} is sealed`, 409);
-    if (split(text).props.sealed) throw new HubError("a note is sealed with Seal, not by writing", 409);
+    if (fs.existsSync(abs) && split(fs.readFileSync(abs, "utf8")).props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
+    if (split(text).props.sealed) throw new HubError(say("malachite.msg.seal-by-writing"), 409);
     this.put(abs, text);
     this.log("note.updated", rel);
   }
@@ -419,9 +427,9 @@ export class Hub {
   /** One front matter property set (a board card moved to a column), or removed with "". */
   setProp(rel: string, key: string, value: string) {
     this.writable(rel);
-    if (!/^[A-Za-z_][\w-]*$/.test(key) || ["id", "sealed", "sealed_by", "hash"].includes(key)) throw new HubError(`${key} is not a property to set`, 400);
+    if (!/^[A-Za-z_][\w-]*$/.test(key) || ["id", "sealed", "sealed_by", "hash"].includes(key)) throw new HubError(say("malachite.msg.not-a-property", { key }), 400);
     const abs = this.resolve(rel), { props, body } = split(fs.readFileSync(abs, "utf8"));
-    if (props.sealed) throw new HubError(`${rel} is sealed`, 409);
+    if (props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
     const from = props[key] ?? "";
     if (String(from) === value) return;   // a card dropped where it was
     if (value) props[key] = value; else delete props[key];
@@ -468,16 +476,16 @@ export class Hub {
   createFile(rel: string): { path: string; dirs: string[] } {
     this.writable(rel);
     const text = starter(rel);
-    if (text === undefined) throw new HubError(`${path.posix.basename(rel)} isn't a file Malachite starts: a note, a diagram, a .jl, .py, .psf, .mo or .csv`, 400);
+    if (text === undefined) throw new HubError(say("malachite.msg.not-started-here", { name: path.posix.basename(rel) }), 400);
     const abs = this.resolve(rel), p = this.rel(abs), id = p.toLowerCase().endsWith(".md") ? newId() : undefined;
-    if (fs.existsSync(abs)) throw new HubError(`${p} exists`, 409);
+    if (fs.existsSync(abs)) throw new HubError(say("malachite.msg.file-exists", { path: p }), 409);
     const dirs: string[] = [];
     for (let d = path.dirname(abs); d !== this.root && !fs.existsSync(d); d = path.dirname(d)) dirs.push(this.rel(d));
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     try {
       fs.writeFileSync(abs, id ? join({ id, created: new Date().toISOString().replace(/\.\d+Z$/, "Z"), author: this.author, kind: "note", status: "open" }, text) : text, { flag: "wx" });
     } catch (e) {   // made by something else since the check: kept as it is
-      if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new HubError(`${p} exists: something else made it just now`, 409);
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new HubError(say("malachite.msg.file-made-meanwhile", { path: p }), 409);
       throw e;
     }
     this.log(id ? "note.created" : "file.created", p, id ? { id } : {});
@@ -504,10 +512,10 @@ export class Hub {
   rename(from: string, to: string, expect?: Stamp, undone = false): { expect: Stamp; changed: boolean; carried: Carried } {
     this.writable(from, to);
     const a = this.resolve(from), b = this.resolve(to);
-    if (a === this.root) throw new HubError("the hub itself can't move");
+    if (a === this.root) throw new HubError(say("malachite.msg.hub-cant-move"));
     const was = stampOf(a);
-    if (!was) throw new HubError(`${from} isn't there now`, 404);
-    if (fs.existsSync(b)) throw new HubError(`${to} is there now`, 409);
+    if (!was) throw new HubError(say("malachite.msg.file-gone", { error: `${from} isn't there now` }), 404);
+    if (fs.existsSync(b)) throw new HubError(say("malachite.msg.file-in-the-way", { error: `${to} is there now` }), 409);
     // a note's diagrams (malachite#45) go with it to its new folder, so its `diagrams/…` lines still show them; one
     // another note's line shows too is copied, so both lines still do. Settled before anything moves; a carry that
     // fails puts everything back
@@ -538,7 +546,7 @@ export class Hub {
     } catch (e) {
       for (const [fa, ta, copy] of done.reverse()) if (copy) fs.rmSync(ta); else fs.renameSync(ta, fa);
       fs.renameSync(b, a);
-      throw new HubError(`${from} not moved: its diagrams couldn't go with it (${(e as Error).message})`, 409);
+      throw new HubError(say("malachite.msg.diagrams-not-moved", { path: from, error: (e as Error).message }), 409);
     }
     this.log("file.moved", to, { from });
     for (const [f, t] of carry) this.log(shared.has(f) ? "file.copied" : "file.moved", t, { from: f });
@@ -562,7 +570,7 @@ export class Hub {
    *  `changed` says so. `prune`: folders made for it, removed after it while empty (undo of a linked file's create). */
   trash(rel: string, expect?: Stamp, prune: string[] = [], undone = false): { id: string; path: string; changed: boolean } {
     this.writable(rel, ...prune);
-    if (this.resolve(rel) === this.root) throw new HubError("the hub itself can't go to the trash");
+    if (this.resolve(rel) === this.root) throw new HubError(say("malachite.msg.hub-cant-trash"));
     const r = asHub(() => this.bin.put(rel, { expect }));
     for (const d of prune) { try { fs.rmdirSync(this.resolve(d)); } catch { /* not empty, or gone: left as it is */ } }
     this.log("file.trashed", r.path, { trash: r.id });
@@ -609,7 +617,7 @@ export class Hub {
     this.writable(rel);
     const abs = this.resolve(rel);
     const { props, body } = split(this.read(rel));
-    if (props.sealed) throw new HubError(`${rel} is already sealed`, 409);
+    if (props.sealed) throw new HubError(say("malachite.msg.already-sealed", { path: rel }), 409);
     const hash = bodyHash(body);
     fs.writeFileSync(abs, join({ ...props, status: "sealed", sealed: new Date().toISOString().replace(/\.\d+Z$/, "Z"), sealed_by: this.author, hash: `sha256:${hash}` }, body));
     this.log("note.sealed", rel, { hash: `sha256:${hash}` });
