@@ -25,8 +25,8 @@ of your Paperboat packages; the list needs the Paperboat CLI.
 
 An example that came with a package shows the package's name beside it, in the search and on that line. The examples
 of packages you don't have yet are listed after the rest, under **Examples in packages to install**
-(``paperboat example list --app malachite --index``, which
-`paperboat#427 <https://github.com/paperboatlab/paperboat/pull/427>`_ adds). Opening one says what its
+(``paperboat example list --app malachite --index``, from Paperboat's next release:
+`paperboat#427 <https://github.com/paperboatlab/paperboat/pull/427>`_; Paperboat 0.4.0 lists none). Opening one says what its
 package adds and offers **Install and open**: the package installs for you, then the example opens.
 
 Without a folder, Malachite opens on the **Start** page: Open a hub… (the hubs this machine knows),
@@ -39,7 +39,9 @@ The window
 
 The bar holds the menus (File, Edit, View, Note, Help; every item is in the command search too, Ctrl K)
 and, after them, the hub you work in: its menu switches to another hub, makes a new one or closes this
-one (back to Start). The keys:
+one (back to Start). Below it, the Files panel on the left, the note in the middle and the links on the right;
+Ctrl B and Ctrl Alt B hide or show the side panels, and focus mode (Ctrl Shift F, View › Focus mode) collapses both
+at once, leaving the note, until the same key opens them again as they were. The keys:
 
 .. list-table::
    :header-rows: 1
@@ -61,6 +63,10 @@ one (back to Start). The keys:
        (Notes › Undo and redo)
    * - Del, F2
      - In Files: Move to trash (no question: Ctrl Z brings it back), Rename…
+   * - Ctrl Enter
+     - Run the cell the caret is in (Cells › Running cells)
+   * - Ctrl Shift Enter
+     - Run all cells: every cell of the note, from the top (Note › Run all cells)
    * - Ctrl K
      - Search the hub, run a command or open an example (on Start too)
    * - Ctrl B, Ctrl Alt B
@@ -94,7 +100,7 @@ so every Malachite window has them, whatever its port, and keeps them after a re
 applies to every Paperboat app with an editor. A change made in another window, another app or by hand
 shows at once. With Vim or Helix, the mode and the ``:`` line show under the text, ``:w``
 saves the note (in an example it says the example is read-only), and Malachite's keys still work in every
-mode: :kbd:`Ctrl S` saves, :kbd:`Ctrl Enter` runs the cell the cursor is in (in Edit) and
+mode: :kbd:`Ctrl S` saves, :kbd:`Ctrl Enter` runs the cell the cursor is in and
 :kbd:`Ctrl Shift Enter` runs all the note's cells.
 
 **The Files panel.** Its head has keys for New file, New folder and the trash (the hub's trash, listed in the

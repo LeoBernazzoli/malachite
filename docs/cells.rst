@@ -11,8 +11,9 @@ Running cells
 
 **Run** on a cell runs it in the note's folder. Cells of one language run one after another, and every
 note of the hub shares the language's session: a variable set in one note is there in the next.
-In the note's editor, :kbd:`Ctrl Enter` runs the cell the cursor is in (in Edit, where the cell is text).
-**Note › Run all cells** (:kbd:`Ctrl Shift Enter`) runs the note's cells from the top, in order whatever their language; once a
+In the note, :kbd:`Ctrl Enter` runs the cell the caret is in, as its **Run** does (in **Edit source** too, where the
+cell is text). **Note › Run all cells** (:kbd:`Ctrl Shift Enter`, in the note or in Edit source) runs the note's cells
+from the top, in order whatever their language; once a
 cell fails or is stopped, the cells after it are skipped and keep the outputs they had.
 
 **Stop** interrupts the running cell. A cell that doesn't stop within 3 s (a Julia loop that never
@@ -24,7 +25,7 @@ Run cards
 
 A ``.jl`` or ``.py`` file the note embeds, ``![[models/tank_step.jl]]``, shows as a **run card**: the
 file's path (it opens the file, a ``.jl`` in Julix when it is installed), its language, its source folded,
-and **Run** (:kbd:`Ctrl Enter` in the card, or on its line in Live). It runs as a cell does, in the hub's
+and **Run** (:kbd:`Ctrl Enter` in the card, or on its line in Edit source). It runs as a cell does, in the hub's
 session, but in the file's folder (as Julix runs it, so its relative paths are its own), its output below the card, and **Note › Run all cells** runs it in its place
 in the note. Its result is kept against the file's text: the pill says *cached* with the time it ran,
 *stale · file changed* once the file has changed since (a banner says when, the last output stays, dimmed,

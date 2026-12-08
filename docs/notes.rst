@@ -151,7 +151,7 @@ past that the leftmost one that is neither pinned nor shown closes. Previews are
 Text size
 ---------
 
-The − and + at the foot of a note make its text smaller or bigger, from 80 % to 160 %, in Read, Live and
-Edit alike; a click on the size puts it back to 100 %. The keys are :kbd:`Ctrl =` (or :kbd:`Ctrl +`),
+The − and + at the foot of a note make its text smaller or bigger, from 80 % to 160 %, in the note and in
+Edit source alike; a click on the size puts it back to 100 %. The keys are :kbd:`Ctrl =` (or :kbd:`Ctrl +`),
 :kbd:`Ctrl -` and :kbd:`Ctrl 0`. Only the note's text changes: the rest of the window keeps its size.
 The size is kept in ``settings.json`` (``malachite.noteSize``), so every window has it.
