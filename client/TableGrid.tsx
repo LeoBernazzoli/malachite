@@ -1,5 +1,6 @@
 // A note's tables in its source (Ctrl K › Edit source): the toolbar the table under the caret shows (TableBar,
 // for tableEdit.tsx), the writes it makes through the editor (so Ctrl Z is the editor's), and a new table.
+import type { MessageId, Values } from "../shared/messages.ts";
 import { EditorView } from "@codemirror/view";
 import { Key, Menu, type MenuEntry } from "@paperboatlab/ui";
 import { useState } from "react";
@@ -9,7 +10,8 @@ export type TableOptions = {
   /** A cell's Markdown as HTML (links, code, emphasis), for the cells not being typed in. */
   inline: (md: string) => string;
   /** A toast (a paste, a copy) or why the table can't be edited. */
-  say: (title: string, detail?: string) => void;
+  /** A toast, as the catalogue says it (shared/messages.ts). */
+  say: (id: MessageId, values?: Values) => void;
   /** Why the note can't be changed (an example), for a click on its table. */
   locked: () => string | undefined;
 };
@@ -45,8 +47,8 @@ export function TableBar({ t, cur, commit, remove, say, hint }: { t: T.Table; cu
     // a column given a width (its edge dragged): back to fitting its text, as Live's column menu had it
     ...(t.width[col] ? [{ id: "fit", label: "Width: fit the text", run: () => commit(T.setWidth(t, col, 0), { r: r0, c: col }) }] : []),
     "-",
-    { id: "tsv", label: "Copy as tab-separated", icon: "copy", run: () => { void navigator.clipboard?.writeText(T.toTsv(t)).then(() => say(`Copied ${R + (t.header ? 1 : 0)} rows as tab-separated`, "paste them into a spreadsheet"), () => say("Couldn't copy")); } },
-    { id: "deltable", label: "Delete the table", icon: "trash", run: () => { remove(); say("Deleted the table", "Ctrl Z brings it back"); } },
+    { id: "tsv", label: "Copy as tab-separated", icon: "copy", run: () => { void navigator.clipboard?.writeText(T.toTsv(t)).then(() => say("malachite.msg.table-copied", { rows: R + (t.header ? 1 : 0) }), () => say("malachite.msg.table-not-copied")); } },
+    { id: "deltable", label: "Delete the table", icon: "trash", run: () => { remove(); say("malachite.msg.table-deleted"); } },
   ];
   const AL: [T.Align, string, string][] = [["l", "Left", "Align the column left  :---"], ["c", "Center", "Center the column  :---:"], ["r", "Right", "Align the column right  ---:"]];
   return (

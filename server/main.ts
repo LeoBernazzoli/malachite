@@ -22,6 +22,7 @@ import { answer, askAgain, broughtBy, needsOf, openHub, ownFolder, removeBrought
 import { isTrusted, trust, untrust } from "./trust.ts";
 import * as templates from "./templates.ts";
 import { installMade, make, makeDry, makeFiles } from "./make.ts";
+import { say } from "../shared/messages.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -51,7 +52,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
   const madeHere = new Set<string>();
   const real = (p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
   const madeFolder = (p: string) => {
-    if (!path.isAbsolute(p) || !madeHere.has(real(p))) throw new HubError(`${p} isn't a package made here`, 400);
+    if (!path.isAbsolute(p) || !madeHere.has(real(p))) throw new HubError(say("malachite.msg.not-made-here", { path: p }), 400);
     return real(p);
   };
 
@@ -123,7 +124,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
     if (cur) addRecent({ kind: "hub", path: cur.hub.root, hub: cur.hub.id });
     emit({ type: "workspace" });
   };
-  const need = (): Open => { if (!cur) throw new HubError("no hub is open", 409); return cur; };
+  const need = (): Open => { if (!cur) throw new HubError(say("malachite.msg.no-hub-open"), 409); return cur; };
   if (hubDir) switchTo(hubDir);
 
   const host = () => [`127.0.0.1:${server.address() && (server.address() as any).port}`, `localhost:${(server.address() as any)?.port}`];
@@ -131,8 +132,8 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     try {
-      if (!host().includes(req.headers.host ?? "")) return send(res, 421, { error: "wrong host" });
-      if (req.method !== "GET" && req.headers.origin && !host().some((h) => req.headers.origin === `http://${h}`)) return send(res, 403, { error: "wrong origin" });
+      if (!host().includes(req.headers.host ?? "")) return send(res, 421, refusal(say("malachite.msg.wrong-host")));
+      if (req.method !== "GET" && req.headers.origin && !host().some((h) => req.headers.origin === `http://${h}`)) return send(res, 403, refusal(say("malachite.msg.wrong-origin")));
       if (!url.pathname.startsWith("/api/") && url.pathname !== "/events") return file(res, url.pathname);
       if (url.pathname === "/events") {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
@@ -142,7 +143,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         req.on("close", () => clients.delete(res));
         return;
       }
-      const q = (k: string) => { const v = url.searchParams.get(k); if (v === null) throw new HubError(`missing ${k}`); return v; };
+      const q = (k: string) => { const v = url.searchParams.get(k); if (v === null) throw new HubError(say("malachite.msg.bad-request", { why: `missing ${k}` })); return v; };
       // a file's bytes (a picture dropped in a note, an edited picture): before the JSON body is read
       if (req.method === "POST" && url.pathname === "/api/upload") {
         const { hub, index } = need();
@@ -160,22 +161,22 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "POST /api/workspace": {
           if (typeof body.id === "string") {
             const h = infos().find((x) => x.id === body.id);
-            if (!h) throw new HubError("no such hub", 404);
-            if (h.missing) throw new HubError(`can't find ${h.name}'s folder (${h.shown})`, 410);
+            if (!h) throw new HubError(say("malachite.msg.no-such-hub"), 404);
+            if (h.missing) throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: h.shown }), 410);
             switchTo(h.path);
             return send(res, 200, { workspace: workspace() });
           }
           if (typeof body.path !== "string") { switchTo(null); return send(res, 200, { workspace: null }); }
           const typed = body.path.trim();
-          if (!/^(\/|~(\/|$)|[A-Za-z]:[\\/])/.test(typed)) throw new HubError("a whole path: from / or ~");
+          if (!/^(\/|~(\/|$)|[A-Za-z]:[\\/])/.test(typed)) throw new HubError(say("malachite.msg.whole-path"));
           const abs = path.resolve(typed.replace(/^~(?=$|[\\/])/, os.homedir()));
-          if (!fs.existsSync(abs)) { dropRecent({ kind: "hub", path: abs }); dropRecent({ kind: "file", path: abs }); throw new HubError(`${tilde(abs)} isn't there`, 404); }
+          if (!fs.existsSync(abs)) { dropRecent({ kind: "hub", path: abs }); dropRecent({ kind: "file", path: abs }); throw new HubError(say("malachite.msg.path-not-there", { path: tilde(abs) }), 404); }
           const isFile = fs.statSync(abs).isFile(), folder = isFile ? path.dirname(abs) : abs;
           const inExample = exampleAbove(folder);
-          if (!hubAbove(folder) && body.make === true && inExample) throw new HubError(`${path.basename(folder)} is in the example ${inExample.id}: copy it to change it`, 403);
+          if (!hubAbove(folder) && body.make === true && inExample) throw new HubError(say("malachite.msg.folder-in-example", { name: path.basename(folder), example: inExample.id }), 403);
           const root = hubAbove(folder) ?? (body.make === true ? folder : null);
           // Malachite works in hubs only: a plain folder asks to become one (the page's NotAHub)
-          if (!root) return send(res, 409, { error: `${path.basename(folder)} isn't a hub`, notHub: { name: path.basename(folder), path: folder } });
+          if (!root) return send(res, 409, { ...refusal(say("malachite.msg.folder-not-a-hub", { name: path.basename(folder) })), notHub: { name: path.basename(folder), path: folder } });
           switchTo(root);
           const open = isFile ? path.relative(cur!.hub.root, fs.realpathSync(abs)).split(path.sep).join("/") : undefined;
           if (open) addRecent({ kind: "file", path: path.join(cur!.hub.root, open), hub: cur!.hub.id });
@@ -199,7 +200,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "POST /api/hubs/new": {   // New hub…: in ~/Documents/paperboat/<name>, and Malachite works in it
           const name = String(body.name ?? "").trim();
           const dir = defaultFolder(name);
-          if (fs.existsSync(dir)) throw new HubError(`${dir} exists: pick another name`, 409);
+          if (fs.existsSync(dir)) throw new HubError(say("malachite.msg.hub-folder-exists", { path: dir }), 409);
           fs.mkdirSync(dir, { recursive: true });
           switchTo(dir);
           return send(res, 200, { workspace: workspace() });
@@ -215,7 +216,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         // a patch, the keys that changed: `paperboat settings set` merges it under the lock every app's writes share
         // (another app's keys stay; last writer wins per key); the kit's schema checks the values as the page reads them
         case "PUT /api/settings": {
-          if (!body || typeof body !== "object" || Array.isArray(body)) throw new HubError("a patch: the settings that changed");
+          if (!body || typeof body !== "object" || Array.isArray(body)) throw new HubError(say("malachite.msg.bad-request", { why: "a patch: the settings that changed" }));
           return send(res, 200, await paperboat(["settings", "set"], JSON.stringify(body), 10_000));
         }
         case "GET /api/config": return send(res, 200, readConfigFile());   // malachite.toml: the editor settings and Files' choice as kept before settings.json, read once to move them
@@ -241,21 +242,21 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
             return send(res, 200, await paperboat(["example", "open", exampleId(body.id), ...(to == null ? [] : ["--to", folderArg(to)])]));
           } catch (e) {
             const install = (e as { extra?: { install?: unknown } }).extra?.install;
-            if (install && typeof install === "object") return send(res, 409, { error: (e as Error).message, install });
+            if (install && typeof install === "object") return send(res, 409, { ...refusal(say("malachite.msg.example-needs-package", { error: (e as Error).message })), install });
             throw e;
           }
         }
         case "POST /api/examples/plan": return send(res, 200, await paperboat(["package", "install", packageName(body.package), "--dry-run"], undefined, 120_000));
         case "POST /api/examples/install": {
           const name = packageName(body.package), version = String(body.version ?? "");
-          if (version && !/^[0-9A-Za-z.+-]{1,64}$/.test(version)) throw new HubError(`${version} isn't a version`, 400);
+          if (version && !/^[0-9A-Za-z.+-]{1,64}$/.test(version)) throw new HubError(say("malachite.msg.not-a-version", { version }), 400);
           await paperboat(["package", "install", version ? `${name}@${version}` : name], undefined, 30 * 60_000);
           return send(res, 200, await examples());
         }
         // the banner's Copy: into <to>/<its folder>, made a hub of its own, then opened in a new window
         case "POST /api/examples/copy": {
           const to = folderArg(body.to), within = exampleAbove(to);
-          if (within) throw new HubError(`not into an example (${within.id}): copy it to a folder of yours`);
+          if (within) throw new HubError(say("malachite.msg.not-into-example", { example: within.id }));
           const copy = await paperboat(["example", "copy", exampleId(body.id), "--to", to]);
           detach(copy.path);
           return send(res, 200, { ...copy, session: await paperboat(["app", "open", "malachite", copy.path]) });
@@ -284,7 +285,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "POST /api/hub/trust": {   // Trust this hub (Settings › Hub › Packages): kept in your settings, never in the hub
           hub.writable();
           const id = hub.conf.id;
-          if (!id) throw new HubError(`${hub.name} has no id to trust it by`, 409);
+          if (!id) throw new HubError(say("malachite.msg.hub-no-id", { hub: hub.name }), 409);
           if (body.trusted === true) trust(id, hub.root); else untrust(hub.root, id);
           return send(res, 200, { trusted: isTrusted(id, hub.root) });
         }
@@ -304,10 +305,10 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "POST /api/hub/packages/install": {   // the NeedsNotice's Install: the hub's own from its folder, else from an index
           hub.writable();
           const name = String(body.package ?? ""), version = String(body.version ?? ""), from = typeof body.path === "string" ? body.path : "";
-          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name) || (!from && !/^[0-9A-Za-z.+-]{1,64}$/.test(version))) throw new HubError(`${name}@${version} isn't a package`, 400);
+          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name) || (!from && !/^[0-9A-Za-z.+-]{1,64}$/.test(version))) throw new HubError(say("malachite.msg.not-a-package", { spec: `${name}@${version}` }), 400);
           // the row's path as the CLI says it (absolute), or one relative to the hub: inside the hub with links followed
           const folder = from ? ownFolder(hub.root, from) : null;
-          if (from && !folder) throw new HubError(`${from} isn't in the hub`, 400);
+          if (from && !folder) throw new HubError(say("malachite.msg.package-not-in-folder", { path: from }), 400);
           // the hub's own in a hub you don't trust: the question again (a toolkit unticked), never a straight install
           if (folder) {
             const again = await askAgain(hub.root, (a) => paperboat(a, undefined, 60_000), [name]);
@@ -325,14 +326,14 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "POST /api/hub/packages/add":
         case "POST /api/hub/packages/takeoff": {
           const name = String(body.package ?? "");
-          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new HubError(`${name} isn't a package name`, 400);
+          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new HubError(say("malachite.msg.package-name", { name }), 400);
           if (route.endsWith("/add")) {
             const all: { name?: unknown; version?: unknown }[] = await paperboat(["package", "list"], undefined, 60_000);
             const have = (Array.isArray(all) ? all : []).find((p) => p.name === name);
-            if (!have) throw new HubError(`you don't have ${name}: install it first (the Launcher's Packages page)`, 404);
-            if (name in hub.packages()) throw new HubError(`${name} is in ${hub.name} already`, 409);
+            if (!have) throw new HubError(say("malachite.msg.package-not-yours", { name }), 404);
+            if (name in hub.packages()) throw new HubError(say("malachite.msg.package-in-hub", { name, hub: hub.name }), 409);
             hub.setPackage(name, JSON.stringify(`^${String(have.version)}`));
-          } else if (!hub.setPackage(name, null)) throw new HubError(`${name} isn't in ${hub.name}`, 404);
+          } else if (!hub.setPackage(name, null)) throw new HubError(say("malachite.msg.package-not-in-hub", { name, hub: hub.name }), 404);
           return send(res, 200, { notice: await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000)) });
         }
         // Make a package (malachite#204, #226; server/make.ts): the files something takes, the dry run (the kit's MakePackage
@@ -351,16 +352,16 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "POST /api/make/dry":
         case "POST /api/make": {
           const name = String(body.name ?? ""), files: string[] = Array.isArray(body.files) ? body.files.map(String) : [];
-          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new HubError(`${name} isn't a package name: a-z, 0-9 and -`, 400);
-          if (!files.length) throw new HubError("no files to make it from", 400);
+          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new HubError(say("malachite.msg.package-name", { name }), 400);
+          if (!files.length) throw new HubError(say("malachite.msg.no-files-to-make"), 400);
           const abs = files.map((f) => hub.resolve(f));
           const run = (a: string[]) => paperboat(a, undefined, route === "POST /api/make" ? 30 * 60_000 : 60_000);
           if (route === "POST /api/make/dry") return send(res, 200, await makeDry(run, hub.root, name, abs));
           const licence = String(body.licence ?? "");
-          if (!/^[A-Za-z0-9.+-]{1,64}( (AND|OR|WITH) [A-Za-z0-9.+-]{1,64}){0,7}$/.test(licence)) throw new HubError(`${licence} isn't a licence`, 400);
+          if (!/^[A-Za-z0-9.+-]{1,64}( (AND|OR|WITH) [A-Za-z0-9.+-]{1,64}){0,7}$/.test(licence)) throw new HubError(say("malachite.msg.not-a-licence", { licence }), 400);
           const inHub = body.where === "hub", folder = typeof body.folder === "string" ? body.folder : "";
           if (inHub) hub.writable();
-          else if (!path.isAbsolute(folder) || !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new HubError("which folder? one that is there", 400);
+          else if (!path.isAbsolute(folder) || !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new HubError(say("malachite.msg.which-folder"), 400);
           const made = await make(run, { name, files: abs, licence, ...(inHub ? { hub: { root: hub.root, name: hub.name } } : { folder }) });
           madeHere.add(real(made.folder));
           return send(res, 200, made);
@@ -373,7 +374,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         }
         case "POST /api/make/pack": {   // Save as .pbpkg… (`package pack`): the made package's folder, into a folder
           const folder = madeFolder(String(body.folder ?? "")), to = String(body.to ?? "");
-          for (const f of [folder, to]) if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory()) throw new HubError(`${f} isn't a folder`, 400);
+          for (const f of [folder, to]) if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory()) throw new HubError(say("malachite.msg.not-a-folder", { path: f }), 400);
           return send(res, 200, await paperboat(["package", "pack", folder, "--to", to], undefined, 5 * 60_000));
         }
         case "GET /api/versions": return send(res, 200, { ok: history.ok, example: !!hub.example, versions: history.versions(url.searchParams.get("path") ?? "") });
@@ -387,9 +388,9 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "POST /api/apps/open": {
           const app = String(body.app), rel = String(body.path), copy = !!body.copy;
           // the other app would work in the example's folder: a copy of the file instead
-          if (!copy && hub.example) throw new HubError(`${hub.name} is an example: copy the file to ${app} instead`, 403);
-          if (!(await registryApps()).some((a) => a.name === app && a.installed)) throw new HubError(`${app} is not installed · paperboat app install ${app}`, 409);
-          if (!fs.statSync(hub.resolve(rel)).isFile()) throw new HubError(`${rel} is not a file`);
+          if (!copy && hub.example) throw new HubError(say("malachite.msg.example-copy-to-app", { hub: hub.name, app }), 403);
+          if (!(await registryApps()).some((a) => a.name === app && a.installed)) throw new HubError(say("malachite.msg.app-not-installed", { app }), 409);
+          if (!fs.statSync(hub.resolve(rel)).isFile()) throw new HubError(say("malachite.msg.not-a-file", { path: rel }));
           let folder = hub.root, open = rel;
           if (copy) {
             folder = copyFolder(app);
@@ -470,16 +471,16 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         }
         case "GET /api/station": {   // a .pst a note embeds: what it holds, and the hub's flows on it (malachite#103)
           const p = q("path"), abs = hub.resolve(p);
-          if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new HubError(`${p} not found`, 404);
+          if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new HubError(say("malachite.msg.file-not-found", { path: p }), 404);
           let info: StationInfo;
-          try { info = stationInfo(abs); } catch (e) { throw new HubError((e as Error).message, 422); }
+          try { info = stationInfo(abs); } catch (e) { throw new HubError(say("malachite.msg.bad-request", { why: (e as Error).message }), 422); }
           const flows = hub.files().filter((e) => e.path.endsWith(".psf") && (e.size ?? 0) < 1 << 20 && flowStation(hub.read(e.path)) === info.name).map((e) => e.path);
           return send(res, 200, { ...info, flows });
         }
         case "POST /api/run": return send(res, 200, sessions.run(String(body.path), String(body.hash)));
         case "POST /api/clear": {   // a run card's Clear output; an example's is in its state folder, as its runs are
           const p = String(body.path), n = parse(hub.read(p), path.basename(p, ".md"));
-          if (n.props.sealed) throw new HubError(`${p} is sealed: its cards keep their outputs`, 409);
+          if (n.props.sealed) throw new HubError(say("malachite.msg.sealed-cards", { path: p }), 409);
           sessions.clear(typeof n.props.id === "string" ? n.props.id : p, String(body.file));
           return send(res, 200, {});
         }
@@ -488,14 +489,15 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "POST /api/restart": return send(res, 200, sessions.restart(lang(body.lang)));
         case "GET /api/runtimes": return send(res, 200, await sessions.peek());
         case "POST /api/ask": return send(res, 200, await sessions.ask(lang(body.lang), String(body.op), body.args ?? {}));
-        default: return send(res, 404, { error: `no ${route}` });
+        default: return send(res, 404, refusal(say("malachite.msg.bad-request", { why: `no ${route}` })));
       }
     } catch (e) {
-      if (e instanceof HubError) return send(res, e.status, { error: e.message });
-      if (e instanceof ControlError) return send(res, 503, { error: e.message });
-      if (e instanceof NoSession) return send(res, 409, { error: e.message });
+      // a refusal names its catalogue message (shared/messages.ts): the page's toast offers Learn more on its page
+      if (e instanceof HubError) return send(res, e.status, { error: e.message, id: e.id });
+      if (e instanceof ControlError) return send(res, 503, { error: e.message, id: e.id });
+      if (e instanceof NoSession) return send(res, 409, { error: e.message, id: e.id });
       console.error(e);
-      return send(res, 500, { error: String((e as Error).message ?? e) });
+      return send(res, 500, refusal(say("malachite.msg.server-failed", { error: String((e as Error).message ?? e) })));
     }
   });
 
@@ -506,7 +508,10 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
   return { server, get hub() { return cur?.hub; }, workspace };
 }
 
-const lang = (l: unknown): Lang => { if (l === "julia" || l === "python") return l; throw new HubError("lang is julia or python"); };
+const lang = (l: unknown): Lang => { if (l === "julia" || l === "python") return l; throw new HubError(say("malachite.msg.bad-request", { why: "lang is julia or python" })); };
+
+/** A refusal's body: the catalogue's words and its id. */
+const refusal = (s: { id: string; title: string }) => ({ error: s.title, id: s.id });
 
 function send(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
@@ -517,8 +522,8 @@ function json(req: http.IncomingMessage): Promise<any> {
   return new Promise((resolve, reject) => {
     let s = "";
     req.setEncoding("utf8");
-    req.on("data", (d) => { s += d; if (s.length > 32 << 20) { reject(new HubError("too large", 413)); req.destroy(); } });
-    req.on("end", () => { try { resolve(s ? JSON.parse(s) : {}); } catch { reject(new HubError("bad JSON")); } });
+    req.on("data", (d) => { s += d; if (s.length > 32 << 20) { reject(new HubError(say("malachite.msg.too-large"), 413)); req.destroy(); } });
+    req.on("end", () => { try { resolve(s ? JSON.parse(s) : {}); } catch { reject(new HubError(say("malachite.msg.bad-request", { why: "bad JSON" }))); } });
     req.on("error", reject);
   });
 }
@@ -526,7 +531,7 @@ function json(req: http.IncomingMessage): Promise<any> {
 function file(res: http.ServerResponse, p: string) {
   const rel = p === "/" ? "index.html" : decodeURIComponent(p).replace(/^\/+/, "");
   const abs = path.resolve(DIST, rel);
-  if (!abs.startsWith(DIST + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return send(res, 404, { error: "not found" });
+  if (!abs.startsWith(DIST + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return send(res, 404, refusal(say("malachite.msg.file-not-found", { path: rel })));
   // the page's first frame in the user's theme (a picked light or dark; system: the browser's own), before its script
   if (rel === "index.html") {
     const t = settings().theme, html = fs.readFileSync(abs, "utf8");
@@ -540,7 +545,7 @@ function file(res: http.ServerResponse, p: string) {
 /** A file, whole or (a video seeking) the byte range asked for. */
 function stream(res: http.ServerResponse, abs: string, headers: http.OutgoingHttpHeaders, range?: string) {
   let size: number;
-  try { const st = fs.statSync(abs); if (!st.isFile()) throw new Error("not a file"); size = st.size; } catch { return send(res, 404, { error: "not found" }); }
+  try { const st = fs.statSync(abs); if (!st.isFile()) throw new Error("not a file"); size = st.size; } catch { return send(res, 404, refusal(say("malachite.msg.file-not-found", { path: path.basename(abs) }))); }
   const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null;
   let start = 0, end = size - 1, status = 200;
   if (m && (m[1] || m[2])) {
@@ -554,18 +559,18 @@ function stream(res: http.ServerResponse, abs: string, headers: http.OutgoingHtt
     res.writeHead(status, { ...headers, "accept-ranges": "bytes", "content-length": size ? end - start + 1 : 0, ...(status === 206 ? { "content-range": `bytes ${start}-${end}/${size}` } : {}) });
     s.pipe(res);
   });
-  s.once("error", () => { if (!res.headersSent) send(res, 404, { error: "not found" }); else res.destroy(); });
+  s.once("error", () => { if (!res.headersSent) send(res, 404, refusal(say("malachite.msg.file-not-found", { path: path.basename(abs) }))); else res.destroy(); });
 }
 
 /** An example's id for the CLI, never an option. */
 function exampleId(v: unknown): string {
-  if (typeof v !== "string" || !v || v.startsWith("-")) throw new HubError("which example: { id }");
+  if (typeof v !== "string" || !v || v.startsWith("-")) throw new HubError(say("malachite.msg.bad-request", { why: "which example: { id }" }));
   return v;
 }
 /** A folder for the CLI: a whole path (~ is home), never an option. */
 function folderArg(v: unknown): string {
   const p = typeof v === "string" ? v.trim().replace(/^~(?=$|[\\/])/, os.homedir()) : "";
-  if (!path.isAbsolute(p) || p.startsWith("-") || p.includes("\0")) throw new HubError("a folder: a whole path, from / or ~");
+  if (!path.isAbsolute(p) || p.startsWith("-") || p.includes("\0")) throw new HubError(say("malachite.msg.bad-request", { why: "a folder: a whole path, from / or ~" }));
   return p;
 }
 
@@ -575,7 +580,7 @@ const examples = () => paperboat(["example", "list", "--app", "malachite", "--in
 /** A package's name as the page sends it, never a flag for the CLI. */
 function packageName(v: unknown): string {
   const name = String(v ?? "");
-  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new HubError(`${name} isn't a package name`, 400);
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new HubError(say("malachite.msg.package-name", { name }), 400);
   return name;
 }
 
@@ -583,19 +588,19 @@ function paperboat(args: string[], input?: string, timeout = 120_000): Promise<a
   return new Promise((resolve, reject) => {
     const p = spawn(process.env.PAPERBOAT_BIN ?? "paperboat", [...args, "--json"], { stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
     // a CLI that never answers (a lock its holder never lets go) fails the call, never hangs it
-    const late = setTimeout(() => { p.kill("SIGKILL"); reject(new HubError(`paperboat ${args.slice(0, 2).join(" ")}: no answer in ${timeout / 1000} s`, 504)); }, timeout);
+    const late = setTimeout(() => { p.kill("SIGKILL"); reject(new HubError(say("malachite.msg.cli-no-answer", { command: args.slice(0, 2).join(" "), seconds: timeout / 1000 }), 504)); }, timeout);
     p.on("close", () => clearTimeout(late));
     if (input !== undefined) { p.stdin!.on("error", () => {}); p.stdin!.end(input); }   // a patch of any size (no argv limit)
     let out = "", err = "";
     p.stdout!.on("data", (d) => (out += d));
     p.stderr!.on("data", (d) => (err += d));
-    p.on("error", () => reject(new HubError("this needs the paperboat CLI on PATH", 501)));
+    p.on("error", () => reject(new HubError(say("malachite.msg.no-cli"), 501)));
     p.on("close", (code) => {
       let j: any;
       try { j = JSON.parse(out); } catch { /* not JSON */ }
       if (code === 0 && j !== undefined) return resolve(j);
       // its JSON goes with the error: an example's `install` (paperboat#296)
-      reject(Object.assign(new HubError(`paperboat ${args.slice(0, 2).join(" ")}: ${(j?.error ?? (err || out)).toString().trim() || `exit ${code}`}`, 502), { extra: j }));
+      reject(Object.assign(new HubError(say("malachite.msg.cli-refused", { command: args.slice(0, 2).join(" "), error: (j?.error ?? (err || out)).toString().trim() || `exit ${code}` }), 502), { extra: j }));
     });
   });
 }
@@ -622,7 +627,7 @@ const copyFolder = (app: string) => path.join(os.homedir(), "Documents", "paperb
  *  a taken name becomes "<name> (2)". Returns the path written. */
 async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace: boolean): Promise<string> {
   let to = rel;
-  if (!path.extname(to) || /(^|\/)\./.test(to)) throw new HubError(`${rel}: a file name with its type, outside dot folders`);
+  if (!path.extname(to) || /(^|\/)\./.test(to)) throw new HubError(say("malachite.msg.upload-name", { path: rel }));
   fs.mkdirSync(path.dirname(hub.resolve(to)), { recursive: true });
   let claimed = false;
   if (replace && fs.existsSync(hub.resolve(to))) hub.trash(to);
@@ -638,7 +643,7 @@ async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace:
   await new Promise<void>((resolve, reject) => {
     let n = 0;
     const out = fs.createWriteStream(tmp);
-    req.on("data", (d: Buffer) => { n += d.length; if (n > UPLOAD_MAX) { req.destroy(); out.destroy(); reject(new HubError("too large: 2 GiB at most", 413)); } });
+    req.on("data", (d: Buffer) => { n += d.length; if (n > UPLOAD_MAX) { req.destroy(); out.destroy(); reject(new HubError(say("malachite.msg.upload-too-large"), 413)); } });
     req.on("error", reject); out.on("error", reject);
     out.on("finish", () => resolve());
     req.pipe(out);

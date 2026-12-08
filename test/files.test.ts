@@ -99,7 +99,7 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
     await one.keyboard.press("Escape");
     await own.focus();
     await one.keyboard.press("Delete");
-    await one.getByText(/hub\.toml: the hub's own/).first().waitFor();
+    await one.getByText(/hub\.toml is the hub's own/).first().waitFor();
     assert.equal(await one.locator('.file-row[title=".malachite"]').getAttribute("draggable"), "true");   // the kit's rows drag; .malachite's start is stopped
     await one.locator('.file-row[title=".malachite"]').dragTo(one.getByRole("treeitem", { name: /^tools/ }));
     await own.click();

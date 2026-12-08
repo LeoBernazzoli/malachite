@@ -23,6 +23,7 @@ import { plugins } from "./rules.ts";
 import { GapCursor, gapKeys, gapPlugins } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./grid.tsx";
+import type { TableOptions } from "../TableGrid.tsx";
 import { Handles, blockEscape, blockKeys, blockSelection, overlayEscape } from "./handles.tsx";
 import { mediaOf } from "../files.tsx";
 import { EmbedView, inlineMedia, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embed.ts";
@@ -285,7 +286,7 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
   /** Ctrl Shift Enter in the note: every cell runs (the Note menu's Run all cells, as the source's keys have it). */
   onRunAll?: () => void;
   /** A toast from a part of the note (a table's copy or delete). */
-  say?: (title: string, detail?: string) => void;
+  say?: TableOptions["say"];
   onReady?: (api: BlockApi) => void;
   /** `look`: a link not written yet, what its hover says (else undefined): drawn dashed, as Read drew it. */
   links?: { targets: () => Promise<EmbedTarget[]>; follow: (target: string, part: string, wiki?: boolean) => void; look?: (target: string, wiki: boolean) => string | undefined; creatable?: (name: string) => boolean; create?: (name: string) => Promise<string | null> };

@@ -30,17 +30,17 @@ test("the question: who made the hub, a row each, the native-code line, and the 
 
 test("the toasts: installed or updated from the hub, a clash that changed nothing, a refusal", () => {
   assert.deepEqual(installedToast("Pump study", { name: "mytools", version: "0.2.0", update: false, addons: 2 }),
-    { title: "mytools 0.2.0 installed from hub Pump study", detail: "2 add-ons", state: "done" });
+    { id: "malachite.msg.hub-package-installed", title: "mytools 0.2.0 installed from hub Pump study", detail: "2 add-ons" });
   assert.deepEqual(installedToast("Pump study", { name: "mytools", version: "0.3.0", update: true, addons: 1 }),
-    { title: "mytools updated to 0.3.0 from hub Pump study", detail: "the hub changed it · 1 add-on", state: "done" });
+    { id: "malachite.msg.hub-package-updated", title: "mytools updated to 0.3.0 from hub Pump study", detail: "the hub changed it · 1 add-on" });
   assert.equal(fromWords("git:https://github.com/ana/mytools"), "git (github.com/ana/mytools)");
   assert.equal(fromWords("index:paperboat-index"), "the index paperboat-index");
   assert.equal(fromWords("/home/ana/src/mytools"), "/home/ana/src/mytools");
   assert.equal(fromWords(null), "elsewhere");
   assert.deepEqual(clashToast("Pump study", { name: "mytools", have: "0.4.0", from: "git:https://github.com/ana/mytools" }),
-    { title: "mytools from Pump study isn't installed", detail: "you have mytools 0.4.0 from git (github.com/ana/mytools) · nothing was changed", state: "failed" });
+    { id: "malachite.msg.hub-package-clash", title: "mytools from Pump study isn't installed", detail: "you have mytools 0.4.0 from git (github.com/ana/mytools) · nothing was changed" });
   assert.deepEqual(failedToast("Pump study", { name: "broken", version: "1.0.0", why: "paperboat package install: broken can't be installed: it needs Polynomials 4" }),
-    { title: "broken 1.0.0 from hub Pump study isn't installed", detail: "broken can't be installed: it needs Polynomials 4 · nothing was changed", state: "failed" });
+    { id: "malachite.msg.hub-package-failed", title: "broken 1.0.0 from hub Pump study isn't installed", detail: "broken can't be installed: it needs Polynomials 4 · nothing was changed" });
 });
 
 test("removing a hub: the question, a row per package only it brought, and what stays", () => {
@@ -54,6 +54,6 @@ test("removing a hub: the question, a row per package only it brought, and what 
 
 test("a hub.toml [packages] Paperboat can't read says so as the hub opens, in the CLI's words (malachite#233)", () => {
   assert.deepEqual(unreadToast("Pump study", new Error("paperboat package check: qa-humanize: '^1.0' isn't a range Paperboat reads")),
-    { title: "Pump study's packages can't be read", state: "failed",
+    { id: "malachite.msg.hub-packages-unreadable", title: "Pump study's packages can't be read",
       detail: "qa-humanize: '^1.0' isn't a range Paperboat reads · fix [packages] in .malachite/hub.toml; the hub opens without them" });
 });

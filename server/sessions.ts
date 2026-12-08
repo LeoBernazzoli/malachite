@@ -15,7 +15,8 @@ import { Control, type Lease } from "./control.ts";
 import { parse, withFiles, type Cell, type Lang, type Note } from "./note.ts";
 import { depsVolume, instantiate, missing, readonly } from "./packages.ts";
 import { Runtime, RuntimeError, type ErrorInfo } from "./runtime.ts";
-import type { Hub } from "./hub.ts";
+import { HubError, type Hub } from "./hub.ts";
+import { say, type MessageId, type Said } from "../shared/messages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
 
 const KINDS = usedKinds();
@@ -71,7 +72,11 @@ const INTERRUPT_GRACE_MS = 3000;   // after an interrupt with no reply, the sess
 /** The largest file a run card reads (malachite#91): above it the card says the file is too big to run in a note. */
 export const CARD_MAX = 1_000_000;
 const safe = (id: string) => id.replace(/[^\w-]+/g, "_");
-export class NoSession extends Error {}
+/** The editor asked a session that doesn't run: in the catalogue's words, with its id. */
+export class NoSession extends Error {
+  readonly id: MessageId;
+  constructor(said: Said) { super(said.title); this.id = said.id; }
+}
 
 export class Sessions {
   private sessions = new Map<Lang, Entry>();
@@ -216,8 +221,8 @@ export class Sessions {
   run(rel: string, hash: string): Run {
     const n = parse(this.hub.read(rel), path.basename(rel, ".md"));
     const cell = this.cells(rel, n).find((c) => c.hash === hash);
-    if (!cell) throw new Error("that cell changed or is gone: run it again");
-    if (cell.big) throw new Error(`${cell.file} is too big to run in a note (over ${CARD_MAX / 1e6} MB)`);
+    if (!cell) throw new HubError(say("malachite.msg.cell-gone"), 409);
+    if (cell.big) throw new HubError(say("malachite.msg.cell-too-big", { file: cell.file ?? "", max: CARD_MAX / 1e6 }), 413);
     return this.queue(rel, n, cell).run;
   }
 
@@ -346,9 +351,9 @@ export class Sessions {
   /** The editor's questions to a running session (paperboat-runtime/0 `lint`, `complete`): answered at
    *  once even while a cell runs; never starts a session just to ask. */
   async ask(lang: Lang, op: string, args: Record<string, unknown>) {
-    if (op !== "lint" && op !== "complete") throw new Error(`${op} is not asked from the editor`);
+    if (op !== "lint" && op !== "complete") throw new HubError(say("malachite.msg.bad-request", { why: `${op} is not asked from the editor` }));
     const x = this.sessions.get(lang);
-    if (!x) throw new NoSession(`no ${lang} session runs`);
+    if (!x) throw new NoSession(say("malachite.msg.no-session", { lang }));
     return (await x.ready).rt.request(op, args);
   }
 

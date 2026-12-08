@@ -7,6 +7,7 @@ import { formatBytes } from "./bytes.ts";
 import { History } from "./history.ts";
 import { defaultFolder, find, forget, infos, remember, tilde, type HubInfo, type Place } from "./hubs.ts";
 import { moveTrust, trust, untrust } from "./trust.ts";
+import { say } from "../shared/messages.ts";
 import * as templates from "./templates.ts";
 
 const PLACES: Record<Place, string> = { local: "Local", "google-drive": "Google Drive", onedrive: "OneDrive", dropbox: "Dropbox", icloud: "iCloud Drive" };
@@ -30,7 +31,7 @@ function holds(root: string) {
 /** An example where it is is no hub of the user's: never added to the list, nor made a hub inside. */
 function notExample(dir: string) {
   const x = exampleAbove(dir);
-  if (x) throw new HubError(`${tilde(dir)} is the example ${x.id}, read-only · paperboat example copy ${x.id} --to <folder> makes a hub of it`, 403);
+  if (x) throw new HubError(say("malachite.msg.example-copy-first", { path: tilde(dir), example: x.id }), 403);
 }
 
 /** `malachite template install|uninstall|list` (addons.toml's commands for the kind `template`, malachite#204). */
@@ -38,14 +39,14 @@ function template(verb: string, rest: string[], json: boolean, flag: (name: stri
   const dir = flag("--path");
   switch (verb) {
     case "install": {
-      if (!rest[0] || !dir) throw new HubError("malachite template install <name> --path <folder>");
+      if (!rest[0] || !dir) throw new HubError(say("malachite.msg.template-install-usage"));
       const notes = templates.install(rest[0], path.resolve(dir));
       if (json) console.log(JSON.stringify({ name: rest[0], notes }));
       else console.log(`${rest[0]}: ${notes.length} template${notes.length === 1 ? "" : "s"} for New note › From a template`);
       return 0;
     }
     case "uninstall":
-      if (!rest[0]) throw new HubError("malachite template uninstall <name>");
+      if (!rest[0]) throw new HubError(say("malachite.msg.template-uninstall-usage"));
       templates.uninstall(rest[0]);
       if (!json) console.log(`${rest[0]}: its templates are gone`);
       return 0;
@@ -56,7 +57,7 @@ function template(verb: string, rest: string[], json: boolean, flag: (name: stri
       return 0;
     }
     default:
-      throw new HubError(`malachite template ${verb ?? ""}: not a command (install, uninstall, list)`);
+      throw new HubError(say("malachite.msg.template-not-a-command", { verb: verb ?? "" }));
   }
 }
 
@@ -65,10 +66,10 @@ export function run(argv: string[]): number {
   const args = argv.filter((a) => a !== "--json");
   const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
   const [group, verb, ...rest] = args;
-  const need = (i: number, what: string) => { if (!rest[i]) throw new HubError(`which ${what}? paperboat hub ${verb} <${what}>`); return rest[i]; };
+  const need = (i: number, what: string) => { if (!rest[i]) throw new HubError(say("malachite.msg.hub-which", { what, verb })); return rest[i]; };
   const out = (data: unknown, words: () => void) => (json ? console.log(JSON.stringify(data, null, 2)) : words());
   if (group === "template") return template(verb, rest, json, flag);
-  if (group !== "hub") throw new HubError(`malachite ${group}: not a command (hub …, template …)`);
+  if (group !== "hub") throw new HubError(say("malachite.msg.cli-not-a-command", { group }));
 
   switch (verb) {
     case undefined:
@@ -82,7 +83,7 @@ export function run(argv: string[]): number {
     }
     case "show": {
       const h = find(need(0, "hub"));
-      if (h.missing) throw new HubError(`can't find ${h.name}'s folder (${tilde(h.path)}) · paperboat hub move ${h.name} <folder> points to where it is now`);
+      if (h.missing) throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: tilde(h.path) }));
       const c = peek(h.path)!, x = holds(h.path);
       out({ ...h, ...c, holds: x }, () => {
         console.log(`${h.name.padEnd(9)}   ${placeName(h)} · ${tilde(h.path)}`);
@@ -97,9 +98,9 @@ export function run(argv: string[]): number {
     }
     case "new": {
       const name = need(0, "name");
-      if (flag("--cloud")) throw new HubError("Google Drive hubs come with Malachite's Drive sync (paperboat#16); make it here and move it later");
+      if (flag("--cloud")) throw new HubError(say("malachite.msg.cloud-hub-new"));
       const dir = path.resolve(flag("--in") ?? defaultFolder(name));
-      if (peek(dir)) throw new HubError(`${tilde(dir)} is a hub already · paperboat hub add ${tilde(dir)}`, 409);
+      if (peek(dir)) throw new HubError(say("malachite.msg.hub-already", { path: tilde(dir) }), 409);
       notExample(dir);
       fs.mkdirSync(dir, { recursive: true });
       const hub = new Hub(dir);
@@ -111,7 +112,7 @@ export function run(argv: string[]): number {
     }
     case "add": {
       const dir = path.resolve(need(0, "folder"));
-      if (!fs.existsSync(dir) || !peek(dir)) throw new HubError(`${tilde(dir)} is not a hub · paperboat hub new <name> --in ${tilde(dir)} makes it one`);
+      if (!fs.existsSync(dir) || !peek(dir)) throw new HubError(say("malachite.msg.not-a-hub", { path: tilde(dir) }));
       notExample(dir);
       const hub = new Hub(dir);
       remember(hub.id, hub.root);
@@ -131,7 +132,7 @@ export function run(argv: string[]): number {
         out(Object.fromEntries(keys.map((k) => [k, hub.conf[k]])), () => table(["KEY", "VALUE"], keys.map((k) => [k, hub.conf[k]])));
         return 0;
       }
-      if (!keys.includes(key as HubKey)) throw new HubError(`${key} is not a hub setting: ${keys.join(", ")} (keep: ${KEEP.join(" | ")})`);
+      if (!keys.includes(key as HubKey)) throw new HubError(say("malachite.msg.not-a-hub-key", { key, keys: keys.join(", "), keep: KEEP.join(" | ") }));
       if (value === undefined) { out({ [key]: hub.conf[key as HubKey] }, () => console.log(hub.conf[key as HubKey])); return 0; }
       const from = hub.conf[key as HubKey];
       hub.set(key as HubKey, value);
@@ -140,17 +141,17 @@ export function run(argv: string[]): number {
     }
     case "move": {
       const h = find(need(0, "hub")), to = path.resolve(need(1, "folder"));
-      if (flag("--cloud")) throw new HubError("Google Drive hubs come with Malachite's Drive sync (paperboat#16)");
+      if (flag("--cloud")) throw new HubError(say("malachite.msg.cloud-hub-move"));
       if (h.missing) {   // the folder was moved by hand: point the hub at where it is now
         const c = peek(to);
-        if (c?.id !== h.id) throw new HubError(`${tilde(to)} is not ${h.name} (its id differs)`);
+        if (c?.id !== h.id) throw new HubError(say("malachite.msg.hub-id-differs", { path: tilde(to), name: h.name }));
         remember(h.id, to);
         out({ ...h, path: to }, () => console.log(`${h.name} is at ${tilde(to)} now`));
         return 0;
       }
-      if (fs.existsSync(to)) throw new HubError(`${tilde(to)} exists: name a new folder`, 409);
+      if (fs.existsSync(to)) throw new HubError(say("malachite.msg.folder-exists", { path: tilde(to) }), 409);
       const pid = Number(fs.existsSync(path.join(h.path, ".malachite", "serving.pid")) && fs.readFileSync(path.join(h.path, ".malachite", "serving.pid"), "utf8"));
-      if (pid) { try { process.kill(pid, 0); throw new HubError(`Malachite has ${h.name} open: close it first (paperboat app stop malachite)`, 409); } catch (e) { if (e instanceof HubError) throw e; } }
+      if (pid) { try { process.kill(pid, 0); throw new HubError(say("malachite.msg.hub-open-elsewhere", { name: h.name }), 409); } catch (e) { if (e instanceof HubError) throw e; } }
       fs.mkdirSync(path.dirname(to), { recursive: true });
       try { fs.renameSync(h.path, to); } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
@@ -180,7 +181,7 @@ export function run(argv: string[]): number {
     case "trust":
     case "untrust": {
       const h = find(need(0, "hub"));
-      if (h.missing) throw new HubError(`can't find ${h.name}'s folder (${tilde(h.path)}) · paperboat hub move ${h.name} <folder> points to where it is now`);
+      if (h.missing) throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: tilde(h.path) }));
       const id = peek(h.path)?.id || h.id;
       if (verb === "trust") trust(id, h.path);
       else untrust(h.path, id);
@@ -196,7 +197,7 @@ export function run(argv: string[]): number {
       return 0;
     }
     default:
-      throw new HubError(`paperboat hub ${verb}: not a command (list, show, new, add, rename, config, move, history, restore, trust, untrust, remove)`);
+      throw new HubError(say("malachite.msg.hub-not-a-command", { verb }));
   }
 }
 

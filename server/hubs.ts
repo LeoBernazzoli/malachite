@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { HubError, exampleAbove, exampleAt, paperboatHome, peek } from "./hub.ts";
 import { isTrusted } from "./trust.ts";
+import { say } from "../shared/messages.ts";
 
 export { paperboatHome };
 
@@ -39,7 +40,7 @@ const listFile = () => path.join(paperboatHome(), "hubs.toml");
 /** A new hub's folder by its name, under ~/Documents/paperboat. A name is never a path: `hub new /x/y` once joined
  *  the path under the default folder (a cloud folder, there) instead of refusing. */
 export const defaultFolder = (name: string) => {
-  if (!name || /[\\/"]/.test(name) || name === "." || name === "..") throw new HubError(`"${name}" is a hub's name, not a folder: paperboat hub new <name> --in <folder>`);
+  if (!name || /[\\/"]/.test(name) || name === "." || name === "..") throw new HubError(say("malachite.msg.hub-name-not-folder", { name }));
   return path.join(os.homedir(), "Documents", "paperboat", name);
 };
 
@@ -96,8 +97,8 @@ export function find(word: string): HubInfo {
   const hit = all.filter((h) => h.id === word || path.resolve(h.path) === abs);
   const named = hit.length ? hit : all.filter((h) => h.name === word);
   if (named.length === 1) return named[0];
-  if (named.length > 1) throw new HubError(`${named.length} hubs are called ${word}: name one by its folder (${named.map((h) => h.path).join(", ")})`);
-  throw new HubError(`no hub ${word} · paperboat hub list shows them`, 404);
+  if (named.length > 1) throw new HubError(say("malachite.msg.hub-name-ambiguous", { count: named.length, name: word, paths: named.map((h) => h.path).join(", ") }));
+  throw new HubError(say("malachite.msg.no-hub-named", { name: word }), 404);
 }
 
 /** The conflict copies in a hub, as hub-relative paths. */

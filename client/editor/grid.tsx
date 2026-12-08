@@ -75,7 +75,7 @@ export const gridPaste = new Plugin({
       if (!at || !grid || !view.editable) return false;
       const { r, c } = curOf(view.state), p = T.paste(tableOf(at[1]), r, c, grid), wide = Math.max(...grid.map((g) => g.length));
       commitTable(view, at[0], p.table, { r: r + grid.length - 1, c: c + wide - 1 });   // the caret in the last cell filled
-      say(`Pasted ${grid.length} × ${wide}`, `${p.rows || p.cols ? `the table grew by ${p.rows} rows and ${p.cols} columns · ` : ""}Ctrl Z takes it back`);
+      say("malachite.msg.table-pasted", { rows: grid.length, cols: wide, grew: p.rows || p.cols ? `the table grew by ${p.rows} rows and ${p.cols} columns · ` : "" });
       return true;
     },
   },

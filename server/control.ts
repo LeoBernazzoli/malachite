@@ -7,6 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { paperboatHome } from "./hub.ts";
+import { say, type MessageId, type Said } from "../shared/messages.ts";
 
 export type Lease = {
   id: string; runtime: string; mode: string; owner: string; backend: string;
@@ -17,7 +18,11 @@ export type Lease = {
   /** In a writable project, the paths kept read-only (`.malachite`): a container's; none natively (paperboat 0.6.0). */
   readonly_paths?: string[];
 };
-export class ControlError extends Error {}
+/** paperboatd's refusal, or no paperboatd: in the catalogue's words (shared/messages.ts), with its id. */
+export class ControlError extends Error {
+  readonly id: MessageId;
+  constructor(said: Said) { super(said.title); this.id = said.id; }
+}
 
 export function socketPath(env = process.env): string {
   return path.join(runtimeDir(env), "control.sock");
@@ -72,9 +77,9 @@ export class Control {
   private async open() {
     let s: net.Socket;
     try { s = await connect(this.path); } catch (e) {
-      if (!this.autostart) throw new ControlError(`paperboatd is not running (${this.path})`);
+      if (!this.autostart) throw new ControlError(say("malachite.msg.paperboatd-not-running", { socket: this.path }));
       const d = daemonPath();
-      if (!d) throw new ControlError("paperboatd not found: install Paperboat (the paperboat-cli package) or set PAPERBOATD");
+      if (!d) throw new ControlError(say("malachite.msg.paperboatd-not-found"));
       fs.mkdirSync(path.dirname(this.path), { recursive: true });
       const log = fs.openSync(path.join(path.dirname(this.path), "paperboatd.log"), "a");
       // a $PAPERBOATD that isn't there (or can't run) fails the spawn: say so at once (unhandled, it ended the server)
@@ -83,16 +88,16 @@ export class Control {
       let last = e;
       for (let i = 0; i < 200; i++) {   // up to 20 s: a first start probes podman and docker
         await new Promise((r) => setTimeout(r, 100));
-        if (failed) throw new ControlError(`paperboatd couldn't start (${d}: ${failed.message}): install Paperboat (the paperboat-cli package), or set PAPERBOATD to its paperboatd`);
+        if (failed) throw new ControlError(say("malachite.msg.paperboatd-start-failed", { path: d, error: failed.message }));
         try { s = await connect(this.path); break; } catch (err) { last = err; }
       }
-      if (!s!) throw new ControlError(`paperboatd did not start (${String(last)}); see ${path.join(path.dirname(this.path), "paperboatd.log")}`);
+      if (!s!) throw new ControlError(say("malachite.msg.paperboatd-no-answer", { error: String(last), log: path.join(path.dirname(this.path), "paperboatd.log") }));
     }
     s.setEncoding("utf8");
     s.on("data", (d: string) => this.data(d));
     s.on("close", () => {
       this.sock = undefined;
-      for (const w of this.wait.values()) w.reject(new ControlError("paperboatd went away"));
+      for (const w of this.wait.values()) w.reject(new ControlError(say("malachite.msg.paperboatd-went-away")));
       this.wait.clear();
       this.onClose();
     });
@@ -112,7 +117,7 @@ export class Control {
       const w = this.wait.get(m.id);
       if (!w) continue;
       this.wait.delete(m.id);
-      m.ok ? w.resolve(m.result) : w.reject(new ControlError(m.error ?? "request failed"));
+      m.ok ? w.resolve(m.result) : w.reject(new ControlError(say("malachite.msg.paperboatd-refused", { error: m.error ?? "request failed" })));
     }
   }
 
