@@ -41,7 +41,8 @@ The bar holds the menus (File, Edit, View, Note, Help; every item is in the comm
 and, after them, the hub you work in: its menu switches to another hub, makes a new one or closes this
 one (back to Start). Below it, the Files panel on the left, the note in the middle and the links on the right;
 Ctrl B and Ctrl Alt B hide or show the side panels, and focus mode (Ctrl Shift F, View › Focus mode) collapses both
-at once, leaving the note, until the same key opens them again as they were. The keys:
+at once, leaving the note, until the same key opens them again as they were. In a window narrower than 860 px
+the rail's pages and tools move to a bar along the bottom, and the panels take the whole width. The keys:
 
 .. list-table::
    :header-rows: 1

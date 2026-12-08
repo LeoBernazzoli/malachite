@@ -549,3 +549,10 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .template-list.choice-list { margin: 10px 0; max-height: 46vh; overflow: auto; }
 .template-look { margin: 0; padding: 8px 12px; background: var(--surface-sunken); border-radius: var(--radius-md); font: var(--size-3xs)/1.5 var(--font-mono); color: var(--text-muted); white-space: pre; overflow: auto; max-height: 9.5em; }
 .template-picker .dialog-foot { font-size: var(--size-xs); }
+
+/* below the kit's 860 px (ui.css) the rail is a tab bar: it goes under the pages, across the window, and the pages take
+   the whole width; left in the grid's first column, its row of icons widened that column and left it blank under them */
+@media (max-width: 860px) {
+  .win { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar-height) minmax(0, 1fr) auto; padding-left: var(--gutter); }
+  .win > .rail { grid-row: 3; }
+}
