@@ -10,6 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { Control } from "../server/control.ts";
+import { launched } from "../server/hub.ts";
 import { serve } from "../server/main.ts";
 
 const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
@@ -59,7 +60,52 @@ test("Open in Julix morphs the page into Julix at the file, after a save; a fail
     await openIn.click();
     await page.waitForURL((u) => u.href.startsWith(`${there}/?open=fit.jl&morph=`), { timeout: 15_000 });
     assert.equal(fs.readFileSync(jl, "utf8"), "k = 1 + 1\n");
+
+    // the file menu's Open in Julix: there, enabled, and the same morph (QA of Morph mode, B2: always greyed,
+    // "Julix isn't installed yet")
+    await page.goto(here);
+    await page.getByRole("treeitem", { name: /fit\.jl/ }).first().click({ button: "right" });
+    const item = page.locator(".file-menu").getByRole("menuitem", { name: /^Open in Julix/ });
+    await item.waitFor();
+    assert.notEqual(await item.getAttribute("aria-disabled"), "true", "Open in Julix is enabled");
+    await item.click();
+    await page.waitForURL((u) => u.href.startsWith(`${there}/?open=fit.jl&morph=`), { timeout: 15_000 });
   } finally {
+    await browser.close();
+    server.close(); julix.close();
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("in an example: Open in Julix is there and morphs; the CLI opens Julix on the example as the example (QA of Morph mode, X2)", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-morph-ex-")));
+  const ex = path.join(tmp, "hubs", "lab"), bin = path.join(tmp, "paperboat"), asked = path.join(tmp, "asked");
+  fs.mkdirSync(path.join(ex, "pedal"), { recursive: true });
+  fs.writeFileSync(path.join(ex, "example.toml"), 'kind = "hub"\nname = "Lab"\n');
+  fs.writeFileSync(path.join(ex, "pedal", "knobs.jl"), "k = 1\n");
+  const julix = http.createServer((_q, r) => r.end("<!doctype html><title>Lab · Julix</title><p>Julix</p>")).listen(0, "127.0.0.1");
+  await new Promise((r) => julix.once("listening", r));
+  const there = `http://127.0.0.1:${(julix.address() as { port: number }).port}`;
+  fs.writeFileSync(bin, `#!/bin/sh\necho "$@" >> ${asked}\ncase "$1 $2" in\n  "app list") echo '[{"name":"julix","label":"Julix","installed":{},"opens":["jl"]}]';;\n  "app open") echo '{"url":"${there}"}';;\n  *) echo '[]';;\nesac\n`, { mode: 0o755 });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
+  launched(ex, { PAPERBOAT_EXAMPLE: "hubs/lab" });   // `paperboat example open hubs/lab` started this server
+  const { server } = serve(ex, 0, new Control(path.join(tmp, "control.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const here = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+    await page.goto(here);
+    await page.getByRole("treeitem", { name: /knobs\.jl/ }).first().click();
+    const openIn = page.getByRole("button", { name: "Open in Julix" });
+    await openIn.waitFor({ timeout: 10_000 });
+    await openIn.click();
+    await page.waitForURL((u) => u.href.startsWith(`${there}/?open=pedal%2Fknobs.jl&morph=`), { timeout: 15_000 });
+    assert.match(fs.readFileSync(asked, "utf8"), new RegExp(`app open julix ${ex} --no-open`), "Julix on the example's own folder, not a copy");
+  } finally {
+    launched(null);
     await browser.close();
     server.close(); julix.close();
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;

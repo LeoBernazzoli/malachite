@@ -112,8 +112,6 @@ export const MESSAGES = msg([
     meaning: "The package is installed; its example opens now.", fix: "Nothing to do." },
   { id: "malachite.msg.example-not-installed", level: "error", from: "page", title: "{package} wasn't installed", detail: "{error}", params: { package: "the package", error: "why, as paperboat package install said" },
     meaning: "Installing the example's package failed, so the example doesn't open.", fix: "Read the reason, fix it, then try again from Ctrl K." },
-  { id: "malachite.msg.example-copy-to-app", level: "error", from: "server", title: "{hub} is an example: copy the file to {app} instead", params: { hub: "the example", app: "the app" },
-    meaning: "An app works in the hub when it opens a hub's file; an example can't be changed.", fix: "Use Copy to the app: it gets a copy in its own folder." },
   { id: "malachite.msg.app-not-installed", level: "error", from: "server", title: "{app} is not installed · paperboat app install {app}", params: { app: "the app" },
     meaning: "The file belongs to an app you don't have.", fix: "Install the app (the command, or Paperboat Launcher › Apps), then open the file again." },
   { id: "malachite.msg.opened-in-app", level: "done", from: "page", title: "Opened in {app}", detail: "{app} works in {hub}", params: { app: "the app", hub: "the hub" },

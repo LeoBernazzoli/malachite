@@ -384,11 +384,11 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           for (const f of hub.files()) index.update(f.path);
           return send(res, 200, { id });
         }
-        // a file another app draws: open it there on this hub (the app works in the hub), or copy it out
+        // a file another app draws: open it there on this hub (the app works in the hub), or copy it out. On an example
+        // too: `paperboat app open` on the example's folder starts that app on it as the example, read-only with its
+        // banner (paperboat#464; QA of Morph mode, X2)
         case "POST /api/apps/open": {
           const app = String(body.app), rel = String(body.path), copy = !!body.copy;
-          // the other app would work in the example's folder: a copy of the file instead
-          if (!copy && hub.example) throw new HubError(say("malachite.msg.example-copy-to-app", { hub: hub.name, app }), 403);
           if (!(await registryApps()).some((a) => a.name === app && a.installed)) throw new HubError(say("malachite.msg.app-not-installed", { app }), 409);
           if (!fs.statSync(hub.resolve(rel)).isFile()) throw new HubError(say("malachite.msg.not-a-file", { path: rel }));
           let folder = hub.root, open = rel;

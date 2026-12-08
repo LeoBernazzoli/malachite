@@ -1,7 +1,7 @@
 // The file menu (REBRAND "File menu"), given to the kit's FileTree: the same groups in the same order in
 // every app; Malachite's own group under its name; the owner's group for the other apps' files, greyed
 // with why while they aren't installed. No entry: the tree's empty space (new things at the root).
-import type { MenuEntry } from "@paperboatlab/ui";
+import type { MenuEntry, MenuItem } from "@paperboatlab/ui";
 import type { FileEntry } from "@paperboatlab/ui/files";
 import { ownerOf, extOf } from "./files.tsx";
 import { MAKE_ITEM } from "./makeWords.ts";
@@ -23,6 +23,8 @@ export type FileActions = {
   sealed: (p: string) => boolean;
   /** Make a package from these… (malachite#204): the note, or the folder's files. */
   makePackage: (p: string) => void;
+  /** Open in <app>: the kit's item for the installed app that opens it (openInItem), or null. */
+  openIn: (p: string) => MenuItem | null;
   /** Why nothing in the hub can change (an example where it is: copy it to change it), or undefined. */
   locked?: string;
 };
@@ -36,7 +38,9 @@ export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false):
   if (!dir && !tab) {
     items.push({ id: "open", label: "Open", shortcut: "Enter", run: () => a.open(e.path) });
     items.push({ id: "side", label: "Open to the side", shortcut: "Ctrl Enter", run: () => a.open(e.path, true) });
-    if (owner) items.push({ id: "in", label: `Open in ${owner}`, icon: "link-external", disabled: true, why: `${owner} isn't installed yet`, run: () => {} });
+    const there = a.openIn(e.path);   // its app, installed; an app the manifests name but isn't here says so
+    if (there) items.push(there);
+    else if (owner) items.push({ id: "in", label: `Open in ${owner}`, icon: "link-external", disabled: true, why: `${owner} isn't installed yet`, run: () => {} });
   } else if (dir) {
     items.push({ id: "new", label: "New file here…", shortcut: "Ctrl N", run: () => a.newNote(e.path), ...ro });
     items.push({ id: "folder", label: "New folder here", run: () => a.newFolder(e.path), ...ro });

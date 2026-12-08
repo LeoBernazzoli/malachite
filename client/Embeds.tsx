@@ -9,7 +9,8 @@ import { csvRows, headings, modelica, section } from "./embeds.ts";
 import { FileGlyph } from "./files.tsx";
 import { renderer, type Resolve } from "./markdown.ts";
 
-/** An embed's way out: the owning app when it is installed (Open in it, or in an example Copy to it), else here. */
+/** An embed's way out: the owning app when it is installed (Open in it, in an example as the example, or Copy to it),
+ *  else here. */
 export type EmbedActs = { app?: { name: string; label: string }; onApp: (copy: boolean) => void; open: (p: string) => void };
 
 const MAX = 1 << 20;   // as a run card: a bigger file is named, not read into the note
@@ -44,9 +45,10 @@ function Frame({ path, title, crumb, tag, example, acts, children, bad }: { path
         {tag && <span className="tag">{tag}</span>}
         <span className="row-end">
           {acts.app
-            ? example
-              ? <Key size="sm" icon="copy" onClick={() => acts.onApp(true)} title={`A copy in ${acts.app.label}'s own folder, outside the example`}>Copy to {acts.app.label}</Key>
-              : <Key size="sm" icon="link-external" onClick={() => acts.onApp(false)} title={`${acts.app.label} opens this hub and this file`}>Open in {acts.app.label}</Key>
+            ? <>
+              <Key size="sm" icon="link-external" onClick={() => acts.onApp(false)} title={`${acts.app.label} opens this ${example ? "example" : "hub"} and this file`}>Open in {acts.app.label}</Key>
+              {example && <Key size="sm" icon="copy" onClick={() => acts.onApp(true)} title={`A copy in ${acts.app.label}'s own folder, outside the example`}>Copy to {acts.app.label}</Key>}
+            </>
             : <Key size="sm" kind="quiet" round icon="link-external" label="Open the file" onClick={() => acts.open(path)} />}
         </span>
       </div>

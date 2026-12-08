@@ -12,7 +12,7 @@ import { FileGlyph } from "./files.tsx";
 import { blockOf, findPart, partName, trail, type SubsystemFile } from "./flow.ts";
 
 export type FlowActs = {
-  /** Simplicial, when it is installed: Open in it, or (an example) Copy to it. */
+  /** Simplicial, when it is installed: Open in it (an example: as the example), or in an example Copy to it too. */
   app?: { name: string; label: string };
   onApp: (copy: boolean) => void;
   /** Opens a file here (the path, the hub's flows on a station). */
@@ -50,9 +50,8 @@ export function FlowCard({ path, part, version, size, example, acts }: { path: s
   const name = part ? `${path}#${part}` : path;
   const keys = (
     <span className="row-end">
-      {acts.app && (example
-        ? <Key size="sm" icon="copy" onClick={() => acts.onApp(true)} title={`A copy in ${acts.app.label}'s own folder, outside the example`}>Copy to {acts.app.label}</Key>
-        : <Key size="sm" icon="link-external" onClick={() => acts.onApp(false)} title={`${acts.app.label} opens this hub and this file`}>Open in {acts.app.label}</Key>)}
+      {acts.app && <Key size="sm" icon="link-external" onClick={() => acts.onApp(false)} title={`${acts.app.label} opens this ${example ? "example" : "hub"} and this file`}>Open in {acts.app.label}</Key>}
+      {acts.app && example && <Key size="sm" icon="copy" onClick={() => acts.onApp(true)} title={`A copy in ${acts.app.label}'s own folder, outside the example`}>Copy to {acts.app.label}</Key>}
       <MenuKey menu={`${baseName(path)} actions`} size="sm" kind="quiet" round icon="kebab-vertical" label={`${baseName(path)} actions`} align="end" items={[
         { id: "open", label: "Open here", icon: "link-external", run: () => acts.open(path) },
         { id: "copy", label: "Copy link", icon: "copy", run: () => { navigator.clipboard?.writeText(`![[${name}]]`).catch(() => {}); } },

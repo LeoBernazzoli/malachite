@@ -13,7 +13,7 @@ import { DocStates, Editor, EditorSettingsPane, EditorTabs, afterClose, reloadTe
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, editUndoLabels, fileIconFor, undoFocus, useFileHistory, type FileEntry, type FileStep } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
-import { AppSwitcher, Morph, NotAHub, ServerGone, useSettings, Start, focusFiles, openElsewhere, switchItems, type SwitchItem, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
+import { AppSwitcher, Morph, NotAHub, ServerGone, useSettings, Start, focusFiles, openInApp, openInItem, switchItems, type SwitchItem, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { join, patch, split } from "../server/frontmatter.ts";
@@ -157,12 +157,16 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [items, setItems] = useState<Item[]>([]);
   const [page, setPage] = useState<Page>("notes");
   const [wide, setWide] = useState(() => readStored("malachite.rail.wide", isBool) ?? false);
-  const [hideL, setHideL] = useState(false), [hideR, setHideR] = useState(false);
+  // Files and Links shown or hidden, kept as the other apps keep theirs: a page loaded again (a reload, Back through a
+  // morph) has them as they were, so focus mode, kept too, still holds (QA of Morph mode, B5)
+  const [hideL, setHideL] = useState(() => readStored("malachite.panels", isPanels)?.l ?? false);
+  const [hideR, setHideR] = useState(() => readStored("malachite.panels", isPanels)?.r ?? false);
+  useEffect(() => { writeStored("malachite.panels", { l: hideL, r: hideR }); }, [hideL, hideR]);
   // Focus mode (Ctrl Shift F, View › Focus mode; paperboat-ui#67; Ctrl Shift Enter is Run all cells): Files and Links collapse, the note stays; the same
   // key opens them again as they were
   const panelsHidden = useMemo(() => ({ l: hideL, r: hideR }), [hideL, hideR]);
   const setPanelsHidden = useCallback((h: Record<string, boolean>) => { setHideL(!!h.l); setHideR(!!h.r); }, []);
-  const focusMode = useFocusMode({ hidden: panelsHidden, onHidden: setPanelsHidden });
+  const focusMode = useFocusMode({ hidden: panelsHidden, onHidden: setPanelsHidden, remember: "malachite.focus" });
   // Files and Links as laid out: those the window has no room for folded, one opened again lying over the note. Every
   // show or hide of either goes through it (Ctrl B, Ctrl Alt B, View, the Panels key, their hide keys and slim bars);
   // the fold is never stored, so a wider window gives back what the user had
@@ -641,6 +645,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     backlinkCount: (p) => allLinks.filter((l) => l.to === p).length,
     sealed: (p) => !!items.find((i) => i.path === p)?.props.sealed,
     makePackage: (p) => setMaking({ paths: [p] }),
+    // Open in <app>: the installed app the manifests say opens it (the kit's; an example's file too, as that example)
+    openIn: (p) => openInItem(p, apps, "malachite", (a) => void openApp(a.name, p, false)),
     locked,
   };
   // a right click on a tab (REBRAND "Tab menu"): the tab's group, then the file's menu without Open
@@ -681,17 +687,16 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the runs' states come from the `cell` events only: the reply is the run as queued, and may come after its end
   const runCell = (c: Cell) => { if (current) { keep(current); api.run(current, c.hash).catch(fail); } };
   const stopCell = (c: Cell) => { api.interrupt(c.lang).catch(fail); };
-  /** An app's own file opened in it (it works in the hub), or copied out to its folder: this window morphs into it, or
-   *  it opens in a new one (Settings › General), once what is typed here is saved; a save that didn't go through
-   *  keeps the window here (its toast says why). */
-  const openApp = async (app: string, p: string, copy: boolean) => {
+  /** An app's own file opened in it (it works in the hub; an example's, as that example), or copied out to its folder:
+   *  this window morphs into it, or it opens in a new one (Settings › General), once what is typed here is saved; a
+   *  save that didn't go through keeps the window here (its toast says why). The kit's openInApp: a double click is
+   *  one opening. */
+  const openApp = (app: string, p: string, copy: boolean) => {
     const label = apps.find((a) => a.name === app)?.label ?? app;
-    if (draft.current) await flush.current();
-    if (draft.current) return;
-    api.openIn(app, p, copy).then(async (r) => {
-      await openElsewhere(r.url, { app, label, file: r.file }, shared.open);
-      if (shared.open === "window") show(copy ? toast("malachite.msg.copied-to-app", { app: label, path: `${r.folder}/${r.file}` }) : toast("malachite.msg.opened-in-app", { app: label, hub: hub?.name ?? "the hub" }));
-    }).catch(fail);
+    let r: Awaited<ReturnType<typeof api.openIn>> | undefined;
+    return openInApp({ app, label, file: baseName(p) }, async () => (r = await api.openIn(app, p, copy)), { mode: shared.open, before: settle, path: `${copy ? "copy:" : ""}${p}` })
+      .then(() => { if (r && shared.open === "window") show(copy ? toast("malachite.msg.copied-to-app", { app: label, path: `${r.folder}/${r.file}` }) : toast("malachite.msg.opened-in-app", { app: label, hub: hub?.name ?? "the hub" })); })
+      .catch(fail);
   };
   // the well's Files key (Show files): the Files panel shown and its tree focused; Switch app… (Alt A): this hub's
   // running apps and recent files (paperboat-ui#129)
@@ -700,10 +705,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const openSwitcher = () => { if (ws) void api.sessions().catch(() => []).then((s) => setSwitcher(switchItems(s, recent, ws.root, "malachite"))); };
   /** What is typed saved first (Switch app…, Back through a morph); a save that didn't go through stays here. */
   const settle = async () => { if (draft.current) await flush.current(); return !draft.current; };
-  const switchTo = async (it: Extract<SwitchItem, { kind: "app" }>) => {
-    if (!(await settle())) return;
-    openElsewhere(it.url, { app: it.app, label: apps.find((a) => a.name === it.app)?.label ?? it.app, file: it.file }, shared.open).catch(fail);
-  };
+  const switchTo = (it: Extract<SwitchItem, { kind: "app" }>) =>
+    openInApp({ app: it.app, label: apps.find((a) => a.name === it.app)?.label ?? it.app, file: it.file }, async () => ({ url: it.url }), { mode: shared.open, before: settle, path: "" }).catch(fail);
   /** The installed app that opens a file, if another does. */
   const appFor = (p: string) => { const o = ownerOf(p); return o && apps.find((a) => a.name === o.name); };
   /** A run card's Open (a .jl in Julix when it is installed, else a tab here) and Clear output. */
@@ -1353,7 +1356,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         </div>}
       </main>}
 
-      {switcher && <HelpScope id={HELP["app-switcher"]}><AppSwitcher items={switcher} labels={Object.fromEntries(apps.map((a) => [a.name, a.label]))} onClose={() => setSwitcher(null)}
+      {switcher && <HelpScope id={HELP["app-switcher"]}><AppSwitcher items={switcher} example={!!example} labels={Object.fromEntries(apps.map((a) => [a.name, a.label]))} onClose={() => setSwitcher(null)}
         onApp={(it) => { setSwitcher(null); void switchTo(it); }} onFile={(p) => { setSwitcher(null); const app = appFor(p); if (app) void openApp(app.name, p, false); else open(p); }} /></HelpScope>}
       {search && <HelpScope id={HELP.search}><Search items={searchItems()} footer={exampleFooter} scopes={["All", "Notes", "Files", "Commands"]} placeholder={ws ? `Search ${hub?.name ?? "the hub"} or run a command` : "Run a command or open an example"} onClose={() => setSearch(false)} /></HelpScope>}
       {offer && <HelpScope id={HELP["example-offer"]}><ExampleOffer name={offer.name} pkg={offer.pkg} version={offer.version} index={offer.index} adds={offer.adds}
@@ -1427,6 +1430,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   );
 }
 
+const isPanels = (v: unknown): v is { l: boolean; r: boolean } => !!v && typeof v === "object" && typeof (v as { l?: unknown }).l === "boolean" && typeof (v as { r?: unknown }).r === "boolean";
+
 /** A hub as the kit draws it. */
 const kitHub = (h: { id: string; name: string; shown: string; place: Place; missing?: boolean; conflicts?: string[]; notes?: number }): KitHub =>
   ({ id: h.id, name: h.name, place: h.place, path: h.shown, missing: h.missing, conflicts: h.conflicts?.length, holds: h.notes === undefined ? undefined : `${h.notes} note${h.notes === 1 ? "" : "s"}` });
@@ -1444,7 +1449,7 @@ function FileView({ path, text, look, readOnly, keys, onChange, media, apps, onA
         <div className="fcard"><FileGlyph path={path} size={20} /><b>{baseName(path)}</b>
           <small>{app ? `${owner}'s file: open it there on this hub, or copy it out to work on it alone.` : owner ? `${owner} draws this once it is installed (paperboat app install ${owner.toLowerCase()}); until then Malachite shows its text.` : mediaOf(path) ? `a ${mediaOf(path) === "image" ? "picture" : mediaOf(path)} in the hub` : "a file in the hub"}</small>
           {app && <span className="fcard-keys">
-            {!readOnly && <Key size="sm" icon="link-external" onClick={() => onApp(app.name, false)} title={`${owner} opens this hub and this file; what you change is in the hub`}>Open in {owner}</Key>}
+            <Key size="sm" icon="link-external" onClick={() => onApp(app.name, false)} title={`${owner} opens this hub and this file; what you change is in the hub`}>Open in {owner}</Key>
             <Key size="sm" icon="copy" onClick={() => onApp(app.name, true)} title={`A copy in ${owner}'s own folder, outside the hub; the hub's file stays as it is`}>Copy to {owner}</Key>
           </span>}</div>
       )}

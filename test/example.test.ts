@@ -176,7 +176,6 @@ test("every write to an example is refused, a run writes nothing in it, and it j
       ["POST", "/api/seal", { path: md }],
       ["POST", "/api/hub/config", { key: "name", value: "mine" }],
       ["POST", "/api/versions/restore", { id: "abcdef12", path: md }],
-      ["POST", "/api/apps/open", { app: "julix", path: md, copy: false }],
       ["POST", "/api/upload?path=dropped.png", new Blob([new Uint8Array([1, 2, 3])])],
       ["POST", "/api/upload?path=pic.png&replace=1", new Blob([new Uint8Array([1])])],
     ];
@@ -185,6 +184,11 @@ test("every write to an example is refused, a run writes nothing in it, and it j
       assert.equal(r.status, 403, `${m} ${p}: ${JSON.stringify(r.json)}`);
       assert.match(r.json.error, /is an example: copy/, `${m} ${p}`);
     }
+    // Open in <app> isn't a change: the other app opens the example as the example (QA of Morph mode, X2); here no
+    // Julix is installed, so it says that, never "is an example"
+    const openIn = await call("POST", "/api/apps/open", { app: "julix", path: md, copy: false });
+    assert.notEqual(openIn.status, 403, JSON.stringify(openIn.json));
+    assert.doesNotMatch(String(openIn.json.error), /is an example/);
     assert.equal((await call("POST", "/api/workspace", { path: path.join(tank, "projects"), make: true })).json.workspace?.example?.id, "malachite/tank-lab", "a folder in it opens the example, made no hub");
     assert.equal((await call("POST", "/api/examples/copy", { id: "malachite/tank-lab", to: path.join(tank, "projects") })).status, 400, "never copied into an example");
     assert.deepEqual((await call("GET", "/api/versions")).json.versions, [], "an example keeps no versions");

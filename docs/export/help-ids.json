@@ -423,11 +423,6 @@
       "title": "{package} wasn't installed"
     },
     {
-      "id": "malachite.msg.example-copy-to-app",
-      "kind": "message",
-      "title": "{hub} is an example: copy the file to {app} instead"
-    },
-    {
       "id": "malachite.msg.app-not-installed",
       "kind": "message",
       "title": "{app} is not installed · paperboat app install {app}"

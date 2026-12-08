@@ -174,13 +174,14 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     assert.deepEqual(JSON.parse((await asked).postData()!), { app: "simplicial", path: "flows/mix.psf", copy: false });
 
 
-    // an example: read-only, Copy to Simplicial instead of Open
+    // an example: read-only; Open in Simplicial opens it there as the example (QA of Morph mode, X2), Copy to Simplicial
+    // gives a copy to change
     const r = await fetch(`${url}api/workspace`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: ex }) });
     assert.equal(r.status, 200, await r.text());
     const two = await open();
     await two.getByRole("note", { name: "Bar: an example" }).waitFor({ timeout: 5000 });
     await card(two, "flows/mix.psf").getByRole("button", { name: "Copy to Simplicial" }).waitFor();
-    assert.equal(await card(two, "flows/mix.psf").getByRole("button", { name: "Open in Simplicial" }).count(), 0);
+    assert.equal(await card(two, "flows/mix.psf").getByRole("button", { name: "Open in Simplicial" }).count(), 1);
   } catch (e) {
     if (shots) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, `flowcards-failed-${i}.png`) }).catch(() => {});
     throw e;

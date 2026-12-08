@@ -494,18 +494,6 @@
       "fix": "Read the reason, fix it, then try again from Ctrl K."
     },
     {
-      "id": "malachite.msg.example-copy-to-app",
-      "level": "error",
-      "from": "server",
-      "title": "{hub} is an example: copy the file to {app} instead",
-      "params": {
-        "hub": "the example",
-        "app": "the app"
-      },
-      "meaning": "An app works in the hub when it opens a hub's file; an example can't be changed.",
-      "fix": "Use Copy to the app: it gets a copy in its own folder."
-    },
-    {
       "id": "malachite.msg.app-not-installed",
       "level": "error",
       "from": "server",

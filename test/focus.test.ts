@@ -87,6 +87,25 @@ test("Ctrl Shift F in a note: Files and Links collapse, and come back as they we
     await page.keyboard.press("Control+Shift+Enter");
     await waitFor(() => sent.includes("POST /api/run-all"));
     assert.ok(!/\bhidden\b/.test(at(await boxes(page), "Files").cls), "Files still open");
+    // the page loaded again in focus mode (a reload, or Back through a morph): still in it, and the key still leaves
+    // it to the layout it had (QA of Morph mode, B5: Malachite lost it)
+    {
+      await page.locator(".pm-doc").click();
+      const before = await boxes(page);
+      await page.keyboard.press("Control+Shift+KeyF");
+      await page.waitForTimeout(900);
+      await page.reload();
+      await page.locator(".pm-doc").waitFor();   // its tab, kept (Files is collapsed: no tree to click)
+      await page.waitForTimeout(900);
+      for (const n of ["Files", "Links"]) assert.ok(/\bhidden\b/.test(at(await boxes(page), n).cls), `after a reload: ${n} still collapsed`);
+      await page.getByRole("menubar").getByRole("menuitem", { name: "View", exact: true }).click();
+      assert.equal(await page.getByRole("menuitemcheckbox", { name: /^Focus mode/ }).getAttribute("aria-checked"), "true", "after a reload: focus mode on");
+      await page.keyboard.press("Escape");
+      await page.locator(".pm-doc").click();
+      await page.keyboard.press("Control+Shift+KeyF");
+      await page.waitForTimeout(900);
+      assert.deepEqual((await boxes(page)).map((b) => [b.name, b.cls]), before.map((b) => [b.name, b.cls]), "left: Files open again, Links still hidden");
+    }
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
