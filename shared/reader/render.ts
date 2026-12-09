@@ -21,6 +21,7 @@ import {
   type Resolve,
 } from "./embeds.ts";
 import { createPath, decoded, dirOf, normal } from "./paths.ts";
+import { REFERENCE_KINDS, type ReferenceKind, readReference, referenceHtml, referenceOf } from "./reference.ts";
 
 export { EMBED_MAX, icon, type ReaderHub, type Resolve } from "./embeds.ts";
 
@@ -49,7 +50,8 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   const resolve = (l: string) => hub.resolve(l, here);
   const dir = dirOf(here);
   const src = hub.src ?? rawSrc;
-  const miss = (target: string, kind: "link" | "embed" | "guide") => hub.miss?.({ from: here, target, kind });
+  const miss = (target: string, kind: "link" | "embed" | "guide" | "reference", why?: string) =>
+    hub.miss?.({ from: here, target, kind, ...(why ? { why } : {}) });
   // a file a link names that isn't written yet: Create makes it at `to` when it is one Malachite starts
   const can = (to: string) => create && !!startable(to);
   const missCard = (to: string, label: string) =>
@@ -67,6 +69,19 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         ? pictureHtml(hub, p, alt)
         : fileLink(hub, p, esc(label))
       : embedHtml(hub, p, part, alt, nested);
+  /** A reference block's tables or sections; a nudge, and the check told, when its file can't be read as its kind. */
+  const reference = (kind: string, file: string, info: string) => {
+    const f = REFERENCE_KINDS.includes(kind as ReferenceKind) ? hub.file?.(file) : undefined;
+    const d =
+      f?.text === undefined
+        ? readReference(kind, file, "", f ? `${file} can't be read` : `${file}: no such file in the hub`)
+        : readReference(kind, file, f.text);
+    if ("why" in d) {
+      miss(info.trim(), "reference", d.why);
+      return `<div class="nudge" role="status">${icon("warning")}<span>Can't show <code>${esc(info.trim())}</code>: ${esc(d.why)}.</span></div>\n`;
+    }
+    return referenceHtml(d, { help: hub.help });
+  };
   const m = new Marked({ gfm: true });
   m.use({
     extensions: [
@@ -134,8 +149,12 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
           ? `${inner}\n`
           : `<div class="para">${inner}</div>\n`;
       },
-      // a cell (a fenced block in a runtime's language): its code and its saved output, no Run
+      // a cell (a fenced block in a runtime's language): its code and its saved output, no Run; a `reference` block:
+      // the app's keys, commands, settings or messages from its export file (reference.ts), where the hub gives files (not
+      // the editor's embedded notes: there it stays code, as in Blocks)
       code(t: Tokens.Code) {
+        const ref = referenceOf(t.lang);
+        if (ref && !flat && hub.file) return reference(ref.kind, ref.file, t.lang ?? "");
         const lang = LANGS[(t.lang ?? "").trim().split(/\s/)[0].toLowerCase()];
         if (!lang || flat) return false;
         return cellHtml(hub, lang, t.text);

@@ -16,22 +16,29 @@ import { PAGE_ROUTE, servePage } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
 import { bookContents, pageId, pagePath, slug, withHeadingIds } from "../shared/reader/book.ts";
 import { neighbours, type Contents, type Entry } from "../shared/reader/contents.ts";
+import { PLATFORM_GUIDE } from "../shared/reader/reference.ts";
 import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
 import { Index } from "./noteIndex.ts";
 import { readerContents, readerPage, readerSearch } from "./reader.ts";
 import { readerConf } from "./readerConf.ts";
 import { Sessions } from "./sessions.ts";
-import { checkSite, HELP_NAME, helpClaims, helpIdsFile, type Miss, type SiteProblem } from "./siteCheck.ts";
+import {
+  checkSite,
+  HELP_NAME,
+  helpClaims,
+  helpIdsFile,
+  type Miss,
+  type Section,
+  type SiteProblem,
+} from "./siteCheck.ts";
 
 /** The build's script and styles for an export (stage 7's site entry): copied as they are. */
 export const SITE_DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "site");
 export const MARK = ".malachite-site";
 export const HELP_SCHEMA = "malachite-reader-help/1";
 const MARK_SCHEMA = "malachite-site/1";
-/** The platform's guide, which documents the kit's messages (`kit.msg.*`): where the help page of one this hub doesn't
- *  document goes. Its address for a build is step 11.5's (`--guides`); until then, its next build on paperboatlab.org. */
-export const PLATFORM_GUIDE = "https://paperboatlab.org/docs/paperboat/next/";
+export { PLATFORM_GUIDE };
 
 type Source = {
   hub: Hub;
@@ -212,6 +219,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
     written.add(rel);
   };
   const shown = new Set<string>(); // the hub files the pages show
+  const sections: Section[] = []; // the help ids of reference blocks' message sections
   const misses: Miss[] = [],
     headings = new Map<string, Set<string>>();
   const ok = (p: string) => !p.split("/").some((s) => s.startsWith(".")); // never a dot folder's file
@@ -233,6 +241,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
         return relUrl(out, p);
       },
       miss: (m) => misses.push(m),
+      help: (id) => sections.push({ id, note: rel }),
     });
     const body = withHeadingIds(page.html);
     headings.set(rel, new Set(body.headings.map((h) => h.id)));
@@ -283,7 +292,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
   });
   write("reader/contents.json", `${JSON.stringify(book, null, 2)}\n`);
   write("reader/search.json", `${JSON.stringify(readerSearch(o, pages), null, 2)}\n`);
-  const help = helpIds(hub, pages);
+  const help = helpIds(hub, pages, sections);
   write("reader/help.json", `${JSON.stringify({ schema: HELP_SCHEMA, help }, null, 2)}\n`);
   for (const [rel, page] of Object.entries(helpPages(hub, help, titles))) write(rel, page);
 
@@ -301,6 +310,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
     `${JSON.stringify({ schema: MARK_SCHEMA, hub: hub.id, files }, null, 2)}\n`,
   );
   const problems = checkSite({
+    sections,
     hub,
     files: index.list().map((i) => i.path),
     contents: c,
@@ -313,12 +323,14 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
 }
 
 /** help.json's ids: each shown note's front matter `help:` (an id, or `id#heading` for a section) to its page and
- *  heading id. The first note to claim an id keeps it. */
-export function helpIds(hub: Hub, pages: string[]): Record<string, string> {
+ *  heading id, then each message section of a `reference messages` block (`sections`), whose heading's id is its help
+ *  id. The first to claim an id keeps it. */
+export function helpIds(hub: Hub, pages: string[], sections: Section[] = []): Record<string, string> {
   const out: Record<string, string> = {};
   for (const c of helpClaims(hub, pages))
     if (HELP_NAME.test(c.id) && !(c.id in out))
       out[c.id] = c.heading ? `${pageId(c.note)}#${slug(c.heading)}` : pageId(c.note);
+  for (const c of sections) if (HELP_NAME.test(c.id) && !(c.id in out)) out[c.id] = `${pageId(c.note)}#${c.id}`;
   return out;
 }
 

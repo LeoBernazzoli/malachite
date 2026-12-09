@@ -1,0 +1,153 @@
+<h1>The kit</h1>
+<h2>Keys</h2>
+<div class="pb-reference pb-reference-keys">
+<p class="pb-shared">The keys every Paperboat app shares, such as <kbd>Ctrl N</kbd> and <kbd>Ctrl O</kbd>, are in <a href="https://paperboatlab.org/docs/paperboat/next/" target="_blank" rel="noreferrer">the Paperboat Shortcuts reference</a>.</p>
+</div>
+<h2>Settings</h2>
+<div class="pb-reference pb-reference-settings">
+<p>Kit has no settings of its own.</p>
+<p class="pb-shared">The settings every Paperboat app shares, such as <strong>Theme</strong> and <strong>Interface scale</strong>, are in <a href="https://paperboatlab.org/docs/paperboat/next/" target="_blank" rel="noreferrer">the Paperboat Settings reference</a>.</p>
+</div>
+<h2>Messages</h2>
+<div class="pb-reference pb-reference-messages">
+<h2 id="kit.msg.failed">Couldn&#39;t do that</h2>
+<p class="pb-msg-line">Error · <em>{error}</em></p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>why, in the words of what failed</dd></dl>
+<p>Something you asked for didn&#39;t happen; the words under the title say why.</p>
+<p><strong>What to do:</strong> Read the reason: it usually names what to change (a name that is taken, a folder that is gone). Then try again.</p>
+<h2 id="kit.msg.copied">{what} copied</h2>
+<p class="pb-msg-line">Done · <em>{text}</em></p>
+<dl class="pb-msg-params"><dt><code>{what}</code></dt><dd>what was copied (Path)</dd><dt><code>{text}</code></dt><dd>the text, cut at 80 characters</dd></dl>
+<p>The text is on the clipboard.</p>
+<p><strong>What to do:</strong> Nothing to do: paste it where you need it.</p>
+<h2 id="kit.msg.step-done">Done: {step}</h2>
+<p class="pb-msg-line">Done</p>
+<dl class="pb-msg-params"><dt><code>{step}</code></dt><dd>the step, in the app&#39;s words</dd></dl>
+<p>A step the app keeps in Files&#39; history was redone.</p>
+<p><strong>What to do:</strong> Nothing to do; Undo on the toast or Ctrl Z in Files takes it back.</p>
+<h2 id="kit.msg.step-undone">Undone: {step}</h2>
+<p class="pb-msg-line">Done</p>
+<dl class="pb-msg-params"><dt><code>{step}</code></dt><dd>the step, in the app&#39;s words</dd></dl>
+<p>A step the app keeps in Files&#39; history was undone.</p>
+<p><strong>What to do:</strong> Nothing to do; Redo on the toast or Ctrl Shift Z in Files does it again.</p>
+<h2 id="kit.msg.trashed">Moved {what} to the trash</h2>
+<p class="pb-msg-line">Done · <em>from {where}</em></p>
+<dl class="pb-msg-params"><dt><code>{what}</code></dt><dd>the file or folder, or how many</dd><dt><code>{where}</code></dt><dd>the folder it was in (none for several)</dd></dl>
+<p>The file or folder is in the trash, not deleted: it can come back.</p>
+<p><strong>What to do:</strong> Undo on the toast, Ctrl Z in Files, or the trash in Files puts it back.</p>
+<h2 id="kit.msg.trashed-changed">Moved {what} to the trash</h2>
+<p class="pb-msg-line">Warning · <em>changed since {since} · in the trash</em></p>
+<dl class="pb-msg-params"><dt><code>{what}</code></dt><dd>the file or folder, or how many</dd><dt><code>{since}</code></dt><dd>the undo, the copy, or it was made</dd></dl>
+<p>Undoing a new file or a duplicate, or redoing a move to the trash, met a file changed since: it went to the trash with the change, so nothing is lost.</p>
+<p><strong>What to do:</strong> Restore it from the trash in Files if you want the change back.</p>
+<h2 id="kit.msg.trashed-undo">Moved {what} to the trash</h2>
+<p class="pb-msg-line">Done · <em>in the trash</em></p>
+<dl class="pb-msg-params"><dt><code>{what}</code></dt><dd>the new file or duplicate, or how many</dd></dl>
+<p>Undoing a new file or a duplicate moved it to the trash, not away for good.</p>
+<p><strong>What to do:</strong> Redo on the toast or Ctrl Shift Z in Files brings it back.</p>
+<h2 id="kit.msg.renamed">Renamed {from} to {to}</h2>
+<p class="pb-msg-line">Done</p>
+<dl class="pb-msg-params"><dt><code>{from}</code></dt><dd>the old name</dd><dt><code>{to}</code></dt><dd>the new name</dd></dl>
+<p>The file or folder has its new name.</p>
+<p><strong>What to do:</strong> Undo on the toast or Ctrl Z in Files names it back.</p>
+<h2 id="kit.msg.moved">Moved {what} to {where}</h2>
+<p class="pb-msg-line">Done · <em>was {from}</em></p>
+<dl class="pb-msg-params"><dt><code>{what}</code></dt><dd>the file or folder, or how many</dd><dt><code>{where}</code></dt><dd>the folder it is in now</dd><dt><code>{from}</code></dt><dd>where it was (none for several)</dd></dl>
+<p>The file or folder is in its new folder.</p>
+<p><strong>What to do:</strong> Undo on the toast or Ctrl Z in Files moves it back.</p>
+<h2 id="kit.msg.duplicated">Duplicated {what}</h2>
+<p class="pb-msg-line">Done · <em>as {name}</em></p>
+<dl class="pb-msg-params"><dt><code>{what}</code></dt><dd>what was copied</dd><dt><code>{name}</code></dt><dd>the copy&#39;s name (none for several)</dd></dl>
+<p>A copy is beside the original.</p>
+<p><strong>What to do:</strong> Undo on the toast or Ctrl Z in Files moves the copy to the trash.</p>
+<h2 id="kit.msg.created">Created {what}</h2>
+<p class="pb-msg-line">Done · <em>in {where}</em></p>
+<dl class="pb-msg-params"><dt><code>{what}</code></dt><dd>the new file or folder</dd><dt><code>{where}</code></dt><dd>the folder it is in (none for several)</dd></dl>
+<p>The new file or folder is there.</p>
+<p><strong>What to do:</strong> Undo on the toast or Ctrl Z in Files moves it to the trash.</p>
+<h2 id="kit.msg.restored">Restored {what}</h2>
+<p class="pb-msg-line">Done · <em>to {where}</em></p>
+<dl class="pb-msg-params"><dt><code>{what}</code></dt><dd>the file or folder, or how many</dd><dt><code>{where}</code></dt><dd>its folder (none for several)</dd></dl>
+<p>Undoing a move to the trash put it back where it was.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="kit.msg.renamed-back">Renamed {to} back to {from}</h2>
+<p class="pb-msg-line">Done</p>
+<dl class="pb-msg-params"><dt><code>{to}</code></dt><dd>the name it had</dd><dt><code>{from}</code></dt><dd>its first name</dd></dl>
+<p>Undoing a rename gave it its first name back.</p>
+<p><strong>What to do:</strong> Nothing to do; Redo renames it again.</p>
+<h2 id="kit.msg.moved-back">Moved {what} back to {where}</h2>
+<p class="pb-msg-line">Done</p>
+<dl class="pb-msg-params"><dt><code>{what}</code></dt><dd>the file or folder, or how many</dd><dt><code>{where}</code></dt><dd>the folder it came from</dd></dl>
+<p>Undoing a move put it back in its folder.</p>
+<p><strong>What to do:</strong> Nothing to do; Redo moves it again.</p>
+<h2 id="kit.msg.step-failed">Couldn&#39;t {undo} the {step}</h2>
+<p class="pb-msg-line">Error · <em>{error}{after}</em></p>
+<dl class="pb-msg-params"><dt><code>{undo}</code></dt><dd>undo or redo</dd><dt><code>{step}</code></dt><dd>the step (rename, move, duplicate…)</dd><dt><code>{error}</code></dt><dd>why, as the app&#39;s server said</dd><dt><code>{after}</code></dt><dd>&quot; · nothing changed&quot;, &quot; · part of it was done&quot;, or nothing</dd></dl>
+<p>The files changed since the step (one is gone, a name is taken), so it can&#39;t be undone or redone as it was.</p>
+<p><strong>What to do:</strong> Read the reason. If part of it was done, look at the files in Files; the step leaves the history.</p>
+<h2 id="kit.msg.make-files-unreadable">Can&#39;t read the files</h2>
+<p class="pb-msg-line">Error · <em>{error}</em></p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>why</dd></dl>
+<p>Make a package from these… couldn&#39;t read the chosen files.</p>
+<p><strong>What to do:</strong> Check they are still there, then try again.</p>
+<h2 id="kit.msg.package-not-made">{name} can&#39;t be made</h2>
+<p class="pb-msg-line">Error · <em>{error} · nothing was written</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the package&#39;s name</dd><dt><code>{error}</code></dt><dd>why, as paperboat package make said</dd></dl>
+<p>paperboat package make refused; nothing was written.</p>
+<p><strong>What to do:</strong> Read the reason (a name taken, a file nothing takes), change it, and make it again.</p>
+<h2 id="kit.msg.package-made">{name} made</h2>
+<p class="pb-msg-line">Done · <em>in {place} · {count}</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the package and its version</dd><dt><code>{place}</code></dt><dd>its folder</dd><dt><code>{count}</code></dt><dd>how many add-ons</dd></dl>
+<p>The package is made, not installed (Install it now was off).</p>
+<p><strong>What to do:</strong> Show in Packages installs it; Save as .pbpkg… makes a file to share.</p>
+<h2 id="kit.msg.package-making">Making {name}</h2>
+<p class="pb-msg-line">Information · <em>made in {place} · installing it for you…</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the package&#39;s name</dd><dt><code>{place}</code></dt><dd>its folder</dd></dl>
+<p>The package is made and is being installed.</p>
+<p><strong>What to do:</strong> Nothing to do; wait for it.</p>
+<h2 id="kit.msg.package-installing">Making {name}</h2>
+<p class="pb-msg-line">Information · <em>made in {place} · installing: {line}</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the package&#39;s name</dd><dt><code>{place}</code></dt><dd>its folder</dd><dt><code>{line}</code></dt><dd>the install&#39;s latest line</dd></dl>
+<p>The package is being installed: the line follows the install.</p>
+<p><strong>What to do:</strong> Nothing to do; wait for it.</p>
+<h2 id="kit.msg.package-installed">{name} made</h2>
+<p class="pb-msg-line">Done · <em>in {place} · installed for you · {count}</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the package and its version</dd><dt><code>{place}</code></dt><dd>its folder</dd><dt><code>{count}</code></dt><dd>how many add-ons went in</dd></dl>
+<p>The package is made and installed: its add-ons are in every app that takes them.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="kit.msg.package-no-addon">{name} made</h2>
+<p class="pb-msg-line">Warning · <em>in {place} · installed, but no add-on went in · paperboat package status {package}</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the package and its version</dd><dt><code>{place}</code></dt><dd>its folder</dd><dt><code>{package}</code></dt><dd>the package&#39;s name</dd></dl>
+<p>The package installed, but none of its add-ons went in: they were skipped or wait for something.</p>
+<p><strong>What to do:</strong> Run paperboat package status with its name to see why.</p>
+<h2 id="kit.msg.package-not-installed">{name} made</h2>
+<p class="pb-msg-line">Warning · <em>in {place} · not installed: {error}</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the package and its version</dd><dt><code>{place}</code></dt><dd>its folder</dd><dt><code>{error}</code></dt><dd>why, as paperboat package install said</dd></dl>
+<p>The package is made, but installing it failed.</p>
+<p><strong>What to do:</strong> Read the reason, then Show in Packages to install it from the Launcher.</p>
+<h2 id="kit.msg.package-saving">Saving {file}</h2>
+<p class="pb-msg-line">Information</p>
+<dl class="pb-msg-params"><dt><code>{file}</code></dt><dd>the .pbpkg file</dd></dl>
+<p>The package is being packed into one .pbpkg file.</p>
+<p><strong>What to do:</strong> Nothing to do; wait for it.</p>
+<h2 id="kit.msg.package-saved">Saved {file}</h2>
+<p class="pb-msg-line">Done · <em>{line}</em></p>
+<dl class="pb-msg-params"><dt><code>{file}</code></dt><dd>the .pbpkg file</dd><dt><code>{line}</code></dt><dd>where it was written</dd></dl>
+<p>The package is one .pbpkg file you can share: anyone with Paperboat installs it from the Launcher.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="kit.msg.package-not-saved">Can&#39;t save {file}</h2>
+<p class="pb-msg-line">Error · <em>{error}</em></p>
+<dl class="pb-msg-params"><dt><code>{file}</code></dt><dd>the .pbpkg file</dd><dt><code>{error}</code></dt><dd>why</dd></dl>
+<p>Packing the package into a .pbpkg file failed.</p>
+<p><strong>What to do:</strong> Read the reason (a folder that isn&#39;t writable), then Save as .pbpkg… again.</p>
+<h2 id="kit.msg.launcher-not-opened">Can&#39;t open the Launcher</h2>
+<p class="pb-msg-line">Error · <em>{error}</em></p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>why</dd></dl>
+<p>Show in Packages couldn&#39;t open Paperboat Launcher.</p>
+<p><strong>What to do:</strong> Check Paperboat is installed, then open the Launcher yourself.</p>
+<h2 id="kit.msg.capture-not-this-tab">The browser shared {surface}, not this tab</h2>
+<p class="pb-msg-line">Error · <em>Nothing was captured. Try again, and choose this tab when the browser asks.</em></p>
+<dl class="pb-msg-params"><dt><code>{surface}</code></dt><dd>what was shared instead: another tab, a window or the whole screen</dd></dl>
+<p>Screenshot and annotate captures only the tab it runs in, since its marks name this window&#39;s parts. In the browser&#39;s prompt another tab, a window or the whole screen was chosen, so the kit stopped sharing it at once and kept nothing.</p>
+<p><strong>What to do:</strong> Try again, and in the browser&#39;s prompt choose this tab (the one named after the app).</p>
+</div>

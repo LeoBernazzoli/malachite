@@ -169,6 +169,40 @@ Under the note's last toctree, each note of the folder that is in no toctree get
 which adds its link at the end of the block. The checks are the hub's contents as last saved, the same the reader
 shows.
 
+An app's reference: the reference block
+---------------------------------------
+
+An app's docs hub is its repository's ``docs/``, and ``docs/export/`` holds what the app's code exports for its docs:
+``keys.json``, ``commands.json``, ``settings.json`` and ``messages.json``, written by its ``npm run docs:export`` and
+kept in step with the code by ``npm run docs:export -- --check``. A fenced block whose info string is ``reference``
+and a kind draws one of them, so the pages never drift from the code:
+
+.. code-block:: markdown
+
+   # Messages
+
+   ```reference messages
+   ```
+
+The kind is ``keys``, ``commands``, ``settings`` or ``messages``; the file is ``export/<kind>.json`` at the hub's root
+unless the info string names another, from the hub's root (``reference messages export/launcher/messages.json``). The
+block's body is left empty: nothing is written into the note.
+
+- **Keys, commands and settings** are a table of the app's own: each key with its command's menu path and where it
+  works; each command with its keys and when it runs; each setting with its place in Settings, its default, what it
+  takes and when it applies.
+- **Messages** are one section each: the message's title as the heading, its level and the line under its title, what
+  each ``{name}`` in it stands for, then what it means and what to do. The heading's id is the message's help id, so
+  F1 and Learn more find it: the export lists it in ``reader/help.json`` and writes its ``help/<id>.html``
+  (:doc:`reader`, Help ids).
+- **What every app shares** (a key, a command or a message the kit gives every app, a setting of every app) is the
+  platform's guide's to document: one line names two of them and links it.
+
+The block's file is a link of the note: the note shows in its backlinks and in the graph. Malachite reader and the
+site export draw the block; a file that isn't there, a kind that isn't one, or a file of another schema shows a
+warning in its place, and the export's ``--check`` fails on it. GitHub, and Malachite's editor, show the block as
+code.
+
 Callouts
 --------
 

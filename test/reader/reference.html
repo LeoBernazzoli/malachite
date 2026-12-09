@@ -1,0 +1,75 @@
+<h1>Julix reference</h1>
+<h2>Keys</h2>
+<div class="pb-reference pb-reference-keys">
+<p>On a Mac, Ctrl is Cmd and Alt is Option.</p>
+<table class="pb-ref pb-ref-keys">
+<thead>
+<tr><th>Keys</th><th>Command</th><th>Where</th></tr>
+</thead>
+<tbody>
+<tr><td><kbd>Ctrl Z</kbd></td><td><strong>Edit › Undo</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>Ctrl Shift Z</kbd></td><td><strong>Edit › Redo</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>Ctrl F</kbd></td><td><strong>Edit › Find and replace…</strong></td><td>In the editor</td></tr>
+<tr><td><kbd>Ctrl B</kbd></td><td><strong>View › Files</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>Ctrl Alt F</kbd></td><td><strong>View › Figure</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>Ctrl J</kbd></td><td><strong>View › Console</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>Ctrl Alt B</kbd></td><td><strong>View › Workspace</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>F5</kbd></td><td><strong>Kernel › Run the script</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>Ctrl Shift Enter</kbd></td><td><strong>Kernel › Run the script</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>Ctrl Enter</kbd></td><td><strong>Kernel › Run cell</strong></td><td>In the editor</td></tr>
+<tr><td><kbd>Ctrl F5</kbd></td><td><strong>Kernel › Start debugging</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>Ctrl .</kbd></td><td><strong>Kernel › Run controls</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>F1</kbd></td><td><strong>Help › Julia&#39;s docs</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>Ctrl /</kbd></td><td><strong>Help › Keyboard shortcuts</strong></td><td>Anywhere in the window</td></tr>
+<tr><td><kbd>Ctrl /</kbd></td><td><strong>Edit › Comment or uncomment lines</strong></td><td>In the editor</td></tr>
+<tr><td><kbd>Shift Enter</kbd></td><td><strong>Kernel › Run line or selection</strong></td><td>In the editor</td></tr>
+<tr><td><kbd>F9</kbd></td><td><strong>Kernel › Toggle breakpoint</strong></td><td>In the editor</td></tr>
+<tr><td><kbd>F5</kbd></td><td><strong>Kernel › Continue (a debug run waits)</strong></td><td>While a debug run waits</td></tr>
+<tr><td><kbd>F6</kbd></td><td><strong>Kernel › Pause debugging</strong></td><td>While a debug run waits</td></tr>
+<tr><td><kbd>F10</kbd></td><td><strong>Kernel › Step over</strong></td><td>While a debug run waits</td></tr>
+<tr><td><kbd>F11</kbd></td><td><strong>Kernel › Step into</strong></td><td>While a debug run waits</td></tr>
+<tr><td><kbd>Shift F11</kbd></td><td><strong>Kernel › Step out</strong></td><td>While a debug run waits</td></tr>
+<tr><td><kbd>Shift F5</kbd></td><td><strong>Kernel › Stop debugging</strong></td><td>While a debug run waits</td></tr>
+</tbody>
+</table>
+<p class="pb-shared">The keys every Paperboat app shares, such as <kbd>Ctrl N</kbd> and <kbd>Ctrl O</kbd>, are in <a href="https://paperboatlab.org/docs/paperboat/next/" target="_blank" rel="noreferrer">the Paperboat Shortcuts reference</a>.</p>
+</div>
+<h2>Commands</h2>
+<div class="pb-reference pb-reference-commands">
+<table class="pb-ref pb-ref-commands">
+<thead>
+<tr><th>Command</th><th>Keys</th><th>Runs when</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Edit › Undo</strong></td><td><kbd>Ctrl Z</kbd></td><td>there is something to undo</td></tr>
+<tr><td><strong>Edit › Redo</strong></td><td><kbd>Ctrl Shift Z</kbd></td><td>there is something to redo</td></tr>
+<tr><td><strong>Edit › Find and replace…</strong></td><td><kbd>Ctrl F</kbd></td><td>a script is open</td></tr>
+<tr><td><strong>View › Files</strong></td><td><kbd>Ctrl B</kbd></td><td></td></tr>
+<tr><td><strong>View › Figure</strong></td><td><kbd>Ctrl Alt F</kbd></td><td></td></tr>
+<tr><td><strong>View › Console</strong></td><td><kbd>Ctrl J</kbd></td><td></td></tr>
+<tr><td><strong>View › Workspace</strong></td><td><kbd>Ctrl Alt B</kbd></td><td></td></tr>
+<tr><td><strong>View › Theme › Light</strong></td><td></td><td></td></tr>
+<tr><td><strong>View › Theme › Dark</strong></td><td></td><td></td></tr>
+<tr><td><strong>View › Theme › System</strong></td><td></td><td></td></tr>
+<tr><td><strong>Kernel › Run the script</strong></td><td><kbd>F5</kbd><br><kbd>Ctrl Shift Enter</kbd></td><td>a .jl script is open</td></tr>
+<tr><td><strong>Kernel › Run cell</strong></td><td><kbd>Ctrl Enter</kbd></td><td>a .jl script is open</td></tr>
+<tr><td><strong>Kernel › Start debugging</strong></td><td><kbd>Ctrl F5</kbd></td><td>a .jl script is open, and no debug run is going</td></tr>
+<tr><td><strong>Kernel › Run controls</strong></td><td><kbd>Ctrl .</kbd></td><td>a folder or hub is open</td></tr>
+<tr><td><strong>Kernel › Interrupt</strong></td><td></td><td>something runs</td></tr>
+<tr><td><strong>Kernel › Restart the Julia session</strong></td><td></td><td>a folder or hub is open</td></tr>
+<tr><td><strong>Kernel › Manage runtimes…</strong></td><td></td><td></td></tr>
+<tr><td><strong>Make a package from these…</strong></td><td></td><td>files are chosen in Files</td></tr>
+<tr><td><strong>Kernel › Julia packages…</strong></td><td></td><td>never: packages are the Launcher&#39;s</td></tr>
+<tr><td><strong>Help › Julia&#39;s docs</strong></td><td><kbd>F1</kbd></td><td></td></tr>
+<tr><td><strong>Help › Keyboard shortcuts</strong></td><td><kbd>Ctrl /</kbd></td><td></td></tr>
+<tr><td><strong>Help › Julix on GitHub</strong></td><td></td><td></td></tr>
+<tr><td><strong>Help › About Julix</strong></td><td></td><td></td></tr>
+</tbody>
+</table>
+<p class="pb-shared">The commands every Paperboat app shares, such as <strong>New script</strong> and <strong>Open file…</strong>, are in <a href="https://paperboatlab.org/docs/paperboat/next/" target="_blank" rel="noreferrer">the Paperboat Commands reference</a>.</p>
+</div>
+<h2>Settings</h2>
+<div class="pb-reference pb-reference-settings">
+<p>Julix has no settings of its own.</p>
+<p class="pb-shared">The settings every Paperboat app shares, such as <strong>Theme</strong> and <strong>Interface scale</strong>, are in <a href="https://paperboatlab.org/docs/paperboat/next/" target="_blank" rel="noreferrer">the Paperboat Settings reference</a>.</p>
+</div>

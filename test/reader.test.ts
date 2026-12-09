@@ -70,6 +70,15 @@ edges = [{ from = ["start-1", "next"], to = ["pour-1", "in"] }]
 const FIT = 'print("fit: k = 0.42")\n';
 const OLD = "x = 1\n";
 const CELL = "x = 2 + 2\nprintln(x)";
+/** Julix's (0.3.0, julix 4519b8d) and the kit's (paperboat-ui af40d3d) docs/export/ files, as they wrote them. */
+const EXPORTS = Object.fromEntries(
+  ["julix", "kit"].flatMap((app) =>
+    ["keys", "commands", "settings", "messages"].map((k) => [
+      app === "julix" ? `export/${k}.json` : `export/kit/${k}.json`,
+      fs.readFileSync(path.join(import.meta.dirname, "exports", app, `${k}.json`), "utf8"),
+    ]),
+  ),
+);
 const FILES: Record<string, string | Buffer> = {
   ".malachite/hub.toml": 'id = "h_readertest"\nname = "reader"\nschema = 3\n',
   "index.md": `---
@@ -178,8 +187,15 @@ print("<i>hi</i>")
   "media/tone.ogg": "not really a sound",
   "diagrams/loop.diagram.svg":
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+  // the reference blocks (malachite#347): Julix's docs/export/ at the hub's root, the kit's in a folder of its own
+  ...EXPORTS,
+  "reference.md":
+    "# Julix reference\n\n## Keys\n\n```reference keys\n```\n\n## Commands\n\n```reference commands\n```\n\n## Settings\n\n```reference settings\n```\n",
+  "messages.md": "# Messages\n\nWhat each message means.\n\n```reference messages\n```\n",
+  "kit.md":
+    "# The kit\n\n## Keys\n\n```reference keys export/kit/keys.json\n```\n\n## Settings\n\n```reference settings export/kit/settings.json\n```\n\n## Messages\n\n```reference messages export/kit/messages.json\n```\n",
 };
-const PAGES = ["index.md", "e1.md", "rules.md"];
+const PAGES = ["index.md", "e1.md", "rules.md", "reference.md", "messages.md", "kit.md"];
 
 /** The fixture hub in `dir`, with the saved outputs of index.md's cell and run cards. */
 function fixture(dir: string) {

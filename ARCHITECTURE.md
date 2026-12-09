@@ -75,14 +75,14 @@ session and streams the output back as events.
 | `control.ts`, `runtime.ts` | `Control`: the connection to `paperboatd`, which owns the leases. `Runtime`: the framed client of one session's socket |
 | `juliaPackages.ts` | Installs the Julia packages a hub's `Manifest.toml` records before its first Julia session |
 | `changes.ts` | Turns `paperboatd`'s package changes into the page's toast |
-| `note.ts` | A note's parts: title, tags, links (a `toctree` block's lines among them), cells and run cards, and its front matter (`shared/frontmatter.ts`) |
+| `note.ts` | A note's parts: title, tags, links (a `toctree` block's lines and a `reference` block's file among them), cells and run cards, and its front matter (`shared/frontmatter.ts`) |
 | `station.ts` | Reads a Simplicial station package (`.pst`, a zip) for its embed |
 | `trust.ts`, `hubPackages.ts`, `hubToml.ts` | Trusted hubs; a hub's packages as it opens; `hub.toml [packages]` edited as text |
 | `readerConf.ts` | How Malachite reader shows the hub, `.malachite/reader.toml`: its four keys read with their defaults and why one is wrong (a picture's size for the icon), a key changed in its place |
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
 | `cli.ts` | `malachite hub …` (also `paperboat hub …`) and `malachite template …` |
 | `site.ts` | The site export (`paperboat hub site`, Ctrl K › Export hub as a site…): one page per note the reader shows, whole HTML that reads without script, the files they show, `reader/contents.json`, `search.json` and `help.json`, `help/<id>.html` for each help id (the address released apps open for F1, going on to its page and heading; a `kit.msg.*` id no page documents to the platform's guide), the build's `dist/site/` (the reader's script) copied in, and `.malachite-site`, which lets the next export replace it; the folder last exported to, kept in `$PAPERBOAT_HOME/hubs/<id>/site.json`; `/site/`; `paperboat hub site` opens the hub read-only (`Hub`'s `readOnly`: nothing written in it or in `$PAPERBOAT_HOME`), so a checkout this machine doesn't know exports as it is |
-| `siteCheck.ts` | The export's `--check`: a link or an embed to no file (the renderer's `miss`), the contents' problems, the help ids against the hub's `export/help-ids.json` and their shape, a root `help` or `reader`, a picture without its light or dark twin, a screenshot in `shots/` no page shows; each an error or a warning |
+| `siteCheck.ts` | The export's `--check`: a link or an embed to no file (the renderer's `miss`), the contents' problems, the help ids against the hub's `export/help-ids.json` and their shape, a `reference` block it can't draw, a root `help` or `reader`, a picture without its light or dark twin, a screenshot in `shots/` no page shows; each an error or a warning |
 | `noteHtml.ts` | Export note as HTML: one note as one self-contained page (its files as `data:` URLs, the build's `dist/note.css` with its fonts inside, no script) |
 | `bytes.ts` | Byte sizes worded as the kit words them (the server can't load the kit) |
 | `reader.ts` | A note as Malachite reader's page: what the renderer needs from the hub (files, station packages, cells and their saved outputs, links), and the renderer itself from the build's bundle, `dist/render.js`; the hub's contents (`readerContents`) |
@@ -110,11 +110,12 @@ in Node and in the page (`test/reader.test.ts`).
 
 | Module | Owns |
 | --- | --- |
-| `render.ts` | Markdown to HTML with `marked`: wikilinks, embeds, math (the kit's KaTeX), callouts, cells; raw HTML as text, links only to http(s), mailto or the hub |
+| `render.ts` | Markdown to HTML with `marked`: wikilinks, embeds, math (the kit's KaTeX), callouts, cells, `reference` blocks; raw HTML as text, links only to http(s), mailto or the hub |
 | `embeds.ts` | Every embed's static form, from what the hub gives (`ReaderHub`): a cell's code and saved output (no Run), a run card fresh, stale or never run, pictures, video and sound, a flow as the kit's `flowPreviewSvg`, a CSV's plot, a Modelica card, a note or its section, a quick diagram; a `.pbr` gets its form here later |
 | `plotSvg.ts` | A CSV's numeric columns as one SVG plot |
 | `pairs.ts` | Light and dark pictures: a `-light` picture's `-dark` twin and back, by name; the pair is drawn as two pictures that `app.css` shows one of by the theme (`.pair-light`, `.pair-dark`), in the renderer and Blocks' `Media.tsx` |
 | `contents.ts` | The hub's contents from its `toctree` blocks: the lines, the walk from `start` (chapters, sections, numbers), previous and next, Other pages, and the checks the editor, the reader and the export show |
+| `reference.ts` | The `reference` block: its info string (a kind, a file from the hub's root), the app's `docs/export/` file read as its kind, and drawn as Sphinx's `pb-reference` drew it (tables; a section per message, its help id the heading's id; the shared entries one line to the platform's guide) |
 | `book.ts` | The hub as the reader reads it, kit-free so the server imports it as source: a page's id (its path without `.md`), the contents in the kit's shape (`contents.json`), headings' ids for On this page, a page's words for search (`search.json`) |
 | `content.ts`, `flow.ts`, `callouts.ts`, `paths.ts` | A note's section and headings, a CSV's rows, a Modelica file's classes; a flow's parts; the callout kinds; a link's path |
 ## Page modules

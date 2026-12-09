@@ -1,0 +1,1075 @@
+{
+  "schema": "paperboat-messages/1",
+  "app": "julix",
+  "version": "0.3.0",
+  "messages": [
+    {
+      "id": "julix.msg.julia-starting",
+      "level": "info",
+      "from": "page",
+      "title": "Starting Julia",
+      "detail": "runs wait for it",
+      "meaning": "Julix is starting the folder's Julia session. A run you start meanwhile waits in the queue and runs once Julia is ready.",
+      "fix": "Nothing to do. The first start after an install or update takes longest: Julia compiles JulixPlot and the folder's packages."
+    },
+    {
+      "id": "julix.msg.julia-preparing",
+      "level": "info",
+      "from": "page",
+      "title": "Starting Julia",
+      "detail": "{step}",
+      "params": {
+        "step": "what the start is doing now, often Julia's package manager's latest line"
+      },
+      "meaning": "Julix is getting the folder's packages ready before Julia starts, or Julia is starting. The line under the title follows the work.",
+      "fix": "Nothing to do; this can take a few minutes the first time a folder opens."
+    },
+    {
+      "id": "julix.msg.julia-ready",
+      "level": "done",
+      "from": "page",
+      "title": "Julia is ready",
+      "meaning": "The folder's Julia session is running and warmed up: runs start at once.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "julix.msg.julia-stopped",
+      "level": "done",
+      "from": "page",
+      "title": "Julia stopped",
+      "meaning": "The session stopped before it was ready, without an error: a restart, or the folder closed.",
+      "fix": "Run something, or Kernel › Restart the Julia session, to start it again."
+    },
+    {
+      "id": "julix.msg.julia-not-started",
+      "level": "error",
+      "from": "page",
+      "title": "Julia didn't start",
+      "detail": "{error}",
+      "params": {
+        "error": "why, as paperboatd or Julia said it"
+      },
+      "meaning": "The folder's Julia session couldn't start. Julix doesn't try again on its own.",
+      "fix": "Read the reason: paperboatd not running or not installed, no Julia runtime, or the folder's packages failing to install. Fix it, then press Retry."
+    },
+    {
+      "id": "julix.msg.no-julia-runtime",
+      "level": "warning",
+      "from": "page",
+      "title": "paperboatd has no Julia runtime with a session mode.",
+      "meaning": "Paperboat is running, but it has no Julia runtime Julix can start a session on.",
+      "fix": "Install the Julia runtime in Paperboat Launcher › Runtimes, then restart the session."
+    },
+    {
+      "id": "julix.msg.julia-stopped-starting",
+      "level": "error",
+      "from": "server",
+      "title": "Julia stopped while starting{why}",
+      "params": {
+        "why": "\": \" and the runtime's reason, or nothing"
+      },
+      "meaning": "The Julia runtime ended before the session was ready (Julix tries once more on its own first).",
+      "fix": "Read the reason. Restart the session; if it stops again, check the runtime in Paperboat Launcher › Runtimes."
+    },
+    {
+      "id": "julix.msg.julia-failed",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "paperboatd's reason, or \"Julia failed to start\""
+      },
+      "meaning": "paperboatd couldn't start the Julia runtime for this folder.",
+      "fix": "Read the reason, fix it, then Retry."
+    },
+    {
+      "id": "julix.msg.paperboatd-not-running",
+      "level": "error",
+      "from": "server",
+      "title": "paperboatd is not running ({socket})",
+      "params": {
+        "socket": "the control socket Julix tried"
+      },
+      "meaning": "Julix starts sessions through paperboatd, Paperboat's daemon, and it isn't running.",
+      "fix": "Start Paperboat (the Launcher starts paperboatd), then Retry."
+    },
+    {
+      "id": "julix.msg.paperboatd-not-found",
+      "level": "error",
+      "from": "server",
+      "title": "paperboatd not found: install Paperboat (the paperboat-cli package) or set PAPERBOATD",
+      "meaning": "Julix couldn't find paperboatd to start it.",
+      "fix": "Install Paperboat, or set PAPERBOATD to the paperboatd program, and start Julix again."
+    },
+    {
+      "id": "julix.msg.paperboatd-start-failed",
+      "level": "error",
+      "from": "server",
+      "title": "paperboatd couldn't start ({path}: {error}): install Paperboat (the paperboat-cli package), or set PAPERBOATD to its paperboatd",
+      "params": {
+        "path": "the paperboatd Julix ran",
+        "error": "why it failed"
+      },
+      "meaning": "Julix found paperboatd but couldn't run it.",
+      "fix": "Reinstall Paperboat, or point PAPERBOATD at a working paperboatd."
+    },
+    {
+      "id": "julix.msg.paperboatd-no-answer",
+      "level": "error",
+      "from": "server",
+      "title": "paperboatd did not start ({error}); see {log}",
+      "params": {
+        "error": "the last error",
+        "log": "paperboatd's log file"
+      },
+      "meaning": "Julix started paperboatd, but it didn't answer in time.",
+      "fix": "Read paperboatd's log for why, fix it, then Retry."
+    },
+    {
+      "id": "julix.msg.paperboatd-went-away",
+      "level": "error",
+      "from": "server",
+      "title": "paperboatd went away",
+      "meaning": "paperboatd stopped while Julix was waiting for its answer (it was restarted, or it crashed).",
+      "fix": "Restart the session; Julix starts paperboatd again when it is needed."
+    },
+    {
+      "id": "julix.msg.paperboatd-refused",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "paperboatd's own words"
+      },
+      "meaning": "paperboatd refused what Julix asked (a session, an interrupt, the runtimes).",
+      "fix": "Read its words; they say what is missing."
+    },
+    {
+      "id": "julix.msg.package-manager-stopped",
+      "level": "error",
+      "from": "server",
+      "title": "Julia's package manager stopped:\n{output}",
+      "params": {
+        "output": "the end of what Pkg printed"
+      },
+      "meaning": "Getting the folder's packages ready (Project.toml, Manifest.toml) failed, so Julia can't start.",
+      "fix": "Read Pkg's output: a package that doesn't resolve, or no network. Fix Project.toml, or add the package in Paperboat Launcher › Runtimes › julia › Packages, then Retry."
+    },
+    {
+      "id": "julix.msg.package-updated",
+      "level": "done",
+      "from": "server",
+      "title": "{name} updated to {version}",
+      "detail": "{by}takes effect after a session restart; the running session keeps {kept} if it loaded it",
+      "params": {
+        "name": "the package",
+        "version": "its new version",
+        "by": "\"from <package> <version> · \" when a Paperboat package brought it",
+        "kept": "the old versions"
+      },
+      "meaning": "A Julia package was updated elsewhere (the Launcher, the CLI). The running session goes on with the version it loaded.",
+      "fix": "Press Restart session to use the new version, or Later."
+    },
+    {
+      "id": "julix.msg.packages-updated",
+      "level": "done",
+      "from": "server",
+      "title": "{count} Julia packages updated",
+      "detail": "{by}takes effect after a session restart; the running session keeps {kept} if it loaded it",
+      "params": {
+        "count": "how many",
+        "by": "as for one package",
+        "kept": "the old versions"
+      },
+      "meaning": "Several Julia packages were updated elsewhere.",
+      "fix": "Press Restart session to use them, or Later."
+    },
+    {
+      "id": "julix.msg.package-ready",
+      "level": "done",
+      "from": "server",
+      "title": "{name} is ready",
+      "detail": "{by}completions refreshed",
+      "params": {
+        "name": "the package and its version",
+        "by": "as for an update"
+      },
+      "meaning": "A Julia package was installed elsewhere. The session can use it now: `using` finds it, no restart.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "julix.msg.packages-ready",
+      "level": "done",
+      "from": "server",
+      "title": "{count} Julia packages are ready",
+      "detail": "{by}completions refreshed: {names}",
+      "params": {
+        "count": "how many",
+        "by": "as for an update",
+        "names": "their names"
+      },
+      "meaning": "Several Julia packages were installed elsewhere and can be used now.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "julix.msg.packages-removed",
+      "level": "done",
+      "from": "server",
+      "title": "{names} removed",
+      "detail": "{by}a running session keeps what it loaded until it restarts",
+      "params": {
+        "names": "the packages",
+        "by": "as for an update"
+      },
+      "meaning": "Julia packages were removed elsewhere. A session that loaded one keeps it until it restarts.",
+      "fix": "Nothing to do; restart the session to drop them."
+    },
+    {
+      "id": "julix.msg.saved",
+      "level": "done",
+      "from": "page",
+      "title": "{name} saved",
+      "params": {
+        "name": "the script"
+      },
+      "meaning": "A script that failed to save before is saved now.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "julix.msg.save-failed",
+      "level": "error",
+      "from": "page",
+      "title": "Couldn't save {name}",
+      "detail": "{error} · the text stays in the editor",
+      "params": {
+        "name": "the script",
+        "error": "why"
+      },
+      "meaning": "Julix couldn't write the script to disk. What you typed is still in the editor, and autosave tries again after your next pause.",
+      "fix": "Read the reason: a folder that was moved or deleted, a full disk, or no permission. Fix it; the next save goes through and says so."
+    },
+    {
+      "id": "julix.msg.example-no-save",
+      "level": "error",
+      "from": "page",
+      "title": "{name} is an example",
+      "detail": "Copy it (the banner above) to change it",
+      "params": {
+        "name": "the script"
+      },
+      "meaning": "The folder is an example opened in place: it runs as it is, and nothing in it can change.",
+      "fix": "Press Copy on the banner: the copy opens in a new window, yours to change."
+    },
+    {
+      "id": "julix.msg.new-script-in-example",
+      "level": "error",
+      "from": "page",
+      "title": "No new script in {folder}",
+      "detail": "It is an example: copy it to change it",
+      "params": {
+        "folder": "the example"
+      },
+      "meaning": "A new script can't go into an example opened in place.",
+      "fix": "Copy the example (the banner's Copy), or open a folder of your own."
+    },
+    {
+      "id": "julix.msg.save-as-into-example",
+      "level": "error",
+      "from": "page",
+      "title": "Not into {folder}",
+      "detail": "It is an example: copy it to change it; save it somewhere else",
+      "params": {
+        "folder": "the example"
+      },
+      "meaning": "Save as can't write into an example opened in place.",
+      "fix": "Choose a folder of your own."
+    },
+    {
+      "id": "julix.msg.example-package-installing",
+      "level": "info",
+      "from": "page",
+      "title": "Installing {package}",
+      "detail": "for the example {example}",
+      "params": {
+        "package": "the package",
+        "example": "the example"
+      },
+      "meaning": "The example is in a Paperboat package you don't have: Julix installs the package, then opens the example.",
+      "fix": "Nothing to do: wait for it."
+    },
+    {
+      "id": "julix.msg.example-package-installed",
+      "level": "done",
+      "from": "page",
+      "title": "{package} installed",
+      "detail": "opening {example}",
+      "params": {
+        "package": "the package and its version",
+        "example": "the example"
+      },
+      "meaning": "The package is installed; its example opens in a new window.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "julix.msg.example-package-failed",
+      "level": "error",
+      "from": "page",
+      "title": "{package} wasn't installed",
+      "detail": "{error}",
+      "params": {
+        "package": "the package",
+        "error": "the CLI's reason"
+      },
+      "meaning": "Installing the example's package failed, so the example didn't open.",
+      "fix": "Read the reason (often no network, or an index that is unreachable), then open the example again."
+    },
+    {
+      "id": "julix.msg.example-copied",
+      "level": "done",
+      "from": "page",
+      "title": "Copied to {path}",
+      "params": {
+        "path": "the copy"
+      },
+      "meaning": "The example is copied; the copy opens in a new window and is yours to change.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "julix.msg.example-locked",
+      "level": "error",
+      "from": "server",
+      "title": "{path} is an example and can't be changed: copy it (the banner's Copy) to change it",
+      "params": {
+        "path": "what you tried to change"
+      },
+      "meaning": "The folder is an example opened in place, read-only on every backend, so a script can't write into it either.",
+      "fix": "Press Copy on the banner and work in the copy."
+    },
+    {
+      "id": "julix.msg.file-not-found",
+      "level": "error",
+      "from": "server",
+      "title": "{path} not found",
+      "params": {
+        "path": "the file"
+      },
+      "meaning": "The file isn't there any more: moved, renamed or deleted outside Julix.",
+      "fix": "Look for it in Files; the tree follows the disk."
+    },
+    {
+      "id": "julix.msg.no-file",
+      "level": "error",
+      "from": "server",
+      "title": "no file {path}",
+      "params": {
+        "path": "a whole path"
+      },
+      "meaning": "There is no file at that path.",
+      "fix": "Check the path, from / or ~."
+    },
+    {
+      "id": "julix.msg.no-folder",
+      "level": "error",
+      "from": "server",
+      "title": "no folder {path}",
+      "params": {
+        "path": "a whole path"
+      },
+      "meaning": "There is no folder at that path.",
+      "fix": "Check the path, from / or ~."
+    },
+    {
+      "id": "julix.msg.not-a-folder",
+      "level": "error",
+      "from": "server",
+      "title": "{path} isn't a folder",
+      "params": {
+        "path": "a whole path"
+      },
+      "meaning": "The path is not a folder that is there.",
+      "fix": "Choose a folder that exists."
+    },
+    {
+      "id": "julix.msg.exists",
+      "level": "error",
+      "from": "server",
+      "title": "{path} exists",
+      "params": {
+        "path": "a whole path"
+      },
+      "meaning": "A new file would go where a file is already.",
+      "fix": "Choose another name."
+    },
+    {
+      "id": "julix.msg.changed-on-disk",
+      "level": "error",
+      "from": "server",
+      "title": "{path} changed on disk",
+      "params": {
+        "path": "the script"
+      },
+      "meaning": "The script was changed outside Julix since you opened it, so Julix didn't write over that change.",
+      "fix": "Julix asks which stays: Load from disk, or Keep mine."
+    },
+    {
+      "id": "julix.msg.outside-folder",
+      "level": "error",
+      "from": "server",
+      "title": "outside the folder",
+      "meaning": "The path leads out of the open folder (through .. or a symlink); Julix only touches what is inside it.",
+      "fix": "Choose a file inside the folder."
+    },
+    {
+      "id": "julix.msg.bad-path",
+      "level": "error",
+      "from": "server",
+      "title": "bad path",
+      "meaning": "The path is empty or holds a character no path may.",
+      "fix": "Type the path again."
+    },
+    {
+      "id": "julix.msg.whole-path",
+      "level": "error",
+      "from": "server",
+      "title": "a whole path: from / or ~",
+      "meaning": "Here Julix needs a whole path, not one in the folder.",
+      "fix": "Start the path with / or ~."
+    },
+    {
+      "id": "julix.msg.folder-cant-move",
+      "level": "error",
+      "from": "server",
+      "title": "the folder itself can't move",
+      "meaning": "The open folder can't be renamed or moved from inside Julix.",
+      "fix": "Close it and move it in the file manager."
+    },
+    {
+      "id": "julix.msg.folder-cant-trash",
+      "level": "error",
+      "from": "server",
+      "title": "the folder itself can't go to the trash",
+      "meaning": "Move to trash works on what is inside the open folder, not the folder.",
+      "fix": "Close it and remove it in the file manager."
+    },
+    {
+      "id": "julix.msg.file-refused",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "what is in the way, in Files' words"
+      },
+      "meaning": "Files refused a rename, move, trash or restore: the target is inside itself, outside the folder, or the trash.",
+      "fix": "Read the reason and choose another place."
+    },
+    {
+      "id": "julix.msg.file-gone",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "which file isn't there now"
+      },
+      "meaning": "The file isn't there now: something outside Julix moved or deleted it.",
+      "fix": "Nothing changed; Files shows what is there."
+    },
+    {
+      "id": "julix.msg.file-in-the-way",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "which file is in the way"
+      },
+      "meaning": "Another file is where this one would go (an undo, a move, a restore).",
+      "fix": "Rename or move the other file first."
+    },
+    {
+      "id": "julix.msg.not-in-trash",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "which entry"
+      },
+      "meaning": "The trash entry is gone: emptied, or kept past its time.",
+      "fix": "Nothing to restore."
+    },
+    {
+      "id": "julix.msg.no-folder-open",
+      "level": "error",
+      "from": "server",
+      "title": "no folder open: open one first",
+      "meaning": "This needs a folder or hub, and Julix is on its Start page.",
+      "fix": "Open a folder (Ctrl Shift O) or a hub."
+    },
+    {
+      "id": "julix.msg.hub-unknown",
+      "level": "error",
+      "from": "server",
+      "title": "no such hub",
+      "meaning": "Malachite doesn't know that hub any more.",
+      "fix": "Connect to a hub again and pick it from the list."
+    },
+    {
+      "id": "julix.msg.hub-missing",
+      "level": "error",
+      "from": "server",
+      "title": "can't find {name}'s folder ({path})",
+      "params": {
+        "name": "the hub",
+        "path": "where it was"
+      },
+      "meaning": "The hub's folder isn't where Malachite last saw it.",
+      "fix": "Open the hub in Malachite to find it again, or connect to another."
+    },
+    {
+      "id": "julix.msg.hub-name",
+      "level": "error",
+      "from": "server",
+      "title": "a hub's name has no / \\ or quotes",
+      "meaning": "A new hub's name can't hold / \\ or quotes.",
+      "fix": "Choose another name."
+    },
+    {
+      "id": "julix.msg.hub-opens-in-malachite",
+      "level": "done",
+      "from": "page",
+      "title": "{hub} opens in Malachite",
+      "params": {
+        "hub": "the hub"
+      },
+      "meaning": "Malachite is opening the hub in its own window.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "julix.msg.app-not-installed",
+      "level": "error",
+      "from": "server",
+      "title": "{app} is not installed · paperboat app install {app}",
+      "params": {
+        "app": "the app"
+      },
+      "meaning": "The file belongs to an app you haven't installed.",
+      "fix": "Install it (Paperboat Launcher, or the command shown), then open the file again."
+    },
+    {
+      "id": "julix.msg.paperboat-failed",
+      "level": "error",
+      "from": "server",
+      "title": "{error}",
+      "params": {
+        "error": "the paperboat command's own words"
+      },
+      "meaning": "A paperboat command Julix ran (hubs, examples, packages, settings, the Launcher) refused or failed.",
+      "fix": "Read its words: they say what to change."
+    },
+    {
+      "id": "julix.msg.figure-saved",
+      "level": "done",
+      "from": "page",
+      "title": "Saved {name}",
+      "detail": "{where}",
+      "params": {
+        "name": "the file",
+        "where": "where it went, or how it was drawn"
+      },
+      "meaning": "The figure is saved.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "julix.msg.figure-format-refused",
+      "level": "error",
+      "from": "page",
+      "title": "Not saved as {format}",
+      "detail": "{why}",
+      "params": {
+        "format": "the ending asked for",
+        "why": "what it saves as"
+      },
+      "meaning": "The figure can't be saved in the format the name asks for.",
+      "fix": "Save it with one of the endings offered."
+    },
+    {
+      "id": "julix.msg.figure-formats",
+      "level": "error",
+      "from": "server",
+      "title": "This figure saves as {formats}",
+      "params": {
+        "formats": "SVG, PNG"
+      },
+      "meaning": "Each figure saves in the formats it can be drawn in: a JulixPlot figure as SVG or PNG, an image in its own.",
+      "fix": "Choose one of them."
+    },
+    {
+      "id": "julix.msg.figure-svg-not-kept",
+      "level": "warning",
+      "from": "server",
+      "title": "Only the {kept} newest figures, {mb} MB together, save as SVG; run the script again to save this one as SVG",
+      "params": {
+        "kept": "how many figures the session keeps",
+        "mb": "how much they may take together"
+      },
+      "meaning": "Julix keeps the newest JulixPlot figures to draw them as SVG; this one is older, so it saves only as the PNG the page drew.",
+      "fix": "Run the script again to save it as SVG, or save the PNG."
+    },
+    {
+      "id": "julix.msg.figure-svg-no-session",
+      "level": "warning",
+      "from": "server",
+      "title": "SVG needs the figure from the running session; run the script again to save it as SVG",
+      "meaning": "The session that made the figure has stopped, so it saves only as the PNG the page drew.",
+      "fix": "Run the script again to save it as SVG, or save the PNG."
+    },
+    {
+      "id": "julix.msg.figure-ending",
+      "level": "error",
+      "from": "server",
+      "title": "a figure saves as .svg or .png",
+      "meaning": "The file name must end .svg or .png.",
+      "fix": "Change the ending."
+    },
+    {
+      "id": "julix.msg.figure-not-drawn",
+      "level": "error",
+      "from": "server",
+      "title": "This figure couldn't be drawn to save; run the script again",
+      "meaning": "Julix keeps the newest figures to save them later; this one is no longer kept (a restart, or more than 20 since).",
+      "fix": "Run the script again, then save the new figure."
+    },
+    {
+      "id": "julix.msg.figure-unknown",
+      "level": "error",
+      "from": "server",
+      "title": "no such figure",
+      "meaning": "The figure is gone: a restart or a newer run cleared it.",
+      "fix": "Run the script again."
+    },
+    {
+      "id": "julix.msg.package-name",
+      "level": "error",
+      "from": "server",
+      "title": "{name} isn't a package name: a-z, 0-9 and -",
+      "params": {
+        "name": "the name typed"
+      },
+      "meaning": "A package's name is lower-case letters, digits and dashes.",
+      "fix": "Change the name."
+    },
+    {
+      "id": "julix.msg.no-files-to-make",
+      "level": "error",
+      "from": "server",
+      "title": "no files to make it from",
+      "meaning": "A package needs at least one file.",
+      "fix": "Choose files in Files first."
+    },
+    {
+      "id": "julix.msg.not-a-licence",
+      "level": "error",
+      "from": "server",
+      "title": "{licence} isn't a licence",
+      "params": {
+        "licence": "what was given"
+      },
+      "meaning": "The licence must be an SPDX id.",
+      "fix": "Pick one from the list."
+    },
+    {
+      "id": "julix.msg.not-in-hub",
+      "level": "error",
+      "from": "server",
+      "title": "not in a hub: choose a folder",
+      "meaning": "Into the hub works only while Julix is in a hub.",
+      "fix": "Choose a folder to make it into."
+    },
+    {
+      "id": "julix.msg.which-folder",
+      "level": "error",
+      "from": "server",
+      "title": "which folder? one that is there",
+      "meaning": "The folder to make the package into isn't there.",
+      "fix": "Choose a folder that exists."
+    },
+    {
+      "id": "julix.msg.not-made-here",
+      "level": "error",
+      "from": "server",
+      "title": "{path} isn't a package made here",
+      "params": {
+        "path": "the folder"
+      },
+      "meaning": "Install and pack take only a package this Julix made.",
+      "fix": "Make it first, then install it."
+    },
+    {
+      "id": "julix.msg.bad-request",
+      "level": "error",
+      "from": "server",
+      "title": "{why}",
+      "params": {
+        "why": "what the request lacked, in the API's words"
+      },
+      "meaning": "Julix's server refused a request its page or a script made: a field missing or of the wrong kind. The page never sends one.",
+      "fix": "Reload the page. If it comes again, report it with what you did."
+    },
+    {
+      "id": "kit.msg.failed",
+      "level": "error",
+      "from": "kit",
+      "title": "Couldn't do that",
+      "detail": "{error}",
+      "params": {
+        "error": "why, in the words of what failed"
+      },
+      "meaning": "Something you asked for didn't happen; the words under the title say why.",
+      "fix": "Read the reason: it usually names what to change (a name that is taken, a folder that is gone). Then try again."
+    },
+    {
+      "id": "kit.msg.copied",
+      "level": "done",
+      "from": "kit",
+      "title": "{what} copied",
+      "detail": "{text}",
+      "params": {
+        "what": "what was copied (Path)",
+        "text": "the text, cut at 80 characters"
+      },
+      "meaning": "The text is on the clipboard.",
+      "fix": "Nothing to do: paste it where you need it."
+    },
+    {
+      "id": "kit.msg.step-done",
+      "level": "done",
+      "from": "kit",
+      "title": "Done: {step}",
+      "params": {
+        "step": "the step, in the app's words"
+      },
+      "meaning": "A step the app keeps in Files' history was redone.",
+      "fix": "Nothing to do; Undo on the toast or Ctrl Z in Files takes it back."
+    },
+    {
+      "id": "kit.msg.step-undone",
+      "level": "done",
+      "from": "kit",
+      "title": "Undone: {step}",
+      "params": {
+        "step": "the step, in the app's words"
+      },
+      "meaning": "A step the app keeps in Files' history was undone.",
+      "fix": "Nothing to do; Redo on the toast or Ctrl Shift Z in Files does it again."
+    },
+    {
+      "id": "kit.msg.trashed",
+      "level": "done",
+      "from": "kit",
+      "title": "Moved {what} to the trash",
+      "detail": "from {where}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "the folder it was in (none for several)"
+      },
+      "meaning": "The file or folder is in the trash, not deleted: it can come back.",
+      "fix": "Undo on the toast, Ctrl Z in Files, or the trash in Files puts it back."
+    },
+    {
+      "id": "kit.msg.trashed-changed",
+      "level": "warning",
+      "from": "kit",
+      "title": "Moved {what} to the trash",
+      "detail": "changed since {since} · in the trash",
+      "params": {
+        "what": "the file or folder, or how many",
+        "since": "the undo, the copy, or it was made"
+      },
+      "meaning": "Undoing a new file or a duplicate, or redoing a move to the trash, met a file changed since: it went to the trash with the change, so nothing is lost.",
+      "fix": "Restore it from the trash in Files if you want the change back."
+    },
+    {
+      "id": "kit.msg.trashed-undo",
+      "level": "done",
+      "from": "kit",
+      "title": "Moved {what} to the trash",
+      "detail": "in the trash",
+      "params": {
+        "what": "the new file or duplicate, or how many"
+      },
+      "meaning": "Undoing a new file or a duplicate moved it to the trash, not away for good.",
+      "fix": "Redo on the toast or Ctrl Shift Z in Files brings it back."
+    },
+    {
+      "id": "kit.msg.renamed",
+      "level": "done",
+      "from": "kit",
+      "title": "Renamed {from} to {to}",
+      "params": {
+        "from": "the old name",
+        "to": "the new name"
+      },
+      "meaning": "The file or folder has its new name.",
+      "fix": "Undo on the toast or Ctrl Z in Files names it back."
+    },
+    {
+      "id": "kit.msg.moved",
+      "level": "done",
+      "from": "kit",
+      "title": "Moved {what} to {where}",
+      "detail": "was {from}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "the folder it is in now",
+        "from": "where it was (none for several)"
+      },
+      "meaning": "The file or folder is in its new folder.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves it back."
+    },
+    {
+      "id": "kit.msg.duplicated",
+      "level": "done",
+      "from": "kit",
+      "title": "Duplicated {what}",
+      "detail": "as {name}",
+      "params": {
+        "what": "what was copied",
+        "name": "the copy's name (none for several)"
+      },
+      "meaning": "A copy is beside the original.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves the copy to the trash."
+    },
+    {
+      "id": "kit.msg.created",
+      "level": "done",
+      "from": "kit",
+      "title": "Created {what}",
+      "detail": "in {where}",
+      "params": {
+        "what": "the new file or folder",
+        "where": "the folder it is in (none for several)"
+      },
+      "meaning": "The new file or folder is there.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves it to the trash."
+    },
+    {
+      "id": "kit.msg.restored",
+      "level": "done",
+      "from": "kit",
+      "title": "Restored {what}",
+      "detail": "to {where}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "its folder (none for several)"
+      },
+      "meaning": "Undoing a move to the trash put it back where it was.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "kit.msg.renamed-back",
+      "level": "done",
+      "from": "kit",
+      "title": "Renamed {to} back to {from}",
+      "params": {
+        "to": "the name it had",
+        "from": "its first name"
+      },
+      "meaning": "Undoing a rename gave it its first name back.",
+      "fix": "Nothing to do; Redo renames it again."
+    },
+    {
+      "id": "kit.msg.moved-back",
+      "level": "done",
+      "from": "kit",
+      "title": "Moved {what} back to {where}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "the folder it came from"
+      },
+      "meaning": "Undoing a move put it back in its folder.",
+      "fix": "Nothing to do; Redo moves it again."
+    },
+    {
+      "id": "kit.msg.step-failed",
+      "level": "error",
+      "from": "kit",
+      "title": "Couldn't {undo} the {step}",
+      "detail": "{error}{after}",
+      "params": {
+        "undo": "undo or redo",
+        "step": "the step (rename, move, duplicate…)",
+        "error": "why, as the app's server said",
+        "after": "\" · nothing changed\", \" · part of it was done\", or nothing"
+      },
+      "meaning": "The files changed since the step (one is gone, a name is taken), so it can't be undone or redone as it was.",
+      "fix": "Read the reason. If part of it was done, look at the files in Files; the step leaves the history."
+    },
+    {
+      "id": "kit.msg.make-files-unreadable",
+      "level": "error",
+      "from": "kit",
+      "title": "Can't read the files",
+      "detail": "{error}",
+      "params": {
+        "error": "why"
+      },
+      "meaning": "Make a package from these… couldn't read the chosen files.",
+      "fix": "Check they are still there, then try again."
+    },
+    {
+      "id": "kit.msg.package-not-made",
+      "level": "error",
+      "from": "kit",
+      "title": "{name} can't be made",
+      "detail": "{error} · nothing was written",
+      "params": {
+        "name": "the package's name",
+        "error": "why, as paperboat package make said"
+      },
+      "meaning": "paperboat package make refused; nothing was written.",
+      "fix": "Read the reason (a name taken, a file nothing takes), change it, and make it again."
+    },
+    {
+      "id": "kit.msg.package-made",
+      "level": "done",
+      "from": "kit",
+      "title": "{name} made",
+      "detail": "in {place} · {count}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "count": "how many add-ons"
+      },
+      "meaning": "The package is made, not installed (Install it now was off).",
+      "fix": "Show in Packages installs it; Save as .pbpkg… makes a file to share."
+    },
+    {
+      "id": "kit.msg.package-making",
+      "level": "info",
+      "from": "kit",
+      "title": "Making {name}",
+      "detail": "made in {place} · installing it for you…",
+      "params": {
+        "name": "the package's name",
+        "place": "its folder"
+      },
+      "meaning": "The package is made and is being installed.",
+      "fix": "Nothing to do; wait for it."
+    },
+    {
+      "id": "kit.msg.package-installing",
+      "level": "info",
+      "from": "kit",
+      "title": "Making {name}",
+      "detail": "made in {place} · installing: {line}",
+      "params": {
+        "name": "the package's name",
+        "place": "its folder",
+        "line": "the install's latest line"
+      },
+      "meaning": "The package is being installed: the line follows the install.",
+      "fix": "Nothing to do; wait for it."
+    },
+    {
+      "id": "kit.msg.package-installed",
+      "level": "done",
+      "from": "kit",
+      "title": "{name} made",
+      "detail": "in {place} · installed for you · {count}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "count": "how many add-ons went in"
+      },
+      "meaning": "The package is made and installed: its add-ons are in every app that takes them.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "kit.msg.package-no-addon",
+      "level": "warning",
+      "from": "kit",
+      "title": "{name} made",
+      "detail": "in {place} · installed, but no add-on went in · paperboat package status {package}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "package": "the package's name"
+      },
+      "meaning": "The package installed, but none of its add-ons went in: they were skipped or wait for something.",
+      "fix": "Run paperboat package status with its name to see why."
+    },
+    {
+      "id": "kit.msg.package-not-installed",
+      "level": "warning",
+      "from": "kit",
+      "title": "{name} made",
+      "detail": "in {place} · not installed: {error}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "error": "why, as paperboat package install said"
+      },
+      "meaning": "The package is made, but installing it failed.",
+      "fix": "Read the reason, then Show in Packages to install it from the Launcher."
+    },
+    {
+      "id": "kit.msg.package-saving",
+      "level": "info",
+      "from": "kit",
+      "title": "Saving {file}",
+      "params": {
+        "file": "the .pbpkg file"
+      },
+      "meaning": "The package is being packed into one .pbpkg file.",
+      "fix": "Nothing to do; wait for it."
+    },
+    {
+      "id": "kit.msg.package-saved",
+      "level": "done",
+      "from": "kit",
+      "title": "Saved {file}",
+      "detail": "{line}",
+      "params": {
+        "file": "the .pbpkg file",
+        "line": "where it was written"
+      },
+      "meaning": "The package is one .pbpkg file you can share: anyone with Paperboat installs it from the Launcher.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "kit.msg.package-not-saved",
+      "level": "error",
+      "from": "kit",
+      "title": "Can't save {file}",
+      "detail": "{error}",
+      "params": {
+        "file": "the .pbpkg file",
+        "error": "why"
+      },
+      "meaning": "Packing the package into a .pbpkg file failed.",
+      "fix": "Read the reason (a folder that isn't writable), then Save as .pbpkg… again."
+    },
+    {
+      "id": "kit.msg.launcher-not-opened",
+      "level": "error",
+      "from": "kit",
+      "title": "Can't open the Launcher",
+      "detail": "{error}",
+      "params": {
+        "error": "why"
+      },
+      "meaning": "Show in Packages couldn't open Paperboat Launcher.",
+      "fix": "Check Paperboat is installed, then open the Launcher yourself."
+    },
+    {
+      "id": "kit.msg.capture-not-this-tab",
+      "level": "error",
+      "from": "kit",
+      "title": "The browser shared {surface}, not this tab",
+      "detail": "Nothing was captured. Try again, and choose this tab when the browser asks.",
+      "params": {
+        "surface": "what was shared instead: another tab, a window or the whole screen"
+      },
+      "meaning": "Screenshot and annotate captures only the tab it runs in, since its marks name this window's parts. In the browser's prompt another tab, a window or the whole screen was chosen, so the kit stopped sharing it at once and kept nothing.",
+      "fix": "Try again, and in the browser's prompt choose this tab (the one named after the app)."
+    }
+  ]
+}

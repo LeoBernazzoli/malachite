@@ -1,0 +1,428 @@
+{
+  "schema": "paperboat-commands/1",
+  "app": "julix",
+  "version": "0.3.0",
+  "commands": [
+    {
+      "id": "file.new",
+      "label": "New script",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl N"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "file.open",
+      "label": "Open file…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl O"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "file.openFolder",
+      "label": "Open folder…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl Shift O"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "file.connect",
+      "label": "Connect to a hub…",
+      "menu": [
+        "File"
+      ],
+      "keys": [],
+      "when": "Malachite is installed",
+      "from": "kit"
+    },
+    {
+      "id": "file.save",
+      "label": "Save",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl S"
+      ],
+      "when": "a file is open",
+      "from": "kit"
+    },
+    {
+      "id": "file.saveAs",
+      "label": "Save as…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl Shift S"
+      ],
+      "when": "a file is open",
+      "from": "kit"
+    },
+    {
+      "id": "file.close",
+      "label": "Close file",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl W"
+      ],
+      "when": "a file is open",
+      "from": "kit"
+    },
+    {
+      "id": "file.closeWorkspace",
+      "label": "Close folder",
+      "menu": [
+        "File"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "file.settings",
+      "label": "Settings…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl ,"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "edit.undo",
+      "label": "Undo",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [
+        "Ctrl Z"
+      ],
+      "when": "there is something to undo"
+    },
+    {
+      "id": "edit.redo",
+      "label": "Redo",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [
+        "Ctrl Shift Z"
+      ],
+      "when": "there is something to redo"
+    },
+    {
+      "id": "edit.find",
+      "label": "Find and replace…",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [
+        "Ctrl F"
+      ],
+      "when": "a script is open"
+    },
+    {
+      "id": "editor.keys.standard",
+      "label": "Editor keys: Standard",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "editor.keys.vim",
+      "label": "Editor keys: Vim",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "editor.keys.helix",
+      "label": "Editor keys: Helix",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "hub.files",
+      "label": "Show files",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl Shift E"
+      ],
+      "when": "a folder or hub is open",
+      "from": "kit"
+    },
+    {
+      "id": "hub.switch",
+      "label": "Switch app…",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Alt A"
+      ],
+      "when": "a folder or hub is open",
+      "from": "kit"
+    },
+    {
+      "id": "view.files",
+      "label": "Files",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl B"
+      ]
+    },
+    {
+      "id": "view.figure",
+      "label": "Figure",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl Alt F"
+      ]
+    },
+    {
+      "id": "view.console",
+      "label": "Console",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl J"
+      ]
+    },
+    {
+      "id": "view.workspace",
+      "label": "Workspace",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl Alt B"
+      ]
+    },
+    {
+      "id": "view.focus",
+      "label": "Focus mode",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl Shift F"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "view.theme.light",
+      "label": "Light",
+      "menu": [
+        "View",
+        "Theme"
+      ],
+      "keys": []
+    },
+    {
+      "id": "view.theme.dark",
+      "label": "Dark",
+      "menu": [
+        "View",
+        "Theme"
+      ],
+      "keys": []
+    },
+    {
+      "id": "view.theme.system",
+      "label": "System",
+      "menu": [
+        "View",
+        "Theme"
+      ],
+      "keys": []
+    },
+    {
+      "id": "kernel.run",
+      "label": "Run the script",
+      "menu": [
+        "Kernel"
+      ],
+      "keys": [
+        "F5",
+        "Ctrl Shift Enter"
+      ],
+      "when": "a .jl script is open"
+    },
+    {
+      "id": "kernel.cell",
+      "label": "Run cell",
+      "menu": [
+        "Kernel"
+      ],
+      "keys": [
+        "Ctrl Enter"
+      ],
+      "when": "a .jl script is open"
+    },
+    {
+      "id": "kernel.debug",
+      "label": "Start debugging",
+      "menu": [
+        "Kernel"
+      ],
+      "keys": [
+        "Ctrl F5"
+      ],
+      "when": "a .jl script is open, and no debug run is going"
+    },
+    {
+      "id": "kernel.controls",
+      "label": "Run controls",
+      "menu": [
+        "Kernel"
+      ],
+      "keys": [
+        "Ctrl ."
+      ],
+      "when": "a folder or hub is open"
+    },
+    {
+      "id": "kernel.interrupt",
+      "label": "Interrupt",
+      "menu": [
+        "Kernel"
+      ],
+      "keys": [],
+      "when": "something runs"
+    },
+    {
+      "id": "kernel.restart",
+      "label": "Restart the Julia session",
+      "menu": [
+        "Kernel"
+      ],
+      "keys": [],
+      "when": "a folder or hub is open"
+    },
+    {
+      "id": "kernel.runtimes",
+      "label": "Manage runtimes…",
+      "menu": [
+        "Kernel"
+      ],
+      "keys": []
+    },
+    {
+      "id": "files.makePackage",
+      "label": "Make a package from these…",
+      "menu": [],
+      "keys": [],
+      "when": "files are chosen in Files"
+    },
+    {
+      "id": "kernel.packages",
+      "label": "Julia packages…",
+      "menu": [
+        "Kernel"
+      ],
+      "keys": [],
+      "when": "never: packages are the Launcher's"
+    },
+    {
+      "id": "help.docs",
+      "label": "Julia's docs",
+      "menu": [
+        "Help"
+      ],
+      "keys": [
+        "F1"
+      ]
+    },
+    {
+      "id": "help.shortcuts",
+      "label": "Keyboard shortcuts",
+      "menu": [
+        "Help"
+      ],
+      "keys": [
+        "Ctrl /"
+      ]
+    },
+    {
+      "id": "help.manual",
+      "label": "Julix on GitHub",
+      "menu": [
+        "Help"
+      ],
+      "keys": []
+    },
+    {
+      "id": "help.about",
+      "label": "About Julix",
+      "menu": [
+        "Help"
+      ],
+      "keys": []
+    },
+    {
+      "id": "tab.keep",
+      "label": "Keep open",
+      "menu": [],
+      "keys": [],
+      "when": "the shown tab is a preview",
+      "from": "kit"
+    },
+    {
+      "id": "screenshot.annotate",
+      "label": "Screenshot and annotate…",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Alt S"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "screenshot.copy",
+      "label": "Screenshot the window to the clipboard",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "screenshot.retake",
+      "label": "Retake the last screenshot",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "from": "kit"
+    }
+  ]
+}

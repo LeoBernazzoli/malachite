@@ -94,6 +94,8 @@ gathers them into ``reader/help.json`` for F1:
    ---
 
 An id alone points at the page; ``id#heading`` at one of its sections.
+A ``reference messages`` block documents its messages without front matter: each message's section has its help id
+as its heading's id, and the export lists it too.
 
 For each id the export also writes ``help/<id>.html``, a page that goes straight on to the page and heading
 (``help/simplicial.dialog.run.html`` to ``getting-started.html#running-a-flow``), with a link for a browser that
@@ -135,6 +137,8 @@ an error (the export is written all the same). ``--json`` gives them as ``proble
   documents, a page naming an id the file lacks, and an ``id#heading`` whose page has no such heading. A
   ``kit.msg.*`` id no page documents is a warning: the platform's guide documents the kit's messages. A
   hub with no ``export/help-ids.json`` skips these;
+- a ``reference`` block (:doc:`notes`, An app's reference) of no kind, naming a file the hub hasn't, or a file of
+  another schema;
 - a help id that isn't one (``<app>.<kind>.<name>``: letters, digits and ``-`` between the dots), as it names a file,
   ``help/<id>.html``;
 - a note or a folder at the hub's root named ``help`` or ``reader``: those are the export's own;

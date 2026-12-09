@@ -1,0 +1,125 @@
+{
+  "schema": "paperboat-keys/1",
+  "app": "kit",
+  "version": "0.1.0",
+  "keys": [
+    {
+      "keys": "Ctrl N",
+      "mac": "⌘ N",
+      "command": "file.new",
+      "label": "New file",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl O",
+      "mac": "⌘ O",
+      "command": "file.open",
+      "label": "Open file…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Shift O",
+      "mac": "⌘ Shift O",
+      "command": "file.openFolder",
+      "label": "Open folder…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl S",
+      "mac": "⌘ S",
+      "command": "file.save",
+      "label": "Save",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Shift S",
+      "mac": "⌘ Shift S",
+      "command": "file.saveAs",
+      "label": "Save as…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl W",
+      "mac": "⌘ W",
+      "command": "file.close",
+      "label": "Close file",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl ,",
+      "mac": "⌘ ,",
+      "command": "file.settings",
+      "label": "Settings…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl K",
+      "mac": "⌘ K",
+      "command": "view.search",
+      "label": "Search…",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Shift E",
+      "mac": "⌘ Shift E",
+      "command": "hub.files",
+      "label": "Show files",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Alt A",
+      "mac": "Option A",
+      "command": "hub.switch",
+      "label": "Switch app…",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Shift F",
+      "mac": "⌘ Shift F",
+      "command": "view.focus",
+      "label": "Focus mode",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Alt S",
+      "mac": "Option S",
+      "command": "screenshot.annotate",
+      "label": "Screenshot and annotate…",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "F1",
+      "mac": "F1",
+      "command": "help",
+      "label": "Help…",
+      "does": "On a panel or dialog: its page in the Interface reference. Elsewhere: Help",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    }
+  ]
+}

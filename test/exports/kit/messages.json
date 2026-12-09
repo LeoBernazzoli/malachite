@@ -1,0 +1,365 @@
+{
+  "schema": "paperboat-messages/1",
+  "app": "kit",
+  "version": "0.1.0",
+  "messages": [
+    {
+      "id": "kit.msg.failed",
+      "level": "error",
+      "from": "page",
+      "title": "Couldn't do that",
+      "detail": "{error}",
+      "params": {
+        "error": "why, in the words of what failed"
+      },
+      "meaning": "Something you asked for didn't happen; the words under the title say why.",
+      "fix": "Read the reason: it usually names what to change (a name that is taken, a folder that is gone). Then try again."
+    },
+    {
+      "id": "kit.msg.copied",
+      "level": "done",
+      "from": "page",
+      "title": "{what} copied",
+      "detail": "{text}",
+      "params": {
+        "what": "what was copied (Path)",
+        "text": "the text, cut at 80 characters"
+      },
+      "meaning": "The text is on the clipboard.",
+      "fix": "Nothing to do: paste it where you need it."
+    },
+    {
+      "id": "kit.msg.step-done",
+      "level": "done",
+      "from": "page",
+      "title": "Done: {step}",
+      "params": {
+        "step": "the step, in the app's words"
+      },
+      "meaning": "A step the app keeps in Files' history was redone.",
+      "fix": "Nothing to do; Undo on the toast or Ctrl Z in Files takes it back."
+    },
+    {
+      "id": "kit.msg.step-undone",
+      "level": "done",
+      "from": "page",
+      "title": "Undone: {step}",
+      "params": {
+        "step": "the step, in the app's words"
+      },
+      "meaning": "A step the app keeps in Files' history was undone.",
+      "fix": "Nothing to do; Redo on the toast or Ctrl Shift Z in Files does it again."
+    },
+    {
+      "id": "kit.msg.trashed",
+      "level": "done",
+      "from": "page",
+      "title": "Moved {what} to the trash",
+      "detail": "from {where}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "the folder it was in (none for several)"
+      },
+      "meaning": "The file or folder is in the trash, not deleted: it can come back.",
+      "fix": "Undo on the toast, Ctrl Z in Files, or the trash in Files puts it back."
+    },
+    {
+      "id": "kit.msg.trashed-changed",
+      "level": "warning",
+      "from": "page",
+      "title": "Moved {what} to the trash",
+      "detail": "changed since {since} · in the trash",
+      "params": {
+        "what": "the file or folder, or how many",
+        "since": "the undo, the copy, or it was made"
+      },
+      "meaning": "Undoing a new file or a duplicate, or redoing a move to the trash, met a file changed since: it went to the trash with the change, so nothing is lost.",
+      "fix": "Restore it from the trash in Files if you want the change back."
+    },
+    {
+      "id": "kit.msg.trashed-undo",
+      "level": "done",
+      "from": "page",
+      "title": "Moved {what} to the trash",
+      "detail": "in the trash",
+      "params": {
+        "what": "the new file or duplicate, or how many"
+      },
+      "meaning": "Undoing a new file or a duplicate moved it to the trash, not away for good.",
+      "fix": "Redo on the toast or Ctrl Shift Z in Files brings it back."
+    },
+    {
+      "id": "kit.msg.renamed",
+      "level": "done",
+      "from": "page",
+      "title": "Renamed {from} to {to}",
+      "params": {
+        "from": "the old name",
+        "to": "the new name"
+      },
+      "meaning": "The file or folder has its new name.",
+      "fix": "Undo on the toast or Ctrl Z in Files names it back."
+    },
+    {
+      "id": "kit.msg.moved",
+      "level": "done",
+      "from": "page",
+      "title": "Moved {what} to {where}",
+      "detail": "was {from}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "the folder it is in now",
+        "from": "where it was (none for several)"
+      },
+      "meaning": "The file or folder is in its new folder.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves it back."
+    },
+    {
+      "id": "kit.msg.duplicated",
+      "level": "done",
+      "from": "page",
+      "title": "Duplicated {what}",
+      "detail": "as {name}",
+      "params": {
+        "what": "what was copied",
+        "name": "the copy's name (none for several)"
+      },
+      "meaning": "A copy is beside the original.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves the copy to the trash."
+    },
+    {
+      "id": "kit.msg.created",
+      "level": "done",
+      "from": "page",
+      "title": "Created {what}",
+      "detail": "in {where}",
+      "params": {
+        "what": "the new file or folder",
+        "where": "the folder it is in (none for several)"
+      },
+      "meaning": "The new file or folder is there.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves it to the trash."
+    },
+    {
+      "id": "kit.msg.restored",
+      "level": "done",
+      "from": "page",
+      "title": "Restored {what}",
+      "detail": "to {where}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "its folder (none for several)"
+      },
+      "meaning": "Undoing a move to the trash put it back where it was.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "kit.msg.renamed-back",
+      "level": "done",
+      "from": "page",
+      "title": "Renamed {to} back to {from}",
+      "params": {
+        "to": "the name it had",
+        "from": "its first name"
+      },
+      "meaning": "Undoing a rename gave it its first name back.",
+      "fix": "Nothing to do; Redo renames it again."
+    },
+    {
+      "id": "kit.msg.moved-back",
+      "level": "done",
+      "from": "page",
+      "title": "Moved {what} back to {where}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "where": "the folder it came from"
+      },
+      "meaning": "Undoing a move put it back in its folder.",
+      "fix": "Nothing to do; Redo moves it again."
+    },
+    {
+      "id": "kit.msg.step-failed",
+      "level": "error",
+      "from": "page",
+      "title": "Couldn't {undo} the {step}",
+      "detail": "{error}{after}",
+      "params": {
+        "undo": "undo or redo",
+        "step": "the step (rename, move, duplicate…)",
+        "error": "why, as the app's server said",
+        "after": "\" · nothing changed\", \" · part of it was done\", or nothing"
+      },
+      "meaning": "The files changed since the step (one is gone, a name is taken), so it can't be undone or redone as it was.",
+      "fix": "Read the reason. If part of it was done, look at the files in Files; the step leaves the history."
+    },
+    {
+      "id": "kit.msg.make-files-unreadable",
+      "level": "error",
+      "from": "page",
+      "title": "Can't read the files",
+      "detail": "{error}",
+      "params": {
+        "error": "why"
+      },
+      "meaning": "Make a package from these… couldn't read the chosen files.",
+      "fix": "Check they are still there, then try again."
+    },
+    {
+      "id": "kit.msg.package-not-made",
+      "level": "error",
+      "from": "page",
+      "title": "{name} can't be made",
+      "detail": "{error} · nothing was written",
+      "params": {
+        "name": "the package's name",
+        "error": "why, as paperboat package make said"
+      },
+      "meaning": "paperboat package make refused; nothing was written.",
+      "fix": "Read the reason (a name taken, a file nothing takes), change it, and make it again."
+    },
+    {
+      "id": "kit.msg.package-made",
+      "level": "done",
+      "from": "page",
+      "title": "{name} made",
+      "detail": "in {place} · {count}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "count": "how many add-ons"
+      },
+      "meaning": "The package is made, not installed (Install it now was off).",
+      "fix": "Show in Packages installs it; Save as .pbpkg… makes a file to share."
+    },
+    {
+      "id": "kit.msg.package-making",
+      "level": "info",
+      "from": "page",
+      "title": "Making {name}",
+      "detail": "made in {place} · installing it for you…",
+      "params": {
+        "name": "the package's name",
+        "place": "its folder"
+      },
+      "meaning": "The package is made and is being installed.",
+      "fix": "Nothing to do; wait for it."
+    },
+    {
+      "id": "kit.msg.package-installing",
+      "level": "info",
+      "from": "page",
+      "title": "Making {name}",
+      "detail": "made in {place} · installing: {line}",
+      "params": {
+        "name": "the package's name",
+        "place": "its folder",
+        "line": "the install's latest line"
+      },
+      "meaning": "The package is being installed: the line follows the install.",
+      "fix": "Nothing to do; wait for it."
+    },
+    {
+      "id": "kit.msg.package-installed",
+      "level": "done",
+      "from": "page",
+      "title": "{name} made",
+      "detail": "in {place} · installed for you · {count}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "count": "how many add-ons went in"
+      },
+      "meaning": "The package is made and installed: its add-ons are in every app that takes them.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "kit.msg.package-no-addon",
+      "level": "warning",
+      "from": "page",
+      "title": "{name} made",
+      "detail": "in {place} · installed, but no add-on went in · paperboat package status {package}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "package": "the package's name"
+      },
+      "meaning": "The package installed, but none of its add-ons went in: they were skipped or wait for something.",
+      "fix": "Run paperboat package status with its name to see why."
+    },
+    {
+      "id": "kit.msg.package-not-installed",
+      "level": "warning",
+      "from": "page",
+      "title": "{name} made",
+      "detail": "in {place} · not installed: {error}",
+      "params": {
+        "name": "the package and its version",
+        "place": "its folder",
+        "error": "why, as paperboat package install said"
+      },
+      "meaning": "The package is made, but installing it failed.",
+      "fix": "Read the reason, then Show in Packages to install it from the Launcher."
+    },
+    {
+      "id": "kit.msg.package-saving",
+      "level": "info",
+      "from": "page",
+      "title": "Saving {file}",
+      "params": {
+        "file": "the .pbpkg file"
+      },
+      "meaning": "The package is being packed into one .pbpkg file.",
+      "fix": "Nothing to do; wait for it."
+    },
+    {
+      "id": "kit.msg.package-saved",
+      "level": "done",
+      "from": "page",
+      "title": "Saved {file}",
+      "detail": "{line}",
+      "params": {
+        "file": "the .pbpkg file",
+        "line": "where it was written"
+      },
+      "meaning": "The package is one .pbpkg file you can share: anyone with Paperboat installs it from the Launcher.",
+      "fix": "Nothing to do."
+    },
+    {
+      "id": "kit.msg.package-not-saved",
+      "level": "error",
+      "from": "page",
+      "title": "Can't save {file}",
+      "detail": "{error}",
+      "params": {
+        "file": "the .pbpkg file",
+        "error": "why"
+      },
+      "meaning": "Packing the package into a .pbpkg file failed.",
+      "fix": "Read the reason (a folder that isn't writable), then Save as .pbpkg… again."
+    },
+    {
+      "id": "kit.msg.launcher-not-opened",
+      "level": "error",
+      "from": "page",
+      "title": "Can't open the Launcher",
+      "detail": "{error}",
+      "params": {
+        "error": "why"
+      },
+      "meaning": "Show in Packages couldn't open Paperboat Launcher.",
+      "fix": "Check Paperboat is installed, then open the Launcher yourself."
+    },
+    {
+      "id": "kit.msg.capture-not-this-tab",
+      "level": "error",
+      "from": "page",
+      "title": "The browser shared {surface}, not this tab",
+      "detail": "Nothing was captured. Try again, and choose this tab when the browser asks.",
+      "params": {
+        "surface": "what was shared instead: another tab, a window or the whole screen"
+      },
+      "meaning": "Screenshot and annotate captures only the tab it runs in, since its marks name this window's parts. In the browser's prompt another tab, a window or the whole screen was chosen, so the kit stopped sharing it at once and kept nothing.",
+      "fix": "Try again, and in the browser's prompt choose this tab (the one named after the app)."
+    }
+  ]
+}

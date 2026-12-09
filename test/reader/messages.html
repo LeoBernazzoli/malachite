@@ -1,0 +1,319 @@
+<h1>Messages</h1>
+<p>What each message means.</p>
+<div class="pb-reference pb-reference-messages">
+<p class="pb-shared">The messages every Paperboat app shows the same way, such as <em>Couldn&#39;t do that</em> and <em>{what} copied</em>, are in <a href="https://paperboatlab.org/docs/paperboat/next/" target="_blank" rel="noreferrer">the Paperboat Messages reference</a>.</p>
+<h2 id="julix.msg.julia-starting">Starting Julia</h2>
+<p class="pb-msg-line">Information · <em>runs wait for it</em></p>
+<p>Julix is starting the folder&#39;s Julia session. A run you start meanwhile waits in the queue and runs once Julia is ready.</p>
+<p><strong>What to do:</strong> Nothing to do. The first start after an install or update takes longest: Julia compiles JulixPlot and the folder&#39;s packages.</p>
+<h2 id="julix.msg.julia-preparing">Starting Julia</h2>
+<p class="pb-msg-line">Information · <em>{step}</em></p>
+<dl class="pb-msg-params"><dt><code>{step}</code></dt><dd>what the start is doing now, often Julia&#39;s package manager&#39;s latest line</dd></dl>
+<p>Julix is getting the folder&#39;s packages ready before Julia starts, or Julia is starting. The line under the title follows the work.</p>
+<p><strong>What to do:</strong> Nothing to do; this can take a few minutes the first time a folder opens.</p>
+<h2 id="julix.msg.julia-ready">Julia is ready</h2>
+<p class="pb-msg-line">Done</p>
+<p>The folder&#39;s Julia session is running and warmed up: runs start at once.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="julix.msg.julia-stopped">Julia stopped</h2>
+<p class="pb-msg-line">Done</p>
+<p>The session stopped before it was ready, without an error: a restart, or the folder closed.</p>
+<p><strong>What to do:</strong> Run something, or Kernel › Restart the Julia session, to start it again.</p>
+<h2 id="julix.msg.julia-not-started">Julia didn&#39;t start</h2>
+<p class="pb-msg-line">Error · <em>{error}</em></p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>why, as paperboatd or Julia said it</dd></dl>
+<p>The folder&#39;s Julia session couldn&#39;t start. Julix doesn&#39;t try again on its own.</p>
+<p><strong>What to do:</strong> Read the reason: paperboatd not running or not installed, no Julia runtime, or the folder&#39;s packages failing to install. Fix it, then press Retry.</p>
+<h2 id="julix.msg.no-julia-runtime">paperboatd has no Julia runtime with a session mode.</h2>
+<p class="pb-msg-line">Warning</p>
+<p>Paperboat is running, but it has no Julia runtime Julix can start a session on.</p>
+<p><strong>What to do:</strong> Install the Julia runtime in Paperboat Launcher › Runtimes, then restart the session.</p>
+<h2 id="julix.msg.julia-stopped-starting">Julia stopped while starting{why}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{why}</code></dt><dd>&quot;: &quot; and the runtime&#39;s reason, or nothing</dd></dl>
+<p>The Julia runtime ended before the session was ready (Julix tries once more on its own first).</p>
+<p><strong>What to do:</strong> Read the reason. Restart the session; if it stops again, check the runtime in Paperboat Launcher › Runtimes.</p>
+<h2 id="julix.msg.julia-failed">{error}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>paperboatd&#39;s reason, or &quot;Julia failed to start&quot;</dd></dl>
+<p>paperboatd couldn&#39;t start the Julia runtime for this folder.</p>
+<p><strong>What to do:</strong> Read the reason, fix it, then Retry.</p>
+<h2 id="julix.msg.paperboatd-not-running">paperboatd is not running ({socket})</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{socket}</code></dt><dd>the control socket Julix tried</dd></dl>
+<p>Julix starts sessions through paperboatd, Paperboat&#39;s daemon, and it isn&#39;t running.</p>
+<p><strong>What to do:</strong> Start Paperboat (the Launcher starts paperboatd), then Retry.</p>
+<h2 id="julix.msg.paperboatd-not-found">paperboatd not found: install Paperboat (the paperboat-cli package) or set PAPERBOATD</h2>
+<p class="pb-msg-line">Error</p>
+<p>Julix couldn&#39;t find paperboatd to start it.</p>
+<p><strong>What to do:</strong> Install Paperboat, or set PAPERBOATD to the paperboatd program, and start Julix again.</p>
+<h2 id="julix.msg.paperboatd-start-failed">paperboatd couldn&#39;t start ({path}: {error}): install Paperboat (the paperboat-cli package), or set PAPERBOATD to its paperboatd</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{path}</code></dt><dd>the paperboatd Julix ran</dd><dt><code>{error}</code></dt><dd>why it failed</dd></dl>
+<p>Julix found paperboatd but couldn&#39;t run it.</p>
+<p><strong>What to do:</strong> Reinstall Paperboat, or point PAPERBOATD at a working paperboatd.</p>
+<h2 id="julix.msg.paperboatd-no-answer">paperboatd did not start ({error}); see {log}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>the last error</dd><dt><code>{log}</code></dt><dd>paperboatd&#39;s log file</dd></dl>
+<p>Julix started paperboatd, but it didn&#39;t answer in time.</p>
+<p><strong>What to do:</strong> Read paperboatd&#39;s log for why, fix it, then Retry.</p>
+<h2 id="julix.msg.paperboatd-went-away">paperboatd went away</h2>
+<p class="pb-msg-line">Error</p>
+<p>paperboatd stopped while Julix was waiting for its answer (it was restarted, or it crashed).</p>
+<p><strong>What to do:</strong> Restart the session; Julix starts paperboatd again when it is needed.</p>
+<h2 id="julix.msg.paperboatd-refused">{error}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>paperboatd&#39;s own words</dd></dl>
+<p>paperboatd refused what Julix asked (a session, an interrupt, the runtimes).</p>
+<p><strong>What to do:</strong> Read its words; they say what is missing.</p>
+<h2 id="julix.msg.package-manager-stopped">Julia&#39;s package manager stopped: {output}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{output}</code></dt><dd>the end of what Pkg printed</dd></dl>
+<p>Getting the folder&#39;s packages ready (Project.toml, Manifest.toml) failed, so Julia can&#39;t start.</p>
+<p><strong>What to do:</strong> Read Pkg&#39;s output: a package that doesn&#39;t resolve, or no network. Fix Project.toml, or add the package in Paperboat Launcher › Runtimes › julia › Packages, then Retry.</p>
+<h2 id="julix.msg.package-updated">{name} updated to {version}</h2>
+<p class="pb-msg-line">Done · <em>{by}takes effect after a session restart; the running session keeps {kept} if it loaded it</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the package</dd><dt><code>{version}</code></dt><dd>its new version</dd><dt><code>{by}</code></dt><dd>&quot;from &lt;package&gt; &lt;version&gt; · &quot; when a Paperboat package brought it</dd><dt><code>{kept}</code></dt><dd>the old versions</dd></dl>
+<p>A Julia package was updated elsewhere (the Launcher, the CLI). The running session goes on with the version it loaded.</p>
+<p><strong>What to do:</strong> Press Restart session to use the new version, or Later.</p>
+<h2 id="julix.msg.packages-updated">{count} Julia packages updated</h2>
+<p class="pb-msg-line">Done · <em>{by}takes effect after a session restart; the running session keeps {kept} if it loaded it</em></p>
+<dl class="pb-msg-params"><dt><code>{count}</code></dt><dd>how many</dd><dt><code>{by}</code></dt><dd>as for one package</dd><dt><code>{kept}</code></dt><dd>the old versions</dd></dl>
+<p>Several Julia packages were updated elsewhere.</p>
+<p><strong>What to do:</strong> Press Restart session to use them, or Later.</p>
+<h2 id="julix.msg.package-ready">{name} is ready</h2>
+<p class="pb-msg-line">Done · <em>{by}completions refreshed</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the package and its version</dd><dt><code>{by}</code></dt><dd>as for an update</dd></dl>
+<p>A Julia package was installed elsewhere. The session can use it now: `using` finds it, no restart.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="julix.msg.packages-ready">{count} Julia packages are ready</h2>
+<p class="pb-msg-line">Done · <em>{by}completions refreshed: {names}</em></p>
+<dl class="pb-msg-params"><dt><code>{count}</code></dt><dd>how many</dd><dt><code>{by}</code></dt><dd>as for an update</dd><dt><code>{names}</code></dt><dd>their names</dd></dl>
+<p>Several Julia packages were installed elsewhere and can be used now.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="julix.msg.packages-removed">{names} removed</h2>
+<p class="pb-msg-line">Done · <em>{by}a running session keeps what it loaded until it restarts</em></p>
+<dl class="pb-msg-params"><dt><code>{names}</code></dt><dd>the packages</dd><dt><code>{by}</code></dt><dd>as for an update</dd></dl>
+<p>Julia packages were removed elsewhere. A session that loaded one keeps it until it restarts.</p>
+<p><strong>What to do:</strong> Nothing to do; restart the session to drop them.</p>
+<h2 id="julix.msg.saved">{name} saved</h2>
+<p class="pb-msg-line">Done</p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the script</dd></dl>
+<p>A script that failed to save before is saved now.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="julix.msg.save-failed">Couldn&#39;t save {name}</h2>
+<p class="pb-msg-line">Error · <em>{error} · the text stays in the editor</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the script</dd><dt><code>{error}</code></dt><dd>why</dd></dl>
+<p>Julix couldn&#39;t write the script to disk. What you typed is still in the editor, and autosave tries again after your next pause.</p>
+<p><strong>What to do:</strong> Read the reason: a folder that was moved or deleted, a full disk, or no permission. Fix it; the next save goes through and says so.</p>
+<h2 id="julix.msg.example-no-save">{name} is an example</h2>
+<p class="pb-msg-line">Error · <em>Copy it (the banner above) to change it</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the script</dd></dl>
+<p>The folder is an example opened in place: it runs as it is, and nothing in it can change.</p>
+<p><strong>What to do:</strong> Press Copy on the banner: the copy opens in a new window, yours to change.</p>
+<h2 id="julix.msg.new-script-in-example">No new script in {folder}</h2>
+<p class="pb-msg-line">Error · <em>It is an example: copy it to change it</em></p>
+<dl class="pb-msg-params"><dt><code>{folder}</code></dt><dd>the example</dd></dl>
+<p>A new script can&#39;t go into an example opened in place.</p>
+<p><strong>What to do:</strong> Copy the example (the banner&#39;s Copy), or open a folder of your own.</p>
+<h2 id="julix.msg.save-as-into-example">Not into {folder}</h2>
+<p class="pb-msg-line">Error · <em>It is an example: copy it to change it; save it somewhere else</em></p>
+<dl class="pb-msg-params"><dt><code>{folder}</code></dt><dd>the example</dd></dl>
+<p>Save as can&#39;t write into an example opened in place.</p>
+<p><strong>What to do:</strong> Choose a folder of your own.</p>
+<h2 id="julix.msg.example-package-installing">Installing {package}</h2>
+<p class="pb-msg-line">Information · <em>for the example {example}</em></p>
+<dl class="pb-msg-params"><dt><code>{package}</code></dt><dd>the package</dd><dt><code>{example}</code></dt><dd>the example</dd></dl>
+<p>The example is in a Paperboat package you don&#39;t have: Julix installs the package, then opens the example.</p>
+<p><strong>What to do:</strong> Nothing to do: wait for it.</p>
+<h2 id="julix.msg.example-package-installed">{package} installed</h2>
+<p class="pb-msg-line">Done · <em>opening {example}</em></p>
+<dl class="pb-msg-params"><dt><code>{package}</code></dt><dd>the package and its version</dd><dt><code>{example}</code></dt><dd>the example</dd></dl>
+<p>The package is installed; its example opens in a new window.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="julix.msg.example-package-failed">{package} wasn&#39;t installed</h2>
+<p class="pb-msg-line">Error · <em>{error}</em></p>
+<dl class="pb-msg-params"><dt><code>{package}</code></dt><dd>the package</dd><dt><code>{error}</code></dt><dd>the CLI&#39;s reason</dd></dl>
+<p>Installing the example&#39;s package failed, so the example didn&#39;t open.</p>
+<p><strong>What to do:</strong> Read the reason (often no network, or an index that is unreachable), then open the example again.</p>
+<h2 id="julix.msg.example-copied">Copied to {path}</h2>
+<p class="pb-msg-line">Done</p>
+<dl class="pb-msg-params"><dt><code>{path}</code></dt><dd>the copy</dd></dl>
+<p>The example is copied; the copy opens in a new window and is yours to change.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="julix.msg.example-locked">{path} is an example and can&#39;t be changed: copy it (the banner&#39;s Copy) to change it</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{path}</code></dt><dd>what you tried to change</dd></dl>
+<p>The folder is an example opened in place, read-only on every backend, so a script can&#39;t write into it either.</p>
+<p><strong>What to do:</strong> Press Copy on the banner and work in the copy.</p>
+<h2 id="julix.msg.file-not-found">{path} not found</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{path}</code></dt><dd>the file</dd></dl>
+<p>The file isn&#39;t there any more: moved, renamed or deleted outside Julix.</p>
+<p><strong>What to do:</strong> Look for it in Files; the tree follows the disk.</p>
+<h2 id="julix.msg.no-file">no file {path}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{path}</code></dt><dd>a whole path</dd></dl>
+<p>There is no file at that path.</p>
+<p><strong>What to do:</strong> Check the path, from / or ~.</p>
+<h2 id="julix.msg.no-folder">no folder {path}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{path}</code></dt><dd>a whole path</dd></dl>
+<p>There is no folder at that path.</p>
+<p><strong>What to do:</strong> Check the path, from / or ~.</p>
+<h2 id="julix.msg.not-a-folder">{path} isn&#39;t a folder</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{path}</code></dt><dd>a whole path</dd></dl>
+<p>The path is not a folder that is there.</p>
+<p><strong>What to do:</strong> Choose a folder that exists.</p>
+<h2 id="julix.msg.exists">{path} exists</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{path}</code></dt><dd>a whole path</dd></dl>
+<p>A new file would go where a file is already.</p>
+<p><strong>What to do:</strong> Choose another name.</p>
+<h2 id="julix.msg.changed-on-disk">{path} changed on disk</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{path}</code></dt><dd>the script</dd></dl>
+<p>The script was changed outside Julix since you opened it, so Julix didn&#39;t write over that change.</p>
+<p><strong>What to do:</strong> Julix asks which stays: Load from disk, or Keep mine.</p>
+<h2 id="julix.msg.outside-folder">outside the folder</h2>
+<p class="pb-msg-line">Error</p>
+<p>The path leads out of the open folder (through .. or a symlink); Julix only touches what is inside it.</p>
+<p><strong>What to do:</strong> Choose a file inside the folder.</p>
+<h2 id="julix.msg.bad-path">bad path</h2>
+<p class="pb-msg-line">Error</p>
+<p>The path is empty or holds a character no path may.</p>
+<p><strong>What to do:</strong> Type the path again.</p>
+<h2 id="julix.msg.whole-path">a whole path: from / or ~</h2>
+<p class="pb-msg-line">Error</p>
+<p>Here Julix needs a whole path, not one in the folder.</p>
+<p><strong>What to do:</strong> Start the path with / or ~.</p>
+<h2 id="julix.msg.folder-cant-move">the folder itself can&#39;t move</h2>
+<p class="pb-msg-line">Error</p>
+<p>The open folder can&#39;t be renamed or moved from inside Julix.</p>
+<p><strong>What to do:</strong> Close it and move it in the file manager.</p>
+<h2 id="julix.msg.folder-cant-trash">the folder itself can&#39;t go to the trash</h2>
+<p class="pb-msg-line">Error</p>
+<p>Move to trash works on what is inside the open folder, not the folder.</p>
+<p><strong>What to do:</strong> Close it and remove it in the file manager.</p>
+<h2 id="julix.msg.file-refused">{error}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>what is in the way, in Files&#39; words</dd></dl>
+<p>Files refused a rename, move, trash or restore: the target is inside itself, outside the folder, or the trash.</p>
+<p><strong>What to do:</strong> Read the reason and choose another place.</p>
+<h2 id="julix.msg.file-gone">{error}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>which file isn&#39;t there now</dd></dl>
+<p>The file isn&#39;t there now: something outside Julix moved or deleted it.</p>
+<p><strong>What to do:</strong> Nothing changed; Files shows what is there.</p>
+<h2 id="julix.msg.file-in-the-way">{error}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>which file is in the way</dd></dl>
+<p>Another file is where this one would go (an undo, a move, a restore).</p>
+<p><strong>What to do:</strong> Rename or move the other file first.</p>
+<h2 id="julix.msg.not-in-trash">{error}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>which entry</dd></dl>
+<p>The trash entry is gone: emptied, or kept past its time.</p>
+<p><strong>What to do:</strong> Nothing to restore.</p>
+<h2 id="julix.msg.no-folder-open">no folder open: open one first</h2>
+<p class="pb-msg-line">Error</p>
+<p>This needs a folder or hub, and Julix is on its Start page.</p>
+<p><strong>What to do:</strong> Open a folder (Ctrl Shift O) or a hub.</p>
+<h2 id="julix.msg.hub-unknown">no such hub</h2>
+<p class="pb-msg-line">Error</p>
+<p>Malachite doesn&#39;t know that hub any more.</p>
+<p><strong>What to do:</strong> Connect to a hub again and pick it from the list.</p>
+<h2 id="julix.msg.hub-missing">can&#39;t find {name}&#39;s folder ({path})</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the hub</dd><dt><code>{path}</code></dt><dd>where it was</dd></dl>
+<p>The hub&#39;s folder isn&#39;t where Malachite last saw it.</p>
+<p><strong>What to do:</strong> Open the hub in Malachite to find it again, or connect to another.</p>
+<h2 id="julix.msg.hub-name">a hub&#39;s name has no / \ or quotes</h2>
+<p class="pb-msg-line">Error</p>
+<p>A new hub&#39;s name can&#39;t hold / \ or quotes.</p>
+<p><strong>What to do:</strong> Choose another name.</p>
+<h2 id="julix.msg.hub-opens-in-malachite">{hub} opens in Malachite</h2>
+<p class="pb-msg-line">Done</p>
+<dl class="pb-msg-params"><dt><code>{hub}</code></dt><dd>the hub</dd></dl>
+<p>Malachite is opening the hub in its own window.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="julix.msg.app-not-installed">{app} is not installed · paperboat app install {app}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{app}</code></dt><dd>the app</dd></dl>
+<p>The file belongs to an app you haven&#39;t installed.</p>
+<p><strong>What to do:</strong> Install it (Paperboat Launcher, or the command shown), then open the file again.</p>
+<h2 id="julix.msg.paperboat-failed">{error}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{error}</code></dt><dd>the paperboat command&#39;s own words</dd></dl>
+<p>A paperboat command Julix ran (hubs, examples, packages, settings, the Launcher) refused or failed.</p>
+<p><strong>What to do:</strong> Read its words: they say what to change.</p>
+<h2 id="julix.msg.figure-saved">Saved {name}</h2>
+<p class="pb-msg-line">Done · <em>{where}</em></p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the file</dd><dt><code>{where}</code></dt><dd>where it went, or how it was drawn</dd></dl>
+<p>The figure is saved.</p>
+<p><strong>What to do:</strong> Nothing to do.</p>
+<h2 id="julix.msg.figure-format-refused">Not saved as {format}</h2>
+<p class="pb-msg-line">Error · <em>{why}</em></p>
+<dl class="pb-msg-params"><dt><code>{format}</code></dt><dd>the ending asked for</dd><dt><code>{why}</code></dt><dd>what it saves as</dd></dl>
+<p>The figure can&#39;t be saved in the format the name asks for.</p>
+<p><strong>What to do:</strong> Save it with one of the endings offered.</p>
+<h2 id="julix.msg.figure-formats">This figure saves as {formats}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{formats}</code></dt><dd>SVG, PNG</dd></dl>
+<p>Each figure saves in the formats it can be drawn in: a JulixPlot figure as SVG or PNG, an image in its own.</p>
+<p><strong>What to do:</strong> Choose one of them.</p>
+<h2 id="julix.msg.figure-svg-not-kept">Only the {kept} newest figures, {mb} MB together, save as SVG; run the script again to save this one as SVG</h2>
+<p class="pb-msg-line">Warning</p>
+<dl class="pb-msg-params"><dt><code>{kept}</code></dt><dd>how many figures the session keeps</dd><dt><code>{mb}</code></dt><dd>how much they may take together</dd></dl>
+<p>Julix keeps the newest JulixPlot figures to draw them as SVG; this one is older, so it saves only as the PNG the page drew.</p>
+<p><strong>What to do:</strong> Run the script again to save it as SVG, or save the PNG.</p>
+<h2 id="julix.msg.figure-svg-no-session">SVG needs the figure from the running session; run the script again to save it as SVG</h2>
+<p class="pb-msg-line">Warning</p>
+<p>The session that made the figure has stopped, so it saves only as the PNG the page drew.</p>
+<p><strong>What to do:</strong> Run the script again to save it as SVG, or save the PNG.</p>
+<h2 id="julix.msg.figure-ending">a figure saves as .svg or .png</h2>
+<p class="pb-msg-line">Error</p>
+<p>The file name must end .svg or .png.</p>
+<p><strong>What to do:</strong> Change the ending.</p>
+<h2 id="julix.msg.figure-not-drawn">This figure couldn&#39;t be drawn to save; run the script again</h2>
+<p class="pb-msg-line">Error</p>
+<p>Julix keeps the newest figures to save them later; this one is no longer kept (a restart, or more than 20 since).</p>
+<p><strong>What to do:</strong> Run the script again, then save the new figure.</p>
+<h2 id="julix.msg.figure-unknown">no such figure</h2>
+<p class="pb-msg-line">Error</p>
+<p>The figure is gone: a restart or a newer run cleared it.</p>
+<p><strong>What to do:</strong> Run the script again.</p>
+<h2 id="julix.msg.package-name">{name} isn&#39;t a package name: a-z, 0-9 and -</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{name}</code></dt><dd>the name typed</dd></dl>
+<p>A package&#39;s name is lower-case letters, digits and dashes.</p>
+<p><strong>What to do:</strong> Change the name.</p>
+<h2 id="julix.msg.no-files-to-make">no files to make it from</h2>
+<p class="pb-msg-line">Error</p>
+<p>A package needs at least one file.</p>
+<p><strong>What to do:</strong> Choose files in Files first.</p>
+<h2 id="julix.msg.not-a-licence">{licence} isn&#39;t a licence</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{licence}</code></dt><dd>what was given</dd></dl>
+<p>The licence must be an SPDX id.</p>
+<p><strong>What to do:</strong> Pick one from the list.</p>
+<h2 id="julix.msg.not-in-hub">not in a hub: choose a folder</h2>
+<p class="pb-msg-line">Error</p>
+<p>Into the hub works only while Julix is in a hub.</p>
+<p><strong>What to do:</strong> Choose a folder to make it into.</p>
+<h2 id="julix.msg.which-folder">which folder? one that is there</h2>
+<p class="pb-msg-line">Error</p>
+<p>The folder to make the package into isn&#39;t there.</p>
+<p><strong>What to do:</strong> Choose a folder that exists.</p>
+<h2 id="julix.msg.not-made-here">{path} isn&#39;t a package made here</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{path}</code></dt><dd>the folder</dd></dl>
+<p>Install and pack take only a package this Julix made.</p>
+<p><strong>What to do:</strong> Make it first, then install it.</p>
+<h2 id="julix.msg.bad-request">{why}</h2>
+<p class="pb-msg-line">Error</p>
+<dl class="pb-msg-params"><dt><code>{why}</code></dt><dd>what the request lacked, in the API&#39;s words</dd></dl>
+<p>Julix&#39;s server refused a request its page or a script made: a field missing or of the wrong kind. The page never sends one.</p>
+<p><strong>What to do:</strong> Reload the page. If it comes again, report it with what you did.</p>
+</div>

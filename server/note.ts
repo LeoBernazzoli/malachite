@@ -7,6 +7,7 @@ import { cellHashInput, fenceAt } from "../shared/cells.ts";
 import { join, split, type Props } from "../shared/frontmatter.ts";
 import { LANGS, type Lang } from "../shared/langs.ts";
 import { toctreeLines } from "../shared/reader/contents.ts";
+import { REFERENCE_KINDS, referenceOf } from "../shared/reader/reference.ts";
 import type { Cell } from "../shared/types.ts";
 
 export { join, split, type Cell, type Lang, type Props };
@@ -51,6 +52,9 @@ export function parse(text: string, name = ""): Note {
       // a toctree block's lines are links (the reader's contents): backlinks, the graph and Create all missing see them
       if (fence.info.toLowerCase() === "toctree")
         for (const l of toctreeLines(lines.slice(i, fence.close + 1).join("\n"))) if (l.target) links.push(l.target);
+      // a reference block's file is a link too (`export/keys.json` by default), from the hub's root
+      const ref = referenceOf(lines[i].replace(/^(`{3,}|~{3,})/, ""));
+      if (ref && (REFERENCE_KINDS as readonly string[]).includes(ref.kind)) links.push(ref.file);
       if (lang) {
         const code = lines.slice(i + 1, fence.close).join("\n");
         cells.push({ lang, code, hash: cellHash(lang, code), line: i });

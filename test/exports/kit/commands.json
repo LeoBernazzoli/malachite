@@ -1,0 +1,214 @@
+{
+  "schema": "paperboat-commands/1",
+  "app": "kit",
+  "version": "0.1.0",
+  "commands": [
+    {
+      "id": "file.new",
+      "label": "New file",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl N"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "file.open",
+      "label": "Open file…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl O"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "file.openFolder",
+      "label": "Open folder…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl Shift O"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "file.connect",
+      "label": "Connect to a hub…",
+      "menu": [
+        "File"
+      ],
+      "keys": [],
+      "when": "Malachite is installed",
+      "from": "kit"
+    },
+    {
+      "id": "file.save",
+      "label": "Save",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl S"
+      ],
+      "when": "a file is open",
+      "from": "kit"
+    },
+    {
+      "id": "file.saveAs",
+      "label": "Save as…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl Shift S"
+      ],
+      "when": "a file is open",
+      "from": "kit"
+    },
+    {
+      "id": "file.close",
+      "label": "Close file",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl W"
+      ],
+      "when": "a file is open",
+      "from": "kit"
+    },
+    {
+      "id": "file.closeWorkspace",
+      "label": "Close folder",
+      "menu": [
+        "File"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "file.settings",
+      "label": "Settings…",
+      "menu": [
+        "File"
+      ],
+      "keys": [
+        "Ctrl ,"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "editor.keys.standard",
+      "label": "Editor keys: Standard",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "editor.keys.vim",
+      "label": "Editor keys: Vim",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "editor.keys.helix",
+      "label": "Editor keys: Helix",
+      "menu": [
+        "Edit"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "hub.files",
+      "label": "Show files",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl Shift E"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "hub.switch",
+      "label": "Switch app…",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Alt A"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "view.focus",
+      "label": "Focus mode",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Ctrl Shift F"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "screenshot.annotate",
+      "label": "Screenshot and annotate…",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Alt S"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "screenshot.copy",
+      "label": "Screenshot the window to the clipboard",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "screenshot.retake",
+      "label": "Retake the last screenshot",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "help",
+      "label": "Help…",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "F1"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "tab.keep",
+      "label": "Keep open",
+      "menu": [],
+      "keys": [],
+      "when": "the shown tab is a preview",
+      "from": "kit"
+    }
+  ]
+}

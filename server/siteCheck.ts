@@ -8,6 +8,7 @@
 //   lacks, one whose `id#heading` names a heading its page hasn't, one that isn't a help id's shape (it names a file,
 //   help/<id>.html);
 // - a note or folder at the hub's root named `help` or `reader`: the export's own folders;
+// - a `reference` block naming no kind, a file the hub hasn't, or a file of another schema (the renderer says which);
 // - a link into another guide (`pb:`) warns: step 11.5 resolves and checks them against the other guides' exports;
 // - pictures, as pbcheck.py checked screenshots: a `-light` picture without its `-dark` twin, or the reverse
 //   (shared/reader/pairs.ts), and a picture in the hub's `shots/` folder that no page shows.
@@ -31,7 +32,10 @@ export type SiteProblem = {
 };
 
 /** What the renderer said of a page's links (`ReaderHub.miss`). */
-export type Miss = { from: string; target: string; kind: "link" | "embed" | "guide" };
+export type Miss = { from: string; target: string; kind: "link" | "embed" | "guide" | "reference"; why?: string };
+
+/** A help id a `reference messages` block gives a section of the note (its heading's id). */
+export type Section = { id: string; note: string };
 
 /** Where the hub keeps its screenshots (as Shots writes them): each one shown by a page. */
 export const SHOTS = "shots/";
@@ -100,6 +104,8 @@ export function checkSite(o: {
   headings: Map<string, Set<string>>;
   /** The files the pages show (a picture of a pair shows its twin too). */
   shown: Set<string>;
+  /** The help ids of the pages' reference blocks' message sections. */
+  sections?: Section[];
 }): SiteProblem[] {
   const out: SiteProblem[] = [];
   const err = (p: Omit<SiteProblem, "level">) => out.push({ level: "error", ...p });
@@ -126,7 +132,8 @@ export function checkSite(o: {
     const key = `${m.kind}\0${m.from}\0${m.target}`;
     if (said.has(key)) continue;
     said.add(key);
-    if (m.kind === "guide")
+    if (m.kind === "reference") err({ kind: "reference", note: m.from, message: `${m.target}: ${m.why}` });
+    else if (m.kind === "guide")
       warn({
         kind: "guide-link",
         note: m.from,
@@ -172,6 +179,7 @@ export function checkSite(o: {
         note: c.note,
         message: `help ${c.id}#${c.heading}: ${pageId(c.note)} has no heading “${c.heading}”`,
       });
+  claims.push(...(o.sections ?? []));
   const file = helpIdsFile(o.hub);
   if (file && "bad" in file) err({ kind: "help-ids-file", note: HELP_IDS, message: `${HELP_IDS}: ${file.bad}` });
   else if (file) {

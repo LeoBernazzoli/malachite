@@ -1,0 +1,300 @@
+{
+  "schema": "paperboat-keys/1",
+  "app": "julix",
+  "version": "0.3.0",
+  "keys": [
+    {
+      "keys": "Ctrl N",
+      "mac": "⌘ N",
+      "command": "file.new",
+      "label": "New script",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl O",
+      "mac": "⌘ O",
+      "command": "file.open",
+      "label": "Open file…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Shift O",
+      "mac": "⌘ Shift O",
+      "command": "file.openFolder",
+      "label": "Open folder…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl S",
+      "mac": "⌘ S",
+      "command": "file.save",
+      "label": "Save",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Shift S",
+      "mac": "⌘ Shift S",
+      "command": "file.saveAs",
+      "label": "Save as…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl W",
+      "mac": "⌘ W",
+      "command": "file.close",
+      "label": "Close file",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl ,",
+      "mac": "⌘ ,",
+      "command": "file.settings",
+      "label": "Settings…",
+      "menu": "File",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl Z",
+      "mac": "⌘ Z",
+      "command": "edit.undo",
+      "label": "Undo",
+      "menu": "Edit",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Shift Z",
+      "mac": "⌘ Shift Z",
+      "command": "edit.redo",
+      "label": "Redo",
+      "menu": "Edit",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl F",
+      "mac": "⌘ F",
+      "command": "edit.find",
+      "label": "Find and replace…",
+      "menu": "Edit",
+      "where": "editor"
+    },
+    {
+      "keys": "Ctrl Shift E",
+      "mac": "⌘ Shift E",
+      "command": "hub.files",
+      "label": "Show files",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Alt A",
+      "mac": "Option A",
+      "command": "hub.switch",
+      "label": "Switch app…",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl K",
+      "mac": "⌘ K",
+      "command": "view.search",
+      "label": "Search…",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "Ctrl B",
+      "mac": "⌘ B",
+      "command": "view.files",
+      "label": "Files",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Alt F",
+      "mac": "⌘ Option F",
+      "command": "view.figure",
+      "label": "Figure",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl J",
+      "mac": "⌘ J",
+      "command": "view.console",
+      "label": "Console",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Alt B",
+      "mac": "⌘ Option B",
+      "command": "view.workspace",
+      "label": "Workspace",
+      "menu": "View",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Shift F",
+      "mac": "⌘ Shift F",
+      "command": "view.focus",
+      "label": "Focus mode",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    },
+    {
+      "keys": "F5",
+      "mac": "F5",
+      "command": "kernel.run",
+      "label": "Run the script",
+      "menu": "Kernel",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Shift Enter",
+      "mac": "⌘ Shift Enter",
+      "command": "kernel.run",
+      "label": "Run the script",
+      "menu": "Kernel",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl Enter",
+      "mac": "⌘ Enter",
+      "command": "kernel.cell",
+      "label": "Run cell",
+      "menu": "Kernel",
+      "where": "editor"
+    },
+    {
+      "keys": "Ctrl F5",
+      "mac": "⌘ F5",
+      "command": "kernel.debug",
+      "label": "Start debugging",
+      "menu": "Kernel",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl .",
+      "mac": "⌘ .",
+      "command": "kernel.controls",
+      "label": "Run controls",
+      "menu": "Kernel",
+      "where": "window"
+    },
+    {
+      "keys": "F1",
+      "mac": "F1",
+      "command": "help.docs",
+      "label": "Julia's docs",
+      "does": "In the script or the console line: Julia's docs. On a panel or dialog: its page in the Interface reference. With nothing focused: Julia's docs",
+      "menu": "Help",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl /",
+      "mac": "⌘ /",
+      "command": "help.shortcuts",
+      "label": "Keyboard shortcuts",
+      "menu": "Help",
+      "where": "window"
+    },
+    {
+      "keys": "Ctrl /",
+      "mac": "⌘ /",
+      "command": "edit.comment",
+      "label": "Comment or uncomment lines",
+      "menu": "Edit",
+      "where": "editor"
+    },
+    {
+      "keys": "Shift Enter",
+      "mac": "Shift Enter",
+      "command": "kernel.line",
+      "label": "Run line or selection",
+      "menu": "Kernel",
+      "where": "editor"
+    },
+    {
+      "keys": "F9",
+      "mac": "F9",
+      "command": "kernel.bp",
+      "label": "Toggle breakpoint",
+      "menu": "Kernel",
+      "where": "editor"
+    },
+    {
+      "keys": "F5",
+      "mac": "F5",
+      "command": "kernel.continue",
+      "label": "Continue (a debug run waits)",
+      "menu": "Kernel",
+      "where": "debug"
+    },
+    {
+      "keys": "F6",
+      "mac": "F6",
+      "command": "kernel.pause",
+      "label": "Pause debugging",
+      "menu": "Kernel",
+      "where": "debug"
+    },
+    {
+      "keys": "F10",
+      "mac": "F10",
+      "command": "kernel.over",
+      "label": "Step over",
+      "menu": "Kernel",
+      "where": "debug"
+    },
+    {
+      "keys": "F11",
+      "mac": "F11",
+      "command": "kernel.into",
+      "label": "Step into",
+      "menu": "Kernel",
+      "where": "debug"
+    },
+    {
+      "keys": "Shift F11",
+      "mac": "Shift F11",
+      "command": "kernel.out",
+      "label": "Step out",
+      "menu": "Kernel",
+      "where": "debug"
+    },
+    {
+      "keys": "Shift F5",
+      "mac": "Shift F5",
+      "command": "kernel.stop",
+      "label": "Stop debugging",
+      "menu": "Kernel",
+      "where": "debug"
+    },
+    {
+      "keys": "Alt S",
+      "mac": "Option S",
+      "command": "screenshot.annotate",
+      "label": "Screenshot and annotate…",
+      "menu": "View",
+      "where": "window",
+      "from": "kit"
+    }
+  ]
+}

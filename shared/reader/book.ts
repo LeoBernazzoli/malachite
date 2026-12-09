@@ -72,17 +72,17 @@ export const slug = (text: string) =>
     .replace(/^-+|-+$/g, "") || "section";
 
 /** The page's HTML with an id on each `<h2>` and `<h3>` (a second "Notes" is notes-2), and those headings, for On this
- *  page and links to `page#heading`. */
+ *  page and links to `page#heading`. A heading that has its id keeps it (a message's section: its help id). */
 export function withHeadingIds(html: string): { html: string; headings: ReaderHeading[] } {
   const headings: ReaderHeading[] = [],
     taken = new Set<string>();
-  const out = html.replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_m, level: string, inner: string) => {
+  const out = html.replace(/<h([23])(?: id="([^"]*)")?>([\s\S]*?)<\/h\1>/g, (_m, level: string, own, inner: string) => {
     const text = textOf(inner);
-    let id = slug(text);
-    for (let n = 2; taken.has(id); n++) id = `${slug(text)}-${n}`;
+    let id = own ? textOf(own) : slug(text);
+    for (let n = 2; !own && taken.has(id); n++) id = `${slug(text)}-${n}`;
     taken.add(id);
     headings.push({ id, text, level: Number(level) });
-    return `<h${level} id="${id}">${inner}</h${level}>`;
+    return `<h${level} id="${own ?? id}">${inner}</h${level}>`;
   });
   return { html: out, headings };
 }
