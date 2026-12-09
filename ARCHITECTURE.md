@@ -106,7 +106,8 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | `api.ts` | The server's API, typed, and the event stream |
 | `commands.ts` | The command registry (`malachiteCommands`): menu bar, Ctrl K and keyboard shortcuts all read it |
 | `help.ts` | Help ids for every panel and dialog (`INTERFACE`), F1, and toasts from the message catalogue |
-| `Note.tsx` | The properties table, a cell, a run card |
+| `Note.tsx` | The properties table, a cell (`CellView`, and `NoteCell` for one in the note), a run card |
+| `FileView.tsx` | A file that isn't a note, in its tab: another app's file (open it there or copy it out), media, a CSV's plot, its text in the kit's editor |
 | `Side.tsx` | The Links card and the runtimes key |
 | `Graph.tsx`, `ViewsPage.tsx` + `viewFiles.ts`, `Trash.tsx` | The hub graph; board, list and timeline views over `views/*.toml`; the trash |
 | `files.tsx`, `fileMenu.ts`, `filesShown.ts`, `create.ts` | File types, icons and owning apps; the Files menu; Important or All files; where a link's new file goes |

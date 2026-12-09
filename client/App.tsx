@@ -57,7 +57,6 @@ import {
   EditorTabs,
   afterClose,
   reloadText,
-  languageFor,
   markdown,
   openTab,
   orderTabs,
@@ -66,7 +65,6 @@ import {
   editorPatch,
   paletteOf,
   type EditorSettings,
-  type Session,
 } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import {
@@ -144,9 +142,10 @@ import {
   type Run,
 } from "./api.ts";
 import { fileMenu, type FileActions } from "./fileMenu.ts";
-import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, extOf, type RegistryApp } from "./files.tsx";
+import { TEXT, knowApps, mediaOf, ownerOf, extOf, type RegistryApp } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
-import { CellView, PropsEditor, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
+import { NoteCell, PropsEditor, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
+import { FOCUSABLE, FileView } from "./FileView.tsx";
 import { valuesIn } from "./viewFiles.ts";
 import { openSearchPanel } from "@codemirror/search";
 import { createIn, createPath, decoded, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
@@ -162,7 +161,7 @@ import { BlockEditor, type BlockApi, type Dropped, type EmbedTarget } from "./ed
 import { tableEdit } from "./sourceTable.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
 import { LANGS } from "../shared/langs.ts";
-import { CsvEmbed, CsvPlot, ModelicaEmbed, NoteEmbed } from "./EmbedCards.tsx";
+import { CsvEmbed, ModelicaEmbed, NoteEmbed } from "./EmbedCards.tsx";
 import { CREDITS } from "./credits.ts";
 import { FlowCard } from "./FlowCard.tsx";
 import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg } from "../shared/diagram.ts";
@@ -176,43 +175,6 @@ const CELL_LANGS = Object.keys(LANGS);
 /** The NeedsNotice's one key: the open hub (its name the key's context). */
 const NEEDS = "hub";
 
-/** A cell drawn into the note: known by its hash as the server knows it (the code may be unsaved). */
-function LiveCell({
-  lang,
-  code,
-  note,
-  runs,
-  look,
-  onRun,
-  onStop,
-}: {
-  lang: string;
-  code: string;
-  note: NoteData;
-  runs: Record<string, Run>;
-  look: CodeLook;
-  onRun: (c: Cell) => void;
-  onStop: (c: Cell) => void;
-}) {
-  const L: Lang = lang.startsWith("j") ? "julia" : "python";
-  const [hash, setHash] = useState(() => note.cells.find((c) => c.lang === L && c.code === code)?.hash ?? "");
-  useEffect(() => {
-    webCellHash(L, code).then(setHash);
-  }, [L, code]);
-  const at = note.cells.findIndex((c) => c.hash === hash),
-    cell: Cell = { lang: L, code, hash, line: at >= 0 ? note.cells[at].line : 0 };
-  return (
-    <CellView
-      cell={cell}
-      n={at >= 0 ? at + 1 : "·"}
-      run={hash ? (runs[hash] ?? note.outputs[hash]) : undefined}
-      sealed={note.sealed}
-      look={look}
-      onRun={() => onRun(cell)}
-      onStop={() => onStop(cell)}
-    />
-  );
-}
 /** a/b/../c → a/c */
 const normalise = (p: string) =>
   p
@@ -222,15 +184,6 @@ const normalise = (p: string) =>
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-// a read-only editor (an example, a sealed note) the kit leaves unfocusable; this one takes the focus and its
-// state stays read-only, so Vim's and Helix's keys move about it and `:w` reaches Malachite's Save, which says why
-// not (the kit's Editor puts `extra` ahead of its read-only: the first editable value wins)
-const FOCUSABLE = EditorView.editable.of(true);
-// the editor asks the hub's running session (lint, complete): /api/ask answers only while one runs
-const SESSIONS: Record<Lang, Session> = {
-  julia: { request: (op, args) => api.ask("julia", op, args) },
-  python: { request: (op, args) => api.ask("python", op, args) },
-};
 // the example this window opened (paperboat example open's ?example=…): read once, at load
 const opened = exampleFromUrl(location.search);
 // the window's sketch for the Panels key's previews (64 × 44)
@@ -2826,7 +2779,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                                 names: installed,
                                 convert: mermaidToDrawing,
                                 render: (lang, code) => (
-                                  <LiveCell
+                                  <NoteCell
                                     lang={lang}
                                     code={code}
                                     note={note}
@@ -3347,100 +3300,3 @@ const isPanels = (v: unknown): v is { l: boolean; r: boolean } =>
   typeof v === "object" &&
   typeof (v as { l?: unknown }).l === "boolean" &&
   typeof (v as { r?: unknown }).r === "boolean";
-
-/** A file that isn't a note: another app's (its name and type), an image, or text in the kit's editor
- *  with its language, linted and completed by the hub's session for Julia and Python. */
-function FileView({
-  path,
-  text,
-  look,
-  readOnly,
-  keys,
-  onChange,
-  media,
-  apps,
-  onApp,
-  states,
-  onView,
-}: {
-  states?: DocStates;
-  onView?: (v: EditorView | null) => void;
-  path: string;
-  text: string | null;
-  look: CodeLook;
-  readOnly?: boolean;
-  keys: readonly KeyBinding[];
-  onChange: (t: string) => void;
-  media: (p: string, alt: string) => React.ReactNode;
-  apps: { name: string; label: string }[];
-  onApp: (app: string, copy: boolean) => void;
-}) {
-  const t = extOf(path),
-    o = ownerOf(path),
-    owner = o?.label,
-    language = languageFor(path);
-  const app = o && apps.find((a) => a.name === o.name);
-  const session =
-    language.runtime === "julia" || language.runtime === "python" ? SESSIONS[language.runtime] : undefined;
-  return (
-    <div className="fileview">
-      {(owner || mediaOf(path) || text === null) && (
-        <div className="fcard">
-          <FileGlyph path={path} size={20} />
-          <b>{baseName(path)}</b>
-          <small>
-            {app
-              ? `${owner}'s file: open it there on this hub, or copy it out to work on it alone.`
-              : owner
-                ? `${owner} draws this once it is installed (paperboat app install ${owner.toLowerCase()}); until then Malachite shows its text.`
-                : mediaOf(path)
-                  ? `a ${mediaOf(path) === "image" ? "picture" : mediaOf(path)} in the hub`
-                  : "a file in the hub"}
-          </small>
-          {app && (
-            <span className="fcard-keys">
-              <Key
-                size="sm"
-                icon="link-external"
-                onClick={() => onApp(app.name, false)}
-                title={`${owner} opens this hub and this file; what you change is in the hub`}
-              >
-                Open in {owner}
-              </Key>
-              <Key
-                size="sm"
-                icon="copy"
-                onClick={() => onApp(app.name, true)}
-                title={`A copy in ${owner}'s own folder, outside the hub; the hub's file stays as it is`}
-              >
-                Copy to {owner}
-              </Key>
-            </span>
-          )}
-        </div>
-      )}
-      {mediaOf(path) && media(path, "")}
-      {t === "csv" && text !== null && <CsvPlot text={text} />}
-      {text !== null && (
-        <div className="fedit">
-          <Editor
-            key={path}
-            path={path}
-            states={states}
-            onView={onView}
-            value={text}
-            language={language}
-            session={session}
-            settings={look.settings}
-            appTheme={look.appTheme}
-            ariaLabel={`${baseName(path)}, ${language.label}`}
-            readOnly={readOnly}
-            keys={keys}
-            extra={readOnly ? FOCUSABLE : undefined}
-            onChange={onChange}
-          />
-        </div>
-      )}
-    </div>
-  );
-}

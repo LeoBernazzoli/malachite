@@ -1,0 +1,119 @@
+// A file that isn't a note, shown in its tab: another app's (open it there or copy it out), a picture, a video or a
+// sound, a CSV's plot, and its text in the kit's editor.
+import { Key } from "@paperboatlab/ui";
+import { type DocStates, Editor, languageFor, type Session } from "@paperboatlab/ui/editor";
+import { baseName } from "@paperboatlab/ui/workspace";
+import { EditorView, type KeyBinding } from "@codemirror/view";
+import type { ReactNode } from "react";
+import type { Lang } from "../shared/langs.ts";
+import { api } from "./api.ts";
+import { CsvPlot } from "./EmbedCards.tsx";
+import { FileGlyph, extOf, mediaOf, ownerOf } from "./files.tsx";
+import type { CodeLook } from "./Note.tsx";
+
+// a read-only editor (an example, a sealed note) the kit leaves unfocusable; this one takes the focus and its
+// state stays read-only, so Vim's and Helix's keys move about it and `:w` reaches Malachite's Save, which says why
+// not (the kit's Editor puts `extra` ahead of its read-only: the first editable value wins)
+export const FOCUSABLE = EditorView.editable.of(true);
+// the editor asks the hub's running session (lint, complete): /api/ask answers only while one runs
+const SESSIONS: Record<Lang, Session> = {
+  julia: { request: (op, args) => api.ask("julia", op, args) },
+  python: { request: (op, args) => api.ask("python", op, args) },
+};
+
+/** A file that isn't a note: another app's (its name and type), an image, or text in the kit's editor
+ *  with its language, linted and completed by the hub's session for Julia and Python. */
+export function FileView({
+  path,
+  text,
+  look,
+  readOnly,
+  keys,
+  onChange,
+  media,
+  apps,
+  onApp,
+  states,
+  onView,
+}: {
+  states?: DocStates;
+  onView?: (v: EditorView | null) => void;
+  path: string;
+  text: string | null;
+  look: CodeLook;
+  readOnly?: boolean;
+  keys: readonly KeyBinding[];
+  onChange: (t: string) => void;
+  media: (p: string, alt: string) => ReactNode;
+  apps: { name: string; label: string }[];
+  onApp: (app: string, copy: boolean) => void;
+}) {
+  const t = extOf(path),
+    o = ownerOf(path),
+    owner = o?.label,
+    language = languageFor(path);
+  const app = o && apps.find((a) => a.name === o.name);
+  const session =
+    language.runtime === "julia" || language.runtime === "python" ? SESSIONS[language.runtime] : undefined;
+  return (
+    <div className="fileview">
+      {(owner || mediaOf(path) || text === null) && (
+        <div className="fcard">
+          <FileGlyph path={path} size={20} />
+          <b>{baseName(path)}</b>
+          <small>
+            {app
+              ? `${owner}'s file: open it there on this hub, or copy it out to work on it alone.`
+              : owner
+                ? `${owner} draws this once it is installed (paperboat app install ${owner.toLowerCase()}); until then Malachite shows its text.`
+                : mediaOf(path)
+                  ? `a ${mediaOf(path) === "image" ? "picture" : mediaOf(path)} in the hub`
+                  : "a file in the hub"}
+          </small>
+          {app && (
+            <span className="fcard-keys">
+              <Key
+                size="sm"
+                icon="link-external"
+                onClick={() => onApp(app.name, false)}
+                title={`${owner} opens this hub and this file; what you change is in the hub`}
+              >
+                Open in {owner}
+              </Key>
+              <Key
+                size="sm"
+                icon="copy"
+                onClick={() => onApp(app.name, true)}
+                title={`A copy in ${owner}'s own folder, outside the hub; the hub's file stays as it is`}
+              >
+                Copy to {owner}
+              </Key>
+            </span>
+          )}
+        </div>
+      )}
+      {mediaOf(path) && media(path, "")}
+      {t === "csv" && text !== null && <CsvPlot text={text} />}
+      {text !== null && (
+        <div className="fedit">
+          <Editor
+            key={path}
+            path={path}
+            states={states}
+            onView={onView}
+            value={text}
+            language={language}
+            session={session}
+            settings={look.settings}
+            appTheme={look.appTheme}
+            ariaLabel={`${baseName(path)}, ${language.label}`}
+            readOnly={readOnly}
+            keys={keys}
+            extra={readOnly ? FOCUSABLE : undefined}
+            onChange={onChange}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

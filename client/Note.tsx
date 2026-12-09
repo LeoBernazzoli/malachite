@@ -3,8 +3,10 @@
 import { formatBytes, Icon, Key, MenuKey, RemoveKey, Spinner, type IconName, type MenuEntry } from "@paperboatlab/ui";
 import { Editor, julia, python, type EditorSettings } from "@paperboatlab/ui/editor";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { useState } from "react";
-import type { Cell, Output, Props, Run } from "./api.ts";
+import { useEffect, useState } from "react";
+import type { Lang } from "../shared/langs.ts";
+import { webCellHash } from "../shared/cells.ts";
+import type { Cell, NoteData, Output, Props, Run } from "./api.ts";
 
 const PROPS: Record<string, [IconName, string]> = {
   created: ["calendar", "created"],
@@ -555,5 +557,43 @@ export function RunCard({
         </div>
       )}
     </div>
+  );
+}
+
+/** A cell drawn into the note: known by its hash as the server knows it (the code may be unsaved). */
+export function NoteCell({
+  lang,
+  code,
+  note,
+  runs,
+  look,
+  onRun,
+  onStop,
+}: {
+  lang: string;
+  code: string;
+  note: NoteData;
+  runs: Record<string, Run>;
+  look: CodeLook;
+  onRun: (c: Cell) => void;
+  onStop: (c: Cell) => void;
+}) {
+  const L: Lang = lang.startsWith("j") ? "julia" : "python";
+  const [hash, setHash] = useState(() => note.cells.find((c) => c.lang === L && c.code === code)?.hash ?? "");
+  useEffect(() => {
+    webCellHash(L, code).then(setHash);
+  }, [L, code]);
+  const at = note.cells.findIndex((c) => c.hash === hash),
+    cell: Cell = { lang: L, code, hash, line: at >= 0 ? note.cells[at].line : 0 };
+  return (
+    <CellView
+      cell={cell}
+      n={at >= 0 ? at + 1 : "·"}
+      run={hash ? (runs[hash] ?? note.outputs[hash]) : undefined}
+      sealed={note.sealed}
+      look={look}
+      onRun={() => onRun(cell)}
+      onStop={() => onStop(cell)}
+    />
   );
 }
