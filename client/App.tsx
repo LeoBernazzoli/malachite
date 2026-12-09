@@ -9,14 +9,8 @@ import {
   AppMark,
   DocsScope,
   ExampleBanner,
-  EXAMPLES_TO_INSTALL,
-  EXAMPLES_TO_INSTALL_LABEL,
   HelpScope,
-  exampleLine,
   examplePackage,
-  installOffer,
-  offeredAddons,
-  type OfferedAddon,
   formatBytes,
   holdKeys,
   Key,
@@ -29,21 +23,16 @@ import {
   SplitKey,
   Toasts,
   WindowKeys,
-  exampleFromUrl,
-  isEnabled,
   readStored,
   useFocusMode,
   usePanelFit,
   useScale,
-  useShortcuts,
   useTheme,
   useToasts,
   useBarFit,
   writeStored,
-  type Command,
   type Example,
   type MenuEntry,
-  type SearchItem,
   type Theme,
 } from "@paperboatlab/ui";
 import {
@@ -84,19 +73,15 @@ import {
   type LoadedSettings,
   WorkspaceWell,
   baseName,
-  recentFor,
-  recentMenu,
-  shell,
   tilde,
   useOpening,
   type RecentEntry,
 } from "@paperboatlab/ui/workspace";
-import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cellAt, webCellHash } from "../shared/cells.ts";
-import { join, patch, split } from "../shared/frontmatter.ts";
-import { MENUS, OWN, malachiteCommands, type Mode, type Page } from "./commands.ts";
-import { HELP, docsAt, f1Key, news, openDocs, toast } from "./help.ts";
+import { patch, split } from "../shared/frontmatter.ts";
+import { MENUS, OWN, type Mode, type Page } from "./commands.ts";
+import { HELP, docsAt, news, toast } from "./help.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
 import { useDraft } from "./useDraft.ts";
 import { embedViews } from "./embedViews.tsx";
@@ -107,8 +92,6 @@ import { NO_TEMPLATES, templateAskNote, templateCount, type TemplateRow, type Te
 import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
 import { hubNeedRows, noticeWords, type HubNeedRow } from "./hubNotice.ts";
 import { NeedsNotice, useNeeds } from "@paperboatlab/ui/packages";
-import { useScreenshot } from "@paperboatlab/ui/annotate";
-import { screenshotSave } from "./screenshot.ts";
 import {
   api,
   fileOps,
@@ -116,7 +99,6 @@ import {
   settingsIO,
   patchItems,
   type Cell,
-  type Entered,
   type HubConf,
   type HubPackages,
   type KnownHub,
@@ -136,7 +118,6 @@ import { TEXT, knowApps, mediaOf, ownerOf, extOf, type RegistryApp } from "./fil
 import { NoteCell, PropsEditor, type CardActs, type CodeLook } from "./Note.tsx";
 import { FOCUSABLE, FileView } from "./FileView.tsx";
 import { valuesIn } from "./viewFiles.ts";
-import { openSearchPanel } from "@codemirror/search";
 import { createPath, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
@@ -154,6 +135,8 @@ import { backupPath, diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
 import { HubDialogs } from "./HubDialogs.tsx";
 import { OpenDialogs } from "./OpenDialogs.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
+import { useWindowCommands } from "./windowCommands.tsx";
+import { opened, useHubFlow } from "./hubFlow.ts";
 
 declare const __VERSION__: string, __COMMIT__: string; // scripts/build.ts
 
@@ -166,8 +149,6 @@ const NEEDS = "hub";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-// the example this window opened (paperboat example open's ?example=…): read once, at load
-const opened = exampleFromUrl(location.search);
 // the window's sketch for the Panels key's previews (64 × 44)
 // The note's minimum width: about 45 characters of its prose at the usual size, the shortest line that still reads as
 // a paragraph (app.css lays the note's foot on two rows there). In a narrower window Files and Links fold to their slim
@@ -235,15 +216,12 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setDlg,
     setNotHub,
     unsaved,
-    setUnsaved,
     setAsk,
     setPicking,
     setHubAsk,
     setMaking,
     setRemoving,
     setSwitcher,
-    offer,
-    setOffer,
   } = useDialogs();
   const [ws, setWs] = useState<Workspace | null | undefined>(undefined); // undefined: not asked yet; null: the Start page
   const [home, setHome] = useState<string>();
@@ -1451,437 +1429,106 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     );
   };
 
-  // ── the one file workflow (plans/2026-11-26_11-05_one_file_workflow.md): Malachite works in hubs only ──
-  /** A hub opened (or none): its file, when one was asked for, opens in it. */
-  const enter = (r: Entered) => {
-    // the hub may be open here already (this hub, or the server's event came first): then the file opens now
-    if (r.open) {
-      if ((r.workspace?.hub ?? null) === wsRef.current) open(r.open);
-      else pending.current = { path: r.open, mode: "blocks" };
-    }
-    setWs(r.workspace);
-    setDlg("");
-    loadRecent();
-  };
-  /** A folder or a file by its path: its hub opens; a plain folder asks to become one (NotAHub). Start, the
-   *  well and Open a hub show it opening until it is open (a big hub indexes first), and a failure in place. */
-  const openPath = (p: string, make = false) => {
-    flush.current();
-    opener
-      .open({ name: baseName(p), path: p }, () => api.enter({ path: p, make }).then(enter))
-      .catch((e) => {
-        const nh = (e as { body?: { notHub?: { name: string; path: string } } }).body?.notHub;
-        if (nh) {
-          opener.clear();
-          setDlg("");
-          setNotHub(nh);
-        } else fail(e);
-      });
-  };
-  /** What is typed and not yet saved asks first (Save, Don't save, Cancel), then `then` runs. */
-  const guard = (closing: string | undefined, then: () => void) => {
-    if (draft.current && current) setUnsaved({ closing, then });
-    else then();
-  };
-  const switchHub = (id: string) =>
-    guard("the hub", () => {
-      opener
-        .open({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () => api.enter({ id }).then(enter))
-        .catch(fail);
-    });
-  const closeHub = () => guard("the hub", () => api.enter({}).then(enter, fail));
-  const closeFile = () =>
-    current &&
-    guard(undefined, () => {
-      dropDraft();
-      closeTabs([current]);
-    });
-  const newHub = () =>
-    setAsk({
-      help: HELP["new-hub"],
-      title: "New hub",
-      label: "Name",
-      ok: "Create",
-      note: "It goes in ~/Documents/paperboat, and Malachite works in it.",
-      run: (n) =>
-        guard("the hub", () => {
-          opener.open({ name: n }, () => api.hubNew(n).then(enter)).catch(fail);
-        }),
-    });
-  // the system's dialogs in a Paperboat window; in a browser, the path typed
-  // the example banner's Copy: to the folder it was opened from, else one asked for as Open folder… asks
-  const copyExample = (to: string) => {
-    if (example)
-      api
-        .copyExample(example.id, to)
-        .then((r) => show(toast("malachite.msg.example-copied", { path: tilde(r.path, home) })), fail);
-  };
-  /** A folder the shell picks, else one typed (a page in a plain browser). */
-  const pickFolder = (title: string) => {
-    const sh = shell();
-    return sh
-      ? sh.pickFolder(title)
-      : new Promise<string | null>((done) =>
-          setAsk({
-            help: HELP["choose-folder"],
-            title,
-            label: "Folder",
-            placeholder: "/home/you/packages",
-            ok: "Choose",
-            run: (p) => done(p.trim() || null),
-          }),
-        );
-  };
-  // Open example: where it is, in a new window (paperboat example open). One of a package you don't have, from the
-  // indexes or a link, is offered first (the kit's ExampleOffer: what the package adds, from its
-  // install's dry run); Install and open installs it for you, then opens it.
-  type Offer = NonNullable<typeof offer>;
-  const offerExample = (o: Offer) => {
-    setOffer(o);
-    const said = (adds: OfferedAddon[]) => setOffer((x) => (x && x.id === o.id ? { ...x, adds } : x));
-    api.examplePlan(o.pkg).then(
-      (plan) => said(offeredAddons(plan)),
-      () => said([]),
-    );
-  };
-  const openExample = (id: string) =>
-    api.openExample(id, opened ? (opened.to ?? null) : undefined).then(
-      () => {},
-      (e) => {
-        const i = installOffer(e);
-        if (!i) return fail(e);
-        offerExample({
-          id,
-          name: examples.find((x) => x.id === id)?.name ?? id.split("/").pop()!,
-          pkg: i.package,
-          version: i.version || undefined,
-        });
-      },
-    );
-  const installAndOpen = (o: Offer) => {
-    const t = show({
-      ...toast("malachite.msg.example-installing", { package: o.pkg, example: o.name }),
-      state: "working",
-    });
-    api.installExamplePackage(o.pkg, o.version).then(
-      (list) => {
-        setExamples(list);
-        show({
-          id: t,
-          ...toast("malachite.msg.example-installed", {
-            package: `${o.pkg}${o.version ? ` ${o.version}` : ""}`,
-            example: o.name,
-          }),
-        });
-        return openExample(o.id);
-      },
-      (e) =>
-        show({
-          id: t,
-          ...toast("malachite.msg.example-not-installed", { package: o.pkg, error: (e as Error).message }),
-        }),
-    );
-  };
-  const copyTo = () => {
-    if (opened?.to) return copyExample(opened.to);
-    const sh = shell();
-    if (sh) sh.pickFolder("Copy the example to a folder").then((p) => p && copyExample(p), fail);
-    else setDlg("copy");
-  };
-  const openFolder = () => {
-    const sh = shell();
-    if (sh) sh.pickFolder("Open a hub or a folder").then((p) => p && openPath(p), fail);
-    else setDlg("folder");
-  };
-  const openFile = () => {
-    if (ws) return setDlg("open"); // in a hub: our picker over it
-    const sh = shell();
-    if (sh) sh.pickFile(["md"], "Open a note").then((p) => p && openPath(p), fail);
-    else setDlg("file");
-  };
-  const onRecent = (e: RecentEntry) =>
-    e.kind === "hub" && e.hub && hubs.some((h) => h.id === e.hub && !h.missing) ? switchHub(e.hub) : openPath(e.path);
-  const recentItems = recentMenu(recentFor({ version: 1, recent }, "malachite", { folders: false }), onRecent, () => {
-    api.clearRecent().then(loadRecent, fail);
-  });
-  /** Save as…: the text into another file in the hub (a note without the old one's id and seal: it is another
-   *  note), then that file shows. Onto itself it is Save. */
-  const saveAs = (to: string) => {
-    if (!current) return;
-    if (locked) {
-      setDlg("");
-      show(toast("malachite.msg.not-saved", { why: locked }));
-      return;
-    }
-    if (to === current) {
-      setDlg("");
-      flush.current();
-      return;
-    }
-    let text = draft.current?.text ?? note?.text ?? plain ?? "";
-    if (extOf(current) === "md") {
-      const { props, body } = split(text);
-      for (const k of ["id", "sealed", "sealed_by", "hash"]) delete props[k];
-      text = join(props, body);
-    }
-    setDlg("");
-    api.save(to, text).then(() => {
-      dropDraft();
-      reload();
-      open(to);
-    }, fail);
-  };
-
-  // Screenshot and annotate (Alt S, the kit's): Save puts the files into the hub's screenshots/, over the ones
-  // there (they go to the trash); none in an example
-  const shot = useScreenshot({
-    app: "malachite",
-    folder: hub?.name,
-    save: ws && !ro ? screenshotSave(api.upload) : null,
-    notify: show,
-  });
-
-  // ── the commands: the menu bar, the command search (Ctrl K) and the shortcuts read this one list (commands.ts) ──
-  const editing = () => !ro && !!note && !note.sealed && mode === "source" && !!liveView.current;
-  const commands: Command[] = malachiteCommands({
-    ws: ws ?? null,
-    hubName: hub?.name,
+  const {
+    closeFile,
+    closeHub,
+    copyExample,
+    copyTo,
+    installAndOpen,
+    newHub,
+    offerExample,
+    onRecent,
+    openExample,
+    openFile,
+    openFolder,
+    openPath,
+    pickFolder,
+    recentItems,
+    saveAs,
+    switchHub,
+  } = useHubFlow({
+    closeTabs,
     current,
-    preview,
-    recent: recentItems,
-    locked,
-    own: own(current),
-    note: note ? { path: note.path, sealed: !!note.sealed, cells: note.cells.length } : null,
-    undo: inFiles
-      ? {
-          files: true,
-          undo: undoWords.undo,
-          redo: undoWords.redo,
-          canUndo: fileSteps.canUndo,
-          canRedo: fileSteps.canRedo,
-        }
-      : {
-          files: false,
-          undo: undoWords.undo,
-          redo: undoWords.redo,
-          canUndo: () => (mode === "blocks" ? !!blocksApi.current?.canUndo() : editing()),
-          canRedo: () => (mode === "blocks" ? !!blocksApi.current?.canRedo() : editing()),
-        },
-    editor,
-    setEditor,
-    page,
-    source: mode === "source",
-    shown: (side) => fit.shown(side),
-    focus: { on: focusMode.on, onToggle: focusMode.toggle },
-    files: allFiles ? "all" : "important",
-    theme,
-    templates: shelf.some((t) => t.notes.length) ? null : NO_TEMPLATES,
-    missing: missing.length,
-    hub: !!hub,
+    draft,
+    dropDraft,
+    example,
     examples,
-    inserts: noteMenu(),
-    on: {
-      newNote: () => newNote(),
-      connect: () => setDlg("connect"),
-      openFile,
-      openFolder,
-      save: () => {
-        flush.current();
-      },
-      saveAs: () => setDlg("save"),
-      closeFile,
-      closeHub,
-      settings: (pg) => setSettings(pg),
-      undoFiles: () => {
-        void fileSteps.undo();
-      },
-      redoFiles: () => {
-        void fileSteps.redo();
-      },
-      undo: () => {
-        if (mode === "blocks") blocksApi.current?.undo();
-        else {
-          const v = liveView.current;
-          if (v) undo(v);
-        }
-      },
-      redo: () => {
-        if (mode === "blocks") blocksApi.current?.redo();
-        else {
-          const v = liveView.current;
-          if (v) redo(v);
-        }
-      },
-      rename: () => current && actions.rename(current),
-      copyLink: () => current && actions.copy(`[[${baseName(current).replace(/\.md$/, "")}]]`, "Link"),
-      copyPath: () => current && actions.copy(current, "Path"),
-      trash: () => current && actions.trash(current),
-      find: () => {
-        if (mode === "blocks") blocksApi.current?.find();
-        else {
-          const v = liveView.current;
-          if (v) {
-            openSearchPanel(v);
-          }
-        }
-      },
-      search: () => setSearch((o) => !o),
-      page: setPage,
-      toggle: fit.toggle,
-      setFiles: setShownFiles,
-      source: () => setMode((m) => (m === "source" ? "blocks" : "source")),
-      bigger: noteSize.bigger,
-      smaller: noteSize.smaller,
-      usual: noteSize.usual,
-      setTheme: changeTheme,
-      fromTemplate,
-      createMissing: () => {
-        createFiles(missing, false);
-      },
-      runAll: () => {
-        runAll();
-      },
-      seal: () => note && actions.seal(note.path),
-      graph: () => note && actions.graph(note.path),
-      restart: (l) => {
-        api.restart(l).catch(fail);
-      },
-      makePackage: () =>
-        hub && !ro
-          ? setMaking({})
-          : show(toast("malachite.msg.make-package-unavailable", { why: locked ?? "open a hub first" })),
-      runtimes: () => {
-        api.manageRuntimes().catch(fail);
-      },
-      showTrash: () => {
-        setPage("notes");
-        setHideL(false);
-        setTrashOpen(true);
-      },
-      emptyTrash: () =>
-        setAsk({
-          help: HELP["empty-trash"],
-          title: "Empty the trash?",
-          note: "Everything in it leaves the hub for good; it can't be restored.",
-          danger: true,
-          ok: "Empty trash",
-          run: () => api.emptyTrash().then(() => setTrashVersion((n) => n + 1), fail),
-        }),
-      docs: openDocs,
-      issue: () => {
-        window.open("https://github.com/paperboatlab/malachite/issues/new", "_blank", "noopener");
-      },
-      keys: () => setSettings("shortcuts"),
-      about: () => openAbout(),
-      keep,
-      openExample: (id) => {
-        void openExample(id);
-      },
-      offerExample: (e) =>
-        offerExample({
-          id: e.id,
-          name: e.name,
-          pkg: e.package!,
-          version: e.version ?? undefined,
-          index: e.index ?? undefined,
-        }),
-      files: showFiles,
-      switchApp: openSwitcher,
-    },
+    fail,
+    flush,
+    home,
+    hubs,
+    loadRecent,
+    locked,
+    note,
+    open,
+    opener,
+    pending,
+    plain,
+    recent,
+    reload,
+    setExamples,
+    setWs,
+    show,
+    ws,
+    wsRef,
   });
-  commands.push(...shot.commands);
-  useShortcuts(commands);
-  // F1: the docs' page of the panel, page or dialog with the focus (its help id); elsewhere, Malachite's docs
-  useEffect(() => {
-    const on = f1Key(openDocs);
-    addEventListener("keydown", on);
-    return () => removeEventListener("keydown", on);
-  }, []);
-  // what Search offers: built when it opens (every note and file: not on every redraw)
-  const searchItems = (): SearchItem[] => [
-    ...shownItems
-      .filter((i) => i.type === "md")
-      .map(
-        (i): SearchItem => ({
-          id: `n:${i.path}`,
-          label: i.title,
-          detail: i.path,
-          group: "Notes",
-          scope: "Notes",
-          icon: "markdown",
-          run: () => glance(i.path),
-        }),
-      ),
-    ...shownItems
-      .filter((i) => i.type !== "md")
-      .map(
-        (i): SearchItem => ({
-          id: `f:${i.path}`,
-          label: baseName(i.path),
-          detail: folderOf(i.path),
-          group: "Files",
-          scope: "Files",
-          icon: "file",
-          run: () => glance(i.path),
-        }),
-      ),
-    // a note's diagrams' labels: "Retune" finds the note whose diagram says it
-    ...shownItems
-      .filter((i) => i.diagrams)
-      .flatMap((i) =>
-        [...new Set(i.diagrams!.flatMap((d) => items.find((x) => x.path === d)?.labels ?? []))].map(
-          (l): SearchItem => ({
-            id: `d:${i.path}:${l}`,
-            label: l,
-            detail: `${i.title} · in its diagram`,
-            group: "Diagrams",
-            scope: "Notes",
-            icon: "markdown",
-            run: () => glance(i.path),
-          }),
-        ),
-      ),
-    ...[...new Set(shownItems.flatMap((i) => i.tags))].sort().map(
-      (t): SearchItem => ({
-        id: `t:${t}`,
-        label: `#${t}`,
-        detail: `${shownItems.filter((i) => i.tags.includes(t)).length} notes`,
-        group: "Tags",
-        scope: "Notes",
-        icon: "tag",
-        run: () => setPage("views"),
-      }),
-    ),
-    ...commands
-      .filter((c) => !c.quiet && !c.sub)
-      .map(
-        (c): SearchItem => ({
-          id: `c:${c.id}`,
-          label: c.label,
-          shortcut: c.shortcut,
-          group:
-            c.group === EXAMPLES_TO_INSTALL
-              ? EXAMPLES_TO_INSTALL_LABEL
-              : (MENUS.find((m) => m.id === c.menu)?.label ?? "Commands"),
-          scope: "Commands",
-          icon: c.icon,
-          disabled: !isEnabled(c),
-          why: c.why,
-          run: c.run,
-          ...(c.meta ? { detail: c.meta } : {}),
-        }),
-      ),
-  ];
-  // Ctrl K's line over the keys for an example of a package you don't have: what Enter does
-  const exampleFooter = (sel: SearchItem | undefined) => {
-    const e =
-      sel?.group === EXAMPLES_TO_INSTALL_LABEL
-        ? examples.find((x) => `c:example:${x.id}` === sel.id && x.source === "index")
-        : undefined;
-    return e ? exampleLine(e) : undefined;
-  };
 
-  /** Our picker's preview of a note: its title, when it changed, its size. */
+  const { commands, exampleFooter, searchItems, shot } = useWindowCommands({
+    actions,
+    allFiles,
+    blocksApi,
+    changeTheme,
+    closeFile,
+    closeHub,
+    createFiles,
+    current,
+    editor,
+    examples,
+    fail,
+    fileSteps,
+    fit,
+    flush,
+    focusMode,
+    fromTemplate,
+    glance,
+    hub,
+    inFiles,
+    items,
+    keep,
+    liveView,
+    locked,
+    missing,
+    mode,
+    newNote,
+    note,
+    noteMenu,
+    noteSize,
+    offerExample,
+    openAbout,
+    openExample,
+    openFile,
+    openFolder,
+    openSwitcher,
+    own,
+    page,
+    preview,
+    recentItems,
+    ro,
+    runAll,
+    setEditor,
+    setHideL,
+    setMode,
+    setPage,
+    setShownFiles,
+    setTrashVersion,
+    shelf,
+    show,
+    showFiles,
+    shownItems,
+    theme,
+    undoWords,
+    ws,
+  });
   const describe = (e: FileEntry) => {
     const it = items.find((i) => i.path === e.path),
       size = it?.size;
