@@ -24,27 +24,15 @@ import {
   useToasts,
   writeStored,
 } from "@paperboatlab/ui";
-import {
-  afterClose,
-  DocStates,
-  editorOf,
-  editorPatch,
-  type EditorSettings,
-  openTab,
-  orderTabs,
-} from "@paperboatlab/ui/editor";
+import { DocStates, editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
 import type { FileEntry } from "@paperboatlab/ui/files";
 import { NeedsNotice } from "@paperboatlab/ui/packages";
 import {
   baseName,
-  focusFiles,
   type LoadedSettings,
   Morph,
-  openInApp,
   type RecentEntry,
   ServerGone,
-  type SwitchItem,
-  switchItems,
   tilde,
   useOpening,
   useSettings,
@@ -54,7 +42,6 @@ import { split } from "../shared/frontmatter.ts";
 import { LANGS } from "../shared/langs.ts";
 import {
   api,
-  type Cell,
   type Entry,
   type HubConf,
   type Item,
@@ -68,10 +55,10 @@ import {
   type Workspace,
 } from "./api.ts";
 import type { Mode, Page } from "./commands.ts";
-import { missingIn, startable } from "./create.ts";
+import { missingIn } from "./create.ts";
 import { CREDITS } from "./credits.ts";
 import { useFileActions } from "./fileActions.ts";
-import { extOf, knowApps, ownerOf, type RegistryApp } from "./files.tsx";
+import { extOf, knowApps, type RegistryApp } from "./files.tsx";
 import { FilesPanel } from "./FilesPanel.tsx";
 import { useFileTree } from "./fileTree.tsx";
 import { hubLinks } from "./Graph.tsx";
@@ -82,7 +69,7 @@ import { useHubLoad } from "./hubLoad.ts";
 import { NEEDS, useHubNeeds } from "./hubNeeds.ts";
 import { hubNeedRows, noticeWords } from "./hubNotice.ts";
 import { LinksPanel } from "./LinksPanel.tsx";
-import type { CardActs, CodeLook } from "./Note.tsx";
+import type { CodeLook } from "./Note.tsx";
 import { NoteBay } from "./NoteBay.tsx";
 import { useNoteEditing } from "./noteEditing.tsx";
 import { noteSizeKeys } from "./noteSize.ts";
@@ -92,10 +79,12 @@ import { useServerEvents } from "./serverEvents.ts";
 import type { HubPageActs } from "./SettingsDialog.tsx";
 import { StartPage } from "./StartPage.tsx";
 import { PageProvider, useDialogs, useLayout, useTabs } from "./state/context.tsx";
+import { useTabActions } from "./tabActions.ts";
 import type { TemplateShelf } from "./templateWords.ts";
 import { TopBar } from "./TopBar.tsx";
 import { useDraft } from "./useDraft.ts";
 import { FILES_W, LINKS_W, NOTE_MIN, ROW_FIXED } from "./widths.ts";
+import { useWindowActions } from "./windowActions.ts";
 import { useWindowCommands } from "./windowCommands.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
 
@@ -151,7 +140,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setSearch,
     about,
     setAbout,
-    setTrashOpen,
     setDlg,
     setNotHub,
     unsaved,
@@ -159,7 +147,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setHubAsk,
     setMaking,
     setRemoving,
-    setSwitcher,
   } = useDialogs();
   const [ws, setWs] = useState<Workspace | null | undefined>(undefined); // undefined: not asked yet; null: the Start page
   const [home, setHome] = useState<string>();
@@ -198,7 +185,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   });
   const [trashVersion, setTrashVersion] = useState(0);
   // the open tabs, kept per hub, the shown one, the preview and the pinned (client/state/tabs.ts)
-  const { tabs, setTabs, current, setCurrent, preview, setPreview, pinned, setPinned } = useTabs();
+  const { tabs, current, preview, setPreview, pinned } = useTabs();
   const [revealed, setRevealed] = useState<string | null>(null); // Reveal in Files: the row the tree shows
   const [note, setNote] = useState<NoteData | null>(null);
   const noteRef = useRef(note); // for the files event: a run card's file changed
@@ -391,49 +378,14 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     if (page === "log") api.log().then(setLog, fail);
   }, [page, fail]);
 
-  /** Opens a file in a tab (to the side: kept, beside the current one, not shown); a note opens in Blocks unless asked
-   *  (its source). `glance`: in the preview tab (Settings › Editor › Preview tabs off: kept). At most 12 kept tabs. */
-  const strip_ = useRef({ tabs, current, preview, pinned, previews: true });
-  strip_.current = { tabs, current, preview, pinned, previews: editor.previewTabs };
-  const open = useCallback(
-    (p: string, side = false, view: Mode = "blocks", glance = false) => {
-      setPage("notes");
-      if (!side) {
-        setMode(view);
-        api.opened(p).then(loadRecent, () => {});
-      } // Open recent's files
-      const was = strip_.current;
-      const next = openTab(was, p, { keep: side || !glance || !was.previews, pinned: was.pinned, limit: 12 });
-      strip_.current = { ...was, ...next, current: side ? was.current : p };
-      setTabs(next.tabs);
-      setPreview(next.preview);
-      if (!side) setCurrent(p);
-    },
-    [loadRecent],
-  );
-  /** A look: the file in the preview tab. */
-  const glance = useCallback((p: string) => open(p, false, "blocks", true), [open]);
-  /** The preview becomes a normal tab, where it is. */
-  const keep = useCallback((p: string | null) => {
-    setPreview((v) => (p !== null && v === p ? null : v));
-  }, []);
-  // a diagram file has no keystroke and its drawing waits for Save: a press in it keeps the preview, so the next look
-  // never takes a drawing away
-  useEffect(() => {
-    const press = (e: PointerEvent) => {
-      if ((e.target as Element | null)?.closest?.(".dg-file")) keep(currentRef.current);
-    };
-    document.addEventListener("pointerdown", press, true);
-    return () => document.removeEventListener("pointerdown", press, true);
-  }, [keep]);
-  /** Closes tabs (kit tabs.ts): what is typed in the shown one is saved first; its neighbour shows. */
-  const closeTabs = (paths: string[]) => {
-    if (current && paths.includes(current)) flush.current();
-    const next = afterClose(strip, current, paths);
-    setTabs(next.tabs);
-    setCurrent(next.current);
-    setPinned((s) => new Set([...s].filter((t) => !paths.includes(t))));
-  };
+  const { closeTabs, glance, keep, open } = useTabActions({
+    currentRef,
+    editor,
+    flush,
+    loadRecent,
+    setMode,
+    strip,
+  });
   useEffect(() => {
     const pg = new URLSearchParams(location.search).get("page");
     if (pg === "graph" || pg === "views" || pg === "log") setPage(pg);
@@ -534,119 +486,39 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       document.querySelector(`.file-row[title="${CSS.escape(revealed)}"]`)?.scrollIntoView({ block: "nearest" });
   }, [revealed]);
 
-  // the runs' states come from the `cell` events only: the reply is the run as queued, and may come after its end
-  const runCell = (c: Cell) => {
-    if (current) {
-      keep(current);
-      api.run(current, c.hash).catch(fail);
-    }
-  };
-  const stopCell = (c: Cell) => {
-    api.interrupt(c.lang).catch(fail);
-  };
-  /** An app's own file opened in it (it works in the hub; an example's, as that example), or copied out to its folder:
-   *  this window morphs into it, or it opens in a new one (Settings › General), once what is typed here is saved; a
-   *  save that didn't go through keeps the window here (its toast says why). The kit's openInApp: a double click is
-   *  one opening. */
-  const openApp = (app: string, p: string, copy: boolean) => {
-    const label = apps.find((a) => a.name === app)?.label ?? app;
-    let r: Awaited<ReturnType<typeof api.openIn>> | undefined;
-    return openInApp({ app, label, file: baseName(p) }, async () => (r = await api.openIn(app, p, copy)), {
-      mode: shared.open,
-      before: settle,
-      path: `${copy ? "copy:" : ""}${p}`,
-    })
-      .then(() => {
-        if (r && shared.open === "window")
-          show(
-            copy
-              ? toast("malachite.msg.copied-to-app", { app: label, path: `${r.folder}/${r.file}` })
-              : toast("malachite.msg.opened-in-app", { app: label, hub: hub?.name ?? "the hub" }),
-          );
-      })
-      .catch(fail);
-  };
-  // the well's Files key (Show files): the Files panel shown and its tree focused; Switch app… (Alt A): this hub's
-  // running apps and recent files
-  const showFiles = () => {
-    setPage("notes");
-    setTrashOpen(false);
-    setHideL(false);
-    focusFiles();
-  };
-  const openSwitcher = () => {
-    if (ws)
-      void api
-        .sessions()
-        .catch(() => [])
-        .then((s) => setSwitcher(switchItems(s, recent, ws.root, "malachite")));
-  };
-  /** What is typed saved first (Switch app…, Back through a morph); a save that didn't go through stays here. */
-  const settle = async () => {
-    if (draft.current) await flush.current();
-    return !draft.current;
-  };
-  const switchTo = (it: Extract<SwitchItem, { kind: "app" }>) =>
-    openInApp(
-      { app: it.app, label: apps.find((a) => a.name === it.app)?.label ?? it.app, file: it.file },
-      async () => ({ url: it.url }),
-      { mode: shared.open, before: settle, path: "" },
-    ).catch(fail);
-  /** The installed app that opens a file, if another does. */
-  const appFor = (p: string) => {
-    const o = ownerOf(p);
-    return o && apps.find((a) => a.name === o.name);
-  };
-  /** A run card's Open (a .jl in Julix when it is installed, else a tab here) and Clear output. */
-  const card: Pick<CardActs, "open" | "clear"> = {
-    open: (p) => {
-      const app = appFor(p);
-      if (app) void openApp(app.name, p, false);
-      else open(p);
-    },
-    clear: (c) => {
-      if (current && c.file)
-        api.clear(current, c.file).then(() => {
-          setRuns((m) => Object.fromEntries(Object.entries(m).filter(([, r]) => r.file !== c.file)));
-          load(current);
-        }, fail);
-    },
-  };
-  /** Note › Run all cells: what is typed saved first, then every cell in order, whatever its language. */
-  const runAll = async () => {
-    if (!current) return;
-    if (draft.current) await flush.current();
-    keep(current);
-    api.runAll(current).catch(fail);
-  };
-  /** Files links name that aren't written yet, made from their starters; a link's opens, an embed's
-   *  draws in place. One that can't be made says why, and the rest are still made. Undo moves them to the trash and
-   *  removes the folders made for them while they are empty. */
-  const createFiles = async (paths: string[], openIt: boolean) => {
-    const made: { path: string; expect?: unknown }[] = [];
-    for (const p of paths) {
-      // its undo removes the folders made for it, deepest first, while they are empty
-      try {
-        const r = await api.createFile(p);
-        made.push({ path: r.path, expect: r.expect });
-        prune.current.set(r.path, r.dirs);
-      } catch (e) {
-        fail(e);
-      }
-    }
-    if (!made.length) return [];
-    reload();
-    if (openIt && made.length === 1) open(made[0].path);
-    step({ kind: "create", items: made });
-    return made.map((m) => m.path);
-  };
-  const onLink = (target: string, missing: boolean, embed = false) => {
-    if (!missing) return glance(target);
-    if (locked) return show(toast("malachite.msg.not-in-example", { target, why: locked }));
-    if (!startable(target)) return show(toast("malachite.msg.not-written-here", { target }));
-    createFiles([target], !embed);
-  };
-
+  const {
+    appFor,
+    card,
+    createFiles,
+    onLink,
+    openApp,
+    openSwitcher,
+    runAll,
+    runCell,
+    settle,
+    showFiles,
+    stopCell,
+    switchTo,
+  } = useWindowActions({
+    apps,
+    draft,
+    fail,
+    flush,
+    glance,
+    hub,
+    keep,
+    load,
+    locked,
+    open,
+    prune,
+    recent,
+    reload,
+    setRuns,
+    shared,
+    show,
+    step,
+    ws,
+  });
   const {
     blockRun,
     blocksApi,

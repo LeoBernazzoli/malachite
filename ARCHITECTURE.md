@@ -116,6 +116,8 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | `serverEvents.ts` | `useServerEvents`: the server's events, live: the hub switched, files changed by anyone, cells, sessions and the log |
 | `fileTree.tsx` | `useFileTree`: the Files panel's tree (the kit's FileTree), with the file menu, drag and drop and undo |
 | `hubNeeds.ts` | `useHubNeeds`: the open hub's needs (its NeedsNotice): the packages it asks for, each with its install, and the answer to a hub's question about them |
+| `tabActions.ts` | `useTabActions`: opening a file in a tab or the preview tab (at most 12 kept), Keep open, closing tabs with their neighbour shown |
+| `windowActions.ts` | `useWindowActions`: running a cell or all of them, opening a file in its app, Switch app, a run card's links, creating linked files, following a link |
 | `hubFlow.ts` | `useHubFlow`: the one file workflow: entering a hub or none, opening a path, the unsaved note settled first, Switch, Close, New hub, an example's copy and its offer, the recent list, Open, Save as |
 | `useDraft.ts` | Autosave: what is typed and not yet saved, saved 700 ms after the last key, on Ctrl S and before what needs the file as typed |
 | `WindowDialogs.tsx`, `OpenDialogs.tsx`, `HubDialogs.tsx` | The window's dialogs (Switch app, Ctrl K, an example's offer, Settings), the workflow's (Connect, Open and Save as over a hub, a typed path, Copy to, not a hub, Unsaved, a question, New note from a template) and a hub's (Make a package, Remove a hub, its packages' question); each reads its state from `useDialogs()` |
