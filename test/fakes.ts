@@ -45,7 +45,7 @@ export function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; 
     c.setEncoding("utf8");
     c.on("data", (d: string) => {
       buf += d;
-      for (let i; (i = buf.indexOf("\n")) >= 0;) {
+      for (let i: number; (i = buf.indexOf("\n")) >= 0;) {
         const m = JSON.parse(buf.slice(0, i));
         buf = buf.slice(i + 1);
         o.calls.push({ op: m.op, args: m.args });

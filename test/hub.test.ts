@@ -256,7 +256,7 @@ test("the watcher tells the page what changed, with its items, and never what it
   const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
   const events: any[] = [], ac = new AbortController();
   const es = await fetch(`${base}/events`, { signal: ac.signal });
-  (async () => { let buf = ""; for await (const c of es.body!) { buf += new TextDecoder().decode(c); let i; while ((i = buf.indexOf("\n\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 2); if (l.startsWith("data: ")) events.push(JSON.parse(l.slice(6))); } } })().catch(() => {});
+  (async () => { let buf = ""; for await (const c of es.body!) { buf += new TextDecoder().decode(c); let i: number; while ((i = buf.indexOf("\n\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 2); if (l.startsWith("data: ")) events.push(JSON.parse(l.slice(6))); } } })().catch(() => {});
   const files = async (pred: (e: any) => boolean) => { for (let i = 0; i < 200; i++) { const e = events.find((x) => x.type === "files" && pred(x)); if (e) return e; await new Promise((r) => setTimeout(r, 25)); } throw new Error(`no such event: ${JSON.stringify(events)}`); };
   try {
     // the page's save: its mtime is the one the watcher event carries

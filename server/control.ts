@@ -108,7 +108,7 @@ export class Control {
 
   private data(d: string) {
     this.buf += d;
-    for (let i; (i = this.buf.indexOf("\n")) >= 0;) {
+    for (let i: number; (i = this.buf.indexOf("\n")) >= 0;) {
       const line = this.buf.slice(0, i);
       this.buf = this.buf.slice(i + 1);
       let m: any;
