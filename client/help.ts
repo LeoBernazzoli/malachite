@@ -46,6 +46,8 @@ export const INTERFACE = [
   { id: "malachite.dialog.template-name", kind: "dialog", title: "Name the note from a template" },
   { id: "malachite.dialog.rename", kind: "dialog", title: "Rename" },
   { id: "malachite.dialog.move-folder", kind: "dialog", title: "Move a large folder" },
+  { id: "malachite.dialog.toc-line", kind: "dialog", title: "Change the line too" },
+  { id: "malachite.dialog.rename-from-toc", kind: "dialog", title: "Rename the note too" },
   { id: "malachite.dialog.seal", kind: "dialog", title: "Seal a note" },
   { id: "malachite.dialog.property-value", kind: "dialog", title: "A property's value" },
   { id: "malachite.dialog.restore-version", kind: "dialog", title: "Restore a version" },

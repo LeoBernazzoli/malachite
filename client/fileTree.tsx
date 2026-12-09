@@ -1,4 +1,6 @@
-// The Files panel's tree: the kit's FileTree over the hub's rows, with the file menu, drag and drop (a big folder asks first) and undo; `describe`, a row's title and when it changed.
+// The Files panel's tree: the kit's FileTree over the hub's rows, with the file menu, drag and drop (a big folder asks
+// first) and undo; `describe`, a row's title and when it changed. In contents order (malachite#378) a ghost row's menu
+// holds its line's fixes, a drop between rows moves a toctree line, and a file dropped onto a folder takes its line.
 import { formatBytes } from "@paperboatlab/ui";
 import { type FileEntry, type FileHistory, FileTree } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
@@ -7,12 +9,19 @@ import type { Item } from "./api.ts";
 import { OWN } from "./commands.ts";
 import { type FileActions, fileMenu } from "./fileMenu.ts";
 import { HELP } from "./help.ts";
+import type { tocFixes } from "./tocFixes.ts";
+import type { Ghost } from "./treeOrder.ts";
 import { useDialogs } from "./state/context.tsx";
 
 export type FileTreeOf = {
   actions: FileActions;
+  /** The tree follows the contents: a drop between rows moves a toctree line, a moved note's line follows it. */
+  contentsOrder: boolean;
   current: string | null;
   entries: FileEntry[];
+  fixes: ReturnType<typeof tocFixes>;
+  /** Each ghost row's line (treeOrder.ts). */
+  ghosts: ReadonlyMap<string, Ghost>;
   fail: (e: unknown, title?: string) => number;
   fileSteps: FileHistory;
   filesIn: (p: string) => number;
@@ -26,7 +35,23 @@ export type FileTreeOf = {
 };
 
 export function useFileTree(o: FileTreeOf) {
-  const { actions, current, entries, fail, fileSteps, filesIn, glance, items, own, refuse, reload, revealed, ro } = o;
+  const {
+    actions,
+    contentsOrder,
+    current,
+    entries,
+    fail,
+    fileSteps,
+    filesIn,
+    ghosts,
+    glance,
+    items,
+    own,
+    refuse,
+    reload,
+    revealed,
+    ro,
+  } = o;
   const { setAsk } = useDialogs();
   const describe = (e: FileEntry) => {
     const it = items.find((i) => i.path === e.path),
@@ -48,6 +73,8 @@ export function useFileTree(o: FileTreeOf) {
   // page; its keys reach the actions as they are now
   const act = useRef(actions);
   act.current = actions;
+  const fix = useRef(o.fixes);
+  fix.current = o.fixes;
   // a .malachite row never drags (the kit's rows all drag or none do)
   const noOwnDrag = (e: React.DragEvent) => {
     if (own((e.target as HTMLElement).closest?.(".file-row")?.getAttribute("title"))) e.preventDefault();
@@ -60,7 +87,11 @@ export function useFileTree(o: FileTreeOf) {
           active={current ?? undefined}
           reveal={revealed ?? undefined}
           ariaLabel="Hub"
-          menu={(e) => fileMenu(e, own(e?.path) ? { ...act.current, locked: OWN } : act.current)}
+          menu={(e) => {
+            const g = e?.ghost ? ghosts.get(e.path) : undefined;
+            if (g) return fix.current.ghostMenu(g);
+            return fileMenu(e, own(e?.path) ? { ...act.current, locked: OWN } : act.current);
+          }}
           actions={{
             onOpen: (e, how) => (how?.keep ? act.current.open(e.path) : glance(e.path)),
             onCopyPath: (e) => act.current.copy(e.path, "Path"),
@@ -76,7 +107,11 @@ export function useFileTree(o: FileTreeOf) {
                     if (to === src.path) return;
                     // a folder of over 100 files asks first: a drag is easy to make by mistake
                     const n = src.kind === "folder" ? filesIn(src.path) : 0;
-                    if (n <= 100) return void act.current.move(src.path, to);
+                    // in contents order a note's toctree line follows it
+                    if (n <= 100)
+                      return void act.current
+                        .move(src.path, to)
+                        .then((ok) => ok && contentsOrder && fix.current.followed(src.path, to));
                     setAsk({
                       help: HELP["move-folder"],
                       title: `Move ${src.name} to ${target ? `${target.path}/` : "the top of the hub"}?`,
@@ -85,6 +120,15 @@ export function useFileTree(o: FileTreeOf) {
                       run: () => act.current.move(src.path, to),
                     });
                   },
+                  // in contents order: a drop between rows puts the note's toctree line there
+                  ...(contentsOrder
+                    ? {
+                        onReorder: (src: FileEntry, row: FileEntry, side: "before" | "after") => {
+                          if (own(src.path)) return void refuse(src.path);
+                          void fix.current.reorder(src, row, side, row.ghost ? ghosts.get(row.path) : undefined);
+                        },
+                      }
+                    : {}),
                   onUndo: () => {
                     void fileSteps.undo();
                   },
@@ -96,7 +140,7 @@ export function useFileTree(o: FileTreeOf) {
         />
       </div>
     ),
-    [entries, revealed, current, reload, fail, ro, fileSteps],
+    [entries, revealed, current, reload, fail, ro, fileSteps, ghosts, contentsOrder],
   );
   return { describe, fileTree };
 }

@@ -2685,8 +2685,24 @@ test("Blocks: a toctree block is the Contents card: titles, a missing note dashe
     // the card: its head, each line a numbered link by the note's title, the missing one dashed with "no such note"
     assert.match(await card.locator(".chd").innerText(), /Contents\s*toctree/);
     assert.equal(await toc.locator(".pm-toc-src").isVisible(), false, "no fence showing");
-    const rows = () => card.locator("li").allInnerTexts();
+    // a row's words, without its fixes' keys
+    const rows = () =>
+      card.locator("li").evaluateAll((ls) =>
+        ls.map((l) =>
+          [...l.childNodes]
+            .filter((n) => !(n instanceof HTMLElement && n.classList.contains("pm-toc-keys")))
+            .map((n) => n.textContent)
+            .join("")
+            .trim(),
+        ),
+      );
     assert.deepEqual(await rows(), ["What a station is", "Placing blocks", "scopes-in-depth no such note"]);
+    // the missing note's fixes, at the right of its row
+    assert.deepEqual(await card.locator("li .pm-toc-keys").locator("button").allInnerTexts(), [
+      "Create",
+      "Pick…",
+      "Remove",
+    ]);
     assert.equal(await card.locator("a.wl.miss").innerText(), "scopes-in-depth");
     // the folder's note in no toctree: its line under the block, with Add here (the hub's contents, as saved)
     const warn = toc.locator(".pm-toc-warn");

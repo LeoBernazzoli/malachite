@@ -483,6 +483,10 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-toc-warn { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-md); font-size: var(--size-2xs); color: var(--text-muted); }
 .pm-doc .pm-toc-warn .pb-icon { width: 14px; height: 14px; flex: none; }
 .pm-doc .pm-toc-warn .key { margin-left: auto; flex: none; }
+/* a row's fixes (Change the line, Create, Pick…, Remove): keys at the right of the row; Pick…'s list under it */
+.pm-doc .pm-toc-card li { position: relative; }
+.pm-doc .pm-toc-keys { float: right; display: inline-flex; gap: 4px; margin-left: 12px; }
+.pm-doc .pm-toc-pick { position: absolute; right: 0; top: 100%; z-index: 20; min-width: 260px; max-height: 280px; overflow: auto; }
 /* a table in place: the grid and its toolbar; the toolbar in the flow, above the grid */
 .pm-doc .pm-grid { margin: 0 0 12px; }
 .pm-doc .pm-grid .tbar { position: static; margin: 0 0 6px; box-shadow: none; }

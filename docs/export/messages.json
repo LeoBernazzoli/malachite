@@ -766,6 +766,71 @@
       "fix": "Nothing to restore."
     },
     {
+      "id": "malachite.msg.toc-line-changed",
+      "level": "done",
+      "from": "page",
+      "title": "Changed a line in {note}",
+      "detail": "{was} → {now}",
+      "params": {
+        "note": "the index note whose toctree it is",
+        "was": "the line's link before",
+        "now": "its link now"
+      },
+      "meaning": "A fix from Files or the Contents card changed a toctree line: it now names the note it meant.",
+      "fix": "Nothing to do; Undo puts the line back."
+    },
+    {
+      "id": "malachite.msg.toc-line-removed",
+      "level": "done",
+      "from": "page",
+      "title": "Removed a line from {note}",
+      "detail": "{line}",
+      "params": {
+        "note": "the index note whose toctree it was",
+        "line": "the line removed"
+      },
+      "meaning": "Remove the line, in Files or the Contents card, took a toctree line that names no note out of the contents.",
+      "fix": "Nothing to do; Undo puts the line back."
+    },
+    {
+      "id": "malachite.msg.toc-line-moved",
+      "level": "done",
+      "from": "page",
+      "title": "Moved in {note}'s contents",
+      "detail": "{line}",
+      "params": {
+        "note": "the index note whose toctree has the line now",
+        "line": "the line moved"
+      },
+      "meaning": "A drag in Files, in contents order, moved a note's toctree line: the contents read in the new order.",
+      "fix": "Nothing to do; Undo puts the line back where it was."
+    },
+    {
+      "id": "malachite.msg.toc-line-added",
+      "level": "done",
+      "from": "page",
+      "title": "Added to {note}'s contents",
+      "detail": "{line}",
+      "params": {
+        "note": "the index note whose toctree has the line now",
+        "line": "the line added"
+      },
+      "meaning": "A note in no toctree, dragged between two rows of Files in contents order, got a line there.",
+      "fix": "Nothing to do; Undo takes the line out again."
+    },
+    {
+      "id": "malachite.msg.toc-changed-since",
+      "level": "warning",
+      "from": "page",
+      "title": "{note} changed since",
+      "detail": "Undo left it as it is",
+      "params": {
+        "note": "the index note"
+      },
+      "meaning": "Undo of a fix to the contents puts the note's text back only while nothing changed it after the fix.",
+      "fix": "Change the toctree's lines by hand in its Contents card (click the card, or move the caret into it)."
+    },
+    {
       "id": "malachite.msg.restored-renamed",
       "level": "done",
       "from": "page",

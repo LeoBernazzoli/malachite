@@ -56,7 +56,8 @@ import { extOf, knowApps, type RegistryApp } from "./files.tsx";
 import { FilesPanel } from "./FilesPanel.tsx";
 import { useFileTree } from "./fileTree.tsx";
 import { hasTocBlock, useHubContents } from "./tocLook.ts";
-import { type FilesOrder, hasToctree, ordered } from "./treeOrder.ts";
+import { tocFixes } from "./tocFixes.ts";
+import { type FilesOrder, hasToctree, NO_GHOSTS, ordered } from "./treeOrder.ts";
 import { hubLinks } from "./Graph.tsx";
 import { docsAt, HELP } from "./help.ts";
 import { HubBanners } from "./HubBanners.tsx";
@@ -133,7 +134,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     [editor, noteSize.size],
   );
   // the window's dialogs (client/state/dialogs.ts)
-  const { setAbout, setNotHub, unsaved } = useDialogs();
+  const { setAbout, setAsk, setNotHub, unsaved } = useDialogs();
   const [ws, setWs] = useState<Workspace | null | undefined>(undefined); // undefined: not asked yet; null: the Start page
   const [home, setHome] = useState<string>();
   const [recent, setRecent] = useState<RecentEntry[]>([]); // $PAPERBOAT_HOME/recent.json, every app's
@@ -423,6 +424,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     walk(tree, 0);
     return out;
   }, [tree, hub?.conflicts, allFiles, shownPath]);
+  // Rename…'s prompt for a note a toctree lists (tocFixes, set once the fixes are made below)
+  const renamedRef = useRef<(from: string, to: string) => void>(() => {});
   const shownItems = useMemo(() => (allFiles ? items : items.filter((i) => !i.minor)), [items, allFiles]);
   // the hub's contents, while Files follows them or the open note has a toctree (its Contents card checks them)
   const contents = useHubContents(items, filesOrder === "contents" || hasTocBlock(note?.text));
@@ -464,6 +467,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     open,
     openApp: (app: string, p: string, copy: boolean) => openApp(app, p, copy),
     reload,
+    renamed: (from: string, to: string) => renamedRef.current(from, to),
     setRevealed,
     setTrashVersion,
     show,
@@ -508,6 +512,24 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     step,
     ws,
   });
+  // the contents' fixes: a ghost row's menu, a drag in contents order, the rename prompts (tocFixes.ts)
+  const titles = useMemo(() => new Map(items.filter((i) => i.type === "md").map((i) => [i.path, i.title])), [items]);
+  const fixes = tocFixes({
+    contents,
+    createFiles,
+    draft,
+    fail,
+    flush,
+    locked,
+    move: actions.move,
+    open,
+    reload,
+    resolve,
+    setAsk,
+    show,
+    titles,
+  });
+  renamedRef.current = fixes.renamed;
   const {
     blockRun,
     blocksApi,
@@ -544,6 +566,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     lockedRef,
     look,
     contents,
+    fixes,
     mode,
     note,
     onLink,
@@ -666,8 +689,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   });
   const { describe, fileTree } = useFileTree({
     actions,
+    contentsOrder: treeRows.ghosts !== NO_GHOSTS,
     current,
     entries: treeRows.entries,
+    fixes,
+    ghosts: treeRows.ghosts,
     fail,
     fileSteps,
     filesIn,

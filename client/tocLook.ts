@@ -4,11 +4,15 @@
 // fetched (useHubContents) while Files is in contents order or the open note has a toctree block, again as the hub's
 // files change.
 import { baseName } from "@paperboatlab/ui/workspace";
-import { type RefObject, useEffect, useMemo, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { Contents } from "../shared/reader/contents.ts";
 import { api, type Item, type NoteData } from "./api.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import type { TocLook } from "./editor/toctreeBlock.ts";
+import { fixedTarget, type tocFixes } from "./tocFixes.ts";
+import type { Ghost } from "./treeOrder.ts";
+
+const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 
 const HAS_TOC = /^(`{3,}|~{3,})\s*toctree\s*$/im;
 /** Whether a note's text has a toctree block. */
@@ -40,8 +44,12 @@ export function useTocLook(o: {
   resolve: (l: string) => string | null;
   blocksApi: RefObject<BlockApi | null>;
   contents: Contents | null;
+  fixes: ReturnType<typeof tocFixes>;
 }): TocLook {
-  const { items, note, resolve, blocksApi, contents } = o;
+  const { items, note, resolve, blocksApi, contents, fixes } = o;
+  // the fixes change with every render; the card asks them as they are now
+  const fix = useRef(fixes);
+  fix.current = fixes;
   useEffect(() => {
     blocksApi.current?.refresh();
   }, [contents, blocksApi]);
@@ -58,6 +66,22 @@ export function useTocLook(o: {
       // the file name where it finds the note, else its path from the hub's root
       link: (p) => `[[${resolve(name(p)) === p ? name(p) : p.replace(/\.md$/i, "")}]]`,
       problems: () => contents?.problems.filter((x) => x.note === here) ?? [],
+      // a line to no note as the contents know it (as last saved): renamed, a folder, or no such note
+      miss: (t) => {
+        const g = contents?.problems.find(
+          (x): x is Ghost =>
+            (x.kind === "no-such-note" || x.kind === "names-a-folder") && x.note === here && x.target === t,
+        );
+        if (!g) return null;
+        const to = fixedTarget(g, resolve) ?? undefined;
+        if (g.kind === "names-a-folder") return { say: "a folder, not a note", folder: true, ...(to ? { to } : {}) };
+        return g.renamed
+          ? { say: `renamed to ${baseName(g.renamed)}`, ...(to ? { to } : {}) }
+          : { say: "no such note" };
+      },
+      free: () => (here ? fix.current.free(dirOf(here)) : []),
+      create: (t) => here && fix.current.create(here, t),
+      lineRenamed: (p, t) => here && fix.current.lineRenamed(here, p, t),
     };
   }, [items, resolve, contents, here]);
 }

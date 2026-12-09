@@ -37,6 +37,8 @@ export type FileActionsOf = {
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
   reload: () => void;
+  /** After Rename… moved a file: the contents' prompt (tocFixes' `renamed`). */
+  renamed?: (from: string, to: string) => void;
   setRevealed: Dispatch<SetStateAction<{ path: string } | null>>;
   /** Show the Files panel through the panel fit: a folded one (a narrow window) opens too. */
   showFiles: () => void;
@@ -70,6 +72,7 @@ export function useFileActions(o: FileActionsOf) {
     open,
     openApp,
     reload,
+    renamed,
     setRevealed,
     setTrashVersion,
     show,
@@ -236,15 +239,22 @@ export function useFileActions(o: FileActionsOf) {
     const e = find(treeRef.current);
     return e ? count(e) : 0;
   };
-  /** A rename or a move (Rename…, a drag): one step, with what it carried (a note's diagrams). */
+  /** A rename or a move (Rename…, a drag): one step, with what it carried (a note's diagrams). True once moved. */
   const moveFile = (from: string, to: string) =>
     savedFirst(from)
       .then(() => api.move(from, to))
-      .then((r) => {
-        movedTo(from, to);
-        reload();
-        step({ kind: "move", items: [{ from, to, expect: r.expect }], carried: r.carried });
-      }, fail);
+      .then(
+        (r) => {
+          movedTo(from, to);
+          reload();
+          step({ kind: "move", items: [{ from, to, expect: r.expect }], carried: r.carried });
+          return true;
+        },
+        (e) => {
+          fail(e);
+          return false;
+        },
+      );
   const actions: FileActions = {
     open,
     newNote,
@@ -271,7 +281,7 @@ export function useFileActions(o: FileActionsOf) {
             value: p,
             ok: "Rename",
             run: (to) => {
-              if (to !== p) moveFile(p, to);
+              if (to !== p) void moveFile(p, to).then((ok) => ok && renamed?.(p, to));
             },
           }),
     // no question: it goes to the hub's trash, and the toast's Undo (or Ctrl Z in Files) brings it back

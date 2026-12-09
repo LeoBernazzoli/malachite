@@ -178,7 +178,10 @@ which a click follows. A line that names no note is dashed, with *no such note*;
 and the fence and the lines show as text, edited as text; :kbd:`Alt Up` and :kbd:`Alt Down` move the caret's line.
 Under the note's last toctree, each note of the folder that is in no toctree gets a line saying so, with **Add here**,
 which adds its link at the end of the block. The checks are the hub's contents as last saved, the same the reader
-shows.
+shows. A row that names no note, or a note listed above, has its fixes at its right, as Files' dashed
+rows do: **Change the line** (to a renamed note, or **Make it [[reference/index]]** for a folder), **Create**,
+**Pick…** (a list of the notes in no toctree) and **Remove**. Each but Create is an edit of the block, one
+:kbd:`Ctrl Z`; Create makes the note.
 
 Files in contents order
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -197,6 +200,26 @@ Important files and All files both keep the order.
 - **A note listed twice** shows once, at its first place, and the index note that lists it again says *listed
   twice* on its row; so does one that lists a note it sits under (*lists its parent*) or has a line that is not a
   link (*not a link*). Several of these say how many lines to check.
+
+**The fixes.** Press a dashed row (or Enter on it) for its menu, which says what is wrong and offers what fits:
+**Create calibration.md here** (the note the line names, beside the index note, opened), **Pick the note it meant…**
+(the notes in no toctree, this folder's first: the line then names it), **Change the line to [[wiring-a-station]]**
+(a renamed note) or **Change the line to [[reference/index]]** (a folder's index note), **Remove the line**, and
+**Show the line** (opens the index note). Each fix edits the index note's toctree and is one step: its toast has
+**Undo**, which puts the text back unless the note changed since.
+
+.. help-id:: malachite.dialog.toc-line malachite.dialog.rename-from-toc
+
+**Renames, both ways.** Renaming a note a toctree lists (**Rename…** in Files) asks to change its line too, so the
+contents keep it. Editing a toctree line in its Contents card from a note's name to a name no note has asks, as the
+caret leaves the block, to rename that note to the new name.
+
+**Dragging in contents order.** A drop between two rows (a line shows where) moves the note's toctree line there:
+the contents read in the new order, and the toast's **Undo** puts it back. A note in no toctree dropped between rows
+gets a line there, as Add here does; one from another folder moves into that folder first. Dropped **onto** a folder
+(the middle of its row), the file moves as before and its line follows: to the end of that folder's index note's
+toctree, or, when the folder has none in the contents, the line names the note where it is now. By name, a drag only
+moves files.
 
 The sort key at the head of Files, beside the filter key, switches the order: **Contents order** or **By name**
 (folders, then files). It is pressed while the tree follows the contents. A hub whose start note has no toctree is

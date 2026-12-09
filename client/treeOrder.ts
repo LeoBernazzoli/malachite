@@ -119,11 +119,14 @@ export function inContentsOrder(
   return { entries: out, ghosts };
 }
 
+/** By name: no ghosts (one map, so a tree can tell the order from it). */
+export const NO_GHOSTS: ReadonlyMap<string, Ghost> = new Map();
+
 /** Files' rows in the order chosen: contents order when the start note has a toctree, else by name (no ghosts). */
 export function ordered(
   entries: FileEntry[],
   c: Contents | null,
   order: FilesOrder,
-): { entries: FileEntry[]; ghosts: Map<string, Ghost> } {
-  return order === "contents" && hasToctree(c) ? inContentsOrder(entries, c) : { entries, ghosts: new Map() };
+): { entries: FileEntry[]; ghosts: ReadonlyMap<string, Ghost> } {
+  return order === "contents" && hasToctree(c) ? inContentsOrder(entries, c) : { entries, ghosts: NO_GHOSTS };
 }

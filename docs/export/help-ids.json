@@ -158,6 +158,16 @@
       "title": "Move a large folder"
     },
     {
+      "id": "malachite.dialog.toc-line",
+      "kind": "dialog",
+      "title": "Change the line too"
+    },
+    {
+      "id": "malachite.dialog.rename-from-toc",
+      "kind": "dialog",
+      "title": "Rename the note too"
+    },
+    {
       "id": "malachite.dialog.seal",
       "kind": "dialog",
       "title": "Seal a note"
@@ -551,6 +561,31 @@
       "id": "malachite.msg.not-in-trash",
       "kind": "message",
       "title": "{error}"
+    },
+    {
+      "id": "malachite.msg.toc-line-changed",
+      "kind": "message",
+      "title": "Changed a line in {note}"
+    },
+    {
+      "id": "malachite.msg.toc-line-removed",
+      "kind": "message",
+      "title": "Removed a line from {note}"
+    },
+    {
+      "id": "malachite.msg.toc-line-moved",
+      "kind": "message",
+      "title": "Moved in {note}'s contents"
+    },
+    {
+      "id": "malachite.msg.toc-line-added",
+      "kind": "message",
+      "title": "Added to {note}'s contents"
+    },
+    {
+      "id": "malachite.msg.toc-changed-since",
+      "kind": "message",
+      "title": "{note} changed since"
     },
     {
       "id": "malachite.msg.restored-renamed",

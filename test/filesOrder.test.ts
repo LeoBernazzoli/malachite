@@ -1,0 +1,131 @@
+// Files in contents order (malachite#378), in the page: the tree as the hub's toctrees order it, a dashed row for a
+// line to no note and its fixes (each an edit of the index note, with Undo), the Contents card's fixes, a drop between
+// rows moving a line, a file dropped onto a folder taking its line along, Rename…'s prompt, and the sort key's By
+// name. Needs the built page and a Chrome, as previewTabs.test.ts.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+
+const toc = (title: string, lines: string[]) =>
+  `# ${title}\n\n\`\`\`toctree\n${lines.map((l) => `[[${l}]]`).join("\n")}\n\`\`\`\n`;
+const FILES: Record<string, string> = {
+  "index.md": toc("Pump rig guide", ["getting-started/index", "stations/index", "reference"]),
+  "todo.md": "# To do\n",
+  "getting-started/index.md": toc("Getting started", ["install", "first-run"]),
+  "getting-started/install.md": "# Install\n",
+  "getting-started/first-run.md": "# The first run\n",
+  "stations/index.md": toc("Stations", ["what-a-station-is", "placing-blocks", "calibration"]),
+  "stations/what-a-station-is.md": "# What a station is\n",
+  "stations/placing-blocks.md": "# Placing blocks\n",
+  "stations/scratch-notes.md": "# Scratch notes\n",
+  "reference/index.md": toc("Reference", ["keys"]),
+  "reference/keys.md": "# Keys\n",
+};
+
+test("Files in contents order: the order, a dashed row's fixes with Undo, the card's, a drag, a rename, By name", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-order-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_order", name: "order" });
+  for (const [f, t] of Object.entries(FILES)) {
+    fs.mkdirSync(path.dirname(path.join(hub, f)), { recursive: true });
+    fs.writeFileSync(path.join(hub, f), t);
+  }
+  const at = (f: string) => path.join(hub, f);
+  const read = (f: string) => fs.readFileSync(at(f), "utf8");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${url}?open=stations/index.md`);
+    const tree = page.getByRole("tree", { name: "Hub" });
+    const row = (n: string) => tree.locator(".file-row", { hasText: new RegExp(`^${n}`) }).first();
+    const rows = () => tree.locator(".file-row .nm").allInnerTexts();
+    await tree.locator(".file-row.ghost").first().waitFor({ timeout: 8000 });
+    // the walk: index.md, each chapter where its line stands, the dashed rows in place, the rest after by name
+    assert.deepEqual(await rows(), [
+      "index.md",
+      "getting-started",
+      "index.md",
+      "install.md",
+      "first-run.md",
+      "stations",
+      "index.md",
+      "what-a-station-is.md",
+      "placing-blocks.md",
+      "calibration.md",
+      "scratch-notes.md",
+      "reference",
+      "reference",
+      "index.md",
+      "keys.md",
+      "todo.md",
+    ]);
+    assert.match(await row("scratch-notes.md").innerText(), /other page/);
+    assert.match(await tree.locator(".file-row.ghost", { hasText: "calibration" }).innerText(), /no such note/);
+
+    // a line naming a folder: Change the line makes it its index note; Undo puts it back
+    await tree.locator(".file-row.ghost", { hasText: "reference" }).click();
+    await page.getByRole("menuitem", { name: "Change the line to [[reference/index]]" }).click();
+    await waitForFile(at("index.md"), (t) => t.includes("[[reference/index]]"));
+    const toast = page.locator(".toast", { hasText: "Changed a line in index.md" });
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await waitForFile(at("index.md"), FILES["index.md"]);
+
+    // the Contents card's Remove on the missing note's row: an edit of the block, saved like typing
+    const card = page.locator(".pm-toc-card");
+    await card.locator("li", { hasText: "calibration" }).getByRole("button", { name: "Remove" }).click();
+    await waitForFile(at("stations/index.md"), toc("Stations", ["what-a-station-is", "placing-blocks"]));
+    await tree.locator(".file-row.ghost", { hasText: "calibration" }).waitFor({ state: "detached", timeout: 8000 });
+
+    // a drop on the upper half of a row puts the line before it
+    await row("placing-blocks.md").dragTo(row("what-a-station-is.md"), { targetPosition: { x: 40, y: 3 } });
+    await waitForFile(at("stations/index.md"), toc("Stations", ["placing-blocks", "what-a-station-is"]));
+    // a note in no toctree dropped between rows gets its line there
+    const h = (await row("placing-blocks.md").boundingBox())!.height;
+    await row("scratch-notes.md").dragTo(row("placing-blocks.md"), { targetPosition: { x: 40, y: h - 3 } });
+    await waitForFile(
+      at("stations/index.md"),
+      toc("Stations", ["placing-blocks", "scratch-notes", "what-a-station-is"]),
+    );
+    // a file dropped onto a folder moves, its line to the end of that folder's index note's toctree
+    await row("first-run.md").dragTo(row("stations"), { targetPosition: { x: 40, y: h / 2 } });
+    await waitForFile(
+      at("stations/index.md"),
+      toc("Stations", ["placing-blocks", "scratch-notes", "what-a-station-is", "first-run"]),
+    );
+    assert.ok(fs.existsSync(at("stations/first-run.md")));
+    assert.equal(read("getting-started/index.md"), toc("Getting started", ["install"]));
+
+    // Rename… on a listed note asks to change its line too
+    await row("what-a-station-is.md").click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^Rename/ }).click();
+    const name = page.getByRole("dialog").locator("input");
+    await name.fill("stations/stations-explained.md");
+    await name.press("Enter");
+    await page.getByRole("dialog", { name: /Change the line in stations\/index.md too/ }).waitFor();
+    await page.getByRole("button", { name: "Change the line" }).click();
+    await waitForFile(
+      at("stations/index.md"),
+      toc("Stations", ["placing-blocks", "scratch-notes", "stations-explained", "first-run"]),
+    );
+
+    // By name: no dashed rows, folders then files
+    await page.getByRole("button", { name: /^Order/ }).click();
+    await page.getByRole("menuitemcheckbox", { name: "By name" }).click();
+    await tree
+      .locator(".file-row.ghost")
+      .first()
+      .waitFor({ state: "detached", timeout: 5000 })
+      .catch(() => {});
+    assert.equal(await tree.locator(".file-row.ghost").count(), 0);
+    assert.deepEqual((await rows()).slice(0, 3), ["getting-started", "index.md", "install.md"]);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});

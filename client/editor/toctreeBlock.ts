@@ -1,10 +1,13 @@
 // The toctree block in place: a fenced block whose info string is `toctree` (shared/reader/contents.ts), drawn as the
 // Contents card while the caret is elsewhere: its icon, "Contents", the `toctree` tag, and its lines as numbered links
-// to each note's title, live. A line naming no note is dashed with "no such note"; one the hub's contents flag (a note
-// listed in a second toctree, or a note that contains this one) says why. The caret in it (a click on the card, or the
-// arrows) shows the fence and the lines as text, edited as text; Alt ↑ ↓ moves a line. Under the note's last toctree
-// block, a line for each note of the folder in no toctree, with Add here, which appends its link. On disk: the fence
-// and its lines, as written (an untouched block saves byte for byte).
+// to each note's title, live. A line naming no note is dashed with "no such note" (or "renamed to …", "a folder, not a
+// note", as the hub's contents know it); one the hub's contents flag (a note listed in a second toctree, or a note that
+// contains this one) says why. Those rows carry their fixes at their right (malachite#378): Change the line, Create,
+// Pick…, Remove, each an edit of the block (one undo step) but Create. The caret in it (a click on the card, or the
+// arrows) shows the fence and the lines as text, edited as text; Alt ↑ ↓ moves a line; a line edited from a note's name
+// to a name no note has asks, as the caret leaves, to rename that note. Under the note's last toctree block, a line for
+// each note of the folder in no toctree, with Add here, which appends its link. On disk: the fence and its lines, as
+// written (an untouched block saves byte for byte).
 import { keymap } from "prosemirror-keymap";
 import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, TextSelection, type Command, type EditorState } from "prosemirror-state";
@@ -25,10 +28,21 @@ export type TocLook = {
   link: (path: string) => string;
   /** The hub's contents' problems in this note (as last saved): `listed-twice`, `lists-a-parent`, `not-listed`. */
   problems: () => readonly Problem[];
+  /** A line to no note as the hub's contents know it: what it is and, when the hub knows, the link it meant (the
+   *  renamed note's, the folder's index note's). */
+  miss?: (target: string) => { say: string; to?: string; folder?: boolean } | null;
+  /** The notes in no toctree, this folder's first: Pick…'s list. */
+  free?: () => readonly { path: string; title: string }[];
+  /** Create: the note a line names, beside this note. */
+  create?: (target: string) => void;
+  /** A line edited from naming the note `path` to `target`, no note: asks to rename that note. */
+  lineRenamed?: (path: string, target: string) => void;
 };
 
-/** A line of the card: its words, where a click goes, and what is wrong with it. */
-type Row = { text: string; target?: string; part?: string; miss?: boolean; say?: string };
+/** A fix on a row: its key's words and what it does. */
+type Fix = { fix: "change" | "create" | "pick" | "remove"; words: string; to?: string };
+/** A line of the card: its words, where a click goes, what is wrong with it, its place in the block and its fixes. */
+type Row = { text: string; target?: string; part?: string; miss?: boolean; say?: string; line?: number; fixes?: Fix[] };
 
 /** The card's rows from the block's text, each line resolved now (what is typed counts before it is saved). */
 export function tocRows(text: string, look: TocLook): Row[] {
@@ -40,15 +54,43 @@ export function tocRows(text: string, look: TocLook): Row[] {
     else if (p.kind === "lists-a-parent") flagged.set(p.path, { say: "contains this note: left out", here: false });
   const seen = new Set<string>();
   return toctreeLines(`\`\`\`toctree\n${text}\n\`\`\``).map((l): Row => {
-    if (l.target === undefined) return { text: l.text, say: "not a link: one [[link]] a line" };
+    const line = l.line - 1;
+    if (l.target === undefined) return { text: l.text, say: "not a link: one [[link]] a line", line };
     const part = /#([^\]|]*)/.exec(l.text)?.[1] ?? "",
       n = look.note(l.target);
-    if (!n) return { text: l.target, target: l.target, part, miss: true, say: "no such note" };
+    if (!n) {
+      const m = look.miss?.(l.target);
+      const fixes: Fix[] = m?.to
+        ? [{ fix: "change", words: m.folder ? `Make it [[${m.to}]]` : "Change the line", to: m.to }]
+        : m?.folder
+          ? []
+          : [
+              { fix: "create", words: "Create" },
+              { fix: "pick", words: "Pick…" },
+            ];
+      return {
+        text: l.target,
+        target: l.target,
+        part,
+        miss: true,
+        say: m?.say ?? "no such note",
+        line,
+        fixes: [...fixes, { fix: "remove", words: "Remove" }],
+      };
+    }
     const f = flagged.get(n.path),
       again = seen.has(n.path);
     seen.add(n.path);
     const say = again ? "already listed above" : f && !f.here ? f.say : undefined;
-    return { text: n.title, target: l.target, part, say };
+    const twice = again || (f && !f.here && f.say.startsWith("already"));
+    return {
+      text: n.title,
+      target: l.target,
+      part,
+      say,
+      line,
+      ...(twice ? { fixes: [{ fix: "remove", words: "Remove" }] } : {}),
+    };
   });
 }
 
@@ -122,6 +164,15 @@ export class TocView implements NodeView {
     this.card.addEventListener("mousedown", (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
+      const k = (e.target as Element).closest<HTMLElement>("button[data-fix], button[data-pick]");
+      if (k) {
+        this.fix(k);
+        return;
+      }
+      if (this.card.querySelector(".pm-toc-pick")) {
+        this.card.querySelector(".pm-toc-pick")!.remove(); // a press elsewhere closes Pick…'s list
+        return;
+      }
       const a = (e.target as Element).closest<HTMLElement>("a[data-target]");
       if (a) {
         this.follow(a.dataset.target!, a.dataset.part ?? "");
@@ -161,11 +212,22 @@ export class TocView implements NodeView {
       return;
     }
     const rows = tocRows(this.node.textContent, look);
+    const editable = this.view.editable;
     const li = (r: Row) => {
       const words = r.target
         ? `<a class="wl${r.miss ? " miss" : ""}" data-target="${esc(r.target)}" data-part="${esc(r.part ?? "")}">${esc(r.text)}</a>`
         : `<span class="pm-toc-bad">${esc(r.text)}</span>`;
-      return `<li${r.say ? ' class="pm-toc-flag"' : ""}>${words}${r.say ? ` <span class="pm-toc-say">${esc(r.say)}</span>` : ""}</li>`;
+      // its fixes at the right of the row, in a note that can change
+      const keys =
+        editable && r.fixes?.length
+          ? `<span class="pm-toc-keys">${r.fixes
+              .map(
+                (f) =>
+                  `<button type="button" class="key sm" data-fix="${f.fix}" data-line="${r.line}" data-target="${esc(r.target ?? "")}"${f.to ? ` data-to="${esc(f.to)}"` : ""}>${esc(f.words)}</button>`,
+              )
+              .join("")}</span>`
+          : "";
+      return `<li${r.say ? ' class="pm-toc-flag"' : ""}>${keys}${words}${r.say ? ` <span class="pm-toc-say">${esc(r.say)}</span>` : ""}</li>`;
     };
     this.card.innerHTML =
       `<div class="chd">${icon("outline")}<span>Contents</span><span class="row-end"><span class="tag">toctree</span></span></div>` +
@@ -173,7 +235,6 @@ export class TocView implements NodeView {
         ? `<ol>${rows.map(li).join("")}</ol>`
         : '<p class="pm-toc-empty">No pages yet: one [[link]] a line, in reading order</p>');
     const add = this.last() ? unlisted(this.node.textContent, look) : [];
-    const editable = this.view.editable;
     this.warns.innerHTML = add
       .map(
         (p) =>
@@ -181,6 +242,82 @@ export class TocView implements NodeView {
       )
       .join("");
   }
+  /** A row's fix (Change the line, Create, Pick… and its note, Remove): an edit of the block, one undo step. */
+  fix(k: HTMLElement) {
+    const look = this.look();
+    if (!look || !this.view.editable) return;
+    const line = Number(k.dataset.line),
+      target = k.dataset.target ?? "";
+    if (k.dataset.pick !== undefined) return this.setLine(line, k.dataset.pick);
+    switch (k.dataset.fix) {
+      case "change":
+        return this.setLine(line, k.dataset.to!);
+      case "remove":
+        return this.setLine(line, null);
+      case "create":
+        return look.create?.(target);
+      case "pick": {
+        const open = this.card.querySelector(".pm-toc-pick");
+        open?.remove();
+        if (open?.getAttribute("data-line") === String(line)) return;
+        const notes = look.free?.() ?? [];
+        const menu = document.createElement("div");
+        menu.className = "menu pm-toc-pick";
+        menu.setAttribute("role", "menu");
+        menu.dataset.line = String(line);
+        menu.innerHTML =
+          `<div class="menu-note">The note [[${esc(target)}]] meant: notes in no toctree, this folder's first</div>` +
+          (notes.length
+            ? notes
+                .map(
+                  (n) =>
+                    `<button type="button" class="menu-item" role="menuitem" data-pick="${esc(look.link(n.path).slice(2, -2))}" data-line="${line}"><span>${esc(n.title || nameOf(n.path))}</span><span class="menu-meta">${esc(n.path)}</span></button>`,
+                )
+                .join("")
+            : '<div class="menu-note">Every note is in the contents</div>');
+        k.closest("li")?.appendChild(menu);
+        return;
+      }
+    }
+  }
+  /** The block's line `line` (from 0) with its link set to `to`, its label and part kept; or removed (null). */
+  setLine(line: number, to: string | null) {
+    const at = this.getPos();
+    if (at === undefined) return;
+    const lines = this.node.textContent.split("\n");
+    if (line >= lines.length) return;
+    const start = lines.slice(0, line).reduce((n, l) => n + l.length + 1, 0),
+      base = at + 1;
+    const tr = this.view.state.tr;
+    if (to === null) {
+      // the line and one of its line breaks
+      const from = line === lines.length - 1 && line > 0 ? start - 1 : start,
+        end = line === lines.length - 1 ? start + lines[line].length : start + lines[line].length + 1;
+      tr.delete(base + from, base + end);
+    } else
+      tr.insertText(lines[line].replace(/\[\[[^\]|#]+/, `[[${to}`), base + start, base + start + lines[line].length);
+    this.view.dispatch(tr);
+  }
+  /** As the caret leaves the block: a line that named a note and now names none asks to rename that note to it. */
+  left(was: string, now: string) {
+    const look = this.look();
+    if (!look?.lineRenamed || was === now) return;
+    const before = toctreeLines(`\`\`\`toctree\n${was}\n\`\`\``),
+      after = toctreeLines(`\`\`\`toctree\n${now}\n\`\`\``);
+    if (before.length !== after.length) return;
+    // a line whose name changed, not lines moved: the old name gone from the block, the new one new to it
+    const had = new Set(before.map((l) => l.target)),
+      has = new Set(after.map((l) => l.target));
+    for (let i = 0; i < before.length; i++) {
+      const t0 = before[i].target,
+        t1 = after[i].target;
+      if (!t0 || !t1 || t0 === t1 || has.has(t0) || had.has(t1)) continue;
+      const n = look.note(t0);
+      if (n && !look.note(t1)) return look.lineRenamed(n.path, t1);
+    }
+  }
+  /** The block's text as the caret went in (the rename prompt compares with it as the caret leaves). */
+  editFrom?: string;
   /** Add here: the note's line appended to the block (one undo step), the caret where it was. */
   add(p: string) {
     const look = this.look(),
@@ -200,10 +337,14 @@ export class TocView implements NodeView {
   refresh(node: Node, decorations: readonly Decoration[], first: boolean) {
     const was = this.node;
     this.node = node;
-    this.dom.classList.toggle(
-      "pm-editing",
-      this.view.editable && decorations.some((d) => (d.spec as { editing?: boolean }).editing),
-    );
+    const editing = this.view.editable && decorations.some((d) => (d.spec as { editing?: boolean }).editing);
+    this.dom.classList.toggle("pm-editing", editing);
+    if (editing && this.editFrom === undefined) this.editFrom = node.textContent;
+    else if (!editing && this.editFrom !== undefined) {
+      const was = this.editFrom;
+      this.editFrom = undefined;
+      queueMicrotask(() => this.left(was, node.textContent));
+    }
     // drawn again as its text changes, and when the hub's files or contents do (the plugin's `seen` changes)
     const seen = decorations.map((d) => (d.spec as { seen?: number }).seen).find((s) => s !== undefined);
     if (first || node.textContent !== was.textContent || seen !== this.seen) {
