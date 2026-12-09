@@ -92,6 +92,8 @@ enough for the full bar nothing changes. The keys:
      - Show files: the Files panel, shown if hidden, the focus in it (also the hub key in the bar's well)
    * - Alt A
      - Switch app…: the apps running on this hub, and its recent files
+   * - :kbd:`Alt S`
+     - Screenshot and annotate… (View; :kbd:`Option S` on a Mac): see Screenshots, below. From the release after 0.3.0
    * - Alt Left
      - Back to the app a morph came from (also the mouse's back button)
    * - Ctrl ,
@@ -101,6 +103,24 @@ enough for the full bar nothing changes. The keys:
 
 In a browser, Open folder… and Open file… take a typed path; in a Paperboat window they open the
 system's dialog.
+
+**Screenshots** (from the release after 0.3.0). **View › Screenshot and annotate…** (:kbd:`Alt S`, or :kbd:`Ctrl K`)
+takes a screenshot of the window, a panel or a region, light, dark or both, to mark up in the annotate window and copy
+(**Copy**, :kbd:`Ctrl C`) or save (**Save…**, :kbd:`Ctrl S`). **View** also has **Screenshot the window to the
+clipboard** and **Retake the last screenshot**. In a browser, it asks to share the tab at each capture; in a Paperboat
+window opened from the Launcher it doesn't. What is Malachite's own:
+
+- **Save…** writes into the hub's ``screenshots/``: ``<name>-light.webp``, ``<name>-dark.webp`` (or ``.png``) and
+  ``<name>.scene.toml``, the scene Shots reads (``shots run``) to take it again. They show in Files at once.
+- **Saving a name that is there already** replaces its files, and the old ones go to the hub's trash, so they can
+  come back (Notes › Undo and redo).
+- **Save…** is greyed on Start, with no hub open, and in an example hub, which is read-only; **Copy** still works.
+- **With the Helix keys** (Settings › Editor › Keys), :kbd:`Alt S` in a code editor (Edit source, a cell) is Helix's
+  own: use :kbd:`Ctrl K` there.
+
+The capture dialog, the tools and their keys, Retake and the scene file are the same in every Paperboat app:
+`Take and annotate a screenshot <https://paperboatlab.org/paperboat/dev/user/screenshots.html>`_ in Paperboat's user
+manual.
 
 **When Malachite stops.** A window whose Malachite stopped (``paperboat app stop malachite``, or its session ended)
 and that nothing answers for any more, or whose address another server answers now (Malachite started again, or
