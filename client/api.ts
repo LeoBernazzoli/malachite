@@ -14,37 +14,138 @@ import type { RegistryApp } from "./files.tsx";
 import { docsUrl } from "./help.ts";
 /** A hub's packages as it opens (server/hubPackages.ts's Opened). */
 export type HubPackages = {
-  hub: string; author: string; trusted: boolean; installed: Installed[]; failed: { name: string; version: string; why: string }[];
-  ask: Ask[]; clash: { name: string; have: string | null; from: string | null }[]; notice: HubNeedRow[];
+  hub: string;
+  author: string;
+  trusted: boolean;
+  installed: Installed[];
+  failed: { name: string; version: string; why: string }[];
+  ask: Ask[];
+  clash: { name: string; have: string | null; from: string | null }[];
+  notice: HubNeedRow[];
 };
-export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };   // minor: All files only (Hub.minor)
+export type Entry = {
+  path: string;
+  name: string;
+  kind: "dir" | "file";
+  size?: number;
+  mtime?: number;
+  minor?: true;
+  children?: Entry[];
+}; // minor: All files only (Hub.minor)
 export type Props = Record<string, string | string[]>;
-export type Item = { path: string; name: string; type: string; title: string; props: Props; tags: string[]; links: string[]; cells: number; mtime: number; size: number; minor?: true; diagrams?: string[]; labels?: string[] };
+export type Item = {
+  path: string;
+  name: string;
+  type: string;
+  title: string;
+  props: Props;
+  tags: string[];
+  links: string[];
+  cells: number;
+  mtime: number;
+  size: number;
+  minor?: true;
+  diagrams?: string[];
+  labels?: string[];
+};
 export type Output =
   | { type: "stream"; name: string; text: string }
   | { type: "display" | "result"; data: Record<string, string> }
   | { type: "error"; error: { type?: string; message: string; traceback?: string } };
 export type Lang = "julia" | "python";
-export type Run = { note: string; hash: string; lang: Lang; file?: string; state: "queued" | "running" | "done" | "failed" | "skipped"; ran?: string; ms?: number; outputs: Output[]; runtime?: { name: string; version: string; backend: string } };
+export type Run = {
+  note: string;
+  hash: string;
+  lang: Lang;
+  file?: string;
+  state: "queued" | "running" | "done" | "failed" | "skipped";
+  ran?: string;
+  ms?: number;
+  outputs: Output[];
+  runtime?: { name: string; version: string; backend: string };
+};
 /** `file`: a run card, a `.jl` or `.py` file the note embeds (server/note.ts withFiles); `mtime` when it changed, `big`
  *  its size when it is too big to run in a note. */
-export type Cell = { lang: Lang; code: string; hash: string; line: number; file?: string; mtime?: number; big?: number };
+export type Cell = {
+  lang: Lang;
+  code: string;
+  hash: string;
+  line: number;
+  file?: string;
+  mtime?: number;
+  big?: number;
+};
 /** A station package (.pst): `graph` is its starter flow as written, checked by the page (the kit's graphProblem). */
-export type Station = { name: string; version?: string; language?: string; objects: { id: string; type: string }[]; toolkits: string[]; graph?: unknown; flows: string[] };
-export type NoteData = { path: string; text: string; props: Props; body: string; title: string; cells: Cell[]; sealed: boolean; intact?: boolean; outputs: Record<string, Run> };
-export type LogEvent = { time: string; actor: string; action: string; target?: string; details?: Record<string, unknown> } | { damaged: string };
-export type Links = { links: { link: string; path: string | null }[]; backlinks: { path: string; title: string; context: string }[]; history: LogEvent[] };
-export type Session = RuntimeSession & { runtime: string; lang: Lang; running: { note: string; title?: string; path?: string; since?: string }[] };
+export type Station = {
+  name: string;
+  version?: string;
+  language?: string;
+  objects: { id: string; type: string }[];
+  toolkits: string[];
+  graph?: unknown;
+  flows: string[];
+};
+export type NoteData = {
+  path: string;
+  text: string;
+  props: Props;
+  body: string;
+  title: string;
+  cells: Cell[];
+  sealed: boolean;
+  intact?: boolean;
+  outputs: Record<string, Run>;
+};
+export type LogEvent =
+  | { time: string; actor: string; action: string; target?: string; details?: Record<string, unknown> }
+  | { damaged: string };
+export type Links = {
+  links: { link: string; path: string | null }[];
+  backlinks: { path: string; title: string; context: string }[];
+  history: LogEvent[];
+};
+export type Session = RuntimeSession & {
+  runtime: string;
+  lang: Lang;
+  running: { note: string; title?: string; path?: string; since?: string }[];
+};
 export type Trashed = { id: string; path: string; kind: "file" | "folder"; time: string; actor: string };
 /** The open hub's settings (.malachite/hub.toml) and where it is. */
-export type HubConf = { id: string; name: string; schema: number; author: string; created: string; keep: "90d" | "1y" | "always"; ignore: string; root: string; shown: string; place: Place; conflicts: string[] };
+export type HubConf = {
+  id: string;
+  name: string;
+  schema: number;
+  author: string;
+  created: string;
+  keep: "90d" | "1y" | "always";
+  ignore: string;
+  root: string;
+  shown: string;
+  place: Place;
+  conflicts: string[];
+};
 /** A hub this machine knows ($PAPERBOAT_HOME/hubs.toml). */
 export type { Place };
-export type KnownHub = { id: string; path: string; shown: string; place: Place; name: string; missing?: boolean; conflicts?: string[]; notes?: number };
+export type KnownHub = {
+  id: string;
+  path: string;
+  shown: string;
+  place: Place;
+  name: string;
+  missing?: boolean;
+  conflicts?: string[];
+  notes?: number;
+};
 /** What Malachite works in (the kit's `Workspace`): a hub, or nothing (the Start page). */
 /** `example`: an example opened where it is (paperboat-examples), read-only: the server refuses every change.
  *  The server knows it however the window was opened (paperboat's PAPERBOAT_EXAMPLE, pb#91). */
-export type Workspace = { kind: "hub"; root: string; name: string; hub: string; example?: { id: string; name?: string } };
+export type Workspace = {
+  kind: "hub";
+  root: string;
+  name: string;
+  hub: string;
+  example?: { id: string; name?: string };
+};
 /** Opening a workspace: the hub, and the file to open in it (a file opened from outside). */
 export type Entered = { workspace: Workspace | null; open?: string };
 export type Version = { id: string; time: string; author: string; what: string };
@@ -55,10 +156,21 @@ export type Peek = { sessions: Session[]; runtimes: { name: string; version: str
 const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 410: "trash-gone" };
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(url, {
+    method,
+    headers: body ? { "content-type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
   const j = await r.json().catch(() => ({ error: r.statusText }));
   // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
-  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { body: j, status: r.status, reason: REASONS[r.status] ?? "refused", install: j.install, ...(j.id ? { id: j.id, help: docsUrl(j.id) } : {}) });
+  if (!r.ok)
+    throw Object.assign(new Error(j.error ?? r.statusText), {
+      body: j,
+      status: r.status,
+      reason: REASONS[r.status] ?? "refused",
+      install: j.install,
+      ...(j.id ? { id: j.id, help: docsUrl(j.id) } : {}),
+    });
   return j as T;
 }
 const q = (p: string) => encodeURIComponent(p);
@@ -66,21 +178,32 @@ const q = (p: string) => encodeURIComponent(p);
 export const api = {
   hub: () => call<HubConf>("GET", "/api/hub"),
   hubs: () => call<KnownHub[]>("GET", "/api/hubs"),
-  hubSet: (key: "name" | "author" | "keep" | "ignore", value: string) => call<HubConf>("POST", "/api/hub/config", { key, value }),
+  hubSet: (key: "name" | "author" | "keep" | "ignore", value: string) =>
+    call<HubConf>("POST", "/api/hub/config", { key, value }),
   /** The hub's packages as it opens (malachite#204): its own installed for you when you trust it, else the question. */
   hubPackagesOpen: () => call<HubPackages>("POST", "/api/hub/packages/open", {}),
   hubPackagesAnswer: (a: { install: string[]; trust: boolean; asked: { name: string; version: string }[] }) =>
-    call<{ installed: Installed[]; failed: { name: string; version: string; why: string }[]; notice: HubNeedRow[] }>("POST", "/api/hub/packages/answer", a),
+    call<{ installed: Installed[]; failed: { name: string; version: string; why: string }[]; notice: HubNeedRow[] }>(
+      "POST",
+      "/api/hub/packages/answer",
+      a,
+    ),
   /** The NeedsNotice's rows checked again, and its Install: the hub's own from its folder (`path`), else from an index. */
   hubPackagesCheck: () => call<{ notice: HubNeedRow[]; trusted: boolean }>("POST", "/api/hub/packages/check", {}),
   /** Trust this hub: its own packages install and update without asking (kept in your settings). */
   hubTrust: (trusted: boolean) => call<{ trusted: boolean }>("POST", "/api/hub/trust", { trusted }),
   /** Make a package (malachite#204): `paths` as listed (taken or not), else the hub's files something takes. */
-  makeFiles: (paths?: string[]) => call<{ path: string; takes: string | null; kind: string | null }[]>("POST", "/api/make/files", paths ? { paths } : {}),
+  makeFiles: (paths?: string[]) =>
+    call<{ path: string; takes: string | null; kind: string | null }[]>(
+      "POST",
+      "/api/make/files",
+      paths ? { paths } : {},
+    ),
   /** The dry run (`package make --dry-run`) as the kit's MakePackage takes it, with `installed`: the package of that
    *  name you have already, else null. */
   makeDry: (name: string, files: string[]) => call<MakeDry>("POST", "/api/make/dry", { name, files }),
-  makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string }) => call<Made>("POST", "/api/make", o),
+  makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string }) =>
+    call<Made>("POST", "/api/make", o),
   /** Install it for me now: a folder this server's make wrote; how many add-ons it installed. */
   installMade: (folder: string) => call<{ installed: number }>("POST", "/api/make/install", { folder }),
   /** Save as .pbpkg… (`package pack`): into that folder. */
@@ -92,14 +215,21 @@ export const api = {
   /** Add to this hub…: `name = "^<version you have>"` in hub.toml [packages]; the table's rows again. */
   hubPackageAdd: (name: string) => call<{ notice: HubNeedRow[] }>("POST", "/api/hub/packages/add", { package: name }),
   /** ×: the entry off hub.toml [packages], never an uninstall; the table's rows again. */
-  hubPackageTakeOff: (name: string) => call<{ notice: HubNeedRow[] }>("POST", "/api/hub/packages/takeoff", { package: name }),
+  hubPackageTakeOff: (name: string) =>
+    call<{ notice: HubNeedRow[] }>("POST", "/api/hub/packages/takeoff", { package: name }),
   /** `ask`: the hub's own in a hub you don't trust, not installed: its question again. */
-  hubPackagesInstall: (i: { package: string; version: string; path?: string }) => call<{ ask?: HubPackages }>("POST", "/api/hub/packages/install", i),
+  hubPackagesInstall: (i: { package: string; version: string; path?: string }) =>
+    call<{ ask?: HubPackages }>("POST", "/api/hub/packages/install", i),
   /** Install all's hub packages: the question again, unless you trust the hub. */
   hubPackagesAsk: (packages: string[]) => call<HubPackages>("POST", "/api/hub/packages/ask", { packages }),
-  workspace: () => call<{ workspace: Workspace | null; home: string; notHub?: { name: string; path: string } }>("GET", "/api/workspace"),
+  workspace: () =>
+    call<{ workspace: Workspace | null; home: string; notHub?: { name: string; path: string } }>(
+      "GET",
+      "/api/workspace",
+    ),
   /** { id }: a known hub; { path }: a folder or a file (a plain folder throws with `body.notHub`), `make` makes it a hub; {}: close. */
-  enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>) => call<Entered>("POST", "/api/workspace", to),
+  enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>) =>
+    call<Entered>("POST", "/api/workspace", to),
   hubNew: (name: string) => call<Entered>("POST", "/api/hubs/new", { name }),
   recent: () => call<RecentStore>("GET", "/api/recent"),
   opened: (p: string) => call("POST", "/api/recent", { path: p }),
@@ -107,16 +237,20 @@ export const api = {
   /** malachite.toml, the editor settings file: its path as shown and its text (null while there is none). */
   /** malachite.toml, where the editor settings and Files' choice were kept before settings.json: read once, to move them. */
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),
-  hubForget: (id: string, packages: string[] = []) => call<{ removed: string[]; failed: { name: string; why: string }[] }>("POST", "/api/hubs/remove", { id, packages }),
+  hubForget: (id: string, packages: string[] = []) =>
+    call<{ removed: string[]; failed: { name: string; why: string }[] }>("POST", "/api/hubs/remove", { id, packages }),
   /** What removing a hub from the list offers to remove too: what only it brought (malachite#204). */
   hubBrought: (id: string) => call<Brought>("POST", "/api/hubs/brought", { id }),
   /** The registry's apps: the types each opens (apps.toml `opens`) and whether it is installed. */
   apps: () => call<RegistryApp[]>("GET", "/api/apps"),
-  openIn: (app: string, p: string, copy: boolean) => call<{ url: string; folder: string; file: string }>("POST", "/api/apps/open", { app, path: p, copy }),
+  openIn: (app: string, p: string, copy: boolean) =>
+    call<{ url: string; folder: string; file: string }>("POST", "/api/apps/open", { app, path: p, copy }),
   /** What runs now (`paperboat session list`): Switch app… keeps this hub's. */
   sessions: () => call<AppSession[]>("GET", "/api/sessions"),
-  versions: (p: string) => call<{ ok: boolean; example?: boolean; versions: Version[] }>("GET", `/api/versions?path=${q(p)}`),
-  restoreVersion: (id: string, p: string) => call<{ id: string | null }>("POST", "/api/versions/restore", { id, path: p }),
+  versions: (p: string) =>
+    call<{ ok: boolean; example?: boolean; versions: Version[] }>("GET", `/api/versions?path=${q(p)}`),
+  restoreVersion: (id: string, p: string) =>
+    call<{ id: string | null }>("POST", "/api/versions/restore", { id, path: p }),
   about: () => call<{ format: number; paperboat: string | null }>("GET", "/api/about"),
   tree: () => call<Entry[]>("GET", "/api/tree"),
   index: () => call<Item[]>("GET", "/api/index"),
@@ -128,19 +262,27 @@ export const api = {
   save: (p: string, text: string) => call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, { text }),
   /** A file a link names, not written yet, from its starter (server/starters.ts). */
   createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
-  create: (dir: string, title: string, kind = "note") => call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, kind }),
+  create: (dir: string, title: string, kind = "note") =>
+    call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, kind }),
   /** New note from a template (malachite#204): the installed ones, by package; a note made from one. */
   templates: () => call<TemplateShelf[]>("GET", "/api/templates"),
-  createFrom: (dir: string, title: string, template: { name: string; file: string }) => call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, template }),
+  createFrom: (dir: string, title: string, template: { name: string; file: string }) =>
+    call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, template }),
   folder: (p: string) => call<{ path: string; expect?: Stamp }>("POST", "/api/folder", { path: p }),
   /** `expect` and `undone`: undo in Files (fileOps). What the move carried (a note's diagrams) comes back. */
   move: (from: string, to: string, expect?: Stamp, undone = false) =>
-    call<{ expect: Stamp; changed: boolean; carried: { moved: { from: string; to: string }[]; copied: { path: string }[] } }>("POST", "/api/move", { from, to, expect, undone }),
+    call<{
+      expect: Stamp;
+      changed: boolean;
+      carried: { moved: { from: string; to: string }[]; copied: { path: string }[] };
+    }>("POST", "/api/move", { from, to, expect, undone }),
   /** `prune`: folders made for it, removed after it while empty (undo of a linked file's create). */
-  trash: (p: string, expect?: Stamp, prune: string[] = [], undone = false) => call<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect, prune, undone }),
+  trash: (p: string, expect?: Stamp, prune: string[] = [], undone = false) =>
+    call<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect, prune, undone }),
   trashed: () => call<Trashed[]>("GET", "/api/trash"),
   /** Back where it was, or to `to`; beside a newcomer as "name (restored)". */
-  restore: (id: string, to?: string, undone = false) => call<{ path: string; expect?: Stamp }>("POST", "/api/trash/restore", { id, to, undone }),
+  restore: (id: string, to?: string, undone = false) =>
+    call<{ path: string; expect?: Stamp }>("POST", "/api/trash/restore", { id, to, undone }),
   purge: (id: string) => call("POST", "/api/trash/delete", { id }),
   emptyTrash: () => call("POST", "/api/trash/empty", {}),
   seal: (p: string) => call("POST", "/api/seal", { path: p }),
@@ -165,7 +307,8 @@ export const api = {
   /** What installing an example's package would add (its install's dry run), for the kit's ExampleOffer (paperboat#296). */
   examplePlan: (pkg: string) => call<unknown>("POST", "/api/examples/plan", { package: pkg }),
   /** Install an example's package for you; the examples again, its own now among them. */
-  installExamplePackage: (pkg: string, version?: string) => call<Example[]>("POST", "/api/examples/install", { package: pkg, version }),
+  installExamplePackage: (pkg: string, version?: string) =>
+    call<Example[]>("POST", "/api/examples/install", { package: pkg, version }),
   /** The banner's Copy: into <to>/<its folder>, a hub of its own, opened in a new window. */
   copyExample: (id: string, to: string) => call<{ path: string }>("POST", "/api/examples/copy", { id, to }),
   runtimes: () => call<Peek>("GET", "/api/runtimes"),
@@ -186,14 +329,24 @@ export const api = {
 export const settingsIO = httpSettingsIO({
   listen: (on) => listen(on),
   // malachite.toml's [editor], [themes.*] and [files] show, what the user set there: moved into settings.json once
-  legacy: () => api.config().then((c) => ({ ...editorFromToml(c.text), ...(c.text && /^\s*\[files\]/m.test(c.text) ? { "malachite.files": shownIn(c.text) } : {}) })),
-  legacyName: "malachite.toml",   // moved once, then never read again
+  legacy: () =>
+    api.config().then((c) => ({
+      ...editorFromToml(c.text),
+      ...(c.text && /^\s*\[files\]/m.test(c.text) ? { "malachite.files": shownIn(c.text) } : {}),
+    })),
+  legacyName: "malachite.toml", // moved once, then never read again
 });
 
-
 export function patchItems(items: Item[], updated: Item[], gone: string[]): Item[] {
-  const upd = new Map(updated.map((i) => [i.path, i])), out = new Set(gone);
-  const next = items.filter((i) => !out.has(i.path)).map((i) => { const u = upd.get(i.path); upd.delete(i.path); return u ?? i; });
+  const upd = new Map(updated.map((i) => [i.path, i])),
+    out = new Set(gone);
+  const next = items
+    .filter((i) => !out.has(i.path))
+    .map((i) => {
+      const u = upd.get(i.path);
+      upd.delete(i.path);
+      return u ?? i;
+    });
   return upd.size ? [...next, ...upd.values()].sort((a, b) => a.path.localeCompare(b.path)) : next;
 }
 

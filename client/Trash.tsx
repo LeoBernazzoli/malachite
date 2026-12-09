@@ -10,15 +10,32 @@ const DAY = 86400_000;
  *  head isn't shown): the kit's words, the same in every app (paperboat-ui#220). */
 export const kept = (keep: HubConf["keep"]) => keptWords(keep === "90d" ? 90 * DAY : keep === "1y" ? 365 * DAY : null);
 
-export function HubTrash({ version, onRestored, fail }: { version: number; onRestored: (path: string, was: string) => void; fail: (e: unknown) => void }) {
+export function HubTrash({
+  version,
+  onRestored,
+  fail,
+}: {
+  version: number;
+  onRestored: (path: string, was: string) => void;
+  fail: (e: unknown) => void;
+}) {
   const [list, setList] = useState<Trashed[] | null>(null);
-  const load = () => { api.trashed().then(setList, fail); };
+  const load = () => {
+    api.trashed().then(setList, fail);
+  };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [version]);
   return (
-    <Trash list={list}
-      onRestore={(t) => api.restore(t.id).then((r) => { load(); onRestored(r.path, t.path); }, fail)}
+    <Trash
+      list={list}
+      onRestore={(t) =>
+        api.restore(t.id).then((r) => {
+          load();
+          onRestored(r.path, t.path);
+        }, fail)
+      }
       onDelete={(t) => api.purge(t.id).then(load, fail)}
-      onEmpty={() => api.emptyTrash().then(load, fail)} />
+      onEmpty={() => api.emptyTrash().then(load, fail)}
+    />
   );
 }

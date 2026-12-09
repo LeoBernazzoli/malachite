@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    // docs/export/ is written by `npm run docs:export`, which CI checks byte for byte
+    "includes": ["**", "!docs/export"]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always" } },
+  // the workflows keep their one-line `with: { … }` maps; scripts/lint-workflows.sh checks them
+  "yaml": { "formatter": { "enabled": false } },
+  // prose and the round-trip fixtures (test/roundtrip/, kept byte for byte) are not reformatted
+  "markdown": { "formatter": { "enabled": false } },
+  // app.css keeps a rule to a line: one property per line would triple it; it is still linted
+  "css": { "formatter": { "enabled": false } },
+  // import sorting reorders lines: left for a later, separate change
+  "assist": { "enabled": false },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      // warn, not error: the code broke these when the linter came in (the PR lists the counts); tighten one at a time
+      "correctness": { "useExhaustiveDependencies": "warn" },
+      "suspicious": {
+        "useIterableCallbackReturn": "warn",
+        "noControlCharactersInRegex": "warn",
+        "noArrayIndexKey": "warn",
+        "noAssignInExpressions": "warn"
+      },
+      "a11y": {
+        "useSemanticElements": "warn",
+        "noStaticElementInteractions": "warn",
+        "useKeyWithClickEvents": "warn",
+        "noAutofocus": "warn",
+        "useValidAriaRole": "warn",
+        "noNoninteractiveTabindex": "warn",
+        "useAriaPropsSupportedByRole": "warn"
+      },
+      "security": { "noDangerouslySetInnerHtml": "warn" }
+    }
+  }
+}

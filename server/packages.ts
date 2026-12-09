@@ -30,21 +30,37 @@ export function recorded(manifest: string): { name: string; uuid: string; tree: 
 
 // Pkg's folder for a version, `packages/<name>/<slug>`: Base.version_slug, five base-62 digits of the crc32c of
 // the uuid (a UInt128's bytes, little-endian) and then the tree hash
-const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0x82f63b78 : n >>> 1; return n >>> 0; });
-const crc32c = (bytes: Buffer, crc = 0) => { crc = ~crc >>> 0; for (const b of bytes) crc = CRC[(crc ^ b) & 0xff] ^ (crc >>> 8); return ~crc >>> 0; };
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0x82f63b78 : n >>> 1;
+  return n >>> 0;
+});
+const crc32c = (bytes: Buffer, crc = 0) => {
+  crc = ~crc >>> 0;
+  for (const b of bytes) crc = CRC[(crc ^ b) & 0xff] ^ (crc >>> 8);
+  return ~crc >>> 0;
+};
 export function slug(uuid: string, tree: string): string {
   let y = crc32c(Buffer.from(tree, "hex"), crc32c(Buffer.from(uuid.replace(/-/g, ""), "hex").reverse()));
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
   let s = "";
-  for (let i = 0; i < 5; i++) { s += chars[y % 62]; y = Math.floor(y / 62); }
+  for (let i = 0; i < 5; i++) {
+    s += chars[y % 62];
+    y = Math.floor(y / 62);
+  }
   return s;
 }
 
 /** The packages the hub's Manifest records that its deps volume (the host folder, or null: none yet) lacks. */
 export function missing(root: string, deps: string | null): string[] {
   let manifest: string;
-  try { manifest = fs.readFileSync(path.join(root, "Manifest.toml"), "utf8"); } catch { return []; }
-  return recorded(manifest).filter((p) => !deps || !fs.existsSync(path.join(deps, "packages", p.name, slug(p.uuid, p.tree)))).map((p) => p.name);
+  try {
+    manifest = fs.readFileSync(path.join(root, "Manifest.toml"), "utf8");
+  } catch {
+    return [];
+  }
+  return recorded(manifest)
+    .filter((p) => !deps || !fs.existsSync(path.join(deps, "packages", p.name, slug(p.uuid, p.tree))))
+    .map((p) => p.name);
 }
 
 /** The hub's Julia deps volume on the host, or null while there is none (paperboatd makes it on a first lease). */
@@ -64,7 +80,11 @@ export const INSTANTIATE = `import Pkg; Pkg.activate(ENV["PAPERBOAT_PROJECT"]; i
 
 /** The last line of Pkg's log worth showing ("Installed Cairo ─ v1.1.1", "Precompiling project…"). */
 export function latest(log: string): string | undefined {
-  return log.split(/[\r\n]/).map((l) => l.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").trim()).filter((l) => l && l !== DONE).at(-1);
+  return log
+    .split(/[\r\n]/)
+    .map((l) => l.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").trim())
+    .filter((l) => l && l !== DONE)
+    .at(-1);
 }
 
 /** Installs the hub's Manifest into its deps volume; `progress` gets Pkg's latest line. `signal` stops it (the
@@ -72,9 +92,16 @@ export function latest(log: string): string | undefined {
  *  saying it finished (a download that failed, a registry that didn't answer) is tried again, up to ATTEMPTS
  *  times, Pkg picking up where it left off; one that can't succeed (PERMANENT) is not. All of them together are
  *  stopped after LIMIT_MS, with why the last one before ended. */
-export async function instantiate(control: Control, hub: Hub, owner: string, signal?: AbortSignal, progress?: (line: string) => void): Promise<void> {
+export async function instantiate(
+  control: Control,
+  hub: Hub,
+  owner: string,
+  signal?: AbortSignal,
+  progress?: (line: string) => void,
+): Promise<void> {
   const deadline = Date.now() + LIMIT_MS;
-  let why = "", attempt = 0;
+  let why = "",
+    attempt = 0;
   while (attempt < ATTEMPTS && Date.now() < deadline && !PERMANENT.test(why)) {
     if (++attempt > 1) progress?.(`trying again (${attempt} of ${ATTEMPTS})`);
     why = await once(control, hub, owner, deadline, why, signal, progress);
@@ -83,36 +110,63 @@ export async function instantiate(control: Control, hub: Hub, owner: string, sig
   throw new PackageError(`Julia's package manager stopped (${attempt} ${attempt === 1 ? "try" : "tries"}):\n${why}`);
 }
 
-const ATTEMPTS = 3, LIMIT_MS = 30 * 60_000;
+const ATTEMPTS = 3,
+  LIMIT_MS = 30 * 60_000;
 /** What Pkg says when trying again can't help: the resolver, a package no registry has, a Manifest it can't read. */
-const PERMANENT = /Unsatisfiable requirements|ResolverError|to be registered|could not be resolved|ParseError|ParserError/;
+const PERMANENT =
+  /Unsatisfiable requirements|ResolverError|to be registered|could not be resolved|ParseError|ParserError/;
 
 /** One install: "" once Pkg says it finished, else why not (paperboatd's reason and the end of Pkg's log).
  *  `before`: why the try before it ended, which the time limit's error names too. */
-async function once(control: Control, hub: Hub, owner: string, deadline: number, before: string, signal?: AbortSignal, progress?: (line: string) => void): Promise<string> {
+async function once(
+  control: Control,
+  hub: Hub,
+  owner: string,
+  deadline: number,
+  before: string,
+  signal?: AbortSignal,
+  progress?: (line: string) => void,
+): Promise<string> {
   const lease = await control.call<Lease>("acquire", {
-    runtime: "julia", mode: "exec", project: hub.root, ...readonly(hub), owner, command: ["julia", "--startup-file=no", "-e", INSTANTIATE], policy: { network: true },
+    runtime: "julia",
+    mode: "exec",
+    project: hub.root,
+    ...readonly(hub),
+    owner,
+    command: ["julia", "--startup-file=no", "-e", INSTANTIATE],
+    policy: { network: true },
   });
   try {
-    let state = lease.state, error = lease.error;
-    for (let shown = ""; state !== "exited" && state !== "failed";) {   // polls: exec leases report no progress event
+    let state = lease.state,
+      error = lease.error;
+    for (let shown = ""; state !== "exited" && state !== "failed"; ) {
+      // polls: exec leases report no progress event
       signal?.throwIfAborted();
       if (Date.now() > deadline) {
-        const { text } = await control.call<{ text: string }>("logs", { lease: lease.id, tail: 4000 }).catch(() => ({ text: "" }));
-        throw new PackageError(`Julia's package manager didn't finish within ${LIMIT_MS / 60_000} minutes:\n${text.slice(-1500)}${before && `\nThe try before it ended:\n${before}`}`);
+        const { text } = await control
+          .call<{ text: string }>("logs", { lease: lease.id, tail: 4000 })
+          .catch(() => ({ text: "" }));
+        throw new PackageError(
+          `Julia's package manager didn't finish within ${LIMIT_MS / 60_000} minutes:\n${text.slice(-1500)}${before && `\nThe try before it ended:\n${before}`}`,
+        );
       }
       await new Promise((z) => setTimeout(z, 400));
       const now = (await control.call<Lease[]>("ps")).find((l) => l.id === lease.id);
       state = now?.state ?? "exited";
       error = now?.error;
       if (progress) {
-        const line = latest((await control.call<{ text: string }>("logs", { lease: lease.id, tail: 20 }).catch(() => ({ text: "" }))).text);
-        if (line && line !== shown) progress(shown = line);
+        const line = latest(
+          (await control.call<{ text: string }>("logs", { lease: lease.id, tail: 20 }).catch(() => ({ text: "" })))
+            .text,
+        );
+        if (line && line !== shown) progress((shown = line));
       }
     }
     const { text } = await control.call<{ text: string }>("logs", { lease: lease.id, tail: 4000 });
     if (text.split(/\r?\n/).includes(DONE)) return "";
-    return text.trim() ? (error ? `${error}\n` : "") + text.slice(-1500) : `it ended (${error || state}) before writing anything`;
+    return text.trim()
+      ? (error ? `${error}\n` : "") + text.slice(-1500)
+      : `it ended (${error || state}) before writing anything`;
   } finally {
     control.call("release", { lease: lease.id, stop: true }).catch(() => {});
   }

@@ -6,10 +6,17 @@ import path from "node:path";
 import { test } from "node:test";
 
 const SRC = path.resolve(import.meta.dirname, "../client");
-const files = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true })
-  .flatMap((e) => e.isDirectory() ? files(path.join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []);
+const files = (dir: string): string[] =>
+  fs
+    .readdirSync(dir, { withFileTypes: true })
+    .flatMap((e) =>
+      e.isDirectory() ? files(path.join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : [],
+    );
 
 test("Malachite renders no native <select>: every dropdown is the kit Select", () => {
   const native = files(SRC).filter((f) => /<select[\s>]/.test(fs.readFileSync(f, "utf8").replace(/\/\/.*$/gm, "")));
-  assert.deepEqual(native.map((f) => path.relative(SRC, f)), []);
+  assert.deepEqual(
+    native.map((f) => path.relative(SRC, f)),
+    [],
+  );
 });

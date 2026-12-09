@@ -13,35 +13,75 @@ import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 
 const write = (root: string, files: Record<string, string>) => {
-  for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); }
+  for (const [f, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    fs.writeFileSync(path.join(root, f), text);
+  }
 };
 const FILES = {
-  "a.md": "# Step\n\nThe model and the fit, as run cards:\n\n![[models/step.jl]]\n\n![[fit.py]]\n\n![[dump.py]]\n\n![[huge.py]]\n",
-  "dump.py": "x".repeat(1_000_001),   // over a card's limit
-  "huge.py": "x".repeat(12_345_678),   // 12.3 MB: the size in the kit's steps
+  "a.md":
+    "# Step\n\nThe model and the fit, as run cards:\n\n![[models/step.jl]]\n\n![[fit.py]]\n\n![[dump.py]]\n\n![[huge.py]]\n",
+  "dump.py": "x".repeat(1_000_001), // over a card's limit
+  "huge.py": "x".repeat(12_345_678), // 12.3 MB: the size in the kit's steps
   "sealed.md": "---\nid: n_sealed\nsealed: 2026-11-29T10:00:00Z\n---\n# Sealed\n\n![[fit.py]]\n",
   "models/step.jl": "step_one\n",
   "fit.py": "fit_one\n",
 };
-const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+const walk = (d: string): string[] =>
+  fs
+    .readdirSync(d, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
 
-test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, source, Open; an example writes nothing", { skip, timeout: 120_000 }, async () => {
+test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, source, Open; an example writes nothing", {
+  skip,
+  timeout: 120_000,
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-cards-")));
-  const hub = path.join(tmp, "hub"), ipc = path.join(tmp, "ipc"), shots = process.env.PB_SHOTS, evals: string[] = [];
+  const hub = path.join(tmp, "hub"),
+    ipc = path.join(tmp, "ipc"),
+    shots = process.env.PB_SHOTS,
+    evals: string[] = [];
   write(hub, { ".malachite/hub.toml": 'id = "h_cardstest"\nname = "cards"\nschema = 3\n', ...FILES });
-  const ex = path.join(tmp, "examples", "malachite", "lab"), bin = path.join(tmp, "paperboat");
-  write(ex, { "example.toml": 'app = "malachite"\nname = "Lab"\n', ".malachite/hub.toml": 'id = "h_cardsexample"\nname = "lab"\nschema = 3\n', ...FILES });
-  fs.writeFileSync(bin, `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }])}'\n`, { mode: 0o755 });
+  const ex = path.join(tmp, "examples", "malachite", "lab"),
+    bin = path.join(tmp, "paperboat");
+  write(ex, {
+    "example.toml": 'app = "malachite"\nname = "Lab"\n',
+    ".malachite/hub.toml": 'id = "h_cardsexample"\nname = "lab"\nschema = 3\n',
+    ...FILES,
+  });
+  fs.writeFileSync(
+    bin,
+    `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }])}'\n`,
+    { mode: 0o755 },
+  );
   fs.mkdirSync(ipc);
-  const rsrv = fakeRuntime(path.join(ipc, "runtime.sock"), evals), dsrv = fakeDaemon(path.join(tmp, "control.sock"), ipc, { calls: [] });
+  const rsrv = fakeRuntime(path.join(ipc, "runtime.sock"), evals),
+    dsrv = fakeDaemon(path.join(tmp, "control.sock"), ipc, { calls: [] });
 
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
+  const env = {
+    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
+    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
+  };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_BIN = bin;
   const { server } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -68,14 +108,19 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     // never run: the path, the language, "not run" and its Run
     const one = await open();
     await card(one, "models/step.jl").waitFor();
-    assert.match(await card(one, "models/step.jl").locator(".chd").innerText(), /models\/step\.jl[\s\S]*julia[\s\S]*not run/);
+    assert.match(
+      await card(one, "models/step.jl").locator(".chd").innerText(),
+      /models\/step\.jl[\s\S]*julia[\s\S]*not run/,
+    );
     assert.match(await card(one, "fit.py").locator(".chd").innerText(), /fit\.py[\s\S]*python[\s\S]*not run/);
     await shoot(one, "never");
 
     // Run: the file's text runs; its output below; cached
     await card(one, "models/step.jl").getByRole("button", { name: /^Run/ }).first().click();
     await card(one, "models/step.jl").locator(".out").getByText("step_one").waitFor();
-    await pill(one, "models/step.jl").getByText(/^cached · \d\d:\d\d$/).waitFor();
+    await pill(one, "models/step.jl")
+      .getByText(/^cached · \d\d:\d\d$/)
+      .waitFor();
     // Ctrl Enter in a card runs it
     await card(one, "fit.py").locator(".rsrc").focus();
     await one.keyboard.press("Control+Enter");
@@ -83,21 +128,37 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     assert.deepEqual(evals, ["step_one\n", "fit_one\n"], "each ran once");
 
     // the source folds open
-    await card(one, "models/step.jl").getByRole("button", { name: /Source/ }).click();
+    await card(one, "models/step.jl")
+      .getByRole("button", { name: /Source/ })
+      .click();
     await card(one, "models/step.jl").locator(".cm-content").getByText("step_one").waitFor();
     await shoot(one, "fresh");
 
     // a file over the limit: never read, its card says so, no Run
     await card(one, "dump.py").getByText("Too big to run in a note").waitFor();
     assert.equal(await card(one, "dump.py").getByRole("button", { name: /^Run/ }).count(), 0);
-    assert.match(await card(one, "huge.py").innerText(), /huge\.py is 12 MB; a run card reads files up to 1 MB/, "the kit's formatBytes: 12 MB, not 12.3 MB");
+    assert.match(
+      await card(one, "huge.py").innerText(),
+      /huge\.py is 12 MB; a run card reads files up to 1 MB/,
+      "the kit's formatBytes: 12 MB, not 12.3 MB",
+    );
 
     // the file changes: stale, the banner says when with Rerun, the last output kept, dimmed
     fs.writeFileSync(path.join(hub, "models/step.jl"), "step_two\n");
     await pill(one, "models/step.jl").getByText("stale · file changed").waitFor();
-    assert.match(await card(one, "models/step.jl").getByRole("status").innerText(), /step\.jl changed at \d\d:\d\d, after this ran\. The output below is from \d\d:\d\d\.\s*\w{7} → \w{7}[\s\S]*Rerun/);
+    assert.match(
+      await card(one, "models/step.jl").getByRole("status").innerText(),
+      /step\.jl changed at \d\d:\d\d, after this ran\. The output below is from \d\d:\d\d\.\s*\w{7} → \w{7}[\s\S]*Rerun/,
+    );
     assert.ok(await card(one, "models/step.jl").locator(".out.prev").getByText("step_one").isVisible());
-    assert.equal(await card(one, "models/step.jl").locator(".chd").getByRole("button", { name: /^Rerun/ }).count(), 1, "the head's key is Rerun");
+    assert.equal(
+      await card(one, "models/step.jl")
+        .locator(".chd")
+        .getByRole("button", { name: /^Rerun/ })
+        .count(),
+      1,
+      "the head's key is Rerun",
+    );
     await shoot(one, "stale");
 
     // Note › Run all cells runs the cards, in the note's order
@@ -105,18 +166,33 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     await one.getByRole("menubar").getByRole("menuitem", { name: "Note", exact: true }).click();
     await one.getByRole("menuitem", { name: /^Run all cells/ }).click();
     await card(one, "models/step.jl").locator(".out").getByText("step_two").waitFor();
-    await pill(one, "models/step.jl").getByText(/^cached/).waitFor();
+    await pill(one, "models/step.jl")
+      .getByText(/^cached/)
+      .waitFor();
     await waitFor(() => evals.length === 2);
     assert.deepEqual(evals, ["step_two\n", "fit_one\n"]);
 
     // a run that fails: failed, the runtime's error, and the last good result kept below it, dimmed
     const hash = await card(one, "fit.py").locator(".rsrc .row-end").innerText();
     fs.writeFileSync(path.join(hub, "fit.py"), "fail");
-    await one.waitForFunction((h) => document.querySelector('[aria-label="Run card fit.py"] .rsrc .row-end')?.textContent !== h, hash);   // the new text, read again
-    await card(one, "fit.py").getByRole("status").getByRole("button", { name: /^Rerun/ }).click();
-    await pill(one, "fit.py").getByText(/^failed · \d\d:\d\d$/).waitFor();
-    await card(one, "fit.py").locator(".out pre.err").getByText(/ValueError: no/).waitFor();
-    await card(one, "fit.py").getByText(/^the last good result \(\d\d:\d\d, \w{7}\) is kept: Clear output forgets it$/).waitFor();
+    await one.waitForFunction(
+      (h) => document.querySelector('[aria-label="Run card fit.py"] .rsrc .row-end')?.textContent !== h,
+      hash,
+    ); // the new text, read again
+    await card(one, "fit.py")
+      .getByRole("status")
+      .getByRole("button", { name: /^Rerun/ })
+      .click();
+    await pill(one, "fit.py")
+      .getByText(/^failed · \d\d:\d\d$/)
+      .waitFor();
+    await card(one, "fit.py")
+      .locator(".out pre.err")
+      .getByText(/ValueError: no/)
+      .waitFor();
+    await card(one, "fit.py")
+      .getByText(/^the last good result \(\d\d:\d\d, \w{7}\) is kept: Clear output forgets it$/)
+      .waitFor();
     assert.ok(await card(one, "fit.py").locator(".out.prev").getByText("fit_one").isVisible());
     await shoot(one, "error");
 
@@ -129,7 +205,11 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     assert.equal(await card(one, "fit.py").locator(".out").count(), 0);
 
     // the server keeps a sealed note's outputs, whatever asks
-    const sealed = await fetch(`${url}api/clear`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: "sealed.md", file: "fit.py" }) });
+    const sealed = await fetch(`${url}api/clear`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: url.slice(0, -1) },
+      body: JSON.stringify({ path: "sealed.md", file: "fit.py" }),
+    });
     assert.equal(sealed.status, 409);
 
     // Open opens the file in a tab
@@ -138,22 +218,34 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
 
     // an example: a card runs, and nothing is written in the example
     const before = walk(ex).sort();
-    const r = await fetch(`${url}api/workspace`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: ex }) });
+    const r = await fetch(`${url}api/workspace`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: url.slice(0, -1) },
+      body: JSON.stringify({ path: ex }),
+    });
     assert.equal(r.status, 200, await r.text());
     const two = await open();
     await two.getByRole("note", { name: "Lab: an example" }).waitFor({ timeout: 5000 });
     await card(two, "fit.py").getByRole("button", { name: /^Run/ }).first().click();
     await card(two, "fit.py").locator(".out").getByText("fit_one").waitFor();
-    await pill(two, "fit.py").getByText(/^cached/).waitFor();
+    await pill(two, "fit.py")
+      .getByText(/^cached/)
+      .waitFor();
     assert.deepEqual(walk(ex).sort(), before, "the example's folder is as it was");
   } catch (e) {
-    if (shots) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, `runcards-failed-${i}.png`) }).catch(() => {});
+    if (shots)
+      for (const [i, c] of browser.contexts().entries())
+        for (const p of c.pages())
+          await p.screenshot({ path: path.join(shots, `runcards-failed-${i}.png`) }).catch(() => {});
     throw e;
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
-    rsrv.close(); dsrv.close();
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    rsrv.close();
+    dsrv.close();
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

@@ -7,7 +7,7 @@ import { appDocs } from "@paperboatlab/ui";
 import type { HelpEntry } from "@paperboatlab/ui/export";
 import { MESSAGES } from "../shared/messages.ts";
 
-declare const __DOCS__: string;   // scripts/build.ts: a release's version, else "next"
+declare const __DOCS__: string; // scripts/build.ts: a release's version, else "next"
 
 /** The app's name in the docs' URLs. */
 export const APP = "malachite";
@@ -63,5 +63,8 @@ export const INTERFACE = [
  *  docsVersion in scripts/build.ts), a catalogue message as a toast with Learn more (`toast`, and `news` for one the
  *  server worded), F1 and Malachite's docs: the kit's appDocs, from Malachite's ids and messages. */
 export const { HELP, docsAt, docsUrl, toast, news, f1Key, openDocs } = appDocs({
-  app: APP, version: typeof __DOCS__ === "string" ? __DOCS__ : undefined, ids: INTERFACE, messages: MESSAGES,
+  app: APP,
+  version: typeof __DOCS__ === "string" ? __DOCS__ : undefined,
+  ids: INTERFACE,
+  messages: MESSAGES,
 });

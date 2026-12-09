@@ -13,14 +13,29 @@ import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { isTrusted } from "../server/trust.ts";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 
 /** A stand-in CLI: the hub wants optimization (an index's, missing until installed) and mytools (its own, installed). */
 function cli(tmp: string, hub: string): string {
-  const bin = path.join(tmp, "paperboat-standin"), done = path.join(tmp, "installed"), own = path.join(hub, "packages", "mytools");
-  fs.writeFileSync(bin, `#!/usr/bin/env node
+  const bin = path.join(tmp, "paperboat-standin"),
+    done = path.join(tmp, "installed"),
+    own = path.join(hub, "packages", "mytools");
+  fs.writeFileSync(
+    bin,
+    `#!/usr/bin/env node
 const fs = require("node:fs"), [a, b, c] = process.argv.slice(2), has = fs.existsSync(${JSON.stringify(done)});
 if (a === "package" && b === "check") {
   console.log(JSON.stringify([
@@ -38,34 +53,62 @@ if (a === "package" && b === "check") {
 } else if (a === "package" && b === "install" && c === "optimization@0.2.0") {
   fs.writeFileSync(${JSON.stringify(done)}, ""); console.log("{}");
 } else console.log("[]");
-`, { mode: 0o755 });
+`,
+    { mode: 0o755 },
+  );
   return bin;
 }
 
-test("Settings › Hub › Packages: the table, Install, Trust this hub; removing the hub offers what only it brought", { skip, timeout: 60_000 }, async () => {
+test("Settings › Hub › Packages: the table, Install, Trust this hub; removing the hub offers what only it brought", {
+  skip,
+  timeout: 60_000,
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-hubset-")));
   const hub = path.join(tmp, "hub");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.mkdirSync(path.join(hub, "packages", "mytools"), { recursive: true });
   const toml = path.join(hub, ".malachite", "hub.toml");
-  fs.writeFileSync(toml, 'id = "h_hubset"\nname = "Pump study"\nschema = 3\n\n[packages]\noptimization = "^0.2"\nmytools = { path = "packages/mytools" }\n');
+  fs.writeFileSync(
+    toml,
+    'id = "h_hubset"\nname = "Pump study"\nschema = 3\n\n[packages]\noptimization = "^0.2"\nmytools = { path = "packages/mytools" }\n',
+  );
 
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = cli(tmp, hub);
+  const env = {
+    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
+    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
+  };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_BIN = cli(tmp, hub);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
   try {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
-    await page.getByRole("note", { name: /needs 2 packages/ }).waitFor({ timeout: 10_000 });   // the hub is open
+    await page.getByRole("note", { name: /needs 2 packages/ }).waitFor({ timeout: 10_000 }); // the hub is open
     await page.keyboard.press("Control+,");
-    await page.getByRole("button", { name: "Hub", exact: true }).or(page.getByRole("tab", { name: "Hub" })).first().click();
+    await page
+      .getByRole("button", { name: "Hub", exact: true })
+      .or(page.getByRole("tab", { name: "Hub" }))
+      .first()
+      .click();
     const table = page.locator("table.hub-packages");
     await table.waitFor({ timeout: 10_000 });
     const row = (n: string) => table.locator(`tr[data-package="${n}"]`);
-    assert.deepEqual((await row("optimization").locator("td").allInnerTexts()).slice(0, 4), ["optimization", "^0.2", "paperboat-index", "not installedInstall"]);
-    assert.deepEqual((await row("mytools").locator("td").allInnerTexts()).slice(0, 4), ["mytools", "0.3.0", "this hub · packages/mytools", "0.3.0"]);
+    assert.deepEqual((await row("optimization").locator("td").allInnerTexts()).slice(0, 4), [
+      "optimization",
+      "^0.2",
+      "paperboat-index",
+      "not installedInstall",
+    ]);
+    assert.deepEqual((await row("mytools").locator("td").allInnerTexts()).slice(0, 4), [
+      "mytools",
+      "0.3.0",
+      "this hub · packages/mytools",
+      "0.3.0",
+    ]);
     await table.scrollIntoViewIfNeeded();
     await shoot(page, "hub-packages");
     await row("optimization").getByRole("button", { name: "Install" }).click();
@@ -74,16 +117,23 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
     const trust = page.getByRole("switch", { name: "Trust this hub" });
     assert.equal(await trust.getAttribute("aria-checked"), "false", "a hub opened here isn't trusted until you say");
     await trust.click();
-    await page.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Trust this hub"]')?.getAttribute("aria-checked") === "true");
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[role="switch"][aria-label="Trust this hub"]')?.getAttribute("aria-checked") === "true",
+    );
     assert.equal(isTrusted("h_hubset", hub), true, "kept in your settings");
     await trust.click();
-    await page.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Trust this hub"]')?.getAttribute("aria-checked") === "false");
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[role="switch"][aria-label="Trust this hub"]')?.getAttribute("aria-checked") ===
+        "false",
+    );
     assert.equal(isTrusted("h_hubset", hub), false);
 
     // Add to this hub…: what you have that the hub doesn't ask for; it goes in at ^ the version you have
     await page.getByRole("button", { name: "Add to this hub…" }).click();
     const add = page.getByRole("dialog", { name: "Add a package to Pump study" });
-    await add.getByRole("radio").first().waitFor();   // the packages you have, once asked
+    await add.getByRole("radio").first().waitFor(); // the packages you have, once asked
     assert.equal(await add.getByRole("radio").count(), 1, "mytools and optimization are in the hub already");
     await add.getByRole("radio", { name: /control/ }).check();
     await add.getByText("0.3.1 installed · would add control = ^0.3.1").waitFor();
@@ -95,7 +145,8 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
     // ×: the entry off hub.toml, nothing uninstalled; the line under the table says so
     await page.getByText("Taking one off the hub never uninstalls it: that is the Launcher's Packages page.").waitFor();
     await row("mytools").getByRole("button", { name: "Take mytools off this hub" }).click();
-    for (let i = 0; i < 100 && /mytools/.test(fs.readFileSync(toml, "utf8")); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 100 && /mytools/.test(fs.readFileSync(toml, "utf8")); i++)
+      await new Promise((r) => setTimeout(r, 100));
     assert.doesNotMatch(fs.readFileSync(toml, "utf8"), /mytools/);
     assert.ok(!fs.existsSync(path.join(tmp, "installed-removed")), "never uninstalled");
 
@@ -107,12 +158,15 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
     await dlg.getByText("optimization stays: you installed it yourself.").waitFor();
     await shoot(page, "remove-hub");
     await dlg.getByRole("button", { name: "Remove" }).click();
-    for (let i = 0; i < 100 && !fs.existsSync(path.join(tmp, "installed-removed")); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 100 && !fs.existsSync(path.join(tmp, "installed-removed")); i++)
+      await new Promise((r) => setTimeout(r, 100));
     assert.equal(fs.readFileSync(path.join(tmp, "installed-removed"), "utf8"), "mytools");
   } finally {
     await browser.close();
     server.close();
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

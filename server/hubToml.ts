@@ -6,17 +6,20 @@
 
 const PACKAGE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const HEADER = /^\s*\[\s*packages\s*\]\s*(#.*)?$/;
-const OTHER_PACKAGES = /^\s*\[\[?\s*"?packages"?\s*[.\]]/;   // [packages.x], [[packages]]
+const OTHER_PACKAGES = /^\s*\[\[?\s*"?packages"?\s*[.\]]/; // [packages.x], [[packages]]
 const ANY_HEADER = /^\s*\[/;
 const KEY = /^(\s*(?:"([a-z0-9][a-z0-9-]*)"|([a-z0-9][a-z0-9-]*))\s*=\s*)(.*)$/;
 
 const REFUSED = "hub.toml's [packages] is written in a way Malachite doesn't change: edit it by hand";
-const refuse = (): never => { throw new Error(REFUSED); };
+const refuse = (): never => {
+  throw new Error(REFUSED);
+};
 
 /** Where a value ends on its line (before a comment), or -1 when it doesn't end there (an inline table or array, or a
  *  string, left open). */
 function valueEnd(v: string): number {
-  let depth = 0, quote = "";
+  let depth = 0,
+    quote = "";
   for (let i = 0; i < v.length; i++) {
     const c = v[i];
     if (quote) {
@@ -35,12 +38,15 @@ function valueEnd(v: string): number {
 type Entry = { line: number; name: string; prefix: string; value: string; rest: string };
 /** The [packages] table: its header's line, where it ends (the next header, or the end), and its entries. */
 function tableOf(lines: string[]): { start: number; end: number; entries: Entry[] } | null {
-  let start = -1, tables = false;
+  let start = -1,
+    tables = false;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    if (!tables && /^\s*"?packages"?\s*[.=]/.test(l)) refuse();   // a top-level `packages = {…}` or `packages.x = …`
-    if (HEADER.test(l)) { if (start >= 0) refuse(); start = i; }
-    else if (OTHER_PACKAGES.test(l)) refuse();
+    if (!tables && /^\s*"?packages"?\s*[.=]/.test(l)) refuse(); // a top-level `packages = {…}` or `packages.x = …`
+    if (HEADER.test(l)) {
+      if (start >= 0) refuse();
+      start = i;
+    } else if (OTHER_PACKAGES.test(l)) refuse();
     if (ANY_HEADER.test(l)) tables = true;
   }
   if (start < 0) return null;
@@ -76,8 +82,10 @@ function checked(text: string, name: string, value: string | null): string {
 export function withPackage(text: string, name: string, value: string): string {
   if (!PACKAGE.test(name)) throw new Error(`${name} isn't a package name`);
   if (valueEnd(value) !== value.length) throw new Error(`${value} isn't a value Malachite writes`);
-  const lines = text.split("\n"), t = tableOf(lines);
-  if (!t) return checked(`${text}${text.endsWith("\n") || !text ? "" : "\n"}\n[packages]\n${name} = ${value}\n`, name, value);
+  const lines = text.split("\n"),
+    t = tableOf(lines);
+  if (!t)
+    return checked(`${text}${text.endsWith("\n") || !text ? "" : "\n"}\n[packages]\n${name} = ${value}\n`, name, value);
   const e = t.entries.find((x) => x.name === name);
   if (e) lines[e.line] = e.prefix + value + e.rest;
   else {
@@ -90,7 +98,8 @@ export function withPackage(text: string, name: string, value: string): string {
 
 /** hub.toml without [packages]'s `name` (its line only; the table and its comments stay), or null when it isn't there. */
 export function withoutPackage(text: string, name: string): string | null {
-  const lines = text.split("\n"), e = tableOf(lines)?.entries.find((x) => x.name === name);
+  const lines = text.split("\n"),
+    e = tableOf(lines)?.entries.find((x) => x.name === name);
   if (!e) return null;
   lines.splice(e.line, 1);
   return checked(lines.join("\n"), name, null);

@@ -12,22 +12,50 @@ import { shoot } from "./shots.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 const write = (root: string, files: Record<string, string>) => {
-  for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); }
+  for (const [f, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    fs.writeFileSync(path.join(root, f), text);
+  }
 };
 async function waitFor(f: () => boolean | Promise<boolean>, ms = 8000) {
   const end = Date.now() + ms;
-  while (!(await f())) { if (Date.now() > end) throw new Error("timed out"); await new Promise((r) => setTimeout(r, 50)); }
+  while (!(await f())) {
+    if (Date.now() > end) throw new Error("timed out");
+    await new Promise((r) => setTimeout(r, 50));
+  }
 }
 
-test("back to a note or a file, Ctrl Z still takes back the typing; a change on disk is drawn and is one more step", { skip, timeout: 120_000 }, async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-undo-"))), hub = path.join(dir, "hub"), shots = process.env.PB_SHOTS;
-  write(hub, { ".malachite/hub.toml": 'id = "h_undotest"\nname = "undo"\nschema = 3\n', "a.md": "# Alpha\n\nfirst line\n", "b.md": "# Beta\n\nother\n", "fit.jl": "x = 1\n" });
+test("back to a note or a file, Ctrl Z still takes back the typing; a change on disk is drawn and is one more step", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-undo-"))),
+    hub = path.join(dir, "hub"),
+    shots = process.env.PB_SHOTS;
+  write(hub, {
+    ".malachite/hub.toml": 'id = "h_undotest"\nname = "undo"\nschema = 3\n',
+    "a.md": "# Alpha\n\nfirst line\n",
+    "b.md": "# Beta\n\nother\n",
+    "fit.jl": "x = 1\n",
+  });
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home"); process.env.XDG_CONFIG_HOME = path.join(dir, "config");
+  process.env.PAPERBOAT_HOME = path.join(dir, "home");
+  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
   const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -38,7 +66,10 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     const doc = page.locator(".pm-doc");
-    const show = async (name: string, ready: string) => { await page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}`) }).click(); await page.locator(ready).first().waitFor(); };
+    const show = async (name: string, ready: string) => {
+      await page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}`) }).click();
+      await page.locator(ready).first().waitFor();
+    };
 
     // Blocks: type, look at another note, come back, Ctrl Z
     await show("a.md", ".pm-doc h1");
@@ -54,7 +85,7 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     await doc.getByText("first line", { exact: true }).waitFor({ timeout: 4000 });
     await page.keyboard.press("Control+Shift+z");
     await doc.getByText("first line typed").waitFor({ timeout: 4000 });
-    await new Promise((r) => setTimeout(r, 1500));   // the redo's own save first: what is typed wins over the disk
+    await new Promise((r) => setTimeout(r, 1500)); // the redo's own save first: what is typed wins over the disk
     assert.match(read("a.md"), /first line typed/);
 
     // changed on disk while it shows (git, another editor): drawn again, and Ctrl Z goes back to what was there
@@ -100,13 +131,14 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     await waitFor(() => read("c.md").includes("other again"));
     await page.getByRole("treeitem", { name: /^c\.md/ }).focus();
     await page.keyboard.press("Delete");
-    if (await page.getByRole("dialog").count()) await page.getByRole("dialog").getByRole("button", { name: "Move to trash" }).click();
+    if (await page.getByRole("dialog").count())
+      await page.getByRole("dialog").getByRole("button", { name: "Move to trash" }).click();
     await waitFor(() => !fs.existsSync(path.join(hub, "c.md")));
     await page.getByRole("button", { name: "Trash", exact: true }).click();
     const trashed = page.locator(".trow, .trash-row", { hasText: "c.md" });
     await trashed.waitFor();
     await shoot(page, "trash");
-    await trashed.hover();   // its keys show on hover
+    await trashed.hover(); // its keys show on hover
     await trashed.getByRole("button", { name: "Restore" }).click();
     await waitFor(() => fs.existsSync(path.join(hub, "c.md")));
     await page.getByRole("button", { name: "Back to the hub" }).click();
@@ -117,21 +149,37 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     assert.equal(await doc.getByText("other again").count(), 1, "nothing to undo: a new history");
     assert.deepEqual(errors, [], "no error in the page");
   } catch (e) {
-    if (shots) for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, "undo-failed.png") }).catch(() => {});
+    if (shots)
+      for (const c of browser.contexts())
+        for (const p of c.pages()) await p.screenshot({ path: path.join(shots, "undo-failed.png") }).catch(() => {});
     throw e;
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
   }
 });
 
-test("another hub in the window keeps nothing of the last one's: Ctrl Z in a note at the same path never brings the other hub's text", { skip, timeout: 120_000 }, async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-undo2-"))), one = path.join(dir, "one"), two = path.join(dir, "two");
-  write(one, { ".malachite/hub.toml": 'id = "h_undoone"\nname = "one"\nschema = 3\n', "a.md": "# Alpha\n\nfrom hub one\n" });
-  write(two, { ".malachite/hub.toml": 'id = "h_undotwo"\nname = "two"\nschema = 3\n', "a.md": "# Alpha\n\nfrom hub two\n" });
+test("another hub in the window keeps nothing of the last one's: Ctrl Z in a note at the same path never brings the other hub's text", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-undo2-"))),
+    one = path.join(dir, "one"),
+    two = path.join(dir, "two");
+  write(one, {
+    ".malachite/hub.toml": 'id = "h_undoone"\nname = "one"\nschema = 3\n',
+    "a.md": "# Alpha\n\nfrom hub one\n",
+  });
+  write(two, {
+    ".malachite/hub.toml": 'id = "h_undotwo"\nname = "two"\nschema = 3\n',
+    "a.md": "# Alpha\n\nfrom hub two\n",
+  });
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home"); process.env.XDG_CONFIG_HOME = path.join(dir, "config");
+  process.env.PAPERBOAT_HOME = path.join(dir, "home");
+  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
   const { server } = serve(one, 0, new Control(path.join(dir, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
@@ -147,7 +195,11 @@ test("another hub in the window keeps nothing of the last one's: Ctrl Z in a not
     await page.keyboard.type(" typed");
     await waitFor(() => read(one).includes("from hub one typed"));
 
-    const r = await fetch(`${url}api/workspace`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: two }) });
+    const r = await fetch(`${url}api/workspace`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: url.slice(0, -1) },
+      body: JSON.stringify({ path: two }),
+    });
     assert.equal(r.status, 200, await r.text());
     await page.getByRole("treeitem", { name: /^a\.md/ }).click();
     await doc.getByText("from hub two").waitFor({ timeout: 8000 });
@@ -160,6 +212,8 @@ test("another hub in the window keeps nothing of the last one's: Ctrl Z in a not
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
   }
 });

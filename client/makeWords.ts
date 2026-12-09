@@ -6,9 +6,10 @@
 export const MAKE_FOLDER = "malachite.make.folder";
 
 /** The lead over the fields: from Settings › Hub (the hub's files to pick), or from the files you chose in Files. */
-export const makeLead = (fromFiles: boolean) => fromFiles
-  ? "From Malachite: the files you chose. Notes become templates (New note › From a template); add files of other kinds if you like."
-  : "Pick the hub's files to make it from. Each goes to what takes it: the apps and runtimes you have say which files they take.";
+export const makeLead = (fromFiles: boolean) =>
+  fromFiles
+    ? "From Malachite: the files you chose. Notes become templates (New note › From a template); add files of other kinds if you like."
+    : "Pick the hub's files to make it from. Each goes to what takes it: the apps and runtimes you have say which files they take.";
 
 /** The file menu's item: on a note, that note; on a folder, its files. Greyed with why when nothing in it is taken. */
 export const MAKE_ITEM = "Make a package from these…";

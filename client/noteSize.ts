@@ -11,5 +11,9 @@ export const stepSize = (size: number, by: number) => {
 };
 
 /** The size and its steps, over the setting (`set` writes it). */
-export const noteSizeKeys = (size: number, set: (size: number) => void) =>
-  ({ size, bigger: () => set(stepSize(size, 1)), smaller: () => set(stepSize(size, -1)), usual: () => set(1) });
+export const noteSizeKeys = (size: number, set: (size: number) => void) => ({
+  size,
+  bigger: () => set(stepSize(size, 1)),
+  smaller: () => set(stepSize(size, -1)),
+  usual: () => set(1),
+});

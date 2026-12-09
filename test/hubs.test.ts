@@ -10,7 +10,10 @@ import { fileURLToPath } from "node:url";
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "pbhome-"));
 const bin = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "bin", "malachite");
 const hub = (...a: string[]) => {
-  const r = spawnSync(bin, ["hub", ...a], { env: { ...process.env, PAPERBOAT_HOME: home, HOME: home }, encoding: "utf8" });
+  const r = spawnSync(bin, ["hub", ...a], {
+    env: { ...process.env, PAPERBOAT_HOME: home, HOME: home },
+    encoding: "utf8",
+  });
   return { code: r.status, out: r.stdout, err: r.stderr, json: () => JSON.parse(r.stdout) };
 };
 
@@ -27,7 +30,10 @@ test("new, list, rename, config, move, remove: the list follows the hub by its i
   const to = path.join(home, "elsewhere", "rig");
   assert.equal(hub("move", "tank-rig", to).code, 0);
   const listed = hub("list", "--json").json();
-  assert.deepEqual(listed.map((h: { id: string; path: string; name: string }) => [h.id, h.path, h.name]), [[id, to, "tank-rig"]]);
+  assert.deepEqual(
+    listed.map((h: { id: string; path: string; name: string }) => [h.id, h.path, h.name]),
+    [[id, to, "tank-rig"]],
+  );
   assert.match(hub("show", id).out, /holds\s+0 notes/);
   assert.equal(hub("remove", "tank-rig").code, 0);
   assert.deepEqual(hub("list", "--json").json(), []);
@@ -63,13 +69,24 @@ test("a hub that Malachite has open won't move", () => {
 test("the sync client is read from the folder's path; Paperboat syncs nothing itself", async () => {
   const { placeOf, isConflictCopy } = await import("../server/hubs.ts");
   const cases: [string, string][] = [
-    ["/home/a/hubs/x", "local"], ["/home/a/Dropbox/hubs/x", "dropbox"], ["/home/a/Dropbox (Lab)/x", "dropbox"],
-    ["/Users/a/Library/CloudStorage/Dropbox/x", "dropbox"], ["/home/a/OneDrive/x", "onedrive"], ["C:\\Users\\a\\OneDrive - Uni\\x", "onedrive"],
-    ["/Users/a/Library/CloudStorage/GoogleDrive-a@b.c/My Drive/x", "google-drive"], ["G:\\My Drive\\x", "google-drive"],
-    ["/Users/a/Library/Mobile Documents/com~apple~CloudDocs/x", "icloud"], ["/home/a/DropboxNotes/x", "local"],
+    ["/home/a/hubs/x", "local"],
+    ["/home/a/Dropbox/hubs/x", "dropbox"],
+    ["/home/a/Dropbox (Lab)/x", "dropbox"],
+    ["/Users/a/Library/CloudStorage/Dropbox/x", "dropbox"],
+    ["/home/a/OneDrive/x", "onedrive"],
+    ["C:\\Users\\a\\OneDrive - Uni\\x", "onedrive"],
+    ["/Users/a/Library/CloudStorage/GoogleDrive-a@b.c/My Drive/x", "google-drive"],
+    ["G:\\My Drive\\x", "google-drive"],
+    ["/Users/a/Library/Mobile Documents/com~apple~CloudDocs/x", "icloud"],
+    ["/home/a/DropboxNotes/x", "local"],
   ];
   for (const [p, want] of cases) assert.equal(placeOf(p), want, p);
-  for (const n of ["a (Ana's conflicted copy 2026-11-25).md", "a.sync-conflict-20261125-101010-ABCD.md", "a.md.conflict1"]) assert.ok(isConflictCopy(n), n);
+  for (const n of [
+    "a (Ana's conflicted copy 2026-11-25).md",
+    "a.sync-conflict-20261125-101010-ABCD.md",
+    "a.md.conflict1",
+  ])
+    assert.ok(isConflictCopy(n), n);
   for (const n of ["a.md", "conflict.md", "a (2).md"]) assert.ok(!isConflictCopy(n), n);
 });
 
@@ -77,7 +94,9 @@ test("a hub in Dropbox with a conflict copy says so", () => {
   const dir = path.join(home, "Dropbox", "lab");
   assert.equal(hub("new", "lab", "--in", dir).code, 0);
   fs.writeFileSync(path.join(dir, "a (Ana's conflicted copy 2026-11-25).md"), "x");
-  const listed = hub("list", "--json").json().find((h: { name: string }) => h.name === "lab");
+  const listed = hub("list", "--json")
+    .json()
+    .find((h: { name: string }) => h.name === "lab");
   assert.equal(listed.place, "dropbox");
   assert.deepEqual(listed.conflicts, ["a (Ana's conflicted copy 2026-11-25).md"]);
   assert.match(hub("list").out, /lab\s+Dropbox · .*1 conflict copy/);

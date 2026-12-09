@@ -31,33 +31,76 @@ export type FileActions = {
 
 /** `tab`: for a tab's menu, which leaves out the Open group (the tab is open). */
 export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false): MenuEntry[] {
-  const ro = a.locked ? { disabled: true, why: a.locked } : {};   // a change greyed with why
-  if (!e) return [{ id: "new", label: "New file…", shortcut: "Ctrl N", icon: "new-file", run: () => a.newNote(""), ...ro }, { id: "folder", label: "New folder", icon: "new-folder", run: () => a.newFolder(""), ...ro }];
-  const dir = e.kind === "folder", t = extOf(e.path), owner = ownerOf(e.path)?.label, name = e.name.replace(/\.md$/, "");
+  const ro = a.locked ? { disabled: true, why: a.locked } : {}; // a change greyed with why
+  if (!e)
+    return [
+      { id: "new", label: "New file…", shortcut: "Ctrl N", icon: "new-file", run: () => a.newNote(""), ...ro },
+      { id: "folder", label: "New folder", icon: "new-folder", run: () => a.newFolder(""), ...ro },
+    ];
+  const dir = e.kind === "folder",
+    t = extOf(e.path),
+    owner = ownerOf(e.path)?.label,
+    name = e.name.replace(/\.md$/, "");
   const items: MenuEntry[] = [];
   if (!dir && !tab) {
     items.push({ id: "open", label: "Open", shortcut: "Enter", run: () => a.open(e.path) });
     items.push({ id: "side", label: "Open to the side", shortcut: "Ctrl Enter", run: () => a.open(e.path, true) });
-    const there = a.openIn(e.path);   // its app, installed; an app the manifests name but isn't here says so
+    const there = a.openIn(e.path); // its app, installed; an app the manifests name but isn't here says so
     if (there) items.push(there);
-    else if (owner) items.push({ id: "in", label: `Open in ${owner}`, icon: "link-external", disabled: true, why: `${owner} isn't installed yet`, run: () => {} });
+    else if (owner)
+      items.push({
+        id: "in",
+        label: `Open in ${owner}`,
+        icon: "link-external",
+        disabled: true,
+        why: `${owner} isn't installed yet`,
+        run: () => {},
+      });
   } else if (dir) {
     items.push({ id: "new", label: "New file here…", shortcut: "Ctrl N", run: () => a.newNote(e.path), ...ro });
     items.push({ id: "folder", label: "New folder here", run: () => a.newFolder(e.path), ...ro });
   }
   if (t === "md") {
-    items.push("-", { group: "Malachite" }, { id: "seal", label: "Seal…", icon: "lock", disabled: a.sealed(e.path), why: "It is sealed", run: () => a.seal(e.path), ...ro });
+    items.push(
+      "-",
+      { group: "Malachite" },
+      {
+        id: "seal",
+        label: "Seal…",
+        icon: "lock",
+        disabled: a.sealed(e.path),
+        why: "It is sealed",
+        run: () => a.seal(e.path),
+        ...ro,
+      },
+    );
   } else if (owner) {
-    items.push("-", { group: owner }, { id: "app", label: owner === "Simplicial" ? "Run the station" : owner === "Julix" ? "Run all cells" : "Simulate", disabled: true, why: `${owner} isn't installed yet`, run: () => {} });
+    items.push(
+      "-",
+      { group: owner },
+      {
+        id: "app",
+        label: owner === "Simplicial" ? "Run the station" : owner === "Julix" ? "Run all cells" : "Simulate",
+        disabled: true,
+        why: `${owner} isn't installed yet`,
+        run: () => {},
+      },
+    );
   }
   // a package of it (make-package-p7-3a9f.html, section 2): notes become templates; the dialog greys what nothing takes
   items.push("-", { id: "make", label: MAKE_ITEM, icon: "package", run: () => a.makePackage(e.path), ...ro });
   items.push("-", { id: "rename", label: "Rename…", shortcut: "F2", run: () => a.rename(e.path), ...ro });
   items.push("-");
-  if (!dir) items.push({ id: "link", label: `Copy link  [[${name}]]`, icon: "copy", run: () => a.copy(`[[${name}]]`, "Link") });
+  if (!dir)
+    items.push({ id: "link", label: `Copy link  [[${name}]]`, icon: "copy", run: () => a.copy(`[[${name}]]`, "Link") });
   items.push({ id: "path", label: "Copy path", icon: "copy", run: () => a.copy(e.path, "Path") });
   items.push({ id: "reveal", label: "Reveal in file manager", run: () => a.reveal(e.path) });
-  if (!dir) items.push("-", { id: "graph", label: "Show in graph", run: () => a.graph(e.path) }, { id: "back", label: `Backlinks  ${a.backlinkCount(e.path)}`, run: () => a.backlinks(e.path) });
+  if (!dir)
+    items.push(
+      "-",
+      { id: "graph", label: "Show in graph", run: () => a.graph(e.path) },
+      { id: "back", label: `Backlinks  ${a.backlinkCount(e.path)}`, run: () => a.backlinks(e.path) },
+    );
   items.push("-", { id: "trash", label: "Move to trash", shortcut: "Del", run: () => a.trash(e.path), ...ro });
   return items[0] === "-" ? items.slice(1) : items;
 }

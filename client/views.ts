@@ -5,33 +5,53 @@ import type { Item } from "./api.ts";
 
 export type Show = "board" | "list" | "timeline";
 export type View = {
-  path: string | null;          // null: not saved yet
+  path: string | null; // null: not saved yet
   name: string;
   show: Show;
-  group: string;                // the board's columns and the timeline's lanes
-  columns: string[];            // the order of the group's values; the rest follow
-  date: string;                 // the timeline's start
-  until: string;                // its end ("" : an item is a milestone)
+  group: string; // the board's columns and the timeline's lanes
+  columns: string[]; // the order of the group's values; the rest follow
+  date: string; // the timeline's start
+  until: string; // its end ("" : an item is a milestone)
   filter: Record<string, string>;
 };
 
 export const NONE = "none";
-export const DEFAULT: View = { path: null, name: "All notes", show: "board", group: "status", columns: [], date: "created", until: "", filter: {} };
+export const DEFAULT: View = {
+  path: null,
+  name: "All notes",
+  show: "board",
+  group: "status",
+  columns: [],
+  date: "created",
+  until: "",
+  filter: {},
+};
 // the order a status runs in, when the view gives none
 const FLOW = ["open", "planned", "in progress", "review", "blocked", "done", "closed", "sealed"];
 
 type Toml = Record<string, unknown>;
-const str = (v: unknown, or: string) => (typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : or);
-const list = (v: unknown) => str(v, "").split(",").map((s) => s.trim()).filter(Boolean);
+const str = (v: unknown, or: string) =>
+  typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : or;
+const list = (v: unknown) =>
+  str(v, "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 export function readView(path: string, t: Toml): View {
   const show = str(t.show, "board");
   const filter: Record<string, string> = {};
-  if (t.filter && typeof t.filter === "object") for (const [k, v] of Object.entries(t.filter as Toml)) filter[k] = str(v, "");
+  if (t.filter && typeof t.filter === "object")
+    for (const [k, v] of Object.entries(t.filter as Toml)) filter[k] = str(v, "");
   return {
-    path, name: str(t.name, path.replace(/^.*\//, "").replace(/\.toml$/, "")),
+    path,
+    name: str(t.name, path.replace(/^.*\//, "").replace(/\.toml$/, "")),
     show: show === "list" || show === "timeline" ? show : "board",
-    group: str(t.group, "status"), columns: list(t.columns), date: str(t.date, "created"), until: str(t.until, ""), filter,
+    group: str(t.group, "status"),
+    columns: list(t.columns),
+    date: str(t.date, "created"),
+    until: str(t.until, ""),
+    filter,
   };
 }
 
@@ -49,7 +69,11 @@ export function viewToml(v: View): string {
 
 /** A view file's path for a name: views/<slug>.toml, numbered if taken. */
 export function viewPath(name: string, taken: (p: string) => boolean): string {
-  const slug = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "view";
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-|-$/g, "") || "view";
   let p = `views/${slug}.toml`;
   for (let i = 2; taken(p); i++) p = `views/${slug}-${i}.toml`;
   return p;
@@ -64,7 +88,9 @@ export function valuesOf(it: Item, key: string): string[] {
 export const first = (it: Item, key: string) => valuesOf(it, key)[0] ?? "";
 
 export const matches = (it: Item, filter: Record<string, string>) =>
-  Object.entries(filter).every(([k, want]) => !want || valuesOf(it, k).some((x) => x.toLowerCase() === want.toLowerCase()));
+  Object.entries(filter).every(
+    ([k, want]) => !want || valuesOf(it, k).some((x) => x.toLowerCase() === want.toLowerCase()),
+  );
 
 /** The notes a view shows. */
 export const itemsOf = (items: Item[], v: View) => items.filter((i) => i.type === "md" && matches(i, v.filter));
@@ -77,7 +103,8 @@ export function valuesIn(items: Item[], key: string): string[] {
 /** The properties these notes have, for Filter and group by. */
 export function keysIn(items: Item[]): string[] {
   const ks = new Set(["tags"]);
-  for (const i of items) for (const k of Object.keys(i.props)) if (!["id", "hash", "sealed_by", "title"].includes(k)) ks.add(k);
+  for (const i of items)
+    for (const k of Object.keys(i.props)) if (!["id", "hash", "sealed_by", "title"].includes(k)) ks.add(k);
   return [...ks].sort();
 }
 

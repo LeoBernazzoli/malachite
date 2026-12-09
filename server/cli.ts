@@ -10,22 +10,48 @@ import { moveTrust, trust, untrust } from "./trust.ts";
 import { say } from "../shared/messages.ts";
 import * as templates from "./templates.ts";
 
-const PLACES: Record<Place, string> = { local: "Local", "google-drive": "Google Drive", onedrive: "OneDrive", dropbox: "Dropbox", icloud: "iCloud Drive" };
+const PLACES: Record<Place, string> = {
+  local: "Local",
+  "google-drive": "Google Drive",
+  onedrive: "OneDrive",
+  dropbox: "Dropbox",
+  icloud: "iCloud Drive",
+};
 const placeName = (h: HubInfo) => PLACES[h.place];
 /** A hub's state in words: what is wrong first, then who keeps it in sync. */
-const state = (h: HubInfo) => h.missing ? "can't find the folder" : h.conflicts?.length ? `${h.conflicts.length} conflict cop${h.conflicts.length === 1 ? "y" : "ies"}` : h.place === "local" ? "on this computer" : `${PLACES[h.place]}'s app syncs it`;
+const state = (h: HubInfo) =>
+  h.missing
+    ? "can't find the folder"
+    : h.conflicts?.length
+      ? `${h.conflicts.length} conflict cop${h.conflicts.length === 1 ? "y" : "ies"}`
+      : h.place === "local"
+        ? "on this computer"
+        : `${PLACES[h.place]}'s app syncs it`;
 
 function table(head: string[], rows: string[][]) {
   const w = head.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
-  for (const r of [head, ...rows]) console.log(r.map((c, i) => (i === r.length - 1 ? c : c.padEnd(w[i]))).join("   ").trimEnd());
+  for (const r of [head, ...rows])
+    console.log(
+      r
+        .map((c, i) => (i === r.length - 1 ? c : c.padEnd(w[i])))
+        .join("   ")
+        .trimEnd(),
+    );
 }
 
 /** What a hub holds, for `hub show` and the Launcher's Overview. */
 function holds(root: string) {
-  const hub = new Hub(root), files = hub.files().map((f) => f.path);
+  const hub = new Hub(root),
+    files = hub.files().map((f) => f.path);
   const n = (re: RegExp) => files.filter((f) => re.test(f)).length;
   const bytes = files.reduce((s, f) => s + fs.statSync(path.join(root, f)).size, 0);
-  return { notes: n(/\.md$/), runs: new Set(files.filter((f) => f.startsWith("runs/")).map((f) => f.split("/")[1])).size, models: n(/\.(mo|psf|pst)$/), files: files.length, bytes };
+  return {
+    notes: n(/\.md$/),
+    runs: new Set(files.filter((f) => f.startsWith("runs/")).map((f) => f.split("/")[1])).size,
+    models: n(/\.(mo|psf|pst)$/),
+    files: files.length,
+    bytes,
+  };
 }
 
 /** An example where it is is no hub of the user's: never added to the list, nor made a hub inside. */
@@ -42,7 +68,10 @@ function template(verb: string, rest: string[], json: boolean, flag: (name: stri
       if (!rest[0] || !dir) throw new HubError(say("malachite.msg.template-install-usage"));
       const notes = templates.install(rest[0], path.resolve(dir));
       if (json) console.log(JSON.stringify({ name: rest[0], notes }));
-      else console.log(`${rest[0]}: ${notes.length} template${notes.length === 1 ? "" : "s"} for New note › From a template`);
+      else
+        console.log(
+          `${rest[0]}: ${notes.length} template${notes.length === 1 ? "" : "s"} for New note › From a template`,
+        );
       return 0;
     }
     case "uninstall":
@@ -64,9 +93,15 @@ function template(verb: string, rest: string[], json: boolean, flag: (name: stri
 export function run(argv: string[]): number {
   const json = argv.includes("--json");
   const args = argv.filter((a) => a !== "--json");
-  const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
+  const flag = (name: string) => {
+    const i = args.indexOf(name);
+    return i >= 0 ? args.splice(i, 2)[1] : undefined;
+  };
   const [group, verb, ...rest] = args;
-  const need = (i: number, what: string) => { if (!rest[i]) throw new HubError(say("malachite.msg.hub-which", { what, verb })); return rest[i]; };
+  const need = (i: number, what: string) => {
+    if (!rest[i]) throw new HubError(say("malachite.msg.hub-which", { what, verb }));
+    return rest[i];
+  };
   const out = (data: unknown, words: () => void) => (json ? console.log(JSON.stringify(data, null, 2)) : words());
   if (group === "template") return template(verb, rest, json, flag);
   if (group !== "hub") throw new HubError(say("malachite.msg.cli-not-a-command", { group }));
@@ -77,22 +112,35 @@ export function run(argv: string[]): number {
       const all = infos();
       out(all, () => {
         if (!all.length) return console.log("No hubs yet · paperboat hub new <name> makes one");
-        table(["HUB", "WHERE", "STATE"], all.map((h) => [h.name, `${placeName(h)} · ${tilde(h.path)}`, state(h)]));
+        table(
+          ["HUB", "WHERE", "STATE"],
+          all.map((h) => [h.name, `${placeName(h)} · ${tilde(h.path)}`, state(h)]),
+        );
       });
       return 0;
     }
     case "show": {
       const h = find(need(0, "hub"));
       if (h.missing) throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: tilde(h.path) }));
-      const c = peek(h.path)!, x = holds(h.path);
+      const c = peek(h.path)!,
+        x = holds(h.path);
       out({ ...h, ...c, holds: x }, () => {
         console.log(`${h.name.padEnd(9)}   ${placeName(h)} · ${tilde(h.path)}`);
-        console.log(`holds       ${x.notes} notes · ${x.runs} runs · ${x.models} models · ${x.files} files · ${formatBytes(x.bytes)}`);
-        console.log(`history     ${new History(new Hub(h.path)).versions(".", 100_000).length} versions, kept ${c.keep === "always" ? "always" : c.keep === "1y" ? "1 year" : "90 days"}`);
+        console.log(
+          `holds       ${x.notes} notes · ${x.runs} runs · ${x.models} models · ${x.files} files · ${formatBytes(x.bytes)}`,
+        );
+        console.log(
+          `history     ${new History(new Hub(h.path)).versions(".", 100_000).length} versions, kept ${c.keep === "always" ? "always" : c.keep === "1y" ? "1 year" : "90 days"}`,
+        );
         console.log(`made        ${String(c.created).slice(0, 10)} by ${c.author} · hub format ${c.schema}`);
         if (h.place !== "local") console.log(`sync        ${state(h)} (Paperboat syncs nothing itself)`);
-        console.log(h.trusted ? "trust       yours: its own packages install when it opens" : `trust       not yet: its own packages ask before they install · paperboat hub trust ${h.name}`);
-        for (const f of h.conflicts ?? []) console.log(`conflict    ${f}: a sync client's copy; keep what you want, trash the other`);
+        console.log(
+          h.trusted
+            ? "trust       yours: its own packages install when it opens"
+            : `trust       not yet: its own packages ask before they install · paperboat hub trust ${h.name}`,
+        );
+        for (const f of h.conflicts ?? [])
+          console.log(`conflict    ${f}: a sync client's copy; keep what you want, trash the other`);
       });
       return 0;
     }
@@ -106,8 +154,10 @@ export function run(argv: string[]): number {
       const hub = new Hub(dir);
       if (hub.name !== name) hub.set("name", name);
       remember(hub.id, hub.root);
-      trust(hub.id, hub.root);  // made on this computer: yours
-      out({ id: hub.id, name, path: hub.root }, () => console.log(`made ${name} in ${tilde(hub.root)} · paperboat app open malachite ${tilde(hub.root)}`));
+      trust(hub.id, hub.root); // made on this computer: yours
+      out({ id: hub.id, name, path: hub.root }, () =>
+        console.log(`made ${name} in ${tilde(hub.root)} · paperboat app open malachite ${tilde(hub.root)}`),
+      );
       return 0;
     }
     case "add": {
@@ -120,29 +170,43 @@ export function run(argv: string[]): number {
       return 0;
     }
     case "rename": {
-      const h = find(need(0, "hub")), name = need(1, "name");
+      const h = find(need(0, "hub")),
+        name = need(1, "name");
       new Hub(h.path).set("name", name);
       out({ ...h, name }, () => console.log(`${h.name} → ${name} (the folder keeps its name)`));
       return 0;
     }
     case "config": {
-      const h = find(need(0, "hub")), [, key, value] = rest;
-      const hub = new Hub(h.path), keys: HubKey[] = ["author", "keep", "ignore"];
+      const h = find(need(0, "hub")),
+        [, key, value] = rest;
+      const hub = new Hub(h.path),
+        keys: HubKey[] = ["author", "keep", "ignore"];
       if (key === undefined) {
-        out(Object.fromEntries(keys.map((k) => [k, hub.conf[k]])), () => table(["KEY", "VALUE"], keys.map((k) => [k, hub.conf[k]])));
+        out(Object.fromEntries(keys.map((k) => [k, hub.conf[k]])), () =>
+          table(
+            ["KEY", "VALUE"],
+            keys.map((k) => [k, hub.conf[k]]),
+          ),
+        );
         return 0;
       }
-      if (!keys.includes(key as HubKey)) throw new HubError(say("malachite.msg.not-a-hub-key", { key, keys: keys.join(", "), keep: KEEP.join(" | ") }));
-      if (value === undefined) { out({ [key]: hub.conf[key as HubKey] }, () => console.log(hub.conf[key as HubKey])); return 0; }
+      if (!keys.includes(key as HubKey))
+        throw new HubError(say("malachite.msg.not-a-hub-key", { key, keys: keys.join(", "), keep: KEEP.join(" | ") }));
+      if (value === undefined) {
+        out({ [key]: hub.conf[key as HubKey] }, () => console.log(hub.conf[key as HubKey]));
+        return 0;
+      }
       const from = hub.conf[key as HubKey];
       hub.set(key as HubKey, value);
       out({ [key]: value }, () => console.log(`${key.padEnd(9)}   ${from} → ${value}`));
       return 0;
     }
     case "move": {
-      const h = find(need(0, "hub")), to = path.resolve(need(1, "folder"));
+      const h = find(need(0, "hub")),
+        to = path.resolve(need(1, "folder"));
       if (flag("--cloud")) throw new HubError(say("malachite.msg.cloud-hub-move"));
-      if (h.missing) {   // the folder was moved by hand: point the hub at where it is now
+      if (h.missing) {
+        // the folder was moved by hand: point the hub at where it is now
         const c = peek(to);
         if (c?.id !== h.id) throw new HubError(say("malachite.msg.hub-id-differs", { path: tilde(to), name: h.name }));
         remember(h.id, to);
@@ -150,12 +214,24 @@ export function run(argv: string[]): number {
         return 0;
       }
       if (fs.existsSync(to)) throw new HubError(say("malachite.msg.folder-exists", { path: tilde(to) }), 409);
-      const pid = Number(fs.existsSync(path.join(h.path, ".malachite", "serving.pid")) && fs.readFileSync(path.join(h.path, ".malachite", "serving.pid"), "utf8"));
-      if (pid) { try { process.kill(pid, 0); throw new HubError(say("malachite.msg.hub-open-elsewhere", { name: h.name }), 409); } catch (e) { if (e instanceof HubError) throw e; } }
+      const pid = Number(
+        fs.existsSync(path.join(h.path, ".malachite", "serving.pid")) &&
+          fs.readFileSync(path.join(h.path, ".malachite", "serving.pid"), "utf8"),
+      );
+      if (pid) {
+        try {
+          process.kill(pid, 0);
+          throw new HubError(say("malachite.msg.hub-open-elsewhere", { name: h.name }), 409);
+        } catch (e) {
+          if (e instanceof HubError) throw e;
+        }
+      }
       fs.mkdirSync(path.dirname(to), { recursive: true });
-      try { fs.renameSync(h.path, to); } catch (e) {
+      try {
+        fs.renameSync(h.path, to);
+      } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
-        fs.cpSync(h.path, to, { recursive: true, preserveTimestamps: true });   // another disk: copy, then remove
+        fs.cpSync(h.path, to, { recursive: true, preserveTimestamps: true }); // another disk: copy, then remove
         fs.rmSync(h.path, { recursive: true, force: true });
       }
       remember(h.id, to);
@@ -164,18 +240,26 @@ export function run(argv: string[]): number {
       return 0;
     }
     case "history": {
-      const h = find(need(0, "hub")), rel = rest[1] ?? "";
+      const h = find(need(0, "hub")),
+        rel = rest[1] ?? "";
       const vs = new History(new Hub(h.path)).versions(rel);
       out(vs, () => {
         if (!vs.length) return console.log(`${h.name}${rel ? ` · ${rel}` : ""} has no versions yet`);
-        table(["VERSION", "WHEN", "WHO", "WHAT"], vs.map((v) => [v.id, v.time.slice(0, 16).replace("T", " "), v.author, v.what]));
+        table(
+          ["VERSION", "WHEN", "WHO", "WHAT"],
+          vs.map((v) => [v.id, v.time.slice(0, 16).replace("T", " "), v.author, v.what]),
+        );
       });
       return 0;
     }
     case "restore": {
-      const h = find(need(0, "hub")), id = need(1, "version"), rel = rest[2] ?? "";
+      const h = find(need(0, "hub")),
+        id = need(1, "version"),
+        rel = rest[2] ?? "";
       const made = new History(new Hub(h.path)).restore(id, rel);
-      out({ restored: rel || ".", from: id, version: made }, () => console.log(`restored ${rel || h.name} from ${id}; the version before is kept`));
+      out({ restored: rel || ".", from: id, version: made }, () =>
+        console.log(`restored ${rel || h.name} from ${id}; the version before is kept`),
+      );
       return 0;
     }
     case "trust":
@@ -185,8 +269,13 @@ export function run(argv: string[]): number {
       const id = peek(h.path)?.id || h.id;
       if (verb === "trust") trust(id, h.path);
       else untrust(h.path, id);
-      out({ ...h, trusted: verb === "trust" }, () => console.log(verb === "trust" ? `trusted ${h.name}: its own packages install when it opens, without asking`
-        : `${h.name} isn't trusted now: its own packages ask before they install`));
+      out({ ...h, trusted: verb === "trust" }, () =>
+        console.log(
+          verb === "trust"
+            ? `trusted ${h.name}: its own packages install when it opens, without asking`
+            : `${h.name} isn't trusted now: its own packages ask before they install`,
+        ),
+      );
       return 0;
     }
     case "remove": {
@@ -202,8 +291,12 @@ export function run(argv: string[]): number {
 }
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
-  try { process.exit(run(process.argv.slice(2))); } catch (e) {
-    console.error(`${process.argv[2] === "template" ? "malachite template" : "paperboat hub"}: ${(e as Error).message}`);
+  try {
+    process.exit(run(process.argv.slice(2)));
+  } catch (e) {
+    console.error(
+      `${process.argv[2] === "template" ? "malachite template" : "paperboat hub"}: ${(e as Error).message}`,
+    );
     process.exit(e instanceof HubError ? 2 : 1);
   }
 }

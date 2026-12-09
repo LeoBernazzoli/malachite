@@ -6,13 +6,17 @@ import module from "node:module";
 import path from "node:path";
 import { test } from "node:test";
 
-const ROOT = process.cwd();  // npm test runs here
+const ROOT = process.cwd(); // npm test runs here
 const read = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
 
 test("a CSV's rows and a subsystem's parameters are the kit's .table, dense", () => {
-  const ui = fs.readFileSync(module.createRequire(path.join(ROOT, "package.json")).resolve("@paperboatlab/ui/ui.css"), "utf8");
-  assert.match(ui, /\.table \{/); assert.match(ui, /\.table\.dense th, \.table\.dense td \{/);
-  assert.match(read("client/Embeds.tsx"), /<div className="csvrows"><table className="table dense mono">/);
+  const ui = fs.readFileSync(
+    module.createRequire(path.join(ROOT, "package.json")).resolve("@paperboatlab/ui/ui.css"),
+    "utf8",
+  );
+  assert.match(ui, /\.table \{/);
+  assert.match(ui, /\.table\.dense th, \.table\.dense td \{/);
+  assert.match(read("client/Embeds.tsx"), /<div className="csvrows">\s*<table className="table dense mono">/);
   assert.match(read("client/FlowCard.tsx"), /<table className="pss-mask table dense"/);
   const css = read("client/app.css");
   assert.doesNotMatch(css, /\.csvrows (table|th|td)\b|\.pss-mask (th|td)\b/, "no table style of malachite's own");

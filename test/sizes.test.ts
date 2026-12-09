@@ -14,9 +14,20 @@ import { formatBytes } from "../server/bytes.ts";
 import { serve } from "../server/main.ts";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(path.join(root, "dist/index.html"));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 
 test("the server's formatBytes is the kit's: decimal SI, one decimal under ten (paperboat-ui test/format.test.ts)", () => {
   // the kit's own cases, word for word
@@ -34,25 +45,38 @@ test("the server's formatBytes is the kit's: decimal SI, one decimal under ten (
 
 test("hub show says what a hub holds on disk in the kit's steps", () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pbhome-"));
-  const hub = (...a: string[]) => spawnSync(path.join(root, "bin/malachite"), ["hub", ...a], { env: { ...process.env, PAPERBOAT_HOME: home, HOME: home }, encoding: "utf8" });
+  const hub = (...a: string[]) =>
+    spawnSync(path.join(root, "bin/malachite"), ["hub", ...a], {
+      env: { ...process.env, PAPERBOAT_HOME: home, HOME: home },
+      encoding: "utf8",
+    });
   try {
     const made = hub("new", "sizes", "--json");
     assert.equal(made.status, 0, made.stderr);
     const { id, path: dir } = JSON.parse(made.stdout);
     fs.writeFileSync(path.join(dir, "a.md"), "x".repeat(1500));
     assert.match(hub("show", id).stdout, /holds\s+1 notes · 0 runs · 0 models · 1 files · 1\.5 kB\n/);
-  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test("Graph, Note, Side and the file glyphs take a path's name from the kit's baseName, not a slice of their own", () => {
   for (const f of ["Graph.tsx", "Note.tsx", "Side.tsx", "files.tsx"]) {
     const src = fs.readFileSync(path.join(root, "client", f), "utf8");
     assert.doesNotMatch(src, /lastIndexOf\("\/"\) \+ 1\)/, `${f} slices a name by hand`);
-    assert.match(src, /import \{[^}]*\bbaseName\b[^}]*\} from "@paperboatlab\/ui\/workspace"/, `${f} imports the kit's baseName`);
+    assert.match(
+      src,
+      /import \{[^}]*\bbaseName\b[^}]*\} from "@paperboatlab\/ui\/workspace"/,
+      `${f} imports the kit's baseName`,
+    );
   }
 });
 
-test("Open file…'s preview gives a note's size in the kit's steps: 20 kB, not 20.0 kB", { skip, timeout: 120_000 }, async () => {
+test("Open file…'s preview gives a note's size in the kit's steps: 20 kB, not 20.0 kB", {
+  skip,
+  timeout: 120_000,
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-sizes-")));
   const hub = path.join(tmp, "hub");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
@@ -60,23 +84,32 @@ test("Open file…'s preview gives a note's size in the kit's steps: 20 kB, not 
   fs.writeFileSync(path.join(hub, "big.md"), `# Big\n\n${"x".repeat(20e3 - 8)}\n`);
   assert.equal(fs.statSync(path.join(hub, "big.md")).size, 20e3);
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
   const { server } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
-    await page.getByRole("treeitem", { name: /big\.md/ }).first().waitFor();
+    await page
+      .getByRole("treeitem", { name: /big\.md/ })
+      .first()
+      .waitFor();
     await page.keyboard.press("Control+o");
-    await page.locator(".open-tree").getByRole("treeitem", { name: /big\.md/ }).click();
+    await page
+      .locator(".open-tree")
+      .getByRole("treeitem", { name: /big\.md/ })
+      .click();
     const prev = page.locator(".open-prev");
     await prev.getByText(/changed/).waitFor();
     assert.match(await prev.innerText(), /changed .+ · 20 kB$/m);
   } finally {
     await browser.close();
     server.close();
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
@@ -85,7 +118,11 @@ test("the too-big messages and the embed handle's glyph use the kit's formatByte
   const read = (f: string) => fs.readFileSync(path.join(root, "client", f), "utf8");
   for (const f of ["Note.tsx", "Embeds.tsx", "FlowCard.tsx"]) {
     assert.doesNotMatch(read(f), /1e6\)\.toFixed\(1\)\} MB/, `${f} writes a size in MB by hand`);
-    assert.match(read(f), /import \{[^}]*\bformatBytes\b[^}]*\} from "@paperboatlab\/ui"/, `${f} imports the kit's formatBytes`);
+    assert.match(
+      read(f),
+      /import \{[^}]*\bformatBytes\b[^}]*\} from "@paperboatlab\/ui"/,
+      `${f} imports the kit's formatBytes`,
+    );
   }
   assert.doesNotMatch(read("editor/handles.tsx"), /lastIndexOf\("\/"\) \+ 1\)/, "handles.tsx slices a name by hand");
   assert.match(read("editor/handles.tsx"), /import \{[^}]*\bbaseName\b[^}]*\} from "@paperboatlab\/ui\/workspace"/);

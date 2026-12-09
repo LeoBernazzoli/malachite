@@ -21,9 +21,15 @@
     "start": "node server/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "scripts/sandbox.sh -- nice -n 15 node --test --test-concurrency=2 test/*.test.ts",
-    "docs:export": "node scripts/docs-export.ts"
+    "docs:export": "node scripts/docs-export.ts",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write .",
+    "check": "biome check --diagnostic-level=error . && tsc --noEmit"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/view": "^6.43.15",
     "@paperboatlab/ui": "github:paperboatlab/paperboat-ui#a1613c2673b5ec6a8646820327a516faa129dbe8",
