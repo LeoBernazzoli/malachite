@@ -64,6 +64,9 @@ jobs:
           hub: test/hubs/docs
           guides: ${{ runner.temp }}/guides/guides.json
           unreleased: true
+          version: 0.5.0
+          site: ../versions.json
+          search: ../_hub/search.json
           artifact: hub-site-fixture
       - uses: actions/download-artifact@v4
         with: { name: hub-site-fixture, path: "${{ runner.temp }}/uploaded" }
@@ -75,6 +78,15 @@ jobs:
           diff -r "${{ steps.clean.outputs.folder }}" "$RUNNER_TEMP/uploaded"
           grep -qF 'href="https://example.org/docs/paperboat/0.4/reference/interface.html#the-bar"' "$RUNNER_TEMP/uploaded/getting-started.html" ||
             { echo "::error::the pb: link isn't at the guides file's address"; exit 1; }
+          # version, unreleased, site and search: in contents.json, each page of search.json, and the banner without script
+          node -e '
+            const fs = require("fs"), d = process.argv[1], c = JSON.parse(fs.readFileSync(d + "/reader/contents.json"));
+            const want = { version: "0.5.0", unreleased: true, site: "../versions.json", search: "../_hub/search.json" };
+            for (const [k, v] of Object.entries(want)) if (c[k] !== v) throw new Error(`contents.json ${k}: ${c[k]}, not ${v}`);
+            for (const p of JSON.parse(fs.readFileSync(d + "/reader/search.json")).pages)
+              if (p.version !== "0.5.0") throw new Error(`search.json ${p.page}: version ${p.version}`);
+          ' "$RUNNER_TEMP/uploaded"
+          grep -q 'aria-label="Unreleased"' "$RUNNER_TEMP/uploaded/index.html" || { echo "::error::no Unreleased banner"; exit 1; }
       # its error is meant: it shows as an annotation on test/hubs/docs-broken/index.md
       - id: broken
         continue-on-error: true
