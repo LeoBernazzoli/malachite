@@ -192,9 +192,11 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return text; // javascript:, file:, …: not a link here
         const to = normal(decoded(dir + t.href));
         const file = t.href.replace(/[#?].*$/s, ""); // a heading or a query after the file: the file is checked
-        if (file && !resolve(normal(decoded(dir + file)))) miss(t.href, "link");
+        const at = file ? resolve(normal(decoded(dir + file))) : undefined;
+        if (file && !at) miss(t.href, "link");
         if (startable(to) && !resolve(to)) return missLink(to, text);
-        return fileLink(hub, resolve(to) ?? decoded(dir + t.href), text);
+        // the file resolved, with its #heading (or query) kept after it
+        return fileLink(hub, resolve(to) ?? (at ? at + t.href.slice(file.length) : decoded(dir + t.href)), text);
       },
       image(t: Tokens.Image) {
         if (/^https?:/i.test(t.href)) return `<img src="${esc(t.href)}" alt="${esc(t.text)}">`;

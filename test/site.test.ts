@@ -243,6 +243,31 @@ test("Other pages hidden by the hub are left out", { skip }, async () => {
   assert.match(fs.readFileSync(path.join(out, "index.html"), "utf8"), /<title>Rig guide · Rig hub<\/title>/);
 });
 
+test("a link to another page's heading: an href with its #heading; the check fails on no page or no heading", {
+  skip,
+}, async () => {
+  const tmp = tempDir("malachite-site-");
+  const root = guide(path.join(tmp, "hub"), {
+    ...GUIDE,
+    "glossary.md":
+      "# Glossary\n\nSee [ports](stations/wiring.md#ports), [no heading](stations/wiring.md#nowhere) and [no page](stations/gone.md#ports).\n",
+  });
+  const out = path.join(tmp, "site");
+  const r = await exportSite(open(root), out, dist(path.join(tmp, "dist")));
+  const html = fs.readFileSync(path.join(out, "glossary.html"), "utf8");
+  assert.match(html, /<a class="wl" data-wl="stations\/wiring.md#ports" href="stations\/wiring.html#ports">ports<\/a>/);
+  const said = r.problems.filter((p) => p.level === "error").map((p) => `${p.kind} ${p.note}: ${p.message}`);
+  assert.ok(
+    said.some((s) => s.startsWith("link-to-heading glossary.md: stations/wiring.md#nowhere")),
+    said.join("\n"),
+  );
+  assert.ok(
+    said.some((s) => s.startsWith("link-to-nothing glossary.md: stations/gone.md#ports")),
+    said.join("\n"),
+  );
+  assert.ok(!said.some((s) => s.includes("wiring.md#ports")), said.join("\n"));
+});
+
 test("the folder: never in the hub, never one with files no export made; the last export replaced", {
   skip,
 }, async () => {

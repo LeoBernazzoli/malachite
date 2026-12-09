@@ -31,6 +31,7 @@ import {
   HELP_NAME,
   helpClaims,
   helpIdsFile,
+  type HeadingLink,
   type Miss,
   type Section,
   type SiteProblem,
@@ -57,6 +58,18 @@ export function relUrl(from: string, to: string): string {
 const htmlOf = (p: string) => `${pageId(p)}.html`;
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** A hub path's file and the heading after its `#` (none without one), the heading's escapes undone. */
+const splitHeading = (p: string): [string, string] => {
+  const i = p.indexOf("#");
+  if (i < 0) return [p, ""];
+  const h = p.slice(i + 1);
+  try {
+    return [p.slice(0, i), decodeURIComponent(h)];
+  } catch {
+    return [p.slice(0, i), h];
+  }
+};
 
 /** A page that goes on to `href` at once (a meta refresh), with a link for a reader that doesn't follow it. */
 const redirectHtml = (title: string, href: string) =>
@@ -252,6 +265,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   const sections: Section[] = []; // the help ids of reference blocks' message sections
   const misses: Miss[] = [],
     headings = new Map<string, Set<string>>();
+  const toHeadings: HeadingLink[] = [];
   const ok = (p: string) => !p.split("/").some((s) => s.startsWith(".")); // never a dot folder's file
 
   // the hub's icon, as the bar shows it
@@ -265,7 +279,13 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   for (const rel of pages) {
     const out = htmlOf(rel);
     const page = await readerPage(o, rel, {
-      href: (p) => (pages.includes(p) ? relUrl(out, htmlOf(p)) : undefined),
+      // a page, or a page's heading (`page.md#heading`: the check looks for it)
+      href: (p) => {
+        const [file, heading] = splitHeading(p);
+        if (!pages.includes(file)) return undefined;
+        if (heading) toHeadings.push({ from: rel, page: file, heading, target: p });
+        return relUrl(out, htmlOf(file)) + (heading ? `#${encodeURIComponent(heading)}` : "");
+      },
       src: (p) => {
         if (ok(p)) shown.add(p);
         return relUrl(out, p);
@@ -356,6 +376,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     pages,
     misses,
     headings,
+    toHeadings,
     shown,
     guides: so.guides,
   });

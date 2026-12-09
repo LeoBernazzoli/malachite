@@ -35,6 +35,8 @@ export type SiteProblem = {
 };
 
 /** What the renderer said of a page's links (`ReaderHub.miss`). */
+/** A link from the page `from` to a heading of the exported page `page` (`target` as the note wrote it). */
+export type HeadingLink = { from: string; page: string; heading: string; target: string };
 export type Miss = { from: string; target: string; kind: "link" | "embed" | "guide" | "reference"; why?: string };
 
 /** A help id a `reference messages` block gives a section of the note (its heading's id). */
@@ -105,6 +107,8 @@ export function checkSite(o: {
   pages: string[];
   misses: Miss[];
   headings: Map<string, Set<string>>;
+  /** The pages' links to another page's heading. */
+  toHeadings?: HeadingLink[];
   /** The files the pages show (a picture of a pair shows its twin too). */
   shown: Set<string>;
   /** The help ids of the pages' reference blocks' message sections. */
@@ -183,6 +187,14 @@ export function checkSite(o: {
         note: m.from,
         message: `${m.target}: ${m.kind === "embed" ? "an embed of" : "a link to"} no file of the hub`,
       });
+  }
+
+  // links to a heading: one the page has
+  for (const l of o.toHeadings ?? []) {
+    const key = `heading\0${l.from}\0${l.target}`;
+    if (said.has(key) || o.headings.get(l.page)?.has(l.heading)) continue;
+    said.add(key);
+    err({ kind: "link-to-heading", note: l.from, message: `${l.target}: ${l.page} has no heading #${l.heading}` });
   }
 
   // the contents (a problem's line is in the note's body: made the file's)
