@@ -44,6 +44,9 @@ outputs:
   folder:
     description: The folder the export was written to.
     value: ${{ steps.site.outputs.folder }}
+  artifact-id:
+    description: The uploaded artifact's id; empty when `artifact` is empty and nothing is uploaded.
+    value: ${{ steps.upload.outputs.artifact-id }}
 
 runs:
   using: composite
@@ -92,6 +95,7 @@ runs:
           -e "s#^(error|warning): ([^:]+\.[A-Za-z]+):([0-9]+): (.*)#&\n::\1 file=$h/\2,line=\3::\4#;t" \
           -e "s#^(error|warning): ([^:]+\.[A-Za-z]+): (.*)#&\n::\1 file=$h/\2::\3#;t" \
           -e "s#^(error|warning): (.*)#&\n::\1::\2#" >&2)
-    - if: inputs.artifact != ''
+    - id: upload
+      if: inputs.artifact != ''
       uses: actions/upload-artifact@v4
       with: { name: "${{ inputs.artifact }}", path: "${{ steps.site.outputs.folder }}", if-no-files-found: error, include-hidden-files: true }  # .malachite-site: the export's mark

@@ -186,7 +186,8 @@ Its inputs:
 - ``check``: ``true`` by default; ``false`` exports without the check.
 - ``version``, ``unreleased``, ``guides``, ``site`` and ``search``: passed on as ``--version``, ``--unreleased``,
   ``--guides``, ``--site`` and ``--search`` when set (Links between guides; Versions and search across guides).
-- ``artifact``: the uploaded artifact's name, ``hub-site`` by default; empty uploads nothing.
+- ``artifact``: the uploaded artifact's name, ``hub-site`` by default; empty uploads nothing. The step's output
+  ``artifact-id`` is the uploaded artifact's id (empty when nothing is uploaded).
 
 Pin the action and the release together, the action at the release's tag, and set only the inputs that release
 takes. Malachite's CI runs the action at each pull request's own build on a fixture hub, ``test/hubs/docs``, its
