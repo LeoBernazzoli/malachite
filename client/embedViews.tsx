@@ -14,6 +14,7 @@ import { toast } from "./help.ts";
 import { MediaEmbed } from "./Media.tsx";
 import { RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { isDiagram, toSvg } from "../shared/diagram.ts";
+import { twinOf } from "../shared/reader/pairs.ts";
 
 /** a/b/../c → a/c */
 const normalise = (p: string) =>
@@ -69,20 +70,26 @@ export function embedViews(env: EmbedEnv) {
     show,
     fail,
   } = env;
-  /** A picture, a video or a sound, wherever a note embeds one and in the file view. */
-  const mediaFor = (path: string | null, alt: string) => (
-    <MediaEmbed
-      path={path}
-      alt={alt}
-      version={path ? items.find((i) => i.path === path)?.mtime : undefined}
-      fail={fail}
-      readOnly={ro}
-      onSaved={(p) => {
-        reload();
-        show(toast("malachite.msg.media-saved", { path: p }));
-      }}
-    />
-  );
+  /** A picture, a video or a sound, wherever a note embeds one and in the file view; `pair`: a picture with its
+   *  light or dark twin is drawn as the pair (a note's embed; the file view shows the file). */
+  const mediaFor = (path: string | null, alt: string, pair = false) => {
+    const twin = pair && path ? twinOf(path) : null,
+      t = twin ? items.find((i) => i.path === twin) : undefined;
+    return (
+      <MediaEmbed
+        path={path}
+        alt={alt}
+        version={path ? items.find((i) => i.path === path)?.mtime : undefined}
+        twin={t && { path: t.path, version: t.mtime }}
+        fail={fail}
+        readOnly={ro}
+        onSaved={(p) => {
+          reload();
+          show(toast("malachite.msg.media-saved", { path: p }));
+        }}
+      />
+    );
+  };
   /** A file of another kind a note embeds, drawn read-only: a flow (FlowCard), a note or its section, a CSV, a
    *  Modelica class (Embeds); its app's Open when it is installed (Copy in an example), else it opens here. */
   const embedFor = (p: string, part?: string) => {
@@ -216,7 +223,7 @@ export function embedViews(env: EmbedEnv) {
     ) : // in Blocks, a picture, a video or a sound has its caption (the alt text) as a field right under it
     e.set && !e.wiki && !e.inline && p && mediaOf(p) && !fixed ? (
       <div className="pm-media">
-        {mediaFor(p, "")}
+        {mediaFor(p, "", true)}
         <input
           className="pm-caption"
           placeholder="Write a caption…"
@@ -226,7 +233,7 @@ export function embedViews(env: EmbedEnv) {
         />
       </div>
     ) : (
-      mediaFor(p, e.alt || (p ? "" : e.target))
+      mediaFor(p, e.alt || (p ? "" : e.target), true)
     );
   };
   return { mediaFor, embedFor, embedPath, renderEmbed };

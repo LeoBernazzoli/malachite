@@ -14,6 +14,7 @@ import { split } from "../frontmatter.ts";
 import type { Cell, Output, Run, StationInfo } from "../types.ts";
 import { csvRows, headings, modelica, section } from "./content.ts";
 import { findPart, trail, type SubsystemFile } from "./flow.ts";
+import { pairOf } from "./pairs.ts";
 import { csvPlotSvg, plotOf } from "./plotSvg.ts";
 
 /** `[[x]]` to a hub path, from the note `from`; null when there is none. */
@@ -167,15 +168,25 @@ function runCardHtml(hub: ReaderHub, p: string): string {
   );
 }
 
-/** A picture, a video or a sound: the file itself. */
+/** A picture, a video or a sound: the file itself (a picture with its twin, the pair). */
 export function mediaHtml(hub: ReaderHub, p: string, alt: string): string {
-  const src = esc((hub.src ?? rawSrc)(p)),
-    kind = mediaOf(p);
+  const kind = mediaOf(p);
+  const src = kind === "video" || kind === "audio" ? esc((hub.src ?? rawSrc)(p)) : "";
   if (kind === "video")
     return `<video class="rd-media" controls preload="metadata" src="${src}"${alt ? ` title="${esc(alt)}"` : ""}></video>`;
   if (kind === "audio")
     return `<audio class="rd-media" controls preload="metadata" src="${src}"${alt ? ` title="${esc(alt)}"` : ""}></audio>`;
-  return `<img class="rd-media" src="${src}" alt="${esc(alt)}">`;
+  return pictureHtml(hub, p, alt, "rd-media");
+}
+
+/** A picture: the file, or the light and dark pair it is one of (pairs.ts), each shown in its theme by app.css. */
+export function pictureHtml(hub: ReaderHub, p: string, alt: string, cls = ""): string {
+  const img = (f: string, side?: "light" | "dark") => {
+    const c = [cls, side && `pair-${side}`].filter(Boolean).join(" ");
+    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}">`;
+  };
+  const pair = pairOf(p, (t) => hub.resolve(t) === t);
+  return pair ? img(pair.light, "light") + img(pair.dark, "dark") : img(p);
 }
 
 /** A flow (.psf), a subsystem or story (.pss), a station package's starter flow (.pst), or one part of any. */

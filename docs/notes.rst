@@ -98,6 +98,12 @@ on a line of its own, read-only, with its app's **Open in** (in an example, whic
 
 A file over 1 MB is named, not read into the note.
 
+**Light and dark pictures.** A picture named ``…-light`` with a ``…-dark`` twin beside it (``shots/run-light.webp``
+and ``shots/run-dark.webp``, as Shots names screenshots) is one picture in two themes: embedding either name draws
+the pair, and only the one in the theme you read in shows, in Blocks, in Malachite reader (your theme) and on an
+exported site (the system's, or the site's). GitHub, or any Markdown viewer, shows the one named. Edit edits the one
+shown; the file view shows each file as it is.
+
 In Blocks, a click on an embed (not on a key or a link in it) opens the picker under it to embed something else. What
 it embeds now comes first, under *Embedded now*, so :kbd:`Enter` keeps it; another pick is one step, which
 :kbd:`Ctrl Z` takes back.

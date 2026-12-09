@@ -26,12 +26,15 @@ const helpIds = (...ids: string[]) =>
 const DOCS: Record<string, string | Buffer> = {
   ".malachite/hub.toml": 'id = "h_rigdocs"\nname = "Rig guide"\nschema = 3\n',
   "index.md":
-    "# Rig guide\n\nRead [[getting-started]] first.\n\n```toctree\n[[getting-started]]\n[[stations/index]]\n```\n",
+    "# Rig guide\n\nRead [[getting-started]] first.\n\n![The rig running](shots/rig-run-light.webp)\n\n```toctree\n[[getting-started]]\n[[stations/index]]\n```\n",
   "getting-started.md":
     "---\nhelp: [rig.page.start, 'rig.dialog.run#First run']\n---\n# Getting started\n\n## First run\n\nSee [the wiring](stations/wiring.md) and [the site](https://example.org).\n",
   "stations/index.md": "# Stations\n\n![A rig](images/rig.png)\n\n```toctree\n[[wiring]]\n```\n",
   "stations/wiring.md": "---\nhelp: rig.panel.wires\n---\n# Wiring a station\n\n![[stations/images/rig.png]]\n",
   "stations/images/rig.png": PNG,
+  // a screenshot as Shots names it: the light one shown, the dark one goes with it
+  "shots/rig-run-light.webp": PNG,
+  "shots/rig-run-dark.webp": PNG,
   "export/help-ids.json": helpIds("rig.page.start", "rig.dialog.run", "rig.panel.wires"),
 };
 const PAGES = ["index.html", "getting-started.html", "stations/index.html", "stations/wiring.html"];
@@ -93,6 +96,8 @@ test("a checkout's docs, read-only, on a machine that doesn't know it: the expor
       [
         ...PAGES,
         "stations/images/rig.png",
+        "shots/rig-run-light.webp",
+        "shots/rig-run-dark.webp",
         "reader/contents.json",
         "reader/search.json",
         "reader/help.json",
@@ -142,7 +147,7 @@ const FIXTURES: {
   level?: "error" | "warning";
   says: RegExp;
   /** Another problem the same change makes, besides. */
-  also?: string;
+  also?: ["error" | "warning", string];
 }[] = [
   {
     name: "a link to no note",
@@ -177,10 +182,11 @@ const FIXTURES: {
   {
     name: "a note in two toctrees",
     change: {
-      "index.md": "# Rig guide\n\n```toctree\n[[getting-started]]\n[[stations/index]]\n[[stations/wiring]]\n```\n",
+      "index.md":
+        "# Rig guide\n\n![[shots/rig-run-light.webp]]\n\n```toctree\n[[getting-started]]\n[[stations/index]]\n[[stations/wiring]]\n```\n",
     },
     kind: "listed-twice",
-    says: /^error: index\.md:6: stations\/wiring\.md is already in the contents/,
+    says: /^error: index\.md:8: stations\/wiring\.md is already in the contents/,
   },
   {
     name: "a cycle",
@@ -235,7 +241,26 @@ const FIXTURES: {
     change: { "reader.md": "# Reader\n" },
     kind: "export-folder",
     says: /^error: reader\.md: reader\.md at the hub's root/,
-    also: "not-listed", // a root note in no toctree, as any: a warning
+    also: ["warning", "not-listed"], // a root note in no toctree, as any: a warning
+  },
+  {
+    name: "a light picture without its dark twin",
+    change: { "shots/rig-run-dark.webp": null },
+    kind: "picture-twin",
+    says: /^error: shots\/rig-run-light\.webp: no shots\/rig-run-dark\.webp beside it, its twin in the other theme$/,
+  },
+  {
+    name: "a dark picture without its light twin",
+    change: { "stations/images/rig-dark.png": PNG },
+    kind: "picture-twin",
+    says: /^error: stations\/images\/rig-dark\.png: no stations\/images\/rig-light\.png beside it/,
+  },
+  {
+    name: "a screenshot no page shows",
+    change: { "shots/old-light.webp": PNG, "shots/old-dark.webp": PNG },
+    kind: "shot-not-shown",
+    says: /^error: shots\/old-light\.webp: a screenshot no page shows$/,
+    also: ["error", "shot-not-shown"], // its twin, as well
   },
   {
     name: "a link into another guide: a warning until its export is given",
@@ -258,7 +283,7 @@ test("--check: the clean hub passes; each problem's hub fails with its message",
     const r = await siteOf(root, path.join(tmp, `site-${i}`), "/no-dist");
     assert.deepEqual(
       r.problems.map((p: SiteProblem) => [p.level, p.kind]),
-      [[f.level ?? "error", f.kind], ...(f.also ? [["warning", f.also]] : [])],
+      [[f.level ?? "error", f.kind], ...(f.also ? [f.also] : [])],
       `${f.name}: ${JSON.stringify(r.problems)}`,
     );
     // the CLI says it, and fails on an error only

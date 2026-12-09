@@ -7,12 +7,17 @@
 //   (a `kit.msg.*` id only warns: the platform's guide documents the kit's messages), one a page names that the file
 //   lacks, one whose `id#heading` names a heading its page hasn't;
 // - a note or folder at the hub's root named `help` or `reader`: the export's own folders;
-// - a link into another guide (`pb:`) warns: step 11.5 resolves and checks them against the other guides' exports.
+// - a link into another guide (`pb:`) warns: step 11.5 resolves and checks them against the other guides' exports;
+// - pictures, as pbcheck.py checked screenshots: a `-light` picture without its `-dark` twin, or the reverse
+//   (shared/reader/pairs.ts), and a picture in the hub's `shots/` folder that no page shows.
 import fs from "node:fs";
+import path from "node:path";
 import { pageId, slug } from "../shared/reader/book.ts";
 import { problemText, type Contents } from "../shared/reader/contents.ts";
+import { twinOf } from "../shared/reader/pairs.ts";
 import type { Hub } from "./hub.ts";
 import { parse } from "./note.ts";
+import { TYPES } from "./responses.ts";
 
 export type SiteProblem = {
   level: "error" | "warning";
@@ -26,6 +31,9 @@ export type SiteProblem = {
 
 /** What the renderer said of a page's links (`ReaderHub.miss`). */
 export type Miss = { from: string; target: string; kind: "link" | "embed" | "guide" };
+
+/** Where the hub keeps its screenshots (as Shots writes them): each one shown by a page. */
+export const SHOTS = "shots/";
 
 /** Where the hub lists the app's help ids: the app's docs/export/help-ids.json, the hub being its docs/. */
 export const HELP_IDS = "export/help-ids.json";
@@ -75,6 +83,8 @@ export function checkSite(o: {
   pages: string[];
   misses: Miss[];
   headings: Map<string, Set<string>>;
+  /** The files the pages show (a picture of a pair shows its twin too). */
+  shown: Set<string>;
 }): SiteProblem[] {
   const out: SiteProblem[] = [];
   const err = (p: Omit<SiteProblem, "level">) => out.push({ level: "error", ...p });
@@ -158,6 +168,16 @@ export function checkSite(o: {
         message: `help ${id}: no page documents it${kit ? " (the platform's guide documents the kit's messages)" : ""}`,
       });
     }
+  }
+  // pictures: each of a pair with its twin; each screenshot shown
+  const files = new Set(o.files);
+  for (const f of o.files) {
+    if (!TYPES[path.posix.extname(f).toLowerCase()]?.startsWith("image/")) continue;
+    const twin = twinOf(f);
+    if (twin && !files.has(twin))
+      err({ kind: "picture-twin", note: f, message: `no ${twin} beside it, its twin in the other theme` });
+    if (f.startsWith(SHOTS) && !o.shown.has(f))
+      err({ kind: "shot-not-shown", note: f, message: "a screenshot no page shows" });
   }
   return [...out.filter((p) => p.level === "error"), ...out.filter((p) => p.level === "warning")];
 }

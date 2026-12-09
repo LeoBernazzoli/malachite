@@ -297,6 +297,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
     pages,
     misses,
     headings,
+    shown,
   });
   return { folder, pages: pages.length, files, problems };
 }

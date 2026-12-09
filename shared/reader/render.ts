@@ -9,7 +9,17 @@ import { Marked, type Tokens } from "marked";
 import { LANGS } from "../langs.ts";
 import { startable } from "../starters.ts";
 import { calloutKind } from "./callouts.ts";
-import { cellHtml, embedHtml, esc, fileLink, icon, rawSrc, type ReaderHub, type Resolve } from "./embeds.ts";
+import {
+  cellHtml,
+  embedHtml,
+  esc,
+  fileLink,
+  icon,
+  pictureHtml,
+  rawSrc,
+  type ReaderHub,
+  type Resolve,
+} from "./embeds.ts";
 import { createPath, decoded, dirOf, normal } from "./paths.ts";
 
 export { EMBED_MAX, icon, type ReaderHub, type Resolve } from "./embeds.ts";
@@ -54,7 +64,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   const embed = (p: string, part: string, alt: string, label: string) =>
     flat
       ? mediaOf(p) === "image"
-        ? `<img src="${esc(src(p))}" alt="${esc(alt)}">`
+        ? pictureHtml(hub, p, alt)
         : fileLink(hub, p, esc(label))
       : embedHtml(hub, p, part, alt, nested);
   const m = new Marked({ gfm: true });
@@ -167,7 +177,10 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         const found = resolve(p);
         if (!found) miss(t.href, "embed");
         if (startable(p) && !found) return missCard(p, t.text || p); // a diagram not drawn yet
-        if (flat || !(CARD.test(p) || mediaOf(p))) return `<img src="${esc(src(p))}" alt="${esc(t.text)}">`;
+        if (flat || !(CARD.test(p) || mediaOf(p)))
+          return found === p && mediaOf(p) === "image"
+            ? pictureHtml(hub, p, t.text)
+            : `<img src="${esc(src(p))}" alt="${esc(t.text)}">`;
         return embedHtml(hub, found ?? p, "", t.text, nested); // as Blocks draws ![](x.csv)
       },
     },

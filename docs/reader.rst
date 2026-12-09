@@ -76,7 +76,8 @@ window, for a release build or a docs site. The folder holds:
 Each page is whole HTML that reads without script: the contents as a list of links, previous and next
 as links, a cell as its code and its saved output. Links are relative. Nothing else of the hub goes
 out: no ``.malachite/``, no note the reader doesn't show, no file no page shows (a link to such a file
-is its text only).
+is its text only). A picture of a light and dark pair (:doc:`notes`, Light and dark pictures) takes its twin with
+it, and each page shows the one in the system's theme, or the site's (``data-theme="dark"`` on its ``<html>``).
 
 The folder must be outside the hub, and empty or an earlier export: an export replaces what the last
 one wrote there and keeps any file you added beside it (a ``CNAME``, say), and it refuses a folder with
@@ -124,7 +125,9 @@ an error (the export is written all the same). ``--json`` gives them as ``proble
   documents, a page naming an id the file lacks, and an ``id#heading`` whose page has no such heading. A
   ``kit.msg.*`` id no page documents is a warning: the platform's guide documents the kit's messages. A
   hub with no ``export/help-ids.json`` skips these;
-- a note or a folder at the hub's root named ``help`` or ``reader``: those are the export's own.
+- a note or a folder at the hub's root named ``help`` or ``reader``: those are the export's own;
+- a picture named ``…-light`` without its ``…-dark`` twin beside it, or the reverse (``shots/run-light.webp``,
+  ``shots/run-dark.webp``), and a picture in the hub's ``shots/`` folder that no page shows.
 
 It warns of a note in no toctree (an Other page, allowed, listed apart or hidden as the hub says), of a
 link into another guide (``[text](pb:simplicial/blocks)``: it isn't checked without that guide's export),

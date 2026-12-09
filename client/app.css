@@ -304,6 +304,11 @@ figure.media.img .mkeys { position: absolute; top: 8px; right: 8px; display: fle
 figure.media.img:hover .mkeys, figure.media.img:focus-within .mkeys { opacity: 1; }
 figure.media.img:fullscreen .mkeys { display: none; }
 figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color: var(--text-muted); text-align: center; }
+/* a light and dark picture pair (shared/reader/pairs.ts): only the theme's one shows; the theme is <html data-theme>
+   where the page sets it, else the system's (an exported page read without script) */
+:root[data-theme="dark"] .pair-light, :root[data-theme="light"] .pair-dark { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .pair-light { display: none; } }
+@media not all and (prefers-color-scheme: dark) { :root:not([data-theme]) .pair-dark { display: none; } }
 .embed-card.miss { border-style: dashed; cursor: default; }
 .embed-card.pick { border-style: dashed; cursor: pointer; margin: 0; } .embed-card.pick b { font: 500 var(--size-sm) var(--font-sans); }
 .fileview .media { margin: 0; }
