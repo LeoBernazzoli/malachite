@@ -7,10 +7,8 @@
 import {
   About,
   AppMark,
-  AppSettings,
   AskDialog,
   DocsScope,
-  GeneralSettings,
   ExampleBanner,
   ExampleOffer,
   EXAMPLES_TO_INSTALL,
@@ -31,10 +29,6 @@ import {
   PanelsKey,
   Rail,
   Search,
-  SettingRow,
-  Settings,
-  SettingsSection,
-  ShortcutList,
   SplitKey,
   Toasts,
   WindowKeys,
@@ -60,7 +54,6 @@ import {
 import {
   DocStates,
   Editor,
-  EditorSettingsPane,
   EditorTabs,
   afterClose,
   reloadText,
@@ -85,7 +78,7 @@ import {
   type FileEntry,
   type FileStep,
 } from "@paperboatlab/ui/files";
-import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
+import { ConnectHub, OpenFile, SaveFile, folderOf } from "@paperboatlab/ui/hub";
 import {
   AppSwitcher,
   Morph,
@@ -115,10 +108,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { cellAt, webCellHash } from "../shared/cells.ts";
 import { join, patch, split } from "../shared/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
-import { EDITOR_KEYS, MENUS, OWN, malachiteCommands, type Page } from "./commands.ts";
+import { MENUS, OWN, malachiteCommands, type Page } from "./commands.ts";
 import { HELP, docsAt, f1Key, news, openDocs, toast } from "./help.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
-import { HubPackagesSettings } from "./HubPackagesSettings.tsx";
+import { SettingsDialog, kitHub, type HubPageActs } from "./SettingsDialog.tsx";
 import { MakePackage } from "./MakePackage.tsx";
 import { RemoveHub } from "./RemoveHub.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
@@ -139,7 +132,6 @@ import {
   type HubConf,
   type HubPackages,
   type KnownHub,
-  type Place,
   type Workspace,
   type Entry,
   type Item,
@@ -2466,6 +2458,36 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     [note, front],
   );
   const nRunning = Object.values(running).filter(Boolean).length;
+  // the Hub page of Settings: what each of its keys does
+  const hubPageActs: HubPageActs = {
+    copy: () => copyTo(),
+    connect: () => setDlg("connect"),
+    make: () => setMaking({}),
+    hubSet: (k, v) => api.hubSet(k, v).then(setHub, fail),
+    rename: () =>
+      hub &&
+      setAsk({
+        help: HELP["rename-hub"],
+        title: "Rename the hub",
+        label: "Name",
+        value: hub.name,
+        ok: "Rename",
+        note: "The folder keeps its name; apps show this one.",
+        run: (n) =>
+          n.trim() &&
+          api.hubSet("name", n.trim()).then((h) => {
+            setHub(h);
+            document.title = `${h.name} · Malachite`;
+            api.hubs().then(setHubs);
+            loadWs();
+          }, fail),
+      }),
+    move: () => hub && show(toast("malachite.msg.hub-moved-how", { hub: hub.name })),
+    remove: () =>
+      hub && api.hubBrought(hub.id).then((b) => setRemoving({ id: hub.id, name: hub.name, brought: b }), fail),
+    install: (r) => installNeeds([r]),
+    fail,
+  };
   // in a window too narrow for the bar's keys: icons only (the kit's useBarFit; New note's name its .bar-label)
   const bar = useBarFit();
   const mdCount = items.filter((i) => i.type === "md").length;
@@ -3183,155 +3205,18 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         )}
         {settings && (
           <HelpScope id={HELP.settings}>
-            <Settings
-              app="Malachite"
+            <SettingsDialog
               key={settings}
               page={settings}
               onClose={() => setSettings(null)}
-              pages={[
-                {
-                  id: "general",
-                  label: "General",
-                  icon: "settings-gear",
-                  body: <GeneralSettings settings={shared} set={set} />,
-                },
-                {
-                  id: "malachite",
-                  label: "Malachite",
-                  icon: "mark-malachite",
-                  body: (
-                    <>
-                      <AppSettings app="malachite" settings={shared} set={set} />
-                      <SettingsSection title="Notes">
-                        <SettingRow
-                          label="A note opens in"
-                          hint="Its Markdown is in View › Edit source, also in Ctrl K"
-                        >
-                          <span className="set-fact">Blocks</span>
-                        </SettingRow>
-                        <SettingRow
-                          label="Lines"
-                          hint="A note's text always wraps; Editor › Wrap lines is for its cells and other files"
-                        >
-                          <span className="set-fact">Wrapped</span>
-                        </SettingRow>
-                        <SettingRow
-                          label="Cells run"
-                          hint="In the hub's Julia or Python session, one each, started by the first cell; the Runtimes key shows them"
-                        >
-                          <span className="set-fact">In the note's folder</span>
-                        </SettingRow>
-                      </SettingsSection>
-                      <SettingsSection title="New hubs">
-                        <SettingRow label="Folder" hint="New hub makes them here; Connect to a hub… opens one anywhere">
-                          <span className="set-fact">~/Documents/paperboat</span>
-                        </SettingRow>
-                      </SettingsSection>
-                      <p className="settings-note">Nothing here to change yet: this is how Malachite works today.</p>
-                    </>
-                  ),
-                },
-                {
-                  id: "editor",
-                  label: "Editor",
-                  icon: "file-code",
-                  body: (
-                    <EditorSettingsPane
-                      settings={editor}
-                      onSettings={setEditor}
-                      lintNote="Julia and Python, by the hub's running session"
-                    />
-                  ),
-                },
-                {
-                  id: "hub",
-                  label: "Hub",
-                  icon: "folder",
-                  body:
-                    hub && ro ? (
-                      <SettingsSection title={hub.name}>
-                        <SettingRow
-                          label="An example"
-                          hint={`${locked}: its settings are the example's own, and it keeps no versions`}
-                        >
-                          <Key
-                            size="sm"
-                            onClick={() => {
-                              setSettings(null);
-                              copyTo();
-                            }}
-                          >
-                            Copy it…
-                          </Key>
-                        </SettingRow>
-                      </SettingsSection>
-                    ) : hub ? (
-                      <>
-                        <HubSettings
-                          hub={kitHub({ ...hub, shown: hub.shown })}
-                          values={{ author: hub.author, keep: hub.keep, ignore: hub.ignore }}
-                          onSet={(k, v) => api.hubSet(k as "author" | "keep" | "ignore", String(v)).then(setHub, fail)}
-                          onRename={() =>
-                            setAsk({
-                              help: HELP["rename-hub"],
-                              title: "Rename the hub",
-                              label: "Name",
-                              value: hub.name,
-                              ok: "Rename",
-                              note: "The folder keeps its name; apps show this one.",
-                              run: (n) =>
-                                n.trim() &&
-                                api.hubSet("name", n.trim()).then((h) => {
-                                  setHub(h);
-                                  document.title = `${h.name} · Malachite`;
-                                  api.hubs().then(setHubs);
-                                  loadWs();
-                                }, fail),
-                            })
-                          }
-                          onMove={() => show(toast("malachite.msg.hub-moved-how", { hub: hub.name }))}
-                          onRemove={() =>
-                            api
-                              .hubBrought(hub.id)
-                              .then((b) => setRemoving({ id: hub.id, name: hub.name, brought: b }), fail)
-                          }
-                        />
-                        <HubPackagesSettings
-                          hub={hub.name}
-                          onMake={() => {
-                            setSettings(null);
-                            setMaking({});
-                          }}
-                          onInstall={(r) => installNeeds([r])}
-                          onFail={fail}
-                        />
-                      </>
-                    ) : (
-                      <SettingsSection title="The hub">
-                        <SettingRow
-                          label="No hub open"
-                          hint="A hub's name, author, history and folder are set here once one is open"
-                        >
-                          <Key
-                            size="sm"
-                            onClick={() => {
-                              setSettings(null);
-                              setDlg("connect");
-                            }}
-                          >
-                            Connect to a hub…
-                          </Key>
-                        </SettingRow>
-                      </SettingsSection>
-                    ),
-                },
-                {
-                  id: "shortcuts",
-                  label: "Shortcuts",
-                  icon: "keys",
-                  body: <ShortcutList commands={[...commands, ...EDITOR_KEYS]} menus={MENUS} />,
-                },
-              ]}
+              shared={shared}
+              set={set}
+              editor={editor}
+              setEditor={setEditor}
+              commands={commands}
+              hub={hub}
+              locked={locked}
+              on={hubPageActs}
             />
           </HelpScope>
         )}
@@ -3529,25 +3414,6 @@ const isPanels = (v: unknown): v is { l: boolean; r: boolean } =>
   typeof v === "object" &&
   typeof (v as { l?: unknown }).l === "boolean" &&
   typeof (v as { r?: unknown }).r === "boolean";
-
-/** A hub as the kit draws it. */
-const kitHub = (h: {
-  id: string;
-  name: string;
-  shown: string;
-  place: Place;
-  missing?: boolean;
-  conflicts?: string[];
-  notes?: number;
-}): KitHub => ({
-  id: h.id,
-  name: h.name,
-  place: h.place,
-  path: h.shown,
-  missing: h.missing,
-  conflicts: h.conflicts?.length,
-  holds: h.notes === undefined ? undefined : `${h.notes} note${h.notes === 1 ? "" : "s"}`,
-});
 
 /** A file that isn't a note: another app's (its name and type), an image, or text in the kit's editor
  *  with its language, linted and completed by the hub's session for Julia and Python. */

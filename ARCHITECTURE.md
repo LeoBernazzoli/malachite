@@ -101,6 +101,7 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | --- | --- |
 | `main.tsx` | Loads the styles and the settings, then mounts `App` |
 | `App.tsx` | The shell: the bar and menu bar, the rail (Notes, Views, Graph, Log), the cards and tabs, the Start page, dialogs, autosave, and the note in one of two modes: Blocks (`editor/BlockEditor.tsx`) or Source (the kit's CodeMirror editor, from Ctrl K › Edit source) |
+| `SettingsDialog.tsx` | The Settings dialog's pages (General, Malachite, Editor, Hub, Shortcuts); what they change stays with `App` |
 | `api.ts` | The server's API, typed, and the event stream |
 | `commands.ts` | The command registry (`malachiteCommands`): menu bar, Ctrl K and keyboard shortcuts all read it |
 | `help.ts` | Help ids for every panel and dialog (`INTERFACE`), F1, and toasts from the message catalogue |
