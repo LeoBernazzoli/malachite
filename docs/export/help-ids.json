@@ -918,6 +918,21 @@
       "title": "{folder} holds files no export made"
     },
     {
+      "id": "malachite.msg.site-exported",
+      "kind": "message",
+      "title": "Exported the hub as a site"
+    },
+    {
+      "id": "malachite.msg.site-exporting",
+      "kind": "message",
+      "title": "Exporting the hub as a site…"
+    },
+    {
+      "id": "malachite.msg.site-export-failed",
+      "kind": "message",
+      "title": "Couldn't export the hub as a site"
+    },
+    {
       "id": "malachite.msg.hub-id-differs",
       "kind": "message",
       "title": "{path} is not {name} (its id differs)"

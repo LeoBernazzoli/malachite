@@ -1365,6 +1365,36 @@ export const MESSAGES = msg([
     fix: "Pick an empty folder, or a new one.",
   },
   {
+    id: "malachite.msg.site-exported",
+    level: "done",
+    from: "page",
+    title: "Exported the hub as a site",
+    detail: "{pages} pages to {folder}",
+    params: { pages: "how many pages", folder: "the folder" },
+    meaning:
+      "The hub is a folder of pages now, which any static server shows; the next export goes to the same folder.",
+    fix: "Open in browser shows it; Show folder opens the folder.",
+  },
+  {
+    id: "malachite.msg.site-exporting",
+    level: "info",
+    from: "page",
+    title: "Exporting the hub as a site…",
+    meaning: "Malachite is writing the hub's pages, the files they show and the reader's search to the folder.",
+    fix: "Nothing to do; the toast says when it is done.",
+  },
+  {
+    id: "malachite.msg.site-export-failed",
+    level: "error",
+    from: "page",
+    title: "Couldn't export the hub as a site",
+    detail: "{error}",
+    params: { error: "why, as the server said it" },
+    meaning:
+      "The site export stopped: the folder refused (inside the hub, or holding files no export made) or couldn't be written.",
+    fix: "Read the reason; pick another folder if it names the folder, then export again.",
+  },
+  {
     id: "malachite.msg.hub-id-differs",
     level: "error",
     from: "server",

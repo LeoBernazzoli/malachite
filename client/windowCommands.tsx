@@ -207,9 +207,9 @@ export function useWindowCommands(o: WindowCommandsOf) {
           const last = (await api.siteFolder()).folder;
           const folder = last ?? (await pickFolder("Export the hub as a site to a folder"));
           if (!folder) return;
-          const id = show({ title: "Exporting the hub as a site…", state: "working" });
+          const id = show({ ...toast("malachite.msg.site-exporting"), state: "working" });
           const r = await api.exportSite(folder).catch((e: Error) => {
-            show({ id, title: "Couldn't export the hub as a site", detail: e.message, state: "failed" });
+            show({ id, ...toast("malachite.msg.site-export-failed", { error: e.message }), state: "failed" });
             return null;
           });
           if (!r) return;
