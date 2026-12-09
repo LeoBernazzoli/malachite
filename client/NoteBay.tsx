@@ -24,6 +24,7 @@ import type { FileActions } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { FileView } from "./FileView.tsx";
 import { HELP, toast } from "./help.ts";
+import type { PlainText } from "./hubLoad.ts";
 import { type CodeLook, NoteCell, PropsEditor } from "./Note.tsx";
 import { NOTE_SIZES } from "./noteSize.ts";
 import { useDialogs, useTabs } from "./state/context.tsx";
@@ -112,7 +113,7 @@ export type NoteBayProps = {
   runs: Record<string, Run>;
   setCtx: Dispatch<SetStateAction<{ x: number; y: number; at: number | null } | null>>;
   setMode: Dispatch<SetStateAction<Mode>>;
-  setPlain: Dispatch<SetStateAction<string | null>>;
+  setPlain: Dispatch<SetStateAction<PlainText | null>>;
   setProps: (next: Props) => void;
   show: ReturnType<typeof useToasts>["show"];
   stopCell: (c: Cell) => void;
@@ -416,7 +417,7 @@ export function NoteBay(o: NoteBayProps) {
               save={(d) => {
                 const svg = toSvg(d);
                 return api.save(current, svg).then(() => {
-                  setPlain(svg);
+                  setPlain({ path: current, text: svg });
                   show(toast("malachite.msg.drawing-saved", { path: current }));
                 }, fail);
               }}

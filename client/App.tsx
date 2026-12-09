@@ -60,7 +60,7 @@ import { docsAt, HELP } from "./help.ts";
 import { HubBanners } from "./HubBanners.tsx";
 import { HubDialogs } from "./HubDialogs.tsx";
 import { opened, useHubFlow } from "./hubFlow.ts";
-import { useHubLoad } from "./hubLoad.ts";
+import { type PlainText, useHubLoad } from "./hubLoad.ts";
 import { useHubNeeds } from "./hubNeeds.ts";
 import { useHubPageActs } from "./hubPageActs.ts";
 import { LinksPanel } from "./LinksPanel.tsx";
@@ -171,7 +171,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [note, setNote] = useState<NoteData | null>(null);
   const noteRef = useRef(note); // for the files event: a run card's file changed
   noteRef.current = note;
-  const [plain, setPlain] = useState<string | null>(null); // a text file that isn't a note
+  // a text file that isn't a note, with the file it is the text of: until the shown file's own text comes none shows,
+  // not the file before's (its editor would take that, and its first edit save it over this file)
+  const [plainOf, setPlain] = useState<PlainText | null>(null);
+  const plain = plainOf?.path === current ? plainOf.text : null;
   const [mode, setMode] = useState<Mode>("blocks");
   // the runtimes the manifest has a session for (runtimes.list): '/' offers a snippet in each, no other
   const [installed, setInstalled] = useState<string[]>([]);

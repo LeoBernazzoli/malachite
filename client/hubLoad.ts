@@ -30,6 +30,9 @@ import type { Draft } from "./useDraft.ts";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
+/** A text file that isn't a note: its text, and the file it is the text of. */
+export type PlainText = { path: string; text: string };
+
 export type HubLoadOf = {
   /** Blocks' API and the source's view, as they are when the file is read again (useNoteEditing makes them later). */
   blocksApi: () => BlockApi | null;
@@ -55,7 +58,7 @@ export type HubLoadOf = {
   setLinks: Dispatch<SetStateAction<Links | null>>;
   setLog: Dispatch<SetStateAction<LogEvent[]>>;
   setNote: Dispatch<SetStateAction<NoteData | null>>;
-  setPlain: Dispatch<SetStateAction<string | null>>;
+  setPlain: Dispatch<SetStateAction<PlainText | null>>;
   setRuns: Dispatch<SetStateAction<Record<string, Run>>>;
   setTree: Dispatch<SetStateAction<Entry[]>>;
   show: ReturnType<typeof useToasts>["show"];
@@ -197,7 +200,7 @@ export function useHubLoad(o: HubLoadOf) {
           api.text(p).then((s) => {
             if (currentRef.current === p) {
               if (disk && plainView.current) reloadText(plainView.current, s);
-              setPlain(s);
+              setPlain({ path: p, text: s });
               dropDraft(p);
             }
           }, fail);
