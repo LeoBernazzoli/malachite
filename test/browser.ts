@@ -79,7 +79,9 @@ export async function startApp(
       for (const [k, v] of Object.entries(before))
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
-      fs.rmSync(o.tmp, { recursive: true, force: true, maxRetries: 5 }); // the server may still be writing in the hub
+      // the server (and its home: settings, recent files) may still be writing for a moment after it closes, and rmdir
+      // fails with ENOTEMPTY while a file lands: ten retries, each 200 ms longer than the last (up to 11 s in all)
+      fs.rmSync(o.tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
   };
 }
