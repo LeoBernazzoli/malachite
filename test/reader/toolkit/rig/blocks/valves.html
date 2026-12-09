@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-app="malachite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="malachite-reader" content="../../">
+<title>Valves · Rig toolkits</title>
+<link rel="stylesheet" href="../../reader.css">
+<style>.site{display:grid;grid-template-columns:minmax(12rem,18rem) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 2rem;max-width:72rem;margin:0 auto;padding:1rem}.site-bar{grid-column:1/-1;padding:.5rem 0 1rem}.site-bar a{display:inline-flex;gap:.5rem;align-items:center;font-weight:600;color:inherit;text-decoration:none}.site-contents ol,.site-contents ul{list-style:none;margin:0;padding-left:1rem}.site-contents>ol{padding-left:0}.site-contents a{display:block;padding:.15rem 0;color:inherit}.site-contents a[aria-current]{font-weight:600}.site-contents h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;margin:1rem 0 .25rem}.site-pn{display:flex;justify-content:space-between;gap:1rem;margin:2rem 0 1rem}.site-pn a[rel=next]{margin-left:auto;text-align:right}.site-foot{display:flex;justify-content:space-between;font-size:.8rem;opacity:.7}.site-unreleased{grid-column:1/-1;margin:0 0 1rem}.site-unreleased .key{text-decoration:none}@media (max-width:640px){.site{grid-template-columns:1fr}}</style>
+<script type="module" src="../../reader.js"></script>
+</head>
+<body>
+<div class="site">
+<header class="site-bar"><a href="../../index.html">Rig toolkits</a></header>
+<nav class="site-contents" aria-label="Contents"><ol><li><a href="../../index.html">Rig toolkits</a></li></ol><ol><li><a href="../index.html"><span class="n">1</span> rig</a><ol><li><a href="index.html"><span class="n">1.1</span> Blocks</a><ol><li><a href="pump.html"><span class="n">1.1.1</span> Pump</a></li><li><a href="tank_level.html"><span class="n">1.1.2</span> Tank level | gauge</a></li><li><a href="valves.html" aria-current="page"><span class="n">1.1.3</span> Valves</a></li><li><a href="start.html"><span class="n">1.1.4</span> Start</a></li></ol></li></ol></li></ol></nav>
+<main class="site-page">
+<article class="doc reader-doc" data-page="rig/blocks/valves.html">
+<h1>Valves</h1>
+<p>One output per valve named.</p>
+<p><code>valves</code> · rig</p>
+<p><img class="rd-media pair-light" src="valves-light.svg" alt="The Valves block, as Simplicial draws it"><img class="rd-media pair-dark" src="valves-dark.svg" alt="The Valves block, as Simplicial draws it"></p>
+<p>Its <code>form</code> param picks its form, and the ports with it: <code>signal</code>, <code>step</code>. Drawn in its first.</p>
+<h2 id="inputs">Inputs</h2>
+<table>
+<thead>
+<tr>
+<th>Port</th>
+<th>Type</th>
+<th>Unit</th>
+<th>Components</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>u</code></td>
+<td>signal</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<h2 id="outputs">Outputs</h2>
+<p>Its <code>names</code> param sets them; by default:</p>
+<table>
+<thead>
+<tr>
+<th>Port</th>
+<th>Type</th>
+<th>Unit</th>
+<th>Components</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>a</code></td>
+<td>signal</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>b</code></td>
+<td>signal</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<h2 id="parameters">Parameters</h2>
+<table>
+<thead>
+<tr>
+<th>Param</th>
+<th>Type</th>
+<th>Default</th>
+<th>Options or unit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>form</code></td>
+<td>enum</td>
+<td><code>&quot;signal&quot;</code></td>
+<td><code>signal</code>, <code>step</code></td>
+</tr>
+<tr>
+<td><code>names</code></td>
+<td>text</td>
+<td><code>&quot;a b&quot;</code></td>
+<td>—</td>
+</tr>
+</tbody></table>
+
+</article>
+<nav class="site-pn" aria-label="Previous and next"><a rel="prev" href="tank_level.html"><small>Previous</small> Tank level | gauge</a><a rel="next" href="start.html"><small>Next</small> Start</a></nav>
+<footer class="site-foot"><span>rig/blocks/valves.html</span><span>page 6 of 7</span></footer>
+</main>
+</div>
+</body>
+</html>

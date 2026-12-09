@@ -192,6 +192,16 @@ takes. Malachite's CI runs the action at each pull request's own build on a fixt
 a ``version``, ``unreleased``, ``site`` and ``search`` that the export must carry, and on
 ``test/hubs/docs-broken``, whose broken link must fail it.
 
+The toolkits' docs
+~~~~~~~~~~~~~~~~~~
+
+Simplicial's toolkits are documented by a hub made from their catalogs (its ``npm run docs:toolkits``,
+`malachite#358 <https://github.com/paperboatlab/malachite/issues/358>`_): a note per block at
+``<toolkit>/blocks/<type>.md``, with its ports and params, and the block drawn by the kit's ``flowPreviewSvg`` as a
+``<type>-light.svg`` and ``<type>-dark.svg`` pair (Light and dark pictures), so the drawing is always the block as
+its descriptor says. It exports and checks like any docs hub. ``test/hubs/toolkit`` is a fixture toolkit's hub as
+Simplicial makes it, and its exported pages are kept in ``test/reader/toolkit``.
+
 Links between guides
 --------------------
 

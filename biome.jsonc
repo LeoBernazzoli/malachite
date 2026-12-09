@@ -5,7 +5,8 @@
     // docs/export/ is written by `npm run docs:export`, which CI checks byte for byte; test/reader/ holds the reader's
     // pages as the renderer writes them, kept byte for byte (test/reader.test.ts); test/exports/ holds apps' docs/export/
     // files as they wrote them
-    "includes": ["**", "!docs/export", "!test/reader", "!test/exports"]
+    // test/hubs/toolkit is a toolkit's hub as Simplicial generates it (test/toolkitHub.test.ts), kept as it makes it
+    "includes": ["**", "!docs/export", "!test/reader", "!test/exports", "!test/hubs/toolkit"]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always" } },
