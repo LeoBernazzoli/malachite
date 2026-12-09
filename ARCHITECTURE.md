@@ -112,6 +112,9 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | `FilesPanel.tsx`, `NoteBay.tsx`, `LinksPanel.tsx` | The notes page, left to right: the hub's files or the trash; the tabs, the note in Blocks or its source (or another kind of file) and its foot; the note's links, versions and place in the graph |
 | `widths.ts` | The note's minimum width and the side panels', for the kit's usePanelFit |
 | `TopBar.tsx`, `StartPage.tsx`, `OtherPages.tsx` | The window's top bar (the menus, the hub's well, Split, the runtimes, Panels); the Start page while no hub is open; the graph, log and views pages |
+| `hubLoad.ts` | `useHubLoad`: a hub as it opens (its tabs, files and settings; a file waiting to open), and the shown file's note or text read from the server |
+| `serverEvents.ts` | `useServerEvents`: the server's events, live: the hub switched, files changed by anyone, cells, sessions and the log |
+| `fileTree.tsx` | `useFileTree`: the Files panel's tree (the kit's FileTree), with the file menu, drag and drop and undo |
 | `hubFlow.ts` | `useHubFlow`: the one file workflow: entering a hub or none, opening a path, the unsaved note settled first, Switch, Close, New hub, an example's copy and its offer, the recent list, Open, Save as |
 | `useDraft.ts` | Autosave: what is typed and not yet saved, saved 700 ms after the last key, on Ctrl S and before what needs the file as typed |
 | `WindowDialogs.tsx`, `OpenDialogs.tsx`, `HubDialogs.tsx` | The window's dialogs (Switch app, Ctrl K, an example's offer, Settings), the workflow's (Connect, Open and Save as over a hub, a typed path, Copy to, not a hub, Unsaved, a question, New note from a template) and a hub's (Make a package, Remove a hub, its packages' question); each reads its state from `useDialogs()` |

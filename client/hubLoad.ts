@@ -1,0 +1,227 @@
+// A hub as it opens (its tabs, files and settings; none: the Start page), and the shown file's note or text read from the server.
+import type { EditorView } from "@codemirror/view";
+import { readStored, type useToasts } from "@paperboatlab/ui";
+import { type DocStates, reloadText } from "@paperboatlab/ui/editor";
+import type { Needs } from "@paperboatlab/ui/packages";
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef } from "react";
+import {
+  api,
+  type Entry,
+  type HubConf,
+  type Item,
+  type KnownHub,
+  type Links,
+  type LogEvent,
+  type NoteData,
+  type Run,
+} from "./api.ts";
+import type { Mode } from "./commands.ts";
+import type { BlockApi } from "./editor/BlockEditor.tsx";
+import { extOf, TEXT } from "./files.tsx";
+import { news, toast } from "./help.ts";
+import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
+import type { HubNeedRow } from "./hubNotice.ts";
+import { useDialogs } from "./state/context.tsx";
+import type { Draft } from "./useDraft.ts";
+
+/** The NeedsNotice's one key: the open hub (its name the key's context). */
+export const NEEDS = "hub";
+
+const isStr = (v: unknown): v is string => typeof v === "string";
+const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+
+export type HubLoadOf = {
+  /** Blocks' API and the source's view, as they are when the file is read again (useNoteEditing makes them later). */
+  blocksApi: () => BlockApi | null;
+  current: string | null;
+  currentRef: RefObject<string | null>;
+  docStates: DocStates;
+  draft: RefObject<Draft | null>;
+  dropDraft: (path?: string) => void;
+  fail: (e: unknown, title?: string) => number;
+  flush: RefObject<() => Promise<void>>;
+  liveView: () => EditorView | null;
+  loadRecent: () => Promise<void>;
+  modeRef: RefObject<Mode>;
+  needs: Needs<HubNeedRow, string>;
+  needsHub: RefObject<string>;
+  noteRef: RefObject<NoteData | null>;
+  open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
+  plainView: RefObject<EditorView | null>;
+  reload: () => void;
+  setCurrent: Dispatch<SetStateAction<string | null>>;
+  setFront: (f: { path: string; text: string } | null) => void;
+  setHub: Dispatch<SetStateAction<HubConf | null>>;
+  setHubs: Dispatch<SetStateAction<KnownHub[]>>;
+  setItems: Dispatch<SetStateAction<Item[]>>;
+  setLinks: Dispatch<SetStateAction<Links | null>>;
+  setLog: Dispatch<SetStateAction<LogEvent[]>>;
+  setNote: Dispatch<SetStateAction<NoteData | null>>;
+  setPinned: Dispatch<SetStateAction<ReadonlySet<string>>>;
+  setPlain: Dispatch<SetStateAction<string | null>>;
+  setPreview: Dispatch<SetStateAction<string | null>>;
+  setRuns: Dispatch<SetStateAction<Record<string, Run>>>;
+  setTabs: Dispatch<SetStateAction<string[]>>;
+  setTree: Dispatch<SetStateAction<Entry[]>>;
+  show: ReturnType<typeof useToasts>["show"];
+  wsId: string | null;
+};
+
+export function useHubLoad(o: HubLoadOf) {
+  const {
+    blocksApi,
+    current,
+    currentRef,
+    docStates,
+    draft,
+    dropDraft,
+    fail,
+    flush,
+    liveView,
+    loadRecent,
+    modeRef,
+    needs,
+    needsHub,
+    noteRef,
+    open,
+    plainView,
+    reload,
+    setCurrent,
+    setFront,
+    setHub,
+    setHubs,
+    setItems,
+    setLinks,
+    setLog,
+    setNote,
+    setPinned,
+    setPlain,
+    setPreview,
+    setRuns,
+    setTabs,
+    setTree,
+    show,
+    wsId,
+  } = o;
+  const { setTrashOpen, setHubAsk } = useDialogs();
+  // a file to open once its hub is open: a deep link (/?open=<path in the hub>&mode=edit), a file opened from outside
+  const pending = useRef<{ path: string; mode: Mode } | null>(
+    (() => {
+      const u = new URLSearchParams(location.search),
+        p = u.get("open"),
+        m = u.get("mode");
+      return p ? { path: p, mode: m === "edit" || m === "source" ? "source" : "blocks" } : null; // ?mode=edit, as links said it
+    })(),
+  );
+  // a hub opens: its tabs, its files, its settings; none: the Start page
+  useEffect(() => {
+    api.hubs().then(setHubs, () => setHubs([]));
+    loadRecent();
+    setTabs(wsId ? (readStored(`malachite.tabs:${wsId}`, isList) ?? []) : []);
+    setCurrent(wsId ? (readStored(`malachite.tab:${wsId}`, isStr) ?? null) : null);
+    setPreview(wsId ? (readStored(`malachite.preview:${wsId}`, isStr) ?? null) : null);
+    setPinned(new Set(wsId ? (readStored(`malachite.pinned:${wsId}`, isList) ?? []) : []));
+    dropDraft();
+    setLog([]);
+    setRuns({});
+    setTrashOpen(false);
+    docStates.clear(); // another hub: none of the last one's histories (a note at the same path would take one)
+    if (!wsId) {
+      setHub(null);
+      setTree([]);
+      setItems([]);
+      document.title = "Malachite";
+      return;
+    }
+    const go = pending.current;
+    pending.current = null;
+    if (go) open(go.path, false, go.mode);
+    api.hub().then(
+      (v) => {
+        setHub(v);
+        document.title = `${v.name} · Malachite`;
+        const files = `${v.conflicts.slice(0, 3).join(", ")}${v.conflicts.length > 3 ? ", …" : ""}`;
+        if (v.conflicts.length === 1) show(toast("malachite.msg.conflict-copy", { hub: v.name, files }));
+        else if (v.conflicts.length)
+          show(toast("malachite.msg.conflict-copies", { count: v.conflicts.length, hub: v.name, files }));
+        // its packages: its own installed for you when it is yours, else asked; none without the CLI
+        needs.keep([]);
+        api.hubPackagesOpen().then(
+          (o) => {
+            needsHub.current = o.hub;
+            needs.put(NEEDS, o.hub, o.notice);
+            o.installed.forEach((x) => show(news(installedToast(o.hub, x))));
+            o.failed.forEach((x) => show(news(failedToast(o.hub, x))));
+            o.clash.forEach((x) => show(news(clashToast(o.hub, x))));
+            if (o.ask.length) setHubAsk(o);
+          },
+          (e: { status?: number }) => {
+            // no CLI (501), no packages; the CLI's refusal (502: a range it can't read) is said
+            if (e.status === 502) show(news(unreadToast(v.name, e)));
+          },
+        );
+      },
+      (e) => show(toast("malachite.msg.hub-not-opened", { error: (e as Error).message ?? String(e) })),
+    );
+    reload();
+  }, [wsId]);
+
+  /** The file's note or text, read again; `disk`: it changed on disk while it shows, so the editor takes the new text
+   *  in place, as one step Ctrl Z takes back (its key doesn't change, so it wouldn't be drawn again). */
+  const load = useCallback(
+    (p: string | null, disk = false) => {
+      if (!p) {
+        setNote(null);
+        setPlain(null);
+        setLinks(null);
+        return;
+      }
+      const t = extOf(p);
+      if (t === "md") {
+        api.note(p).then((n) => {
+          if (currentRef.current !== p) return;
+          // typed in while the disk's text was on its way (a note just made: its own file event): the typing wins, as
+          // when it came before the event, and saves over it
+          if (disk && draft.current?.path === p) return;
+          if (disk && noteRef.current?.path === p) {
+            if (modeRef.current === "blocks") blocksApi()?.reload(n.text);
+            else {
+              const v = liveView();
+              if (v) reloadText(v, n.text);
+            }
+          }
+          setNote(n);
+          setFront(null);
+          setPlain(null);
+          dropDraft(p);
+        }, fail);
+        api.links(p).then(
+          (l) => currentRef.current === p && setLinks(l),
+          () => setLinks(null),
+        );
+      } else {
+        setNote(null);
+        setLinks(null);
+        if (TEXT.has(t) || t === "svg")
+          api.text(p).then((s) => {
+            if (currentRef.current === p) {
+              if (disk && plainView.current) reloadText(plainView.current, s);
+              setPlain(s);
+              dropDraft(p);
+            }
+          }, fail);
+        else setPlain(null);
+      }
+    },
+    [fail],
+  );
+  useEffect(() => {
+    setRuns({});
+    load(current);
+  }, [current, load]);
+  // another file shows: what was typed in the one before is saved now, to that file
+  useEffect(() => {
+    if (draft.current && draft.current.path !== current) flush.current();
+  }, [current]);
+  return { load, pending };
+}

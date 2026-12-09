@@ -11,7 +11,6 @@ import {
   type Example,
   ExampleBanner,
   examplePackage,
-  formatBytes,
   HelpScope,
   Rail,
   readStored,
@@ -33,9 +32,8 @@ import {
   type EditorSettings,
   openTab,
   orderTabs,
-  reloadText,
 } from "@paperboatlab/ui/editor";
-import { type FileEntry, FileTree } from "@paperboatlab/ui/files";
+import type { FileEntry } from "@paperboatlab/ui/files";
 import { NeedsNotice, useNeeds } from "@paperboatlab/ui/packages";
 import {
   baseName,
@@ -54,7 +52,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { split } from "../shared/frontmatter.ts";
 import { LANGS } from "../shared/langs.ts";
-import type { MessageId } from "../shared/messages.ts";
 import {
   api,
   type Cell,
@@ -65,27 +62,25 @@ import {
   type KnownHub,
   type Lang,
   type Links,
-  listen,
   type LogEvent,
   type NoteData,
-  patchItems,
   type Run,
   settingsIO,
   type Workspace,
 } from "./api.ts";
-import { type Mode, OWN, type Page } from "./commands.ts";
+import type { Mode, Page } from "./commands.ts";
 import { missingIn, startable } from "./create.ts";
 import { CREDITS } from "./credits.ts";
 import { useFileActions } from "./fileActions.ts";
-import { fileMenu } from "./fileMenu.ts";
-import { extOf, knowApps, ownerOf, type RegistryApp, TEXT } from "./files.tsx";
+import { extOf, knowApps, ownerOf, type RegistryApp } from "./files.tsx";
 import { FilesPanel } from "./FilesPanel.tsx";
+import { useFileTree } from "./fileTree.tsx";
 import { hubLinks } from "./Graph.tsx";
 import { docsAt, HELP, news, toast } from "./help.ts";
-import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
+import { failedToast, installedToast } from "./hubAsk.ts";
 import { HubDialogs } from "./HubDialogs.tsx";
-import { openFileAfter, packagesNews, sessionNews } from "./hubEvents.ts";
 import { opened, useHubFlow } from "./hubFlow.ts";
+import { NEEDS, useHubLoad } from "./hubLoad.ts";
 import { type HubNeedRow, hubNeedRows, noticeWords } from "./hubNotice.ts";
 import { LinksPanel } from "./LinksPanel.tsx";
 import type { CardActs, CodeLook } from "./Note.tsx";
@@ -94,6 +89,7 @@ import { useNoteEditing } from "./noteEditing.tsx";
 import { noteSizeKeys } from "./noteSize.ts";
 import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
+import { useServerEvents } from "./serverEvents.ts";
 import type { HubPageActs } from "./SettingsDialog.tsx";
 import { StartPage } from "./StartPage.tsx";
 import { PageProvider, useDialogs, useLayout } from "./state/context.tsx";
@@ -107,12 +103,8 @@ import { WindowDialogs } from "./WindowDialogs.tsx";
 declare const __VERSION__: string, __COMMIT__: string; // scripts/build.ts
 
 /** A note is edited in Blocks; its Markdown, raw, only from Ctrl K › Edit source. */
-/** The NeedsNotice's one key: the open hub (its name the key's context). */
-const NEEDS = "hub";
 
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
-const isStr = (v: unknown): v is string => typeof v === "string";
-const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
 export function App({ settings }: { settings: LoadedSettings }) {
   return (
@@ -384,195 +376,63 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     );
     api.examples().then(setExamples, () => {});
   }, [loadWs]);
-  // a file to open once its hub is open: a deep link (/?open=<path in the hub>&mode=edit), a file opened from outside
-  const pending = useRef<{ path: string; mode: Mode } | null>(
-    (() => {
-      const u = new URLSearchParams(location.search),
-        p = u.get("open"),
-        m = u.get("mode");
-      return p ? { path: p, mode: m === "edit" || m === "source" ? "source" : "blocks" } : null; // ?mode=edit, as links said it
-    })(),
-  );
-  // a hub opens: its tabs, its files, its settings; none: the Start page
-  useEffect(() => {
-    api.hubs().then(setHubs, () => setHubs([]));
-    loadRecent();
-    setTabs(wsId ? (readStored(`malachite.tabs:${wsId}`, isList) ?? []) : []);
-    setCurrent(wsId ? (readStored(`malachite.tab:${wsId}`, isStr) ?? null) : null);
-    setPreview(wsId ? (readStored(`malachite.preview:${wsId}`, isStr) ?? null) : null);
-    setPinned(new Set(wsId ? (readStored(`malachite.pinned:${wsId}`, isList) ?? []) : []));
-    dropDraft();
-    setLog([]);
-    setRuns({});
-    setTrashOpen(false);
-    docStates.clear(); // another hub: none of the last one's histories (a note at the same path would take one)
-    if (!wsId) {
-      setHub(null);
-      setTree([]);
-      setItems([]);
-      document.title = "Malachite";
-      return;
-    }
-    const go = pending.current;
-    pending.current = null;
-    if (go) open(go.path, false, go.mode);
-    api.hub().then(
-      (v) => {
-        setHub(v);
-        document.title = `${v.name} · Malachite`;
-        const files = `${v.conflicts.slice(0, 3).join(", ")}${v.conflicts.length > 3 ? ", …" : ""}`;
-        if (v.conflicts.length === 1) show(toast("malachite.msg.conflict-copy", { hub: v.name, files }));
-        else if (v.conflicts.length)
-          show(toast("malachite.msg.conflict-copies", { count: v.conflicts.length, hub: v.name, files }));
-        // its packages: its own installed for you when it is yours, else asked; none without the CLI
-        needs.keep([]);
-        api.hubPackagesOpen().then(
-          (o) => {
-            needsHub.current = o.hub;
-            needs.put(NEEDS, o.hub, o.notice);
-            o.installed.forEach((x) => show(news(installedToast(o.hub, x))));
-            o.failed.forEach((x) => show(news(failedToast(o.hub, x))));
-            o.clash.forEach((x) => show(news(clashToast(o.hub, x))));
-            if (o.ask.length) setHubAsk(o);
-          },
-          (e: { status?: number }) => {
-            // no CLI (501), no packages; the CLI's refusal (502: a range it can't read) is said
-            if (e.status === 502) show(news(unreadToast(v.name, e)));
-          },
-        );
-      },
-      (e) => show(toast("malachite.msg.hub-not-opened", { error: (e as Error).message ?? String(e) })),
-    );
-    reload();
-  }, [wsId]);
+  const { load, pending } = useHubLoad({
+    blocksApi: () => blocksApi.current,
+    current,
+    currentRef,
+    docStates,
+    draft,
+    dropDraft,
+    fail,
+    flush,
+    liveView: () => liveView.current,
+    loadRecent,
+    modeRef,
+    needs,
+    needsHub,
+    noteRef,
+    open: (p, side, view, glance) => open(p, side, view, glance),
+    plainView,
+    reload,
+    setCurrent,
+    setFront,
+    setHub,
+    setHubs,
+    setItems,
+    setLinks,
+    setLog,
+    setNote,
+    setPinned,
+    setPlain,
+    setPreview,
+    setRuns,
+    setTabs,
+    setTree,
+    show,
+    wsId,
+  });
 
-  /** The file's note or text, read again; `disk`: it changed on disk while it shows, so the editor takes the new text
-   *  in place, as one step Ctrl Z takes back (its key doesn't change, so it wouldn't be drawn again). */
-  const load = useCallback(
-    (p: string | null, disk = false) => {
-      if (!p) {
-        setNote(null);
-        setPlain(null);
-        setLinks(null);
-        return;
-      }
-      const t = extOf(p);
-      if (t === "md") {
-        api.note(p).then((n) => {
-          if (currentRef.current !== p) return;
-          // typed in while the disk's text was on its way (a note just made: its own file event): the typing wins, as
-          // when it came before the event, and saves over it
-          if (disk && draft.current?.path === p) return;
-          if (disk && noteRef.current?.path === p) {
-            if (modeRef.current === "blocks") blocksApi.current?.reload(n.text);
-            else if (liveView.current) reloadText(liveView.current, n.text);
-          }
-          setNote(n);
-          setFront(null);
-          setPlain(null);
-          dropDraft(p);
-        }, fail);
-        api.links(p).then(
-          (l) => currentRef.current === p && setLinks(l),
-          () => setLinks(null),
-        );
-      } else {
-        setNote(null);
-        setLinks(null);
-        if (TEXT.has(t) || t === "svg")
-          api.text(p).then((s) => {
-            if (currentRef.current === p) {
-              if (disk && plainView.current) reloadText(plainView.current, s);
-              setPlain(s);
-              dropDraft(p);
-            }
-          }, fail);
-        else setPlain(null);
-      }
-    },
-    [fail],
-  );
-  useEffect(() => {
-    setRuns({});
-    load(current);
-  }, [current, load]);
-  // another file shows: what was typed in the one before is saved now, to that file
-  useEffect(() => {
-    if (draft.current && draft.current.path !== current) flush.current();
-  }, [current]);
-
-  // live: the hub (switched here or in another tab), files (anyone's changes), cells, sessions and the log
-  useEffect(
-    () =>
-      listen((e) => {
-        if (e.type === "workspace") loadWs();
-        else if (e.type === "opening")
-          opener.detail(e.detail as string); // what the server is doing: "Indexing 4 812 files"
-        else if (e.type === "files") {
-          // the server says what changed: the index is patched, the tree asked for only when a file came or went
-          const upd = e.items as Item[] | undefined,
-            gone = e.gone as string[] | undefined;
-          if (!upd || !gone) reload();
-          else {
-            if (e.tree) api.tree().then(setTree, fail);
-            if (upd.length || gone.length) setItems((its) => patchItems(its, upd, gone));
-          }
-          const c = currentRef.current,
-            after = openFileAfter(
-              { changed: e.changed as string[], items: upd, tree: !!e.tree },
-              { current: c, typing: draft.current?.path, saved: saved.current, note: noteRef.current },
-            );
-          if (c && after) load(c, after === "again");
-        } else if (e.type === "cell") {
-          const r = e.run as Run;
-          if (e.path === currentRef.current) setRuns((m) => ({ ...m, [r.hash]: r }));
-          setRunning((m) => ({ ...m, [r.lang]: r.state === "running" || r.state === "queued" }));
-          setPeekVersion((v) => v + 1);
-        } else if (e.type === "packages") {
-          const n = packagesNews(e);
-          if (n.templates) void loadShelf();
-          show({
-            ...news({ id: e.id as MessageId, title: String(e.title), detail: String(e.detail) }),
-            actions: n.restart.length
-              ? [
-                  {
-                    label: n.label,
-                    primary: true,
-                    run: () => {
-                      for (const l of n.restart) api.restart(l).catch(fail);
-                    },
-                  },
-                  { label: "Later", run: () => {} },
-                ]
-              : undefined,
-          });
-        } else if (e.type === "session") {
-          if (e.state === "stopped") setRunning((m) => ({ ...m, [e.lang]: false }));
-          // a session starting is background work (a container may be pulled): one toast, working, then its end
-          const lang = e.lang as Lang,
-            said = sessionNews(e, sessionNote.current[lang]);
-          if (said) {
-            const id = show({
-              ...(said.id && { id: said.id }),
-              ...toast(said.msg, said.values),
-              ...(said.working && { state: "working" as const }),
-            });
-            if (e.state === "starting") sessionNote.current[lang] = id;
-          }
-          if (e.state !== "starting") delete sessionNote.current[lang];
-          setPeekVersion((v) => v + 1);
-        } else if (e.type === "log") {
-          setLog((l) => [e.event, ...l].slice(0, 300));
-          const c = currentRef.current;
-          if (c && extOf(c) === "md")
-            api.links(c).then(
-              (l) => currentRef.current === c && setLinks(l),
-              () => {},
-            );
-        }
-      }),
-    [reload, load, show, loadWs],
-  );
+  useServerEvents({
+    currentRef,
+    draft,
+    fail,
+    load,
+    loadShelf,
+    loadWs,
+    noteRef,
+    opener,
+    reload,
+    saved,
+    sessionNote,
+    setItems,
+    setLinks,
+    setLog,
+    setPeekVersion,
+    setRunning,
+    setRuns,
+    setTree,
+    show,
+  });
   useEffect(() => {
     if (page === "log") api.log().then(setLog, fail);
   }, [page, fail]);
@@ -994,75 +854,21 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     undoWords,
     ws,
   });
-  const describe = (e: FileEntry) => {
-    const it = items.find((i) => i.path === e.path),
-      size = it?.size;
-    return (
-      it && (
-        <>
-          {it.title !== baseName(e.path) && <small>{it.title}</small>}
-          <small>
-            changed {new Date(it.mtime).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
-            {size === undefined ? "" : ` · ${formatBytes(size)}`}
-          </small>
-        </>
-      )
-    );
-  };
-
-  // the hub's tree (thousands of rows) redraws when its rows or the open file change, not with the rest of the
-  // page; its keys reach the actions as they are now
-  const act = useRef(actions);
-  act.current = actions;
-  // a .malachite row never drags (the kit's rows all drag or none do)
-  const noOwnDrag = (e: React.DragEvent) => {
-    if (own((e.target as HTMLElement).closest?.(".file-row")?.getAttribute("title"))) e.preventDefault();
-  };
-  const fileTree = useMemo(
-    () => (
-      <div style={{ display: "contents" }} onDragStartCapture={noOwnDrag}>
-        <FileTree
-          entries={entries}
-          active={revealed ?? current ?? undefined}
-          ariaLabel="Hub"
-          menu={(e) => fileMenu(e, own(e?.path) ? { ...act.current, locked: OWN } : act.current)}
-          actions={{
-            onOpen: (e, how) => (how?.keep ? act.current.open(e.path) : glance(e.path)),
-            onCopyPath: (e) => act.current.copy(e.path, "Path"),
-            // an example: no rename, no delete, no drag and drop (its menu greys them, with why)
-            ...(ro
-              ? {}
-              : {
-                  onRename: (e: FileEntry) => act.current.rename(e.path),
-                  onDelete: (e: FileEntry) => act.current.trash(e.path),
-                  onMove: (src: FileEntry, target?: FileEntry) => {
-                    if (own(src.path) || own(target?.path)) return void refuse(src.path);
-                    const to = target ? `${target.path}/${src.name}` : src.name;
-                    if (to === src.path) return;
-                    // a folder of over 100 files asks first: a drag is easy to make by mistake
-                    const n = src.kind === "folder" ? filesIn(src.path) : 0;
-                    if (n <= 100) return void act.current.move(src.path, to);
-                    setAsk({
-                      help: HELP["move-folder"],
-                      title: `Move ${src.name} to ${target ? `${target.path}/` : "the top of the hub"}?`,
-                      note: `It holds ${n} files. Undo or Ctrl Z in Files brings it back.`,
-                      ok: "Move",
-                      run: () => act.current.move(src.path, to),
-                    });
-                  },
-                  onUndo: () => {
-                    void fileSteps.undo();
-                  },
-                  onRedo: () => {
-                    void fileSteps.redo();
-                  },
-                }),
-          }}
-        />
-      </div>
-    ),
-    [entries, revealed, current, reload, fail, ro, fileSteps],
-  );
+  const { describe, fileTree } = useFileTree({
+    actions,
+    current,
+    entries,
+    fail,
+    fileSteps,
+    filesIn,
+    glance,
+    items,
+    own,
+    refuse,
+    reload,
+    revealed,
+    ro,
+  });
   const t = current ? extOf(current) : "";
   const liveProps = useMemo(
     () => (note ? split(front?.path === note.path ? front.text : note.text).props : {}),

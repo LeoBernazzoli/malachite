@@ -1,7 +1,6 @@
 // The one file workflow (plans/2026-11-26_11-05_one_file_workflow.md): Malachite works in hubs only. Entering a hub
 // or none, opening a path (a folder becomes a hub first), the unsaved note settled before the hub or file goes, Switch,
 // Close, New hub, an example's copy and its package's offer, the recent list, Open, Save as.
-/** The example this window opened (paperboat example open's ?example=…): read once, at load. */
 import {
   type Example,
   exampleFromUrl,
@@ -28,6 +27,7 @@ import { HELP, toast } from "./help.ts";
 import { useDialogs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
 
+/** The example this window opened (paperboat example open's ?example=…): read once, at load. */
 export const opened = exampleFromUrl(location.search);
 
 export type HubFlowOf = {

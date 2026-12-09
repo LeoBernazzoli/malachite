@@ -1,0 +1,101 @@
+// The Files panel's tree: the kit's FileTree over the hub's rows, with the file menu, drag and drop (a big folder asks first) and undo; `describe`, a row's title and when it changed.
+import { formatBytes } from "@paperboatlab/ui";
+import { type FileEntry, type FileHistory, FileTree } from "@paperboatlab/ui/files";
+import { baseName } from "@paperboatlab/ui/workspace";
+import { useMemo, useRef } from "react";
+import type { Item } from "./api.ts";
+import { OWN } from "./commands.ts";
+import { type FileActions, fileMenu } from "./fileMenu.ts";
+import { HELP } from "./help.ts";
+import { useDialogs } from "./state/context.tsx";
+
+export type FileTreeOf = {
+  actions: FileActions;
+  current: string | null;
+  entries: FileEntry[];
+  fail: (e: unknown, title?: string) => number;
+  fileSteps: FileHistory;
+  filesIn: (p: string) => number;
+  glance: (p: string) => void;
+  items: Item[];
+  own: (p?: string | null) => boolean;
+  refuse: (p: string) => boolean;
+  reload: () => void;
+  revealed: string | null;
+  ro: boolean;
+};
+
+export function useFileTree(o: FileTreeOf) {
+  const { actions, current, entries, fail, fileSteps, filesIn, glance, items, own, refuse, reload, revealed, ro } = o;
+  const { setAsk } = useDialogs();
+  const describe = (e: FileEntry) => {
+    const it = items.find((i) => i.path === e.path),
+      size = it?.size;
+    return (
+      it && (
+        <>
+          {it.title !== baseName(e.path) && <small>{it.title}</small>}
+          <small>
+            changed {new Date(it.mtime).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+            {size === undefined ? "" : ` · ${formatBytes(size)}`}
+          </small>
+        </>
+      )
+    );
+  };
+
+  // the hub's tree (thousands of rows) redraws when its rows or the open file change, not with the rest of the
+  // page; its keys reach the actions as they are now
+  const act = useRef(actions);
+  act.current = actions;
+  // a .malachite row never drags (the kit's rows all drag or none do)
+  const noOwnDrag = (e: React.DragEvent) => {
+    if (own((e.target as HTMLElement).closest?.(".file-row")?.getAttribute("title"))) e.preventDefault();
+  };
+  const fileTree = useMemo(
+    () => (
+      <div style={{ display: "contents" }} onDragStartCapture={noOwnDrag}>
+        <FileTree
+          entries={entries}
+          active={revealed ?? current ?? undefined}
+          ariaLabel="Hub"
+          menu={(e) => fileMenu(e, own(e?.path) ? { ...act.current, locked: OWN } : act.current)}
+          actions={{
+            onOpen: (e, how) => (how?.keep ? act.current.open(e.path) : glance(e.path)),
+            onCopyPath: (e) => act.current.copy(e.path, "Path"),
+            // an example: no rename, no delete, no drag and drop (its menu greys them, with why)
+            ...(ro
+              ? {}
+              : {
+                  onRename: (e: FileEntry) => act.current.rename(e.path),
+                  onDelete: (e: FileEntry) => act.current.trash(e.path),
+                  onMove: (src: FileEntry, target?: FileEntry) => {
+                    if (own(src.path) || own(target?.path)) return void refuse(src.path);
+                    const to = target ? `${target.path}/${src.name}` : src.name;
+                    if (to === src.path) return;
+                    // a folder of over 100 files asks first: a drag is easy to make by mistake
+                    const n = src.kind === "folder" ? filesIn(src.path) : 0;
+                    if (n <= 100) return void act.current.move(src.path, to);
+                    setAsk({
+                      help: HELP["move-folder"],
+                      title: `Move ${src.name} to ${target ? `${target.path}/` : "the top of the hub"}?`,
+                      note: `It holds ${n} files. Undo or Ctrl Z in Files brings it back.`,
+                      ok: "Move",
+                      run: () => act.current.move(src.path, to),
+                    });
+                  },
+                  onUndo: () => {
+                    void fileSteps.undo();
+                  },
+                  onRedo: () => {
+                    void fileSteps.redo();
+                  },
+                }),
+          }}
+        />
+      </div>
+    ),
+    [entries, revealed, current, reload, fail, ro, fileSteps],
+  );
+  return { describe, fileTree };
+}
