@@ -21,7 +21,7 @@ import { useScreenshot } from "@paperboatlab/ui/annotate";
 import type { EditorSettings } from "@paperboatlab/ui/editor";
 import type { FileHistory } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
-import { baseName, hasShell } from "@paperboatlab/ui/workspace";
+import { baseName, hasShell, shell } from "@paperboatlab/ui/workspace";
 import { type Dispatch, type RefObject, type SetStateAction, useEffect } from "react";
 import { pageId } from "../shared/reader/book.ts";
 import { api, type HubConf, type Item, type NoteData, type Workspace } from "./api.ts";
@@ -223,6 +223,30 @@ export function useWindowCommands(o: WindowCommandsOf) {
           });
         } catch (e) {
           fail(e, "Couldn't export the hub as a site");
+        }
+      },
+      // the note shown as one page with everything inside (a report): saved where the shell asks, else downloaded
+      noteHtml: async () => {
+        if (!current?.toLowerCase().endsWith(".md")) return;
+        try {
+          await flush.current(); // the note as typed
+          const sh = shell(),
+            name = `${baseName(current).replace(/\.md$/i, "")}.html`;
+          if (sh) {
+            const to = await sh.pickSave(name, ["html"], "Export note as HTML");
+            if (!to) return;
+            const r = await api.noteHtml(current, to);
+            show(toast("malachite.msg.note-html-saved", { note: baseName(current), path: r.shown ?? to }));
+          } else {
+            const r = await api.noteHtml(current);
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(new Blob([r.html ?? ""], { type: "text/html" }));
+            a.download = r.name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+          }
+        } catch (e) {
+          fail(e, "Couldn't export the note as HTML");
         }
       },
       newNote: () => newNote(),

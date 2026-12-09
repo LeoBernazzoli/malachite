@@ -1,0 +1,5 @@
+/* Export note as HTML (server/noteHtml.ts): the styles a note reads with in the app, built with their fonts inside
+   into dist/note.css. */
+@import "@paperboatlab/ui/tokens.css";
+@import "@paperboatlab/ui/ui.css";
+@import "./app.css";

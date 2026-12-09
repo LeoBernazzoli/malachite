@@ -1395,6 +1395,17 @@ export const MESSAGES = msg([
     fix: "Read the reason; pick another folder if it names the folder, then export again.",
   },
   {
+    id: "malachite.msg.note-html-saved",
+    level: "done",
+    from: "page",
+    title: "Exported {note} as HTML",
+    detail: "to {path}: one page, its pictures inside",
+    params: { note: "the note", path: "the page saved" },
+    meaning:
+      "The note is one HTML file now, with its pictures, plots and styles inside and no script: it opens in any browser, and a mail or a chat takes it as it is.",
+    fix: "Nothing to do; send or open the file.",
+  },
+  {
     id: "malachite.msg.hub-id-differs",
     level: "error",
     from: "server",

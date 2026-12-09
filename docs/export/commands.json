@@ -525,6 +525,13 @@
       "when": "a hub is open"
     },
     {
+      "id": "reader.noteHtml",
+      "label": "Export note as HTML…",
+      "menu": [],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
       "id": "hub.files",
       "label": "Show files",
       "menu": [

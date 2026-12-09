@@ -114,6 +114,7 @@ export type CommandsOf = {
     keep: (p: string) => void;
     reader: () => void;
     exportSite: () => void;
+    noteHtml: () => void;
     openExample: (id: string) => void;
     offerExample: (e: Example) => void;
     files: () => void;
@@ -515,6 +516,17 @@ export function malachiteCommands(c: CommandsOf): Command[] {
       when: HUB,
       ...noHub,
       run: c.on.exportSite,
+    },
+    // the note shown as one self-contained page (a report): Ctrl K only, beside the site export
+    {
+      id: "reader.noteHtml",
+      label: "Export note as HTML…",
+      menu: "reader",
+      group: "reader",
+      icon: "desktop-download",
+      when: NOTE,
+      ...needNote(),
+      run: c.on.noteHtml,
     },
     ...exampleCommands(c.examples, c.on.openExample, c.on.offerExample), // Ctrl K only: "examples" is no menu of the bar
     ...hubCommands({ onFiles: c.on.files, onSwitch: c.on.switchApp }).map((x) => ({

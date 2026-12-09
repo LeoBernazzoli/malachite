@@ -92,3 +92,16 @@ gathers them into ``reader/help.json`` for F1:
    ---
 
 An id alone points at the page; ``id#heading`` at one of its sections.
+
+Exporting a note as HTML
+------------------------
+
+**Ctrl K › Export note as HTML…** saves the note shown as one HTML file with everything inside it: a
+report is a note exported this way. Its pictures, video, sound and quick diagrams are in the file, its
+plots and flows are drawn as pictures, a cell shows its code and its saved output, and the note reads in
+Malachite's type, its fonts in the file too. It has no script, and nothing it needs is beside it: it
+opens in any browser, offline, and a mail or a chat takes it as it is. A link to another note of the hub
+is its text only (the other note doesn't go with it); a link to the web stays a link. A file over 25 MB
+(a long video) is left out of the page.
+
+In a Paperboat window it asks where to save the page; in a browser it downloads it.

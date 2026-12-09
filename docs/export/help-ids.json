@@ -933,6 +933,11 @@
       "title": "Couldn't export the hub as a site"
     },
     {
+      "id": "malachite.msg.note-html-saved",
+      "kind": "message",
+      "title": "Exported {note} as HTML"
+    },
+    {
       "id": "malachite.msg.hub-id-differs",
       "kind": "message",
       "title": "{path} is not {name} (its id differs)"

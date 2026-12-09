@@ -256,6 +256,12 @@ export const api = {
     call<{ folder: string; shown: string; pages: number; files: number }>("POST", "/api/reader/export", { folder }),
   /** Shows the last export's folder in the system's file manager. */
   revealSite: () => call("POST", "/api/reader/export/reveal", {}),
+  /** The note as one self-contained page: written to `to` (a full path), else sent back to download. */
+  noteHtml: (p: string, to?: string) =>
+    call<{ name: string; html?: string; to?: string; shown?: string }>("POST", "/api/reader/note-html", {
+      path: p,
+      to,
+    }),
   log: () => call<LogEvent[]>("GET", "/api/log?limit=300"),
   run: (p: string, hash: string) => call<Run>("POST", "/api/run", { path: p, hash }),
   /** Every cell of the note, in order; after one fails the rest are skipped. */

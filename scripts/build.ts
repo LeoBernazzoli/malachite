@@ -1,6 +1,7 @@
 // Builds the page into dist/: the bundle (esbuild) and Malachite reader's (dist/reader/), its fonts, the app mark's frames (AppMark loads them
 // beside the bundle) and index.html; and the note renderer (shared/reader/render.ts) for Node, dist/render.js, which
-// the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle. `--watch` rebuilds
+// the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle; and a note's
+// styles with their fonts inside, dist/note.css, for Export note as HTML. `--watch` rebuilds
 // on change.
 import * as esbuild from "esbuild";
 import fs from "node:fs";
@@ -91,11 +92,23 @@ const render: esbuild.BuildOptions = {
   logLevel: "warning",
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
 };
+// a note's styles for Export note as HTML (server/noteHtml.ts): the page's, its fonts inside (woff2 only: every
+// browser reads it), so the one file needs nothing beside it
+const note: esbuild.BuildOptions = {
+  entryPoints: [path.join(root, "client/noteExport.css")],
+  bundle: true,
+  outfile: path.join(dist, "note.css"),
+  minify: true,
+  loader: { ".woff2": "dataurl", ".woff": "empty", ".ttf": "empty" },
+  logLevel: "warning",
+};
 if (process.argv.includes("--watch")) {
   await (await esbuild.context(options)).watch();
   await (await esbuild.context(render)).watch();
+  await (await esbuild.context(note)).watch();
   console.log("watching client/ and shared/ → dist/");
 } else {
   await esbuild.build(options);
   await esbuild.build(render);
+  await esbuild.build(note);
 }
