@@ -3,7 +3,6 @@
 // (`recent.json`, `settings.json`), and Server-Sent Events for what changes (files, cells, runtimes). It listens on 127.0.0.1 only
 // and answers only requests addressed to it (Host) from its own page (Origin), so a web page elsewhere
 // can't drive it.
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import http from "node:http";
@@ -39,38 +38,11 @@ import { isTrusted, trust, untrust } from "./trust.ts";
 import * as templates from "./templates.ts";
 import { installMade, make, makeDry, makeFiles } from "./make.ts";
 import { say } from "../shared/messages.ts";
+import { refusal, send, stream, TYPES } from "./responses.ts";
+import { copyFolder, exampleId, examples, folderArg, packageName, paperboat, registryApps } from "./paperboatCli.ts";
 
 export const DEFAULT_PORT = 30474; // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
-const TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".woff2": "font/woff2",
-  ".woff": "font/woff",
-  ".ttf": "font/ttf",
-  ".png": "image/png",
-  ".webp": "image/webp",
-  ".svg": "image/svg+xml",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".json": "application/json",
-  ".pdf": "application/pdf",
-  ".avif": "image/avif",
-  ".bmp": "image/bmp",
-  ".mp4": "video/mp4",
-  ".m4v": "video/mp4",
-  ".webm": "video/webm",
-  ".mov": "video/quicktime",
-  ".ogv": "video/ogg",
-  ".mp3": "audio/mpeg",
-  ".m4a": "audio/mp4",
-  ".wav": "audio/wav",
-  ".ogg": "audio/ogg",
-  ".oga": "audio/ogg",
-  ".flac": "audio/flac",
-};
 const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk image
 
 /** What is open: one hub with its history, index and sessions; `close` ends them (and saves the history). */
@@ -886,14 +858,6 @@ const lang = (l: unknown): Lang => {
   throw new HubError(say("malachite.msg.bad-request", { why: "lang is julia or python" }));
 };
 
-/** A refusal's body: the catalogue's words and its id. */
-const refusal = (s: { id: string; title: string }) => ({ error: s.title, id: s.id });
-
-function send(res: http.ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
-  res.end(JSON.stringify(body));
-}
-
 function json(req: http.IncomingMessage): Promise<any> {
   return new Promise((resolve, reject) => {
     let s = "";
@@ -930,151 +894,6 @@ function file(res: http.ServerResponse, p: string) {
   }
   stream(res, abs, { "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream" });
 }
-
-/** A file to the response. One that is gone (moved, deleted, mid-checkout) is a 404, never a crash. */
-/** A file, whole or (a video seeking) the byte range asked for. */
-function stream(res: http.ServerResponse, abs: string, headers: http.OutgoingHttpHeaders, range?: string) {
-  let size: number;
-  try {
-    const st = fs.statSync(abs);
-    if (!st.isFile()) throw new Error("not a file");
-    size = st.size;
-  } catch {
-    return send(res, 404, refusal(say("malachite.msg.file-not-found", { path: path.basename(abs) })));
-  }
-  const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null;
-  let start = 0,
-    end = size - 1,
-    status = 200;
-  if (m && (m[1] || m[2])) {
-    if (m[1] === "") {
-      start = Math.max(0, size - Number(m[2]));
-    } else {
-      start = Number(m[1]);
-      if (m[2]) end = Math.min(Number(m[2]), size - 1);
-    }
-    if (start > end || start >= size) {
-      res.writeHead(416, { "content-range": `bytes */${size}` });
-      return res.end();
-    }
-    status = 206;
-  }
-  const s = fs.createReadStream(abs, size ? { start, end } : {});
-  s.once("open", () => {
-    res.writeHead(status, {
-      ...headers,
-      "accept-ranges": "bytes",
-      "content-length": size ? end - start + 1 : 0,
-      ...(status === 206 ? { "content-range": `bytes ${start}-${end}/${size}` } : {}),
-    });
-    s.pipe(res);
-  });
-  s.once("error", () => {
-    if (!res.headersSent) send(res, 404, refusal(say("malachite.msg.file-not-found", { path: path.basename(abs) })));
-    else res.destroy();
-  });
-}
-
-/** An example's id for the CLI, never an option. */
-function exampleId(v: unknown): string {
-  if (typeof v !== "string" || !v || v.startsWith("-"))
-    throw new HubError(say("malachite.msg.bad-request", { why: "which example: { id }" }));
-  return v;
-}
-/** A folder for the CLI: a whole path (~ is home), never an option. */
-function folderArg(v: unknown): string {
-  const p = typeof v === "string" ? v.trim().replace(/^~(?=$|[\\/])/, os.homedir()) : "";
-  if (!path.isAbsolute(p) || p.startsWith("-") || p.includes("\0"))
-    throw new HubError(say("malachite.msg.bad-request", { why: "a folder: a whole path, from / or ~" }));
-  return p;
-}
-
-/** The paperboat CLI with --json: its answer, or its words as an error. */
-/** The examples for Malachite, with those of packages you don't have (paperboat#296); [] without the CLI. */
-const examples = () =>
-  paperboat(["example", "list", "--app", "malachite", "--index"])
-    .catch(() => paperboat(["example", "list", "--app", "malachite"]))
-    .catch(() => []);
-/** A package's name as the page sends it, never a flag for the CLI. */
-function packageName(v: unknown): string {
-  const name = String(v ?? "");
-  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new HubError(say("malachite.msg.package-name", { name }), 400);
-  return name;
-}
-
-function paperboat(args: string[], input?: string, timeout = 120_000): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const p = spawn(process.env.PAPERBOAT_BIN ?? "paperboat", [...args, "--json"], {
-      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
-    });
-    // a CLI that never answers (a lock its holder never lets go) fails the call, never hangs it
-    const late = setTimeout(() => {
-      p.kill("SIGKILL");
-      reject(
-        new HubError(
-          say("malachite.msg.cli-no-answer", { command: args.slice(0, 2).join(" "), seconds: timeout / 1000 }),
-          504,
-        ),
-      );
-    }, timeout);
-    p.on("close", () => clearTimeout(late));
-    if (input !== undefined) {
-      p.stdin!.on("error", () => {});
-      p.stdin!.end(input);
-    } // a patch of any size (no argv limit)
-    let out = "",
-      err = "";
-    p.stdout!.on("data", (d) => (out += d));
-    p.stderr!.on("data", (d) => (err += d));
-    p.on("error", () => reject(new HubError(say("malachite.msg.no-cli"), 501)));
-    p.on("close", (code) => {
-      let j: any;
-      try {
-        j = JSON.parse(out);
-      } catch {
-        /* not JSON */
-      }
-      if (code === 0 && j !== undefined) return resolve(j);
-      // its JSON goes with the error: an example's `install` (paperboat#296)
-      reject(
-        Object.assign(
-          new HubError(
-            say("malachite.msg.cli-refused", {
-              command: args.slice(0, 2).join(" "),
-              error: (j?.error ?? (err || out)).toString().trim() || `exit ${code}`,
-            }),
-            502,
-          ),
-          { extra: j },
-        ),
-      );
-    });
-  });
-}
-
-/** The registry's apps (paperboat app list): the types each opens (apps.toml `opens`, who opens a file) and whether it
- *  is installed beside Malachite; asked at most every 10 s of the same paperboat and home (another, a test's
- *  stand-in, is asked afresh). */
-type AppInfo = { name: string; label: string; opens: string[]; installed: boolean };
-let appsSeen: { at: number; key: string; list: AppInfo[] } | undefined;
-async function registryApps() {
-  const key = [process.env.PAPERBOAT_BIN, process.env.PAPERBOAT_HOME].join("\0");
-  if (!appsSeen || appsSeen.key !== key || Date.now() - appsSeen.at > 10_000) {
-    const all: { name: string; label: string; installed: unknown; opens?: string[] }[] = await paperboat([
-      "app",
-      "list",
-    ]);
-    appsSeen = {
-      at: Date.now(),
-      key,
-      list: all.map((a) => ({ name: a.name, label: a.label, opens: a.opens ?? [], installed: !!a.installed })),
-    };
-  }
-  return appsSeen.list;
-}
-
-/** Where "Copy to <app>" puts a file: the app's own folder, outside every hub. */
-const copyFolder = (app: string) => path.join(os.homedir(), "Documents", "paperboat", app);
 
 /** A file written from the request's bytes: to a temporary name, then renamed, so a cut-off upload leaves
  *  nothing half-written. `replace` sends what was there to the trash first (it can come back); otherwise

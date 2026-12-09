@@ -61,7 +61,9 @@ output back as events.
 
 | Module | Owns |
 | --- | --- |
-| `main.ts` | `serve`: the HTTP server, every `/api/…` route (one `switch` on `"METHOD /path"`), `/events` (SSE), uploads, file bytes with ranges, the Host and Origin check, and switching the open hub (`POST /api/workspace`) |
+| `main.ts` | `serve`: the HTTP server, every `/api/…` route (one `switch` on `"METHOD /path"`), `/events` (SSE), uploads, the Host and Origin check, and switching the open hub (`POST /api/workspace`) |
+| `paperboatCli.ts` | The `paperboat` CLI as the server runs it (`--json`), and the checks that keep what the page sends from reaching it as an option |
+| `responses.ts` | Writing a response: JSON, a refusal, a file's bytes with ranges |
 | `hub.ts` | `Hub`: one hub's settings (`.malachite/hub.toml`), `resolve` (every path from the page), read and write, create, rename and move, trash, seal, the activity log (`.malachite/log/<machine>/YYYY-MM.jsonl`), important files (`NOT_IMPORTANT`), and examples opened read-only (`exampleAt`, `detach`) |
 | `hubs.ts` | The hubs this machine knows (`$PAPERBOAT_HOME/hubs.toml`), `recent.json` and `settings.json` shared with the other apps, `malachite.toml` (editor settings), synced-folder detection (`placeOf`, `conflictsIn`) |
 | `index.ts` | `Index`: titles, tags, links and backlinks, built at start and then patched per changed path (`apply`) |
