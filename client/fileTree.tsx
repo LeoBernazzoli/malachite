@@ -21,7 +21,7 @@ export type FileTreeOf = {
   own: (p?: string | null) => boolean;
   refuse: (p: string) => boolean;
   reload: () => void;
-  revealed: string | null;
+  revealed: { path: string } | null;
   ro: boolean;
 };
 
@@ -57,7 +57,8 @@ export function useFileTree(o: FileTreeOf) {
       <div style={{ display: "contents" }} onDragStartCapture={noOwnDrag}>
         <FileTree
           entries={entries}
-          active={revealed ?? current ?? undefined}
+          active={current ?? undefined}
+          reveal={revealed ?? undefined}
           ariaLabel="Hub"
           menu={(e) => fileMenu(e, own(e?.path) ? { ...act.current, locked: OWN } : act.current)}
           actions={{

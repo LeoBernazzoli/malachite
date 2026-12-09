@@ -37,7 +37,9 @@ export type FileActionsOf = {
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
   reload: () => void;
-  setRevealed: Dispatch<SetStateAction<string | null>>;
+  setRevealed: Dispatch<SetStateAction<{ path: string } | null>>;
+  /** Show the Files panel through the panel fit: a folded one (a narrow window) opens too. */
+  showFiles: () => void;
   setTrashVersion: Dispatch<SetStateAction<number>>;
   show: ReturnType<typeof useToasts>["show"];
   strip: string[];
@@ -71,13 +73,14 @@ export function useFileActions(o: FileActionsOf) {
     setRevealed,
     setTrashVersion,
     show,
+    showFiles,
     strip,
     tree,
     ws,
     wsId,
   } = o;
   const { setTabs, current, setCurrent, preview, pinned, setPinned } = useTabs();
-  const { setPage, setHideL, setHideR } = useLayout();
+  const { setPage, setHideR } = useLayout();
   const { setTrashOpen, setAsk, setPicking, setMaking } = useDialogs();
 
   // undo in Files: a rename or move, Move to trash and a new file, note or folder are steps of the
@@ -329,8 +332,8 @@ export function useFileActions(o: FileActionsOf) {
         reveal: (t) => {
           setPage("notes");
           setTrashOpen(false);
-          setHideL(false);
-          setRevealed(t);
+          showFiles();
+          setRevealed({ path: t }); // a new request each time: the kit's tree opens its folders and goes to it
         },
         file: e ? fileMenu(e, actions, true) : [],
       },

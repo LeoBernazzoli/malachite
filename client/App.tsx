@@ -167,7 +167,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [trashVersion, setTrashVersion] = useState(0);
   // the open tabs, kept per hub, the shown one, the preview and the pinned (client/state/tabs.ts)
   const { tabs, current, preview, setPreview, pinned } = useTabs();
-  const [revealed, setRevealed] = useState<string | null>(null); // Reveal in Files: the row the tree shows
+  const [revealed, setRevealed] = useState<{ path: string } | null>(null); // Reveal in Files: the kit's tree goes to it
   const [note, setNote] = useState<NoteData | null>(null);
   const noteRef = useRef(note); // for the files event: a run card's file changed
   noteRef.current = note;
@@ -392,7 +392,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
 
   // the hub's files as the kit's tree rows: in Important files, no minor one but the open file (and its folders),
   // which says it is hidden there
-  const shownPath = revealed ?? current;
+  const shownPath = revealed?.path ?? current;
   const entries = useMemo(() => {
     const out: FileEntry[] = [];
     const conflict = new Set(hub?.conflicts ?? []); // a sync client's copy: marked so it gets looked at
@@ -455,17 +455,13 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setRevealed,
     setTrashVersion,
     show,
+    showFiles: () => fit.set("l", false),
     strip,
     tree,
     ws,
     wsId,
   });
   useEffect(() => setRevealed(null), [current]);
-  // ponytail: a row inside a folder the reader collapsed stays hidden; open its folders if that bites
-  useEffect(() => {
-    if (revealed)
-      document.querySelector(`.file-row[title="${CSS.escape(revealed)}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [revealed]);
 
   const {
     appFor,

@@ -1,7 +1,7 @@
 // The file menu, given to the kit's FileTree: the same groups in the same order in
 // every app; Malachite's own group under its name; the owner's group for the other apps' files, greyed
 // with why: run there (Open in), or not installed yet. No entry: the tree's empty space (new things at the root).
-import type { MenuEntry, MenuItem } from "@paperboatlab/ui";
+import { type MenuEntry, type MenuItem, webPageItem } from "@paperboatlab/ui";
 import type { FileEntry } from "@paperboatlab/ui/files";
 import { ownerOf, extOf } from "./files.tsx";
 import { MAKE_ITEM } from "./makeWords.ts";
@@ -46,6 +46,8 @@ export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false):
     items.push({ id: "open", label: "Open", shortcut: "Enter", run: () => a.open(e.path) });
     items.push({ id: "side", label: "Open to the side", shortcut: "Ctrl Enter", run: () => a.open(e.path, true) });
     const there = a.openIn(e.path); // its app, installed; an app the manifests name but isn't here says so
+    const page = webPageItem(e.path); // a web page: Malachite shows its source, the browser the page
+    if (page) items.push(page);
     if (there) items.push(there);
     else if (owner)
       items.push({

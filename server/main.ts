@@ -7,7 +7,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { serverHello } from "@paperboatlab/ui/app-server";
+import { PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { Control, ControlError } from "./control.ts";
 import { Index } from "./noteIndex.ts";
 import { NoSession, Sessions } from "./sessions.ts";
@@ -184,6 +184,8 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
       if (!host().includes(req.headers.host ?? "")) return send(res, 421, refusal(say("malachite.msg.wrong-host")));
       if (req.method !== "GET" && req.headers.origin && !host().some((h) => req.headers.origin === `http://${h}`))
         return send(res, 403, refusal(say("malachite.msg.wrong-origin")));
+      // a web page in the hub, for the user's browser (the kit's Open in browser): sandboxed, its files beside it
+      if (url.pathname.startsWith(PAGE_ROUTE)) return servePage(req, res, cur?.hub.root, url.pathname);
       if (!url.pathname.startsWith("/api/") && url.pathname !== "/events") return file(res, url.pathname);
       if (url.pathname === "/events") {
         res.writeHead(200, {

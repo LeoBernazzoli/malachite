@@ -34,6 +34,8 @@ export const TEXT = new Set([
   "yaml",
   "yml",
   "log",
+  "html", // a web page: its source, with the offer of the browser above it (the kit's WebPageBar)
+  "htm",
 ]);
 /** A path's type and whether it is media: the kit's, from the same lists as its icons. */
 export { extOf, mediaOf } from "@paperboatlab/ui/files";

@@ -1,6 +1,6 @@
 // A file that isn't a note, shown in its tab: another app's (open it there or copy it out), a picture, a video or a
 // sound, a CSV's plot, and its text in the kit's editor.
-import { Key } from "@paperboatlab/ui";
+import { isWebPage, Key, WebPageBar } from "@paperboatlab/ui";
 import { type DocStates, Editor, languageFor, type Session } from "@paperboatlab/ui/editor";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { EditorView, type KeyBinding } from "@codemirror/view";
@@ -94,6 +94,7 @@ export function FileView({
       )}
       {mediaOf(path) && media(path, "")}
       {t === "csv" && text !== null && <CsvPlot text={text} />}
+      {isWebPage(path) && <WebPageBar path={path} />}
       {text !== null && (
         <div className="fedit">
           <Editor
