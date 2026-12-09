@@ -25,7 +25,7 @@ import { FileView } from "./FileView.tsx";
 import { HELP, toast } from "./help.ts";
 import { type CodeLook, NoteCell, PropsEditor } from "./Note.tsx";
 import { NOTE_SIZES } from "./noteSize.ts";
-import { useDialogs } from "./state/context.tsx";
+import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
 import { valuesIn } from "./viewFiles.ts";
 
@@ -40,7 +40,6 @@ export type NoteBayProps = {
   closeTabs: (paths: string[]) => void;
   codePalette: EditorPalette;
   ctx: { x: number; y: number; at: number | null } | null;
-  current: string | null;
   dirty: boolean;
   docStates: DocStates;
   draft: RefObject<Draft | null>;
@@ -75,10 +74,8 @@ export type NoteBayProps = {
   noteSize: { size: number; bigger: () => void; smaller: () => void; usual: () => void };
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
   own: (p?: string | null) => boolean;
-  pinned: ReadonlySet<string>;
   plain: string | null;
   plainView: RefObject<EditorView | null>;
-  preview: string | null;
   prose: {
     wrap: boolean;
     fontSize: number;
@@ -113,7 +110,6 @@ export type NoteBayProps = {
   runs: Record<string, Run>;
   setCtx: Dispatch<SetStateAction<{ x: number; y: number; at: number | null } | null>>;
   setMode: Dispatch<SetStateAction<Mode>>;
-  setPinned: Dispatch<SetStateAction<ReadonlySet<string>>>;
   setPlain: Dispatch<SetStateAction<string | null>>;
   setProps: (next: Props) => void;
   show: ReturnType<typeof useToasts>["show"];
@@ -133,7 +129,6 @@ export function NoteBay(o: NoteBayProps) {
     closeTabs,
     codePalette,
     ctx,
-    current,
     dirty,
     docStates,
     draft,
@@ -168,10 +163,8 @@ export function NoteBay(o: NoteBayProps) {
     noteSize,
     openApp,
     own,
-    pinned,
     plain,
     plainView,
-    preview,
     prose,
     renderEmbed,
     restored,
@@ -180,7 +173,6 @@ export function NoteBay(o: NoteBayProps) {
     runs,
     setCtx,
     setMode,
-    setPinned,
     setPlain,
     setProps,
     show,
@@ -190,6 +182,7 @@ export function NoteBay(o: NoteBayProps) {
     tabItems,
     typed,
   } = o;
+  const { current, preview, pinned, setPinned } = useTabs();
   const { unsaved, setAsk } = useDialogs();
   return (
     <div className="bay">

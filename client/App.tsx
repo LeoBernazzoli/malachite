@@ -34,7 +34,7 @@ import {
   orderTabs,
 } from "@paperboatlab/ui/editor";
 import type { FileEntry } from "@paperboatlab/ui/files";
-import { NeedsNotice, useNeeds } from "@paperboatlab/ui/packages";
+import { NeedsNotice } from "@paperboatlab/ui/packages";
 import {
   baseName,
   focusFiles,
@@ -57,7 +57,6 @@ import {
   type Cell,
   type Entry,
   type HubConf,
-  type HubPackages,
   type Item,
   type KnownHub,
   type Lang,
@@ -76,12 +75,12 @@ import { extOf, knowApps, ownerOf, type RegistryApp } from "./files.tsx";
 import { FilesPanel } from "./FilesPanel.tsx";
 import { useFileTree } from "./fileTree.tsx";
 import { hubLinks } from "./Graph.tsx";
-import { docsAt, HELP, news, toast } from "./help.ts";
-import { failedToast, installedToast } from "./hubAsk.ts";
+import { docsAt, HELP, toast } from "./help.ts";
 import { HubDialogs } from "./HubDialogs.tsx";
 import { opened, useHubFlow } from "./hubFlow.ts";
-import { NEEDS, useHubLoad } from "./hubLoad.ts";
-import { type HubNeedRow, hubNeedRows, noticeWords } from "./hubNotice.ts";
+import { useHubLoad } from "./hubLoad.ts";
+import { NEEDS, useHubNeeds } from "./hubNeeds.ts";
+import { hubNeedRows, noticeWords } from "./hubNotice.ts";
 import { LinksPanel } from "./LinksPanel.tsx";
 import type { CardActs, CodeLook } from "./Note.tsx";
 import { NoteBay } from "./NoteBay.tsx";
@@ -92,7 +91,7 @@ import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
 import type { HubPageActs } from "./SettingsDialog.tsx";
 import { StartPage } from "./StartPage.tsx";
-import { PageProvider, useDialogs, useLayout } from "./state/context.tsx";
+import { PageProvider, useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import type { TemplateShelf } from "./templateWords.ts";
 import { TopBar } from "./TopBar.tsx";
 import { useDraft } from "./useDraft.ts";
@@ -198,13 +197,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     rail: wide ? 208 : 52,
   });
   const [trashVersion, setTrashVersion] = useState(0);
-  // the open tabs, kept per hub (read when the hub opens)
-  const [tabs, setTabs] = useState<string[]>([]);
-  const [current, setCurrent] = useState<string | null>(null);
-  // the tab a look opened (a click in Files, search, a link, a backlink, the graph, Views): the next look takes its
-  // place; an edit, a double click, Pin or Keep open keeps it (the kit's openTab, the hub's Preview tabs note)
-  const [preview, setPreview] = useState<string | null>(null);
-  const [pinned, setPinned] = useState<ReadonlySet<string>>(new Set());
+  // the open tabs, kept per hub, the shown one, the preview and the pinned (client/state/tabs.ts)
+  const { tabs, setTabs, current, setCurrent, preview, setPreview, pinned, setPinned } = useTabs();
   const [revealed, setRevealed] = useState<string | null>(null); // Reveal in Files: the row the tree shows
   const [note, setNote] = useState<NoteData | null>(null);
   const noteRef = useRef(note); // for the files event: a run card's file changed
@@ -263,42 +257,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     show,
     asking: !!unsaved,
   });
-  // its NeedsNotice: the hub's needs, each with its install; hidden until it opens again.
-  // The kit's useNeeds holds them: one key, the open hub; each install's work on its row (installing,
-  // done, refused in the kit's words, Details the whole), then the hub checked again
-  const needs = useNeeds<HubNeedRow, string>({
-    check: () => api.hubPackagesCheck().then((c) => c.notice),
-    install: async (r, work) => {
-      work.line("checking it fits…");
-      const done = await api.hubPackagesInstall({
-        package: r.install!.package,
-        version: r.install!.version,
-        ...((r.path ?? r.install!.path) ? { path: r.install!.path ?? r.path } : {}),
-      });
-      if (done?.ask) {
-        // the hub's own in a hub you don't trust: its question again
-        if (done.ask.ask.length) setHubAsk(done.ask);
-        return false;
-      }
-    },
-  });
-  const hubNeeds = needs.entries.find((e) => e.key === NEEDS);
-  const needsHub = useRef(""); // the open hub's name, as its notice says it
-  const setRows = (rows: HubNeedRow[]) => {
-    if (needs.has(NEEDS)) needs.put(NEEDS, needsHub.current, rows);
-  };
-  const answerHub = (o: HubPackages, install: string[], trust: boolean) => {
-    setHubAsk(null);
-    api
-      .hubPackagesAnswer({ install, trust, asked: o.ask.map((a) => ({ name: a.name, version: a.version })) })
-      .then((r) => {
-        r.installed.forEach((x) => show(news(installedToast(o.hub, x))));
-        r.failed.forEach((x) => show(news(failedToast(o.hub, x))));
-        setRows(r.notice);
-      }, fail);
-  };
-  /** Installs, one after another, each its row's work; the hub checked again after one went in. */
-  const installNeeds = (rows: HubNeedRow[]) => needs.install(NEEDS, rows);
+  const { answerHub, hubNeeds, installNeeds, needs, needsHub } = useHubNeeds({ fail, show });
   const currentRef = useRef(current);
   currentRef.current = current;
   // each file's undo, kept while other files show: the shown, a pinned or an unsaved one never
@@ -378,7 +337,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   }, [loadWs]);
   const { load, pending } = useHubLoad({
     blocksApi: () => blocksApi.current,
-    current,
     currentRef,
     docStates,
     draft,
@@ -394,7 +352,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     open: (p, side, view, glance) => open(p, side, view, glance),
     plainView,
     reload,
-    setCurrent,
     setFront,
     setHub,
     setHubs,
@@ -402,11 +359,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setLinks,
     setLog,
     setNote,
-    setPinned,
     setPlain,
-    setPreview,
     setRuns,
-    setTabs,
     setTree,
     show,
     wsId,
@@ -549,7 +503,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     apps,
     closeTabs,
     copy,
-    current,
     currentRef,
     dirty,
     docStates,
@@ -565,13 +518,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     locked,
     open,
     openApp: (app: string, p: string, copy: boolean) => openApp(app, p, copy),
-    pinned,
-    preview,
     reload,
-    setCurrent,
-    setPinned,
     setRevealed,
-    setTabs,
     setTrashVersion,
     show,
     strip,
@@ -809,7 +757,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     closeFile,
     closeHub,
     createFiles,
-    current,
     editor,
     examples,
     fail,
@@ -838,7 +785,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     openFolder,
     openSwitcher,
     own,
-    preview,
     recentItems,
     ro,
     runAll,
@@ -1045,7 +991,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     closeTabs,
                     codePalette,
                     ctx,
-                    current,
                     dirty,
                     docStates,
                     draft,
@@ -1080,10 +1025,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     noteSize,
                     openApp,
                     own,
-                    pinned,
                     plain,
                     plainView,
-                    preview,
                     prose,
                     renderEmbed,
                     restored,
@@ -1092,7 +1035,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     runs,
                     setCtx,
                     setMode,
-                    setPinned,
                     setPlain,
                     setProps,
                     show,

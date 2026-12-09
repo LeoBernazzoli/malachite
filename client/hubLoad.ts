@@ -20,12 +20,12 @@ import type { BlockApi } from "./editor/BlockEditor.tsx";
 import { extOf, TEXT } from "./files.tsx";
 import { news, toast } from "./help.ts";
 import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
+import { NEEDS } from "./hubNeeds.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
-import { useDialogs } from "./state/context.tsx";
+import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
 
 /** The NeedsNotice's one key: the open hub (its name the key's context). */
-export const NEEDS = "hub";
 
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -33,7 +33,6 @@ const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) =>
 export type HubLoadOf = {
   /** Blocks' API and the source's view, as they are when the file is read again (useNoteEditing makes them later). */
   blocksApi: () => BlockApi | null;
-  current: string | null;
   currentRef: RefObject<string | null>;
   docStates: DocStates;
   draft: RefObject<Draft | null>;
@@ -49,7 +48,6 @@ export type HubLoadOf = {
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   plainView: RefObject<EditorView | null>;
   reload: () => void;
-  setCurrent: Dispatch<SetStateAction<string | null>>;
   setFront: (f: { path: string; text: string } | null) => void;
   setHub: Dispatch<SetStateAction<HubConf | null>>;
   setHubs: Dispatch<SetStateAction<KnownHub[]>>;
@@ -57,11 +55,8 @@ export type HubLoadOf = {
   setLinks: Dispatch<SetStateAction<Links | null>>;
   setLog: Dispatch<SetStateAction<LogEvent[]>>;
   setNote: Dispatch<SetStateAction<NoteData | null>>;
-  setPinned: Dispatch<SetStateAction<ReadonlySet<string>>>;
   setPlain: Dispatch<SetStateAction<string | null>>;
-  setPreview: Dispatch<SetStateAction<string | null>>;
   setRuns: Dispatch<SetStateAction<Record<string, Run>>>;
-  setTabs: Dispatch<SetStateAction<string[]>>;
   setTree: Dispatch<SetStateAction<Entry[]>>;
   show: ReturnType<typeof useToasts>["show"];
   wsId: string | null;
@@ -70,7 +65,6 @@ export type HubLoadOf = {
 export function useHubLoad(o: HubLoadOf) {
   const {
     blocksApi,
-    current,
     currentRef,
     docStates,
     draft,
@@ -86,7 +80,6 @@ export function useHubLoad(o: HubLoadOf) {
     open,
     plainView,
     reload,
-    setCurrent,
     setFront,
     setHub,
     setHubs,
@@ -94,15 +87,13 @@ export function useHubLoad(o: HubLoadOf) {
     setLinks,
     setLog,
     setNote,
-    setPinned,
     setPlain,
-    setPreview,
     setRuns,
-    setTabs,
     setTree,
     show,
     wsId,
   } = o;
+  const { setTabs, current, setCurrent, setPreview, setPinned } = useTabs();
   const { setTrashOpen, setHubAsk } = useDialogs();
   // a file to open once its hub is open: a deep link (/?open=<path in the hub>&mode=edit), a file opened from outside
   const pending = useRef<{ path: string; mode: Mode } | null>(

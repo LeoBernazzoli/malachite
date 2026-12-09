@@ -12,7 +12,7 @@ import { type FileActions, fileMenu } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import type { Link } from "./Graph.tsx";
 import { HELP, toast } from "./help.ts";
-import { useDialogs, useLayout } from "./state/context.tsx";
+import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import { templateAskNote, type TemplateRow } from "./templateWords.ts";
 import type { Draft } from "./useDraft.ts";
 
@@ -21,7 +21,6 @@ export type FileActionsOf = {
   apps: RegistryApp[];
   closeTabs: (paths: string[]) => void;
   copy: (text: string, what: string) => Promise<void>;
-  current: string | null;
   currentRef: RefObject<string | null>;
   dirty: boolean;
   docStates: DocStates;
@@ -37,13 +36,8 @@ export type FileActionsOf = {
   locked: string | undefined;
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
-  pinned: ReadonlySet<string>;
-  preview: string | null;
   reload: () => void;
-  setCurrent: Dispatch<SetStateAction<string | null>>;
-  setPinned: Dispatch<SetStateAction<ReadonlySet<string>>>;
   setRevealed: Dispatch<SetStateAction<string | null>>;
-  setTabs: Dispatch<SetStateAction<string[]>>;
   setTrashVersion: Dispatch<SetStateAction<number>>;
   show: ReturnType<typeof useToasts>["show"];
   strip: string[];
@@ -58,7 +52,6 @@ export function useFileActions(o: FileActionsOf) {
     apps,
     closeTabs,
     copy,
-    current,
     currentRef,
     dirty,
     docStates,
@@ -74,13 +67,8 @@ export function useFileActions(o: FileActionsOf) {
     locked,
     open,
     openApp,
-    pinned,
-    preview,
     reload,
-    setCurrent,
-    setPinned,
     setRevealed,
-    setTabs,
     setTrashVersion,
     show,
     strip,
@@ -88,6 +76,7 @@ export function useFileActions(o: FileActionsOf) {
     ws,
     wsId,
   } = o;
+  const { setTabs, current, setCurrent, preview, pinned, setPinned } = useTabs();
   const { setPage, setHideL, setHideR } = useLayout();
   const { setTrashOpen, setAsk, setPicking, setMaking } = useDialogs();
 

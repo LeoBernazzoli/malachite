@@ -3,6 +3,7 @@
 import { createContext, type Dispatch, type ReactNode, useContext, useMemo, useReducer } from "react";
 import { dialogSetters } from "./dialogs.ts";
 import { layoutSetters } from "./layout.ts";
+import { tabsSetters } from "./tabs.ts";
 import { firstPage, type PageAction, type PageState, pageReducer } from "./page.ts";
 
 const Page = createContext<{ state: PageState; dispatch: Dispatch<PageAction> } | null>(null);
@@ -39,4 +40,11 @@ export function useLayout() {
   const { state, dispatch } = usePage();
   const setters = useMemo(() => layoutSetters(dispatch), [dispatch]);
   return { ...state.layout, ...setters };
+}
+
+/** The window's tabs: the open files, the shown one, the preview and the pinned, and their setters (`setTabs`, …). */
+export function useTabs() {
+  const { state, dispatch } = usePage();
+  const setters = useMemo(() => tabsSetters(dispatch), [dispatch]);
+  return { ...state.tabs, ...setters };
 }

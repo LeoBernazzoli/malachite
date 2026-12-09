@@ -29,7 +29,7 @@ import type { BlockApi } from "./editor/BlockEditor.tsx";
 import type { FileActions } from "./fileMenu.ts";
 import { f1Key, HELP, openDocs, toast } from "./help.ts";
 import { screenshotSave } from "./screenshot.ts";
-import { useDialogs, useLayout } from "./state/context.tsx";
+import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import type { PackageOffer } from "./state/dialogs.ts";
 import { NO_TEMPLATES, type TemplateShelf } from "./templateWords.ts";
 
@@ -41,7 +41,6 @@ export type WindowCommandsOf = {
   closeFile: () => void | "" | null;
   closeHub: () => void;
   createFiles: (paths: string[], openIt: boolean) => Promise<string[]>;
-  current: string | null;
   editor: EditorSettings;
   examples: Example[];
   fail: (e: unknown, title?: string) => number;
@@ -70,7 +69,6 @@ export type WindowCommandsOf = {
   openFolder: () => void;
   openSwitcher: () => void;
   own: (p?: string | null) => boolean;
-  preview: string | null;
   recentItems: MenuEntry[];
   ro: boolean;
   runAll: () => Promise<void>;
@@ -96,7 +94,6 @@ export function useWindowCommands(o: WindowCommandsOf) {
     closeFile,
     closeHub,
     createFiles,
-    current,
     editor,
     examples,
     fail,
@@ -125,7 +122,6 @@ export function useWindowCommands(o: WindowCommandsOf) {
     openFolder,
     openSwitcher,
     own,
-    preview,
     recentItems,
     ro,
     runAll,
@@ -141,6 +137,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
     undoWords,
     ws,
   } = o;
+  const { current, preview } = useTabs();
   const { page, setPage, setHideL } = useLayout();
   const { setSettings, setSearch, setTrashOpen, setDlg, setAsk, setMaking } = useDialogs();
   // Screenshot and annotate (Alt S, the kit's): Save puts the files into the hub's screenshots/, over the ones
