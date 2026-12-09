@@ -4,13 +4,16 @@ on:
     branches: [main]
   pull_request:
 
-concurrency:  # a newer push cancels a pull request's run; main's and a tag's never are
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}  # off a pull request a run is its own group: nothing queued is ever cancelled
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# A newer push cancels the run before it on the same branch, main's included: only main's newest commit needs a full
+# run. A tag's release.yml is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: scripts/lint-workflows.sh  # a workflow GitHub can't parse never runs, and says so nowhere
@@ -30,6 +33,7 @@ jobs:
   # server import the tarball doesn't ship fails a pull request, not a tag (v0.2.0 didn't start: malachite#257)
   tarball:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
