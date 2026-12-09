@@ -3,8 +3,9 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     // docs/export/ is written by `npm run docs:export`, which CI checks byte for byte; test/reader/ holds the reader's
-    // pages as the renderer writes them, kept byte for byte (test/reader.test.ts)
-    "includes": ["**", "!docs/export", "!test/reader"]
+    // pages as the renderer writes them, kept byte for byte (test/reader.test.ts); test/exports/ holds apps' docs/export/
+    // files as they wrote them
+    "includes": ["**", "!docs/export", "!test/reader", "!test/exports"]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always" } },

@@ -1,0 +1,632 @@
+{
+  "schema": "paperboat-help-ids/1",
+  "app": "julix",
+  "version": "0.3.0",
+  "ids": [
+    {
+      "id": "julix.page.start",
+      "kind": "page",
+      "title": "Start"
+    },
+    {
+      "id": "julix.panel.files",
+      "kind": "panel",
+      "title": "Files"
+    },
+    {
+      "id": "julix.panel.script",
+      "kind": "panel",
+      "title": "Script"
+    },
+    {
+      "id": "julix.panel.figure",
+      "kind": "panel",
+      "title": "Figure"
+    },
+    {
+      "id": "julix.panel.run-notch",
+      "kind": "panel",
+      "title": "Run controls"
+    },
+    {
+      "id": "julix.panel.console",
+      "kind": "panel",
+      "title": "Console"
+    },
+    {
+      "id": "julix.panel.workspace",
+      "kind": "panel",
+      "title": "Workspace"
+    },
+    {
+      "id": "julix.dialog.search",
+      "kind": "dialog",
+      "title": "Search (Ctrl K)"
+    },
+    {
+      "id": "julix.dialog.settings",
+      "kind": "dialog",
+      "title": "Settings"
+    },
+    {
+      "id": "julix.dialog.help",
+      "kind": "dialog",
+      "title": "Help"
+    },
+    {
+      "id": "julix.dialog.about",
+      "kind": "dialog",
+      "title": "About Julix"
+    },
+    {
+      "id": "julix.dialog.server-gone",
+      "kind": "dialog",
+      "title": "Julix stopped"
+    },
+    {
+      "id": "julix.dialog.new-script",
+      "kind": "dialog",
+      "title": "New script"
+    },
+    {
+      "id": "julix.dialog.new-folder",
+      "kind": "dialog",
+      "title": "New folder"
+    },
+    {
+      "id": "julix.dialog.rename",
+      "kind": "dialog",
+      "title": "Rename"
+    },
+    {
+      "id": "julix.dialog.move-folder",
+      "kind": "dialog",
+      "title": "Move a large folder"
+    },
+    {
+      "id": "julix.dialog.trash",
+      "kind": "dialog",
+      "title": "Trash"
+    },
+    {
+      "id": "julix.dialog.unsaved",
+      "kind": "dialog",
+      "title": "Save changes?"
+    },
+    {
+      "id": "julix.dialog.changed-on-disk",
+      "kind": "dialog",
+      "title": "Changed on disk"
+    },
+    {
+      "id": "julix.dialog.open-file",
+      "kind": "dialog",
+      "title": "Open a file"
+    },
+    {
+      "id": "julix.dialog.open-from-hub",
+      "kind": "dialog",
+      "title": "Open from the hub"
+    },
+    {
+      "id": "julix.dialog.save-to-hub",
+      "kind": "dialog",
+      "title": "Save as, in the hub"
+    },
+    {
+      "id": "julix.dialog.typed-path",
+      "kind": "dialog",
+      "title": "Type a path"
+    },
+    {
+      "id": "julix.dialog.connect-hub",
+      "kind": "dialog",
+      "title": "Connect to a hub"
+    },
+    {
+      "id": "julix.dialog.new-hub",
+      "kind": "dialog",
+      "title": "New hub"
+    },
+    {
+      "id": "julix.dialog.app-switcher",
+      "kind": "dialog",
+      "title": "Switch app"
+    },
+    {
+      "id": "julix.dialog.example-offer",
+      "kind": "dialog",
+      "title": "Open an example of a package you don't have"
+    },
+    {
+      "id": "julix.dialog.make-package",
+      "kind": "dialog",
+      "title": "Make a package from these"
+    },
+    {
+      "id": "julix.dialog.breakpoint-condition",
+      "kind": "dialog",
+      "title": "Breakpoint condition"
+    },
+    {
+      "id": "julix.dialog.save-figure",
+      "kind": "dialog",
+      "title": "Save the figure"
+    },
+    {
+      "id": "julix.msg.julia-starting",
+      "kind": "message",
+      "title": "Starting Julia"
+    },
+    {
+      "id": "julix.msg.julia-preparing",
+      "kind": "message",
+      "title": "Starting Julia"
+    },
+    {
+      "id": "julix.msg.julia-ready",
+      "kind": "message",
+      "title": "Julia is ready"
+    },
+    {
+      "id": "julix.msg.julia-stopped",
+      "kind": "message",
+      "title": "Julia stopped"
+    },
+    {
+      "id": "julix.msg.julia-not-started",
+      "kind": "message",
+      "title": "Julia didn't start"
+    },
+    {
+      "id": "julix.msg.no-julia-runtime",
+      "kind": "message",
+      "title": "paperboatd has no Julia runtime with a session mode."
+    },
+    {
+      "id": "julix.msg.julia-stopped-starting",
+      "kind": "message",
+      "title": "Julia stopped while starting{why}"
+    },
+    {
+      "id": "julix.msg.julia-failed",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "julix.msg.paperboatd-not-running",
+      "kind": "message",
+      "title": "paperboatd is not running ({socket})"
+    },
+    {
+      "id": "julix.msg.paperboatd-not-found",
+      "kind": "message",
+      "title": "paperboatd not found: install Paperboat (the paperboat-cli package) or set PAPERBOATD"
+    },
+    {
+      "id": "julix.msg.paperboatd-start-failed",
+      "kind": "message",
+      "title": "paperboatd couldn't start ({path}: {error}): install Paperboat (the paperboat-cli package), or set PAPERBOATD to its paperboatd"
+    },
+    {
+      "id": "julix.msg.paperboatd-no-answer",
+      "kind": "message",
+      "title": "paperboatd did not start ({error}); see {log}"
+    },
+    {
+      "id": "julix.msg.paperboatd-went-away",
+      "kind": "message",
+      "title": "paperboatd went away"
+    },
+    {
+      "id": "julix.msg.paperboatd-refused",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "julix.msg.package-manager-stopped",
+      "kind": "message",
+      "title": "Julia's package manager stopped:\n{output}"
+    },
+    {
+      "id": "julix.msg.package-updated",
+      "kind": "message",
+      "title": "{name} updated to {version}"
+    },
+    {
+      "id": "julix.msg.packages-updated",
+      "kind": "message",
+      "title": "{count} Julia packages updated"
+    },
+    {
+      "id": "julix.msg.package-ready",
+      "kind": "message",
+      "title": "{name} is ready"
+    },
+    {
+      "id": "julix.msg.packages-ready",
+      "kind": "message",
+      "title": "{count} Julia packages are ready"
+    },
+    {
+      "id": "julix.msg.packages-removed",
+      "kind": "message",
+      "title": "{names} removed"
+    },
+    {
+      "id": "julix.msg.saved",
+      "kind": "message",
+      "title": "{name} saved"
+    },
+    {
+      "id": "julix.msg.save-failed",
+      "kind": "message",
+      "title": "Couldn't save {name}"
+    },
+    {
+      "id": "julix.msg.example-no-save",
+      "kind": "message",
+      "title": "{name} is an example"
+    },
+    {
+      "id": "julix.msg.new-script-in-example",
+      "kind": "message",
+      "title": "No new script in {folder}"
+    },
+    {
+      "id": "julix.msg.save-as-into-example",
+      "kind": "message",
+      "title": "Not into {folder}"
+    },
+    {
+      "id": "julix.msg.example-package-installing",
+      "kind": "message",
+      "title": "Installing {package}"
+    },
+    {
+      "id": "julix.msg.example-package-installed",
+      "kind": "message",
+      "title": "{package} installed"
+    },
+    {
+      "id": "julix.msg.example-package-failed",
+      "kind": "message",
+      "title": "{package} wasn't installed"
+    },
+    {
+      "id": "julix.msg.example-copied",
+      "kind": "message",
+      "title": "Copied to {path}"
+    },
+    {
+      "id": "julix.msg.example-locked",
+      "kind": "message",
+      "title": "{path} is an example and can't be changed: copy it (the banner's Copy) to change it"
+    },
+    {
+      "id": "julix.msg.file-not-found",
+      "kind": "message",
+      "title": "{path} not found"
+    },
+    {
+      "id": "julix.msg.no-file",
+      "kind": "message",
+      "title": "no file {path}"
+    },
+    {
+      "id": "julix.msg.no-folder",
+      "kind": "message",
+      "title": "no folder {path}"
+    },
+    {
+      "id": "julix.msg.not-a-folder",
+      "kind": "message",
+      "title": "{path} isn't a folder"
+    },
+    {
+      "id": "julix.msg.exists",
+      "kind": "message",
+      "title": "{path} exists"
+    },
+    {
+      "id": "julix.msg.changed-on-disk",
+      "kind": "message",
+      "title": "{path} changed on disk"
+    },
+    {
+      "id": "julix.msg.outside-folder",
+      "kind": "message",
+      "title": "outside the folder"
+    },
+    {
+      "id": "julix.msg.bad-path",
+      "kind": "message",
+      "title": "bad path"
+    },
+    {
+      "id": "julix.msg.whole-path",
+      "kind": "message",
+      "title": "a whole path: from / or ~"
+    },
+    {
+      "id": "julix.msg.folder-cant-move",
+      "kind": "message",
+      "title": "the folder itself can't move"
+    },
+    {
+      "id": "julix.msg.folder-cant-trash",
+      "kind": "message",
+      "title": "the folder itself can't go to the trash"
+    },
+    {
+      "id": "julix.msg.file-refused",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "julix.msg.file-gone",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "julix.msg.file-in-the-way",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "julix.msg.not-in-trash",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "julix.msg.no-folder-open",
+      "kind": "message",
+      "title": "no folder open: open one first"
+    },
+    {
+      "id": "julix.msg.hub-unknown",
+      "kind": "message",
+      "title": "no such hub"
+    },
+    {
+      "id": "julix.msg.hub-missing",
+      "kind": "message",
+      "title": "can't find {name}'s folder ({path})"
+    },
+    {
+      "id": "julix.msg.hub-name",
+      "kind": "message",
+      "title": "a hub's name has no / \\ or quotes"
+    },
+    {
+      "id": "julix.msg.hub-opens-in-malachite",
+      "kind": "message",
+      "title": "{hub} opens in Malachite"
+    },
+    {
+      "id": "julix.msg.app-not-installed",
+      "kind": "message",
+      "title": "{app} is not installed · paperboat app install {app}"
+    },
+    {
+      "id": "julix.msg.paperboat-failed",
+      "kind": "message",
+      "title": "{error}"
+    },
+    {
+      "id": "julix.msg.figure-saved",
+      "kind": "message",
+      "title": "Saved {name}"
+    },
+    {
+      "id": "julix.msg.figure-format-refused",
+      "kind": "message",
+      "title": "Not saved as {format}"
+    },
+    {
+      "id": "julix.msg.figure-formats",
+      "kind": "message",
+      "title": "This figure saves as {formats}"
+    },
+    {
+      "id": "julix.msg.figure-svg-not-kept",
+      "kind": "message",
+      "title": "Only the {kept} newest figures, {mb} MB together, save as SVG; run the script again to save this one as SVG"
+    },
+    {
+      "id": "julix.msg.figure-svg-no-session",
+      "kind": "message",
+      "title": "SVG needs the figure from the running session; run the script again to save it as SVG"
+    },
+    {
+      "id": "julix.msg.figure-ending",
+      "kind": "message",
+      "title": "a figure saves as .svg or .png"
+    },
+    {
+      "id": "julix.msg.figure-not-drawn",
+      "kind": "message",
+      "title": "This figure couldn't be drawn to save; run the script again"
+    },
+    {
+      "id": "julix.msg.figure-unknown",
+      "kind": "message",
+      "title": "no such figure"
+    },
+    {
+      "id": "julix.msg.package-name",
+      "kind": "message",
+      "title": "{name} isn't a package name: a-z, 0-9 and -"
+    },
+    {
+      "id": "julix.msg.no-files-to-make",
+      "kind": "message",
+      "title": "no files to make it from"
+    },
+    {
+      "id": "julix.msg.not-a-licence",
+      "kind": "message",
+      "title": "{licence} isn't a licence"
+    },
+    {
+      "id": "julix.msg.not-in-hub",
+      "kind": "message",
+      "title": "not in a hub: choose a folder"
+    },
+    {
+      "id": "julix.msg.which-folder",
+      "kind": "message",
+      "title": "which folder? one that is there"
+    },
+    {
+      "id": "julix.msg.not-made-here",
+      "kind": "message",
+      "title": "{path} isn't a package made here"
+    },
+    {
+      "id": "julix.msg.bad-request",
+      "kind": "message",
+      "title": "{why}"
+    },
+    {
+      "id": "kit.msg.failed",
+      "kind": "message",
+      "title": "Couldn't do that"
+    },
+    {
+      "id": "kit.msg.copied",
+      "kind": "message",
+      "title": "{what} copied"
+    },
+    {
+      "id": "kit.msg.step-done",
+      "kind": "message",
+      "title": "Done: {step}"
+    },
+    {
+      "id": "kit.msg.step-undone",
+      "kind": "message",
+      "title": "Undone: {step}"
+    },
+    {
+      "id": "kit.msg.trashed",
+      "kind": "message",
+      "title": "Moved {what} to the trash"
+    },
+    {
+      "id": "kit.msg.trashed-changed",
+      "kind": "message",
+      "title": "Moved {what} to the trash"
+    },
+    {
+      "id": "kit.msg.trashed-undo",
+      "kind": "message",
+      "title": "Moved {what} to the trash"
+    },
+    {
+      "id": "kit.msg.renamed",
+      "kind": "message",
+      "title": "Renamed {from} to {to}"
+    },
+    {
+      "id": "kit.msg.moved",
+      "kind": "message",
+      "title": "Moved {what} to {where}"
+    },
+    {
+      "id": "kit.msg.duplicated",
+      "kind": "message",
+      "title": "Duplicated {what}"
+    },
+    {
+      "id": "kit.msg.created",
+      "kind": "message",
+      "title": "Created {what}"
+    },
+    {
+      "id": "kit.msg.restored",
+      "kind": "message",
+      "title": "Restored {what}"
+    },
+    {
+      "id": "kit.msg.renamed-back",
+      "kind": "message",
+      "title": "Renamed {to} back to {from}"
+    },
+    {
+      "id": "kit.msg.moved-back",
+      "kind": "message",
+      "title": "Moved {what} back to {where}"
+    },
+    {
+      "id": "kit.msg.step-failed",
+      "kind": "message",
+      "title": "Couldn't {undo} the {step}"
+    },
+    {
+      "id": "kit.msg.make-files-unreadable",
+      "kind": "message",
+      "title": "Can't read the files"
+    },
+    {
+      "id": "kit.msg.package-not-made",
+      "kind": "message",
+      "title": "{name} can't be made"
+    },
+    {
+      "id": "kit.msg.package-made",
+      "kind": "message",
+      "title": "{name} made"
+    },
+    {
+      "id": "kit.msg.package-making",
+      "kind": "message",
+      "title": "Making {name}"
+    },
+    {
+      "id": "kit.msg.package-installing",
+      "kind": "message",
+      "title": "Making {name}"
+    },
+    {
+      "id": "kit.msg.package-installed",
+      "kind": "message",
+      "title": "{name} made"
+    },
+    {
+      "id": "kit.msg.package-no-addon",
+      "kind": "message",
+      "title": "{name} made"
+    },
+    {
+      "id": "kit.msg.package-not-installed",
+      "kind": "message",
+      "title": "{name} made"
+    },
+    {
+      "id": "kit.msg.package-saving",
+      "kind": "message",
+      "title": "Saving {file}"
+    },
+    {
+      "id": "kit.msg.package-saved",
+      "kind": "message",
+      "title": "Saved {file}"
+    },
+    {
+      "id": "kit.msg.package-not-saved",
+      "kind": "message",
+      "title": "Can't save {file}"
+    },
+    {
+      "id": "kit.msg.launcher-not-opened",
+      "kind": "message",
+      "title": "Can't open the Launcher"
+    },
+    {
+      "id": "kit.msg.capture-not-this-tab",
+      "kind": "message",
+      "title": "The browser shared {surface}, not this tab"
+    }
+  ]
+}

@@ -53,6 +53,8 @@ const EXPECTED = [
   "reader/contents.json",
   "reader/search.json",
   "reader/help.json",
+  "help/rig.panel.start.html",
+  "help/rig.dialog.run.html",
   "reader/icon.png",
   "README.txt",
 ].sort();

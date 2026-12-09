@@ -3,17 +3,18 @@
 // reads without script (the contents as a list, previous and next as links); the files the pages show, at their hub
 // paths; the reader's script and styles (dist/site/, the build's: reader.js, reader.css, reader/fonts/), which add
 // search, folding, the narrow fit and moving between pages without a reload; reader/contents.json, reader/search.json
-// and reader/help.json; reader/icon.<type>, the hub's icon. Links are relative, so any path serves it. Nothing else of
-// the hub goes out: no `.malachite/`, no note the reader doesn't show, no file no page shows. `.malachite-site` says
-// the folder is an export and lists what it wrote, so the next export may replace it; a folder in the hub, or one
-// holding files no export made, is refused.
+// and reader/help.json; help/<id>.html for each help id, a page that goes on to the page and heading that documents it
+// (the address released apps open for F1 and Learn more); reader/icon.<type>, the hub's icon. Links are relative, so
+// any path serves it. Nothing else of the hub goes out: no `.malachite/`, no note the reader doesn't show, no file no
+// page shows. `.malachite-site` says the folder is an export and lists what it wrote, so the next export may replace
+// it; a folder in the hub, or one holding files no export made, is refused.
 import fs from "node:fs";
 import path from "node:path";
 import type http from "node:http";
 import { fileURLToPath } from "node:url";
 import { PAGE_ROUTE, servePage } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
-import { bookContents, pageId, slug, withHeadingIds } from "../shared/reader/book.ts";
+import { bookContents, pageId, pagePath, slug, withHeadingIds } from "../shared/reader/book.ts";
 import { neighbours, type Contents, type Entry } from "../shared/reader/contents.ts";
 import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
@@ -21,13 +22,16 @@ import { Index } from "./noteIndex.ts";
 import { readerContents, readerPage, readerSearch } from "./reader.ts";
 import { readerConf } from "./readerConf.ts";
 import { Sessions } from "./sessions.ts";
-import { checkSite, helpClaims, type Miss, type SiteProblem } from "./siteCheck.ts";
+import { checkSite, HELP_NAME, helpClaims, helpIdsFile, type Miss, type SiteProblem } from "./siteCheck.ts";
 
 /** The build's script and styles for an export (stage 7's site entry): copied as they are. */
 export const SITE_DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "site");
 export const MARK = ".malachite-site";
 export const HELP_SCHEMA = "malachite-reader-help/1";
 const MARK_SCHEMA = "malachite-site/1";
+/** The platform's guide, which documents the kit's messages (`kit.msg.*`): where the help page of one this hub doesn't
+ *  document goes. Its address for a build is step 11.5's (`--guides`); until then, its next build on paperboatlab.org. */
+export const PLATFORM_GUIDE = "https://paperboatlab.org/docs/paperboat/next/";
 
 type Source = {
   hub: Hub;
@@ -44,6 +48,10 @@ export function relUrl(from: string, to: string): string {
 const htmlOf = (p: string) => `${pageId(p)}.html`;
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** A page that goes on to `href` at once (a meta refresh), with a link for a reader that doesn't follow it. */
+const redirectHtml = (title: string, href: string) =>
+  `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="robots" content="noindex">\n<meta http-equiv="refresh" content="0; url=${esc(href)}">\n<title>${esc(title)}</title>\n</head>\n<body><p><a href="${esc(href)}">${esc(title)}</a></p></body>\n</html>\n`;
 
 /** Why `folder` can't take an export of `hub`, or null: in the hub, or holding files no export made. */
 export function refusal(hub: Hub, folder: string): ReturnType<typeof say> | null {
@@ -253,7 +261,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
     write(
       "index.html",
       first
-        ? `<!doctype html>\n<meta charset="utf-8">\n<meta http-equiv="refresh" content="0; url=${esc(relUrl("index.html", htmlOf(first)))}">\n<title>${esc(name)}</title>\n<a href="${esc(relUrl("index.html", htmlOf(first)))}">${esc(titles.get(first) ?? first)}</a>\n`
+        ? redirectHtml(titles.get(first) ?? first, relUrl("index.html", htmlOf(first)))
         : `<!doctype html>\n<meta charset="utf-8">\n<title>${esc(name)}</title>\n<p>${esc(name)} has no pages yet.</p>\n`,
     );
   }
@@ -275,7 +283,9 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
   });
   write("reader/contents.json", `${JSON.stringify(book, null, 2)}\n`);
   write("reader/search.json", `${JSON.stringify(readerSearch(o, pages), null, 2)}\n`);
-  write("reader/help.json", `${JSON.stringify({ schema: HELP_SCHEMA, help: helpIds(hub, pages) }, null, 2)}\n`);
+  const help = helpIds(hub, pages);
+  write("reader/help.json", `${JSON.stringify({ schema: HELP_SCHEMA, help }, null, 2)}\n`);
+  for (const [rel, page] of Object.entries(helpPages(hub, help, titles))) write(rel, page);
 
   // the reader's script, styles and fonts, as the build made them
   if (fs.existsSync(dist))
@@ -307,7 +317,35 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
 export function helpIds(hub: Hub, pages: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const c of helpClaims(hub, pages))
-    if (!(c.id in out)) out[c.id] = c.heading ? `${pageId(c.note)}#${slug(c.heading)}` : pageId(c.note);
+    if (HELP_NAME.test(c.id) && !(c.id in out))
+      out[c.id] = c.heading ? `${pageId(c.note)}#${slug(c.heading)}` : pageId(c.note);
+  return out;
+}
+
+/** The help pages, `help/<id>.html` to its HTML: one for each id of `help` (help.json's), going on to its page and
+ *  heading, and one for each `kit.msg.*` id of the hub's export/help-ids.json that no page documents, going on to the
+ *  platform guide's help page for it (the Sphinx build sent those to the platform's Messages page). These are the
+ *  addresses released apps open for F1 and Learn more (the kit's helpUrl), so they keep working as the docs move from
+ *  Sphinx to a hub. Each is titled as the app names the id, else as its page. */
+export function helpPages(
+  hub: Hub,
+  help: Record<string, string>,
+  titles: Map<string, string>,
+  platform = PLATFORM_GUIDE,
+): Record<string, string> {
+  const file = helpIdsFile(hub),
+    listed = file && "ids" in file ? file.ids : [];
+  const named = new Map(listed.flatMap((e) => (e.title ? [[e.id, e.title] as const] : [])));
+  const out: Record<string, string> = {};
+  for (const [id, at] of Object.entries(help)) {
+    const [page, heading] = at.split(/#(.*)/s),
+      rel = `help/${id}.html`;
+    const href = relUrl(rel, htmlOf(page)) + (heading ? `#${encodeURIComponent(heading)}` : "");
+    out[rel] = redirectHtml(named.get(id) ?? titles.get(pagePath(page)) ?? page, href);
+  }
+  for (const { id } of listed)
+    if (id.startsWith("kit.msg.") && !(id in help) && HELP_NAME.test(id))
+      out[`help/${id}.html`] = redirectHtml(named.get(id) ?? id, `${platform}help/${encodeURIComponent(id)}.html`);
   return out;
 }
 

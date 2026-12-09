@@ -5,7 +5,8 @@
 //   no start note; a note of a folder in no toctree only warns (it is an Other page, which the owner allows);
 // - the help ids: one of the hub's `export/help-ids.json` (the app's committed docs/export/) that no page documents
 //   (a `kit.msg.*` id only warns: the platform's guide documents the kit's messages), one a page names that the file
-//   lacks, one whose `id#heading` names a heading its page hasn't;
+//   lacks, one whose `id#heading` names a heading its page hasn't, one that isn't a help id's shape (it names a file,
+//   help/<id>.html);
 // - a note or folder at the hub's root named `help` or `reader`: the export's own folders;
 // - a link into another guide (`pb:`) warns: step 11.5 resolves and checks them against the other guides' exports;
 // - pictures, as pbcheck.py checked screenshots: a `-light` picture without its `-dark` twin, or the reverse
@@ -38,6 +39,10 @@ export const SHOTS = "shots/";
 /** Where the hub lists the app's help ids: the app's docs/export/help-ids.json, the hub being its docs/. */
 export const HELP_IDS = "export/help-ids.json";
 
+/** What a help id looks like, as the kit's HELP_ID (`<app>.<kind>.<name>`) but any kind: it names a file of the
+ *  export, `help/<id>.html`, so it is letters, digits, `-` and dots, and nothing else. */
+export const HELP_NAME = /^[a-z][a-z0-9-]*(\.[a-z0-9]+(-[a-z0-9]+)*)+$/;
+
 /** Each help id a page claims in its front matter (`help:`, an id or `id#heading`), in order, with its note. */
 export function helpClaims(hub: Hub, pages: string[]): { id: string; note: string; heading?: string }[] {
   const out: { id: string; note: string; heading?: string }[] = [];
@@ -57,8 +62,11 @@ export function helpClaims(hub: Hub, pages: string[]): { id: string; note: strin
   return out;
 }
 
+/** One id of help-ids.json, with the words the app shows for it. */
+export type HelpIdEntry = { id: string; title?: string };
+
 /** The ids of the hub's help-ids.json; null when the hub has none (a hub that isn't an app's docs). */
-function helpIdsFile(hub: Hub): { ids: string[] } | { bad: string } | null {
+export function helpIdsFile(hub: Hub): { ids: HelpIdEntry[] } | { bad: string } | null {
   let text: string;
   try {
     text = fs.readFileSync(hub.resolve(HELP_IDS), "utf8");
@@ -68,7 +76,14 @@ function helpIdsFile(hub: Hub): { ids: string[] } | { bad: string } | null {
   try {
     const j = JSON.parse(text);
     if (!Array.isArray(j?.ids)) return { bad: "it has no ids list" };
-    return { ids: j.ids.map((x: { id?: unknown }) => x?.id).filter((x: unknown) => typeof x === "string") };
+    return {
+      ids: j.ids
+        .filter((x: { id?: unknown }) => typeof x?.id === "string")
+        .map((x: { id: string; title?: unknown }) => ({
+          id: x.id,
+          ...(typeof x.title === "string" ? { title: x.title } : {}),
+        })),
+    };
   } catch (e) {
     return { bad: (e as Error).message };
   }
@@ -145,7 +160,13 @@ export function checkSite(o: {
   // the help ids
   const claims = helpClaims(o.hub, o.pages);
   for (const c of claims)
-    if (c.heading && !o.headings.get(c.note)?.has(slug(c.heading)))
+    if (!HELP_NAME.test(c.id))
+      err({
+        kind: "help-id-name",
+        note: c.note,
+        message: `help ${c.id}: not a help id (<app>.<kind>.<name>, as help/<id>.html names it)`,
+      });
+    else if (c.heading && !o.headings.get(c.note)?.has(slug(c.heading)))
       err({
         kind: "help-heading",
         note: c.note,
@@ -154,12 +175,12 @@ export function checkSite(o: {
   const file = helpIdsFile(o.hub);
   if (file && "bad" in file) err({ kind: "help-ids-file", note: HELP_IDS, message: `${HELP_IDS}: ${file.bad}` });
   else if (file) {
-    const listed = new Set(file.ids),
+    const listed = new Set(file.ids.map((e) => e.id)),
       claimed = new Set(claims.map((c) => c.id));
     for (const c of claims)
       if (!listed.has(c.id))
         err({ kind: "help-id-unknown", note: c.note, message: `help ${c.id}: ${HELP_IDS} has no such id` });
-    for (const id of file.ids) {
+    for (const { id } of file.ids) {
       if (claimed.has(id)) continue;
       const kit = id.startsWith("kit.msg.");
       (kit ? warn : err)({

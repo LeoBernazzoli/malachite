@@ -69,6 +69,7 @@ window, for a release build or a docs site. The folder holds:
      reader/contents.json        the contents, the title and the icon
      reader/search.json          each page's title, headings and words, for search
      reader/help.json            help ids to a page and a heading, from the notes' front matter
+     help/<id>.html              one per help id: goes on to its page and heading
      reader/fonts/, reader/icon.png
      README.txt                  how to serve it
      .malachite-site             says the folder is an export, so the next one may replace it
@@ -93,6 +94,15 @@ gathers them into ``reader/help.json`` for F1:
    ---
 
 An id alone points at the page; ``id#heading`` at one of its sections.
+
+For each id the export also writes ``help/<id>.html``, a page that goes straight on to the page and heading
+(``help/simplicial.dialog.run.html`` to ``getting-started.html#running-a-flow``), with a link for a browser that
+doesn't follow it. That is the address an app opens for F1 and a message's **Learn more**
+(``https://paperboatlab.org/docs/<app>/<version>/help/<id>.html``), so released apps keep finding their docs when the
+docs move from Sphinx to a hub; and since a page keeps its hub path (``guides/run-code.md`` is
+``guides/run-code.html``), a note that replaces ``guides/run-code.rst`` keeps that page's address too. A message every
+app shares (``kit.msg.*``, listed in the hub's ``export/help-ids.json``) that no page of the hub documents goes on to
+the platform's guide, which documents the kit's messages (``https://paperboatlab.org/docs/paperboat/next/help/<id>.html``).
 
 Exporting docs from a checkout
 ------------------------------
@@ -125,6 +135,8 @@ an error (the export is written all the same). ``--json`` gives them as ``proble
   documents, a page naming an id the file lacks, and an ``id#heading`` whose page has no such heading. A
   ``kit.msg.*`` id no page documents is a warning: the platform's guide documents the kit's messages. A
   hub with no ``export/help-ids.json`` skips these;
+- a help id that isn't one (``<app>.<kind>.<name>``: letters, digits and ``-`` between the dots), as it names a file,
+  ``help/<id>.html``;
 - a note or a folder at the hub's root named ``help`` or ``reader``: those are the export's own;
 - a picture named ``…-light`` without its ``…-dark`` twin beside it, or the reverse (``shots/run-light.webp``,
   ``shots/run-dark.webp``), and a picture in the hub's ``shots/`` folder that no page shows.
