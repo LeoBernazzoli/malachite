@@ -1,7 +1,8 @@
 // What a toctree block's Contents card (editor/toctreeBlock.ts) asks the page: a line's note and title, as every link
 // resolves (by path or file name), the line Add here writes for a note, and the hub's contents' checks in the open
 // note, from `GET /api/reader/contents` (shared/reader/contents.ts, as the reader and the export build them). Those are
-// fetched only while the open note has a toctree block, again as the hub's files change.
+// fetched (useHubContents) while Files is in contents order or the open note has a toctree block, again as the hub's
+// files change.
 import { baseName } from "@paperboatlab/ui/workspace";
 import { type RefObject, useEffect, useMemo, useState } from "react";
 import type { Contents } from "../shared/reader/contents.ts";
@@ -10,18 +11,14 @@ import type { BlockApi } from "./editor/BlockEditor.tsx";
 import type { TocLook } from "./editor/toctreeBlock.ts";
 
 const HAS_TOC = /^(`{3,}|~{3,})\s*toctree\s*$/im;
+/** Whether a note's text has a toctree block. */
+export const hasTocBlock = (text?: string | null) => !!text && HAS_TOC.test(text);
 
-export function useTocLook(o: {
-  items: Item[];
-  note: NoteData | null;
-  resolve: (l: string) => string | null;
-  blocksApi: RefObject<BlockApi | null>;
-}): TocLook {
-  const { items, note, resolve, blocksApi } = o;
+/** The hub's contents (`GET /api/reader/contents`) while `wanted`, fetched again as the hub's files change; else null. */
+export function useHubContents(items: Item[], wanted: boolean): Contents | null {
   const [contents, setContents] = useState<Contents | null>(null);
-  const has = !!note && HAS_TOC.test(note.text);
   useEffect(() => {
-    if (!has) {
+    if (!wanted) {
       setContents(null);
       return;
     }
@@ -33,7 +30,18 @@ export function useTocLook(o: {
     return () => {
       gone = true;
     };
-  }, [has, items]);
+  }, [wanted, items]);
+  return contents;
+}
+
+export function useTocLook(o: {
+  items: Item[];
+  note: NoteData | null;
+  resolve: (l: string) => string | null;
+  blocksApi: RefObject<BlockApi | null>;
+  contents: Contents | null;
+}): TocLook {
+  const { items, note, resolve, blocksApi, contents } = o;
   useEffect(() => {
     blocksApi.current?.refresh();
   }, [contents, blocksApi]);

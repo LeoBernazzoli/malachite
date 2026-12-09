@@ -180,6 +180,29 @@ Under the note's last toctree, each note of the folder that is in no toctree get
 which adds its link at the end of the block. The checks are the hub's contents as last saved, the same the reader
 shows.
 
+Files in contents order
+~~~~~~~~~~~~~~~~~~~~~~~
+
+The Files tree follows the hub's contents, the same walk the reader makes: the start note first
+(``index.md``, or the reader's ``start``, :doc:`hubs`), then each note where its toctree line stands, a chapter's
+notes in its own toctree's order. The tree still shows file names, and a file stays in its folder: a folder sits
+where its first listed note sits, its ``index.md`` first inside it. Inside each folder, what the contents don't list
+comes after, folders then files, by name; a note among them is tagged *other page* (what the reader calls it).
+Important files and All files both keep the order.
+
+- **A line to no note** is a dashed row where the line stands, saying *no such note*. A line naming a note the hub's
+  history renamed says *renamed*, and the note itself waits after, an other page, until the line is changed. A line
+  naming a folder (``[[reference]]`` where ``reference/`` is a folder) says *a folder*: a link always names a note,
+  so ``[[reference/index]]`` is the line for its index note.
+- **A note listed twice** shows once, at its first place, and the index note that lists it again says *listed
+  twice* on its row; so does one that lists a note it sits under (*lists its parent*) or has a line that is not a
+  link (*not a link*). Several of these say how many lines to check.
+
+The sort key at the head of Files, beside the filter key, switches the order: **Contents order** or **By name**
+(folders, then files). It is pressed while the tree follows the contents. A hub whose start note has no toctree is
+drawn by name, and Contents order is greyed there, with why. By name has no dashed rows. The choice is kept in
+``settings.json`` (``"malachite.files.order": "contents"`` or ``"name"``), also in Settings › Malachite › Files.
+
 An app's reference: the reference block
 ---------------------------------------
 

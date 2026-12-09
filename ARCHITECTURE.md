@@ -139,6 +139,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `hubLoad.ts` | `useHubLoad`: a hub as it opens (its tabs, files and settings; a file waiting to open), and the shown file's note or text read from the server |
 | `serverEvents.ts` | `useServerEvents`: the server's events, live: the hub switched, files changed by anyone, cells, sessions and the log |
 | `fileTree.tsx` | `useFileTree`: the Files panel's tree (the kit's FileTree), with the file menu, drag and drop and undo |
+| `treeOrder.ts`, `tocLook.ts` | Files in contents order: the tree's rows as the hub's contents walk them (`shared/reader/contents.ts`), a ghost row for each toctree line to no note; the hub's contents fetched for Files and the Contents card (`useHubContents`) |
 | `hubNeeds.ts` | `useHubNeeds`: the open hub's needs (its NeedsNotice): the packages it asks for, each with its install, and the answer to a hub's question about them |
 | `tabActions.ts` | `useTabActions`: opening a file in a tab or the preview tab (at most 12 kept), Keep open, closing tabs with their neighbour shown |
 | `windowActions.ts` | `useWindowActions`: running a cell or all of them, opening a file in its app, Switch app, a run card's links, creating linked files, following a link |

@@ -51,7 +51,8 @@ optional, and a hub without the file reads with the defaults:
      - A square picture in the hub (PNG, JPEG, GIF, WebP or SVG), by its path
      - Malachite's mark
    * - ``start``
-     - The note the contents start from: the root of the hub's toctree blocks
+     - The note the contents start from: the root of the hub's toctree blocks (and of Files in contents order,
+       :doc:`notes`)
      - ``index.md``
    * - ``other_pages``
      - ``"listed"``: the notes in no toctree are listed apart under Other pages; ``"hidden"``: they

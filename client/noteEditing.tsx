@@ -23,10 +23,13 @@ import { tableEdit } from "./sourceTable.tsx";
 import { insertTable } from "./SourceTableBar.tsx";
 import type { Draft } from "./useDraft.ts";
 import { useTocLook } from "./tocLook.ts";
+import type { Contents } from "../shared/reader/contents.ts";
 
 export type NoteEditingOf = {
   appFor: (p: string) => RegistryApp | undefined;
   card: Pick<CardActs, "open" | "clear">;
+  /** The hub's contents (useHubContents), for the Contents card's checks. */
+  contents: Contents | null;
   createFiles: (paths: string[], openIt: boolean) => Promise<string[]>;
   current: string | null;
   currentRef: RefObject<string | null>;
@@ -57,6 +60,7 @@ export function useNoteEditing(o: NoteEditingOf) {
   const {
     appFor,
     card,
+    contents,
     createFiles,
     current,
     currentRef,
@@ -313,7 +317,7 @@ export function useNoteEditing(o: NoteEditingOf) {
   /** The properties table's change, made in the editor (so it undoes, and saves like typing). */
   const blocksApi = useRef<BlockApi | null>(null);
   // a toctree block's Contents card: its notes, titles and checks (tocLook.ts)
-  const toc = useTocLook({ items, note, resolve, blocksApi });
+  const toc = useTocLook({ items, note, resolve, blocksApi, contents });
   const setProps = (next: Props) => {
     if (mode === "blocks" && note) {
       // a step in Blocks' own history: Ctrl Z takes it back like typing

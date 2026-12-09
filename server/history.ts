@@ -139,10 +139,13 @@ export class History {
   }
 
   /** The renames the history knows, each old path to where it went last (a → b, then b → c: a → c), from the newest
-   *  `limit` versions: the hint the Contents card and Files give a toctree line that names a renamed note. */
+   *  `limit` versions: the hint the Contents card and Files give a toctree line that names a renamed note. Kept until
+   *  the next version: Files asks again each time the hub's files change. */
   renames(limit = 1000): Map<string, string> {
     const next = new Map<string, string>();
     if (!this.ok || !this.hasHead()) return next;
+    const head = this.git("rev-parse", "HEAD").trim();
+    if (this.renamesAt?.head === head && this.renamesAt.limit === limit) return new Map(this.renamesAt.renames);
     // newest first: an old path's first rename is where it went last
     const parts = this.git("log", `-n${limit}`, "-z", "-M", "--diff-filter=R", "--name-status", "--format=").split(
       "\0",
@@ -161,8 +164,10 @@ export class History {
       for (let n = 0; n < 100 && next.has(to) && to !== from; n++) to = next.get(to)!;
       out.set(from, to);
     }
-    return out;
+    this.renamesAt = { head, limit, renames: out };
+    return new Map(out);
   }
+  private renamesAt?: { head: string; limit: number; renames: ReadonlyMap<string, string> };
 
   /** A file or folder (or the whole hub) as it was in a version; the current one stays a version too. */
   restore(id: string, rel = ""): string | null {

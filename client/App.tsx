@@ -55,6 +55,8 @@ import { useFileActions } from "./fileActions.ts";
 import { extOf, knowApps, type RegistryApp } from "./files.tsx";
 import { FilesPanel } from "./FilesPanel.tsx";
 import { useFileTree } from "./fileTree.tsx";
+import { hasTocBlock, useHubContents } from "./tocLook.ts";
+import { type FilesOrder, hasToctree, ordered } from "./treeOrder.ts";
 import { hubLinks } from "./Graph.tsx";
 import { docsAt, HELP } from "./help.ts";
 import { HubBanners } from "./HubBanners.tsx";
@@ -116,6 +118,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const shownFiles = shared["malachite.files"],
     setShownFiles = (v: "important" | "all") => set("malachite.files", v); // Important files (the default) or All files
   const allFiles = shownFiles === "all";
+  // Files' order (malachite#378): the hub's contents (index.md's toctree), or by name
+  const filesOrder: FilesOrder = shared["malachite.files.order"] === "name" ? "name" : "contents",
+    setFilesOrder = (v: FilesOrder) => set("malachite.files.order", v);
   const noteSize = noteSizeKeys(Number(shared["malachite.noteSize"]), (n) => set("malachite.noteSize", n)); // the note text's size (the status bar's − 100 % +, Ctrl = and Ctrl -)
   // a note's text always wraps, at the note text's size
   const prose = useMemo(
@@ -419,6 +424,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     return out;
   }, [tree, hub?.conflicts, allFiles, shownPath]);
   const shownItems = useMemo(() => (allFiles ? items : items.filter((i) => !i.minor)), [items, allFiles]);
+  // the hub's contents, while Files follows them or the open note has a toctree (its Contents card checks them)
+  const contents = useHubContents(items, filesOrder === "contents" || hasTocBlock(note?.text));
+  // the tree's rows in Files' order, with a ghost row for each toctree line to no note (treeOrder.ts)
+  const treeRows = useMemo(() => ordered(entries, contents, filesOrder), [entries, contents, filesOrder]);
   const {
     actions,
     fileSteps,
@@ -534,6 +543,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     locked,
     lockedRef,
     look,
+    contents,
     mode,
     note,
     onLink,
@@ -657,7 +667,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const { describe, fileTree } = useFileTree({
     actions,
     current,
-    entries,
+    entries: treeRows.entries,
     fail,
     fileSteps,
     filesIn,
@@ -725,13 +735,16 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                   {...{
                     actions,
                     allFiles,
+                    contentsStart: hasToctree(contents) ? contents.start.path : null,
                     fail,
                     fileTree,
+                    filesOrder,
                     fit,
                     hub,
                     newNote,
                     reload,
                     ro,
+                    setFilesOrder,
                     setShownFiles,
                     show,
                     shownItems,

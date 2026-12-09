@@ -300,6 +300,25 @@
       "label": "Files shows",
       "hint": "Important: the hub's notes and what they use; All: every file in the hub",
       "applies": "now"
+    },
+    {
+      "key": "malachite.files.order",
+      "type": "string",
+      "default": "contents",
+      "values": [
+        "contents",
+        "name"
+      ],
+      "labels": [
+        "Contents order",
+        "By name"
+      ],
+      "app": "malachite",
+      "page": "Malachite",
+      "section": "Files",
+      "label": "Files order",
+      "hint": "Contents: as index.md's toctree lists the notes (by name in a hub without one); By name: folders, then files",
+      "applies": "now"
     }
   ]
 }

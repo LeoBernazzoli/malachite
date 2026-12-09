@@ -249,6 +249,10 @@ Malachite's own server, so the pictures, styles and scripts beside it in the hub
 runs sandboxed, apart from Malachite, and only files of the hub are served, never ``.malachite/`` or another hidden
 name.
 
+**Contents order and By name.** The tree follows the hub's contents, its ``index.md`` and the
+toctrees under it, and lists the rest after them; the sort key at the head of Files switches it to by name (Notes ›
+A hub's contents: the toctree block, Files in contents order).
+
 **Important files and All files.** The Files panel shows your own files: notes, scripts, data, figures
 and models. Its filter key (or View › Show all files, or Ctrl K) shows the rest too: the hub's settings
 (``.malachite/hub.toml``, read-only there: change it in Settings › Hub), a Julia environment (``Project.toml``,
