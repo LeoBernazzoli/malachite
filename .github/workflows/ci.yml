@@ -42,7 +42,8 @@ jobs:
       - run: scripts/sandbox.sh -- scripts/pack-check.sh "$(scripts/pack.sh "$RUNNER_TEMP/pack")"
 
   # the docs action the apps' CI and releases run (.github/actions/hub-site, docs/reader.rst In CI and releases), at
-  # this pull request's own build: the clean fixture hub exports, checked, and uploads; the broken one fails the step
+  # this pull request's own build: the clean fixture hub exports, checked against the fixture platform guide's export
+  # (its `pb:` link, through `guides`), and uploads; the broken one fails the step
   hub-site:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -51,9 +52,19 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
+      - uses: ./.github/actions/hub-site
+        with: { malachite: ., hub: test/hubs/paperboat, out: "${{ runner.temp }}/guides/paperboat", artifact: "" }
+      - name: The guides file
+        run: |
+          echo '{ "paperboat": { "url": "https://example.org/docs/paperboat/0.4/", "export": "paperboat" } }' > "$RUNNER_TEMP/guides/guides.json"
       - id: clean
         uses: ./.github/actions/hub-site
-        with: { malachite: ., hub: test/hubs/docs, artifact: hub-site-fixture }
+        with:
+          malachite: .
+          hub: test/hubs/docs
+          guides: ${{ runner.temp }}/guides/guides.json
+          unreleased: true
+          artifact: hub-site-fixture
       - uses: actions/download-artifact@v4
         with: { name: hub-site-fixture, path: "${{ runner.temp }}/uploaded" }
       - name: The upload is the export
@@ -62,6 +73,8 @@ jobs:
             [ -f "$RUNNER_TEMP/uploaded/$f" ] || { echo "::error::the uploaded export has no $f"; exit 1; }
           done
           diff -r "${{ steps.clean.outputs.folder }}" "$RUNNER_TEMP/uploaded"
+          grep -qF 'href="https://example.org/docs/paperboat/0.4/reference/interface.html#the-bar"' "$RUNNER_TEMP/uploaded/getting-started.html" ||
+            { echo "::error::the pb: link isn't at the guides file's address"; exit 1; }
       # its error is meant: it shows as an annotation on test/hubs/docs-broken/index.md
       - id: broken
         continue-on-error: true

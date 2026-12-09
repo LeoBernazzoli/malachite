@@ -187,8 +187,9 @@ Its inputs:
 - ``artifact``: the uploaded artifact's name, ``hub-site`` by default; empty uploads nothing.
 
 Pin the action and the release together, the action at the release's tag, and set only the inputs that release
-takes. Malachite's CI runs the action at each pull request's own build on a fixture hub,
-``test/hubs/docs``, and on ``test/hubs/docs-broken``, whose broken link must fail it.
+takes. Malachite's CI runs the action at each pull request's own build on a fixture hub, ``test/hubs/docs``, its
+``pb:`` link checked against the export of a fixture platform guide (``test/hubs/paperboat``) through ``guides``, and on
+``test/hubs/docs-broken``, whose broken link must fail it.
 
 Links between guides
 --------------------

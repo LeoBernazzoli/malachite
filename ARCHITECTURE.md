@@ -260,7 +260,7 @@ Build, run and test commands are in the [README](README.md). A few more things t
 - CI (`.github/workflows/ci.yml`) runs the typecheck, `npm run docs:export -- --check`, the build, the tests, and
   packs and starts the release tarball; its `hub-site` job runs the docs action the apps use
   (`.github/actions/hub-site`, `docs/reader.rst`) at the pull request's build on the fixture hubs `test/hubs/docs`
-  (clean) and `test/hubs/docs-broken` (must fail). A change to commands, messages or help ids fails CI until
+  (clean, its `pb:` link checked against `test/hubs/paperboat`'s export) and `test/hubs/docs-broken` (must fail). A change to commands, messages or help ids fails CI until
   `npm run docs:export` is run and its output committed.
 - The page opens a file from a link: `/?open=<path in the hub>`, with `&mode=source` for its Markdown.
 - Docs fixes for a released version go on the `release` branch, which the site publishes; docs for what is only on
