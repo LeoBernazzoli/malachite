@@ -2,6 +2,7 @@
 // and client/api.ts types its calls with them.
 import type { Props } from "./frontmatter.ts";
 import type { Lang } from "./langs.ts";
+import type { Said } from "./messages.ts";
 
 export type { Lang, Props };
 
@@ -82,3 +83,23 @@ export type StationInfo = {
 
 /** A package made from hub files: where it was written, and that folder as the page shows it. */
 export type Made = { name: string; version: string; folder: string; shown: string };
+
+/** A key of `.malachite/reader.toml`, how Malachite reader shows the hub. */
+export type ReaderKey = "title" | "icon" | "start" | "other_pages";
+/** The hub's reader settings (`GET /api/reader/conf`, server/readerConf.ts). */
+export type ReaderConf = {
+  /** The bar's name: the hub's own, else "Malachite reader". */
+  title: string;
+  /** The hub names itself (`title` set): its name and icon take the lockup's place, and the well goes. */
+  own: boolean;
+  /** The bar's icon, a square picture in the hub by its path; null: Malachite's mark. */
+  icon: string | null;
+  /** The index tree's root note; the first note by path when `start` isn't one ("" in a hub with no note). */
+  start: string;
+  /** The notes in no toctree: listed apart under Other pages, or hidden. */
+  other_pages: "listed" | "hidden";
+  /** Each key as reader.toml writes it, "" when it isn't there: Settings › Hub › Reader's rows. */
+  written: Record<ReaderKey, string>;
+  /** A key that reads as its default, and why (the pane says so). */
+  wrong: Partial<Record<ReaderKey, Said>>;
+};

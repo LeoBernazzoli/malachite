@@ -16,6 +16,7 @@ import type { SharedSettings, useSettings } from "@paperboatlab/ui/workspace";
 import type { HubConf, Place } from "./api.ts";
 import { EDITOR_KEYS, MENUS } from "./commands.ts";
 import { HubPackagesSettings } from "./HubPackagesSettings.tsx";
+import { ReaderSettings } from "./ReaderSettings.tsx";
 import type { HubNeedRow } from "./hubNotice.ts";
 
 /** What the Hub page does, each in the page's hands: copy an example out, connect to a hub, make a package, a hub
@@ -119,22 +120,25 @@ export function SettingsDialog({
           icon: "folder",
           body:
             hub && locked ? (
-              <SettingsSection title={hub.name}>
-                <SettingRow
-                  label="An example"
-                  hint={`${locked}: its settings are the example's own, and it keeps no versions`}
-                >
-                  <Key
-                    size="sm"
-                    onClick={() => {
-                      onClose();
-                      on.copy();
-                    }}
+              <>
+                <SettingsSection title={hub.name}>
+                  <SettingRow
+                    label="An example"
+                    hint={`${locked}: its settings are the example's own, and it keeps no versions`}
                   >
-                    Copy it…
-                  </Key>
-                </SettingRow>
-              </SettingsSection>
+                    <Key
+                      size="sm"
+                      onClick={() => {
+                        onClose();
+                        on.copy();
+                      }}
+                    >
+                      Copy it…
+                    </Key>
+                  </SettingRow>
+                </SettingsSection>
+                <ReaderSettings readOnly onFail={on.fail} />
+              </>
             ) : hub ? (
               <>
                 <HubSettings
@@ -154,6 +158,7 @@ export function SettingsDialog({
                   onInstall={on.install}
                   onFail={on.fail}
                 />
+                <ReaderSettings onFail={on.fail} />
               </>
             ) : (
               <SettingsSection title="The hub">

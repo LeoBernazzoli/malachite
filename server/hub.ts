@@ -254,6 +254,10 @@ export function peek(root: string): (Partial<HubConfig> & { schema: number }) | 
   return null;
 }
 
+/** The files of `.malachite/` that belong to the hub, not to a machine: they travel with it, are versioned, and
+ *  All files shows them. hub.toml (its id and settings) and reader.toml (how Malachite reader shows it). */
+export const OWN_FILES = ["hub.toml", "reader.toml"];
+
 /** A copy of a hub made a hub of its own (an example's Copy): a new id, so it isn't a second root
  *  of the original's (hubs.toml keeps one root per id, and the history's Git folder is by id), and none of what
  *  the original's machines left in `.malachite/` (the log, the history bundles, outputs, trash, serving.pid). */
@@ -261,7 +265,7 @@ export function detach(root: string) {
   const dir = path.join(root, ".malachite"),
     file = configFile(root);
   for (const f of fs.readdirSync(dir))
-    if (f !== "hub.toml") fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+    if (!OWN_FILES.includes(f)) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
   fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^id\s*=.*$/m, `id = "${newId("h")}"`));
 }
 
@@ -495,30 +499,17 @@ export class Hub {
     return !!rel && this.minorTest(rel, dir);
   }
 
-  /** The tree the page shows: the hub's, and its settings file (`.malachite/hub.toml`, else out of sight). */
+  /** The tree the page shows: the hub's, and its own files in `.malachite/` (OWN_FILES), the rest out of sight. */
   shown(): Entry[] {
-    const f = configFile(this.root);
-    if (!fs.existsSync(f)) return this.tree();
-    const st = fs.statSync(f);
-    return [
-      {
-        path: ".malachite",
-        name: ".malachite",
-        kind: "dir",
-        minor: true,
-        children: [
-          {
-            path: ".malachite/hub.toml",
-            name: "hub.toml",
-            kind: "file",
-            size: st.size,
-            mtime: st.mtimeMs,
-            minor: true,
-          },
-        ],
-      },
-      ...this.tree(),
-    ];
+    const own: Entry[] = [];
+    for (const name of OWN_FILES) {
+      const f = path.join(this.root, ".malachite", name);
+      if (!fs.existsSync(f)) continue;
+      const st = fs.statSync(f);
+      own.push({ path: `.malachite/${name}`, name, kind: "file", size: st.size, mtime: st.mtimeMs, minor: true });
+    }
+    if (!own.length) return this.tree();
+    return [{ path: ".malachite", name: ".malachite", kind: "dir", minor: true, children: own }, ...this.tree()];
   }
 
   tree(dir = this.root, rel = this.rel(dir)): Entry[] {

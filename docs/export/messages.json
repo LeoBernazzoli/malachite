@@ -1462,6 +1462,104 @@
       "fix": "Use one of them."
     },
     {
+      "id": "malachite.msg.not-a-reader-setting",
+      "level": "error",
+      "from": "server",
+      "title": "{key} is not a reader setting (title, icon, start, other_pages)",
+      "params": {
+        "key": "what was asked"
+      },
+      "meaning": "A hub's reader.toml has four settings: the bar's title and icon, the start note and the other pages.",
+      "fix": "Use one of them, in Settings › Hub › Reader or with paperboat hub config."
+    },
+    {
+      "id": "malachite.msg.reader-one-line",
+      "level": "error",
+      "from": "server",
+      "title": "{key} is one line",
+      "params": {
+        "key": "the reader setting"
+      },
+      "meaning": "Each of the reader's settings is a single line of text.",
+      "fix": "Type it without line breaks."
+    },
+    {
+      "id": "malachite.msg.reader-not-text",
+      "level": "warning",
+      "from": "server",
+      "title": "{key} in reader.toml isn't text",
+      "detail": "the reader uses the default ({default})",
+      "params": {
+        "key": "the reader setting",
+        "default": "what the reader uses instead"
+      },
+      "meaning": "Each of reader.toml's settings is a quoted string; this one is written some other way.",
+      "fix": "Set it again in Settings › Hub › Reader: Malachite writes it as it should be."
+    },
+    {
+      "id": "malachite.msg.reader-icon-missing",
+      "level": "warning",
+      "from": "server",
+      "title": "The icon {icon} isn't in the hub",
+      "detail": "the reader shows Malachite's mark",
+      "params": {
+        "icon": "the icon's path in the hub"
+      },
+      "meaning": "reader.toml names an icon for the reader's bar, but no such file is in the hub (moved, renamed or deleted).",
+      "fix": "Pick a square picture in Settings › Hub › Reader › Icon, or go back to Malachite's mark."
+    },
+    {
+      "id": "malachite.msg.reader-icon-not-picture",
+      "level": "warning",
+      "from": "server",
+      "title": "The icon {icon} isn't a picture",
+      "detail": "the reader shows Malachite's mark",
+      "params": {
+        "icon": "the icon's path in the hub"
+      },
+      "meaning": "The reader's icon is a PNG, JPEG, GIF, WebP or SVG picture whose size Malachite can read.",
+      "fix": "Pick a square picture in Settings › Hub › Reader › Icon."
+    },
+    {
+      "id": "malachite.msg.reader-icon-not-square",
+      "level": "warning",
+      "from": "server",
+      "title": "The icon {icon} isn't square",
+      "detail": "{width} × {height}: the reader shows Malachite's mark",
+      "params": {
+        "icon": "the icon's path in the hub",
+        "width": "its width",
+        "height": "its height"
+      },
+      "meaning": "The reader's bar sets the icon in a square beside the hub's name, as an app's mark is set.",
+      "fix": "Crop the picture square, or pick another in Settings › Hub › Reader › Icon."
+    },
+    {
+      "id": "malachite.msg.reader-start-missing",
+      "level": "warning",
+      "from": "server",
+      "title": "The start note {start} isn't in the hub",
+      "detail": "the reader opens on {first}, the first note by path",
+      "params": {
+        "start": "the start note's path",
+        "first": "the note the reader opens on instead"
+      },
+      "meaning": "The reader walks the hub's contents from the start note, the root of its toctree blocks; it isn't there.",
+      "fix": "Make the note, or pick another in Settings › Hub › Reader › Start."
+    },
+    {
+      "id": "malachite.msg.reader-other-pages",
+      "level": "warning",
+      "from": "server",
+      "title": "other_pages is \"listed\" or \"hidden\", not \"{value}\"",
+      "detail": "the reader lists them",
+      "params": {
+        "value": "what reader.toml says"
+      },
+      "meaning": "The notes in no toctree are listed apart under Other pages, or hidden from the reader.",
+      "fix": "Choose Listed or Hidden in Settings › Hub › Reader › Other pages."
+    },
+    {
       "id": "malachite.msg.hub-id-differs",
       "level": "error",
       "from": "server",

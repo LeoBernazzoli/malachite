@@ -23,8 +23,51 @@ files, made again from the hub, so its files stay on disk but out of the history
 *.tmp"``). To keep one result in the history, put it beside ``out/`` instead of in it. A hub made before
 keeps the ``ignore`` it has.
 
-``.malachite/`` holds ``hub.toml`` and ``history/``; the rest of it (``out/``, ``trash/``) can be
+``.malachite/`` holds ``hub.toml``, ``reader.toml`` and ``history/``; the rest of it (``out/``, ``trash/``) can be
 deleted while no Malachite has the hub open (``serving.pid`` tells ``hub move`` that one does).
+
+How Malachite reader shows the hub
+----------------------------------
+
+``.malachite/reader.toml`` says how Malachite reader shows the hub, as a book: in Read mode, in a site
+exported from it and in an embed of that site. It belongs to the hub as ``hub.toml`` does: it travels
+with the hub, is versioned, is kept when you copy an example, and All files shows it. Every key is
+optional, and a hub without the file reads with the defaults:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Key
+     - Takes
+     - Default
+   * - ``title``
+     - The bar's name, set with the icon in place of Malachite reader's own (the hub's name then
+       leaves the bar, as it would only repeat it)
+     - "Malachite reader", with the hub's name beside it
+   * - ``icon``
+     - A square picture in the hub (PNG, JPEG, GIF, WebP or SVG), by its path
+     - Malachite's mark
+   * - ``start``
+     - The note the contents start from: the root of the hub's toctree blocks
+     - ``index.md``
+   * - ``other_pages``
+     - ``"listed"``: the notes in no toctree are listed apart under Other pages; ``"hidden"``: they
+       are left out
+     - ``"listed"``
+
+.. code-block:: toml
+
+   # How Malachite reader shows this hub. Set from Settings › Hub › Reader or `paperboat hub config`.
+   title = "Simplicial user guide"
+   icon = "assets/simplicial.png"
+
+Set them in **Settings › Hub › Reader** (Title, Icon, Start, Other pages) or with ``paperboat hub
+config <hub> reader.title "Simplicial user guide"`` (``reader.icon``, ``reader.start``,
+``reader.other_pages`` the same way); don't edit the file by hand. A key set back to its default leaves
+the file, and the rest of it stays as written. A value that is wrong reads as its default, and the
+Reader pane says why: an icon that is missing, isn't a picture or isn't square shows Malachite's mark;
+a ``start`` that is no note in the hub opens on the first note by path; an ``other_pages`` other than
+the two lists them. An example shows its rows read-only.
 
 The hubs on this machine
 ------------------------

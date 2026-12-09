@@ -4,6 +4,7 @@ import { answer, askAgain, needsOf, openHub, ownFolder } from "../hubPackages.ts
 import { conflictsIn, placeOf, tilde } from "../knownHubs.ts";
 import { isTrusted, trust, untrust } from "../trust.ts";
 import { paperboat } from "../paperboatCli.ts";
+import { readerConf, setReader } from "../readerConf.ts";
 import { say } from "../../shared/messages.ts";
 import { type HubCtx, type Routes, routesFor } from "./context.ts";
 
@@ -30,6 +31,15 @@ export const hubRoutes: Routes<HubCtx> = {
       emit({ type: "files", changed: [] });
     } // the tree and index as ignore now says (the page reloads them)
     return hubInfo(hub);
+  },
+  // Settings › Hub › Reader: one key of .malachite/reader.toml; the reader's settings as they now read
+  "POST /api/hub/reader": async ({ body, hub, index, saveSoon }) => {
+    setReader(hub, String(body.key ?? ""), String(body.value ?? ""));
+    saveSoon(); // a version of it: the file belongs to the hub
+    return readerConf(
+      hub,
+      index.list().map((i) => i.path),
+    );
   },
   // the hub's packages as it opens (hubPackages.ts); an example installs nothing
   "POST /api/hub/packages/open": async ({ hub }) => {

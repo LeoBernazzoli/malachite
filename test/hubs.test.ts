@@ -27,6 +27,11 @@ test("new, list, rename, config, move, remove: the list follows the hub by its i
   assert.equal(hub("config", "tank-rig", "keep", "90d").code, 0);
   assert.equal(hub("config", "tank-rig", "keep").out.trim(), "90d");
   assert.equal(hub("config", "tank-rig", "colour", "red").code, 2);
+  // the reader's settings: reader.toml, by `reader.<key>`
+  assert.equal(hub("config", "tank-rig", "reader.title", "Tank guide").code, 0);
+  assert.equal(hub("config", "tank-rig", "reader.title").out.trim(), "Tank guide");
+  assert.equal(hub("config", "tank-rig", "--json").json()["reader.other_pages"], "");
+  assert.equal(hub("config", "tank-rig", "reader.other_pages", "folded").code, 2);
   const to = path.join(home, "elsewhere", "rig");
   assert.equal(hub("move", "tank-rig", to).code, 0);
   const listed = hub("list", "--json").json();

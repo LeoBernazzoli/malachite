@@ -57,7 +57,7 @@ export class History {
     });
   }
 
-  /** What is never versioned: what no file tree shows (dot files and folders: Malachite's own but hub.toml,
+  /** What is never versioned: what no file tree shows (dot files and folders: Malachite's own but hub.toml and reader.toml,
    *  an app's own like `.julix/`) and the hub's `ignore`. */
   excludes() {
     const lines = [
@@ -65,6 +65,7 @@ export class History {
       "!/.malachite/",
       "/.malachite/*",
       "!/.malachite/hub.toml",
+      "!/.malachite/reader.toml",
       "*.tmp",
       ...this.hub.conf.ignore.split(/\s+/).filter(Boolean),
     ];

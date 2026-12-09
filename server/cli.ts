@@ -5,6 +5,7 @@ import path from "node:path";
 import { Hub, HubError, KEEP, exampleAbove, peek, type HubKey } from "./hub.ts";
 import { formatBytes } from "./bytes.ts";
 import { History } from "./history.ts";
+import { READER_KEYS, readerFile, readerValues, setReader } from "./readerConf.ts";
 import { defaultFolder, find, forget, infos, remember, tilde, type HubInfo, type Place } from "./knownHubs.ts";
 import { moveTrust, trust, untrust } from "./trust.ts";
 import { say } from "../shared/messages.ts";
@@ -181,23 +182,38 @@ export function run(argv: string[]): number {
         [, key, value] = rest;
       const hub = new Hub(h.path),
         keys: HubKey[] = ["author", "keep", "ignore"];
+      // the reader's settings (.malachite/reader.toml), as written ("" is the default), under reader.<key>
+      const reader = () => {
+        let text = "";
+        try {
+          text = fs.readFileSync(readerFile(hub.root), "utf8");
+        } catch {
+          /* none: the defaults */
+        }
+        const v = readerValues(text);
+        return Object.fromEntries(READER_KEYS.map((k) => [`reader.${k}`, v[k] ?? ""]));
+      };
+      const all = () => ({ ...Object.fromEntries(keys.map((k) => [k, hub.conf[k]])), ...reader() });
       if (key === undefined) {
-        out(Object.fromEntries(keys.map((k) => [k, hub.conf[k]])), () =>
+        const a = all();
+        out(a, () =>
           table(
             ["KEY", "VALUE"],
-            keys.map((k) => [k, hub.conf[k]]),
+            Object.entries(a).map(([k, v]) => [k, v]),
           ),
         );
         return 0;
       }
-      if (!keys.includes(key as HubKey))
-        throw new HubError(say("malachite.msg.not-a-hub-key", { key, keys: keys.join(", "), keep: KEEP.join(" | ") }));
+      const names = [...keys, ...READER_KEYS.map((k) => `reader.${k}`)];
+      if (!names.includes(key))
+        throw new HubError(say("malachite.msg.not-a-hub-key", { key, keys: names.join(", "), keep: KEEP.join(" | ") }));
+      const from = (all() as Record<string, string>)[key];
       if (value === undefined) {
-        out({ [key]: hub.conf[key as HubKey] }, () => console.log(hub.conf[key as HubKey]));
+        out({ [key]: from }, () => console.log(from));
         return 0;
       }
-      const from = hub.conf[key as HubKey];
-      hub.set(key as HubKey, value);
+      if (key.startsWith("reader.")) setReader(hub, key.slice("reader.".length), value);
+      else hub.set(key as HubKey, value);
       out({ [key]: value }, () => console.log(`${key.padEnd(9)}   ${from} → ${value}`));
       return 0;
     }

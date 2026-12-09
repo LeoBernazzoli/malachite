@@ -541,6 +541,8 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 
 /* Settings › Hub › Packages (HubPackagesSettings.tsx): what the hub wants and what you have */
 /* the kit's .table; here only its place and its cells' own */
+/* Settings › Hub › Reader (ReaderSettings.tsx): why a key reads as its default, under its row's hint; a warning is ink */
+.reader-wrong { display: flex; align-items: center; gap: 4px; color: var(--text); }
 .hub-packages { margin: 4px 0 10px; }
 .hub-packages td { white-space: normal; overflow-wrap: anywhere; }   /* a long hub folder wraps in the Settings column */
 .hub-packages .hp-name { font-family: var(--font-mono); }

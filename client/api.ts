@@ -11,7 +11,20 @@ import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { eventStream, httpSettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
 import { docsUrl } from "./help.ts";
-import type { Cell, Entry, Item, Lang, Made, Output, Props, Run, StationInfo, Trashed } from "../shared/types.ts";
+import type {
+  Cell,
+  Entry,
+  Item,
+  Lang,
+  Made,
+  Output,
+  Props,
+  ReaderConf,
+  ReaderKey,
+  Run,
+  StationInfo,
+  Trashed,
+} from "../shared/types.ts";
 
 export type { Cell, Entry, Item, Lang, Made, Output, Props, Run, Trashed };
 /** A hub's packages as it opens (server/hubPackages.ts's Opened). */
@@ -121,6 +134,10 @@ export const api = {
   hubs: () => call<KnownHub[]>("GET", "/api/hubs"),
   hubSet: (key: "name" | "author" | "keep" | "ignore", value: string) =>
     call<HubConf>("POST", "/api/hub/config", { key, value }),
+  /** How Malachite reader shows the hub (.malachite/reader.toml): Settings › Hub › Reader. */
+  readerConf: () => call<ReaderConf>("GET", "/api/reader/conf"),
+  /** One of its keys set; "" (or its default) takes it out of the file. */
+  readerSet: (key: ReaderKey, value: string) => call<ReaderConf>("POST", "/api/hub/reader", { key, value }),
   /** The hub's packages as it opens: its own installed for you when you trust it, else the question. */
   hubPackagesOpen: () => call<HubPackages>("POST", "/api/hub/packages/open", {}),
   hubPackagesAnswer: (a: { install: string[]; trust: boolean; asked: { name: string; version: string }[] }) =>

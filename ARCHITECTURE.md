@@ -63,7 +63,7 @@ session and streams the output back as events.
 | Module | Owns |
 | --- | --- |
 | `main.ts` | `serve`: the HTTP server, the Host and Origin check, `/events` (SSE), uploads, the page's files, opening and switching the hub, and finding a request's route |
-| `routes/` | The `/api/…` routes, a table of `"METHOD /path"` to a handler per area: `workspaceRoutes.ts` (what is open, the hubs, recent files, settings, About), `exampleRoutes.ts` (list, open, the package one needs, copy one out), `hubRoutes.ts` (the hub's settings and packages, trust), `makeRoutes.ts` (make a package from hub files, install it, pack it), `fileRoutes.ts` (notes, files, trash, versions, links, a file's bytes), `cellRoutes.ts` (run, clear, interrupt, restart, ask); `context.ts` is what a handler is given and returns |
+| `routes/` | The `/api/…` routes, a table of `"METHOD /path"` to a handler per area: `workspaceRoutes.ts` (what is open, the hubs, recent files, settings, About), `exampleRoutes.ts` (list, open, the package one needs, copy one out), `hubRoutes.ts` (the hub's settings and packages, trust, the reader's settings), `readerRoutes.ts` (Malachite reader's, GET only), `makeRoutes.ts` (make a package from hub files, install it, pack it), `fileRoutes.ts` (notes, files, trash, versions, links, a file's bytes), `cellRoutes.ts` (run, clear, interrupt, restart, ask); `context.ts` is what a handler is given and returns |
 | `paperboatCli.ts` | The `paperboat` CLI as the server runs it (`--json`), and the checks that keep what the page sends from reaching it as an option |
 | `responses.ts` | Writing a response: JSON, a refusal, a file's bytes with ranges |
 | `hub.ts` | `Hub`: one hub's settings (`.malachite/hub.toml`), `resolve` (every path from the page), read and write, create, rename and move, trash, seal, the activity log (`.malachite/log/<machine>/YYYY-MM.jsonl`), important files (`NOT_IMPORTANT`), and examples opened read-only (`exampleAt`, `detach`) |
@@ -77,6 +77,7 @@ session and streams the output back as events.
 | `note.ts` | A note's parts: title, tags, links (a `toctree` block's lines among them), cells and run cards, and its front matter (`shared/frontmatter.ts`) |
 | `station.ts` | Reads a Simplicial station package (`.pst`, a zip) for its embed |
 | `trust.ts`, `hubPackages.ts`, `hubToml.ts` | Trusted hubs; a hub's packages as it opens; `hub.toml [packages]` edited as text |
+| `readerConf.ts` | How Malachite reader shows the hub, `.malachite/reader.toml`: its four keys read with their defaults and why one is wrong (a picture's size for the icon), a key changed in its place |
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
 | `cli.ts` | `malachite hub …` (also `paperboat hub …`) and `malachite template …` |
 | `bytes.ts` | Byte sizes worded as the kit words them (the server can't load the kit) |
@@ -152,6 +153,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `Media.tsx` | Pictures, video and sound, with the kit's player and image editor |
 | `pipeTable.ts`, `SourceTableBar.tsx`, `sourceTable.tsx` | GFM tables: parse and write aligned; the grid and its toolbar; table editing in Source |
 | `noteSize.ts` | The note's text size |
+| `ReaderSettings.tsx` | Settings › Hub › Reader: the four rows of `reader.toml` |
 | `HubQuestion.tsx`, `HubPackagesSettings.tsx`, `AddToHub.tsx`, `RemoveHub.tsx` + `hubAsk.ts`, `hubNotice.ts` | A hub's packages: the question on open, the settings pane, removing a hub; their wording |
 | `MakePackage.tsx` + `makeWords.ts`, `TemplatePicker.tsx` + `templateWords.ts` | Make a package; new note from a template |
 | `credits.ts` | About › Built on |
@@ -179,7 +181,7 @@ the same file (`test/roundtrip.test.ts`).
 ## Rules the code keeps
 
 1. **The files are the record.** The index and `.malachite/` can be deleted, except `hub.toml` (the hub's id and
-   settings) and `history/` (the versions); everything else comes back from the files. Nothing lives only in the
+   settings), `reader.toml` (how Malachite reader shows it) and `history/` (the versions); everything else comes back from the files. Nothing lives only in the
    server's memory.
 2. **No Git inside a hub.** No `.git` in the folder and no Git word on the page: versions and Restore.
 3. **The log is append-only.** Every change through the API appends one event; the log is never rewritten. A damaged
@@ -210,6 +212,7 @@ the same file (`test/roundtrip.test.ts`).
 | What an embed draws | `client/editor/embedBlock.ts` (where it sits), then `EmbedCards.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` (the page), and its static form in `shared/reader/embeds.ts` (the reader) |
 | Front matter, links, tags, cells of a note | `server/note.ts`, `shared/frontmatter.ts`; the index in `server/noteIndex.ts` |
 | Hub settings (`hub.toml`) | `server/hub.ts`, and Settings › Hub in `SettingsDialog.tsx` and `hubPageActs.ts` |
+| The reader's settings (`reader.toml`) | `server/readerConf.ts`, Settings › Hub › Reader in `ReaderSettings.tsx` |
 | How cells run | `server/sessions.ts`; the daemon side in `control.ts` and `runtime.ts` |
 | Versions and Restore | `server/history.ts` |
 | A `paperboat hub …` command | `server/cli.ts`, and `commands.toml` |

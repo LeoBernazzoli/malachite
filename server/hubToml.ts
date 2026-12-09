@@ -17,7 +17,7 @@ const refuse = (): never => {
 
 /** Where a value ends on its line (before a comment), or -1 when it doesn't end there (an inline table or array, or a
  *  string, left open). */
-function valueEnd(v: string): number {
+export function valueEnd(v: string): number {
   let depth = 0,
     quote = "";
   for (let i = 0; i < v.length; i++) {

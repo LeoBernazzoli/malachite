@@ -858,6 +858,46 @@
       "title": "{key} is not a hub setting: {keys} (keep: {keep})"
     },
     {
+      "id": "malachite.msg.not-a-reader-setting",
+      "kind": "message",
+      "title": "{key} is not a reader setting (title, icon, start, other_pages)"
+    },
+    {
+      "id": "malachite.msg.reader-one-line",
+      "kind": "message",
+      "title": "{key} is one line"
+    },
+    {
+      "id": "malachite.msg.reader-not-text",
+      "kind": "message",
+      "title": "{key} in reader.toml isn't text"
+    },
+    {
+      "id": "malachite.msg.reader-icon-missing",
+      "kind": "message",
+      "title": "The icon {icon} isn't in the hub"
+    },
+    {
+      "id": "malachite.msg.reader-icon-not-picture",
+      "kind": "message",
+      "title": "The icon {icon} isn't a picture"
+    },
+    {
+      "id": "malachite.msg.reader-icon-not-square",
+      "kind": "message",
+      "title": "The icon {icon} isn't square"
+    },
+    {
+      "id": "malachite.msg.reader-start-missing",
+      "kind": "message",
+      "title": "The start note {start} isn't in the hub"
+    },
+    {
+      "id": "malachite.msg.reader-other-pages",
+      "kind": "message",
+      "title": "other_pages is \"listed\" or \"hidden\", not \"{value}\""
+    },
+    {
       "id": "malachite.msg.hub-id-differs",
       "kind": "message",
       "title": "{path} is not {name} (its id differs)"
