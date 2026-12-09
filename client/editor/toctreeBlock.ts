@@ -168,7 +168,7 @@ export class TocView implements NodeView {
       return `<li${r.say ? ' class="pm-toc-flag"' : ""}>${words}${r.say ? ` <span class="pm-toc-say">${esc(r.say)}</span>` : ""}</li>`;
     };
     this.card.innerHTML =
-      `<div class="chd">${icon("list-unordered")}<span>Contents</span><span class="row-end"><span class="tag">toctree</span></span></div>` +
+      `<div class="chd">${icon("outline")}<span>Contents</span><span class="row-end"><span class="tag">toctree</span></span></div>` +
       (rows.length
         ? `<ol>${rows.map(li).join("")}</ol>`
         : '<p class="pm-toc-empty">No pages yet: one [[link]] a line, in reading order</p>');
