@@ -110,6 +110,7 @@ import { MENUS, OWN, malachiteCommands, type Page } from "./commands.ts";
 import { HELP, docsAt, f1Key, news, openDocs, toast } from "./help.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
 import { useDraft } from "./useDraft.ts";
+import { openFileAfter, packagesNews, sessionNews } from "./hubEvents.ts";
 import { SettingsDialog, kitHub, type HubPageActs } from "./SettingsDialog.tsx";
 import { MakePackage } from "./MakePackage.tsx";
 import { RemoveHub } from "./RemoveHub.tsx";
@@ -604,53 +605,29 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             if (e.tree) api.tree().then(setTree, fail);
             if (upd.length || gone.length) setItems((its) => patchItems(its, upd, gone));
           }
-          // the open file changed on disk (another editor, git): it shows again, unless something is typed in it
-          // or the change is this page's own save
           const c = currentRef.current,
-            it = upd?.find((i) => i.path === c);
-          if (
-            c &&
-            (e.changed as string[]).includes(c) &&
-            draft.current?.path !== c &&
-            !(it && saved.current === `${c}:${it.mtime}`)
-          )
-            load(c, true);
-          // a file a run card shows changed (the card shows its new text, its run as stale), or a file came or went in a
-          // note that embeds a .jl or .py (an embed's card may appear or go)
-          else if (
-            c &&
-            draft.current?.path !== c &&
-            noteRef.current?.path === c &&
-            ((e.changed as string[]).some((p) => noteRef.current!.cells.some((x) => x.file === p)) ||
-              (e.tree && /!\[\[[^\]]+\.(jl|py)\b/i.test(noteRef.current.body)))
-          )
-            load(c);
+            after = openFileAfter(
+              { changed: e.changed as string[], items: upd, tree: !!e.tree },
+              { current: c, typing: draft.current?.path, saved: saved.current, note: noteRef.current },
+            );
+          if (c && after) load(c, after === "again");
         } else if (e.type === "cell") {
           const r = e.run as Run;
           if (e.path === currentRef.current) setRuns((m) => ({ ...m, [r.hash]: r }));
           setRunning((m) => ({ ...m, [r.lang]: r.state === "running" || r.state === "queued" }));
           setPeekVersion((v) => v + 1);
         } else if (e.type === "packages") {
-          // a package installed or removed anywhere: a new one, no restart;
-          // an update takes effect after a session restart, offered here
-          // a template's: New note › From a template lists it now, not once the window comes back (QA 0.4.0 N1)
-          if (
-            [e.ready, e.updated, e.removed].some(
-              (l) => Array.isArray(l) && l.some((a: { kind?: string }) => a.kind === "template"),
-            )
-          )
-            void loadShelf();
-          const langs = (Array.isArray(e.restart) ? e.restart : []) as Lang[];
+          const n = packagesNews(e);
+          if (n.templates) void loadShelf();
           show({
             ...news({ id: e.id as MessageId, title: String(e.title), detail: String(e.detail) }),
-            actions: langs.length
+            actions: n.restart.length
               ? [
                   {
-                    label:
-                      langs.length > 1 ? "Restart sessions" : `Restart ${langs[0] === "python" ? "Python" : "Julia"}`,
+                    label: n.label,
                     primary: true,
                     run: () => {
-                      for (const l of langs) api.restart(l).catch(fail);
+                      for (const l of n.restart) api.restart(l).catch(fail);
                     },
                   },
                   { label: "Later", run: () => {} },
@@ -660,22 +637,17 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         } else if (e.type === "session") {
           if (e.state === "stopped") setRunning((m) => ({ ...m, [e.lang]: false }));
           // a session starting is background work (a container may be pulled): one toast, working, then its end
-          const name = e.lang === "julia" ? "Julia" : "Python",
-            id = sessionNote.current[e.lang as Lang];
-          // a start says what it does past the first word: the hub's Julia packages installed, the runtime downloaded
-          if (e.state === "starting")
-            sessionNote.current[e.lang as Lang] = show({
-              ...(id && { id }),
-              ...toast("malachite.msg.session-starting", {
-                lang: name,
-                step: (e.detail as string | undefined) ?? "the cell runs once it is up",
-              }),
-              state: "working",
+          const lang = e.lang as Lang,
+            said = sessionNews(e, sessionNote.current[lang]);
+          if (said) {
+            const id = show({
+              ...(said.id && { id: said.id }),
+              ...toast(said.msg, said.values),
+              ...(said.working && { state: "working" as const }),
             });
-          else if (id && e.state === "running") show({ id, ...toast("malachite.msg.session-started", { lang: name }) });
-          else if (id && e.state === "failed")
-            show({ id, ...toast("malachite.msg.session-not-started", { lang: name, error: String(e.error) }) });
-          if (e.state !== "starting") delete sessionNote.current[e.lang as Lang];
+            if (e.state === "starting") sessionNote.current[lang] = id;
+          }
+          if (e.state !== "starting") delete sessionNote.current[lang];
           setPeekVersion((v) => v + 1);
         } else if (e.type === "log") {
           setLog((l) => [e.event, ...l].slice(0, 300));
