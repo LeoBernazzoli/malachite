@@ -7,14 +7,16 @@
 // (the address released apps open for F1 and Learn more); reader/icon.<type>, the hub's icon. Links are relative, so
 // any path serves it. Nothing else of the hub goes out: no `.malachite/`, no note the reader doesn't show, no file no
 // page shows. `.malachite-site` says the folder is an export and lists what it wrote, so the next export may replace
-// it; a folder in the hub, or one holding files no export made, is refused.
+// it; a folder in the hub, or one holding files no export made, is refused. A docs build says what it is (`BookBuild`:
+// `--version`, `--unreleased`, `--site`, `--search`) in contents.json, and a next build's pages show the Unreleased
+// banner without script too.
 import fs from "node:fs";
 import path from "node:path";
 import type http from "node:http";
 import { fileURLToPath } from "node:url";
 import { PAGE_ROUTE, servePage } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
-import { bookContents, pageId, pagePath, slug, withHeadingIds } from "../shared/reader/book.ts";
+import { type BookBuild, bookContents, pageId, pagePath, slug, withHeadingIds } from "../shared/reader/book.ts";
 import { guideBase, PLATFORM } from "../shared/reader/guides.ts";
 import { neighbours, type Contents, type Entry } from "../shared/reader/contents.ts";
 import { Control } from "./control.ts";
@@ -135,6 +137,8 @@ function pageHtml(o: {
   next?: { path: string; title: string };
   number: number;
   of: number;
+  version?: string;
+  unreleased?: boolean;
 }): string {
   const root = "../".repeat(o.rel.split("/").length - 1),
     id = pageId(o.rel);
@@ -154,17 +158,31 @@ ${o.icon ? `<link rel="icon" href="${esc(root + o.icon)}">\n` : ""}<link rel="st
 <body>
 <div class="site">
 <header class="site-bar"><a href="${root}index.html">${o.icon ? `<img src="${esc(root + o.icon)}" alt="" width="24" height="24">` : ""}${esc(o.name)}</a></header>
-${o.contents}
+${o.unreleased ? `${bannerHtml(o.name, root)}\n` : ""}${o.contents}
 <main class="site-page">
 <article class="doc reader-doc" data-page="${esc(id)}">
 ${o.body}
 </article>
-${o.prev || o.next ? `<nav class="site-pn" aria-label="Previous and next">${pn(o.prev, "prev", "Previous")}${pn(o.next, "next", "Next")}</nav>\n` : ""}<footer class="site-foot"><span>${esc(o.rel)}</span>${o.number ? `<span>page ${o.number} of ${o.of}</span>` : ""}</footer>
+${o.prev || o.next ? `<nav class="site-pn" aria-label="Previous and next">${pn(o.prev, "prev", "Previous")}${pn(o.next, "next", "Next")}</nav>\n` : ""}<footer class="site-foot"><span>${esc(o.rel)}</span>${footPlace(o)}</footer>
 </main>
 </div>
 </body>
 </html>
 `;
+}
+
+/** The foot's place: the version and "page 9 of 17", as the reader's foot says it ("0.4.0 · page 9 of 17"). */
+function footPlace(o: { number: number; of: number; version?: string }): string {
+  const words = [o.version, o.number ? `page ${o.number} of ${o.of}` : ""].filter(Boolean).join(" · ");
+  return words ? `<span>${esc(words)}</span>` : "";
+}
+
+/** A next build's Unreleased banner, read without script: the kit's words on the kit's token (the line an opened
+ *  example shows, `.example-banner`, as UnreleasedBanner draws it), its key to the released docs: the guide's own
+ *  address, the folder above the export's (a next build is the guide's `next/`; reader.js, with the site's versions,
+ *  goes to the newest release by name). */
+function bannerHtml(name: string, root: string): string {
+  return `<div class="example-banner pb-reader-unreleased site-unreleased" role="note" aria-label="Unreleased"><p><b>Unreleased.</b> These docs follow ${esc(name)}'s main branch, ahead of its next release.</p><a class="key sm" href="${root}../">The released docs</a></div>`;
 }
 
 /** The frame of a page read without script (reader.js draws the reader over it): the contents beside the page. */
@@ -176,6 +194,7 @@ const STATIC_CSS =
   ".site-contents h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;margin:1rem 0 .25rem}" +
   ".site-pn{display:flex;justify-content:space-between;gap:1rem;margin:2rem 0 1rem}.site-pn a[rel=next]{margin-left:auto;text-align:right}" +
   ".site-foot{display:flex;justify-content:space-between;font-size:.8rem;opacity:.7}" +
+  ".site-unreleased{grid-column:1/-1;margin:0 0 1rem}.site-unreleased .key{text-decoration:none}" +
   "@media (max-width:640px){.site{grid-template-columns:1fr}}";
 
 const README = `This folder is a Malachite hub exported as a site: one page per note, and the files they show.
@@ -190,12 +209,20 @@ pages without a reload. Opening the pages from file:// shows them, but search ne
 Exported again, the folder is replaced (.malachite-site lists what the export wrote).
 `;
 
-/** How an export is built: where the other guides are, for a `pb:` link and its check (`--guides`, `--unreleased`). */
-export type SiteOptions = { guides?: SiteGuides };
+/** How an export is built: where the other guides are, for a `pb:` link and its check (`--guides`, `--unreleased`),
+ *  and what a docs build says of itself (`BookBuild`: its version, unreleased, the site's versions and search). */
+export type SiteOptions = { guides?: SiteGuides } & BookBuild;
 
-/** Exports the hub to `folder` (absolute): the pages, their files, the reader's script and its data. */
+/** Exports the hub to `folder` (absolute): the pages, their files, the reader's script and its data. `unreleased` with
+ *  no version is the site's `next`. */
 export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so: SiteOptions = {}): Promise<Exported> {
   const { hub, index } = o;
+  const build: BookBuild = {
+    version: so.version ?? (so.unreleased ? "next" : undefined),
+    unreleased: so.unreleased,
+    site: so.site,
+    search: so.search,
+  };
   folder = path.resolve(folder);
   const no = refusal(hub, folder);
   if (no) throw new HubError(no, 409);
@@ -265,6 +292,8 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
         next: near(next),
         number: at + 1,
         of: c.order.length,
+        version: build.version,
+        unreleased: build.unreleased,
       }),
     );
   }
@@ -293,9 +322,14 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     title: conf.own ? conf.title : undefined,
     icon,
     other: conf.other_pages,
+    build,
   });
   write("reader/contents.json", `${JSON.stringify(book, null, 2)}\n`);
-  write("reader/search.json", `${JSON.stringify(readerSearch(o, pages), null, 2)}\n`);
+  const search = readerSearch(o, pages);
+  // each page says where it is (and a docs build its version), so a site can merge every guide's search into one
+  for (const p of search.pages)
+    Object.assign(p, build.version ? { version: build.version } : {}, { url: relUrl("index.html", htmlOf(p.page)) });
+  write("reader/search.json", `${JSON.stringify(search, null, 2)}\n`);
   const help = helpIds(hub, pages, sections);
   write("reader/help.json", `${JSON.stringify({ schema: HELP_SCHEMA, help }, null, 2)}\n`);
   for (const [rel, page] of Object.entries(helpPages(hub, help, titles, guideBase(PLATFORM, so.guides))))

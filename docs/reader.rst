@@ -233,6 +233,53 @@ isn't given is a warning: it isn't checked.
    { "paperboat": { "url": "https://paperboatlab.org/docs/paperboat/0.4/", "export": "out/paperboat" },
      "simplicial": { "export": "out/simplicial" } }
 
+Versions and search across guides
+---------------------------------
+
+On the docs site every guide is exported once per version, and each export says what it is:
+
+.. code-block:: console
+
+   $ malachite hub site docs/ _site/next/ --unreleased --site /docs/versions.json --search /docs/_hub/search.json
+
+``--version <v>``
+   The version this build is (``0.4.0``). ``reader/contents.json`` says it (``version``), each page's foot names it
+   ("0.4.0 · page 9 of 17"), and ``reader/search.json`` gives it on every page.
+``--unreleased``
+   A next build, ahead of the release (``unreleased`` in ``contents.json``; its version is ``next`` unless
+   ``--version`` says another; its ``pb:`` links go to the other guides' ``next/``, Links between guides). Every page shows the Unreleased banner under the bar, on the same line an opened
+   example shows when it offers Copy to workspace, with a key to the released docs; a page read without script shows
+   it too, its key going to the guide's own address, the folder above the export's (a next build is its guide's
+   ``next/``).
+``--site <url>``
+   The site's list of guides and versions, which the site writes (below). The export keeps only its address, in
+   ``contents.json``, so an older version's pages list the versions released after it.
+``--search <url>``
+   The site's merged search: every guide's ``search.json`` in one file. Its address goes in ``contents.json`` too.
+
+An address is relative to the export's folder, or whole. Each page of ``reader/search.json`` (schema
+``malachite-reader-search/1``) has its ``page``, ``title``, ``headings`` and ``text``, its ``url`` (its file, relative
+to the export's folder) and, in a docs build, its ``version``. A merged file has the same schema: the site merges the
+guides' files, adding each page's ``guide`` and making its ``url`` the page's on the site (relative to the merged
+file, or whole).
+
+The site's list of versions (``malachite-reader-versions/1``) names each guide and its versions, each at its address
+(relative to the file, or whole), next first, then the releases newest first, then older sites (a Sphinx build still
+listed):
+
+.. code-block:: json
+
+   {
+     "schema": "malachite-reader-versions/1",
+     "guides": [
+       { "id": "simplicial", "name": "Simplicial", "versions": [
+         { "id": "next", "unreleased": true, "url": "simplicial/next/" },
+         { "id": "0.4.0", "note": "newest", "url": "simplicial/0.4.0/" },
+         { "id": "0.3.1", "note": "older site", "url": "simplicial/0.3.1/" } ] },
+       { "id": "julix", "name": "Julix", "versions": [ { "id": "0.3.0", "url": "julix/0.3.0/" } ] }
+     ]
+   }
+
 Exporting a note as HTML
 ------------------------
 

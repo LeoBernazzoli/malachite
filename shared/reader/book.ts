@@ -16,15 +16,43 @@ export const pagePath = (id: string) => `${id}.md`;
 /** The kit's ReaderContents (its index names the component so; this is the model's shape). */
 export type ReaderContents = { root: ReaderEntry; other?: ReaderEntry[] };
 
-/** contents.json: the contents as the kit draws them, with the hub's own title and icon (a URL) when it has them. */
-export type BookContents = { schema: typeof CONTENTS_SCHEMA; title?: string; icon?: string; contents: ReaderContents };
+export const VERSIONS_SCHEMA = "malachite-reader-versions/1";
+
+/** What a docs build says of itself (the export's `--version`, `--unreleased`, `--site`, `--search`): the version it
+ *  is, whether it is unreleased (a next build, ahead of the release: the Unreleased banner), the site's list of guides
+ *  and versions (`SiteVersions`, for the picker) and the site's merged search, each a URL relative to the export's
+ *  folder or whole. */
+export type BookBuild = { version?: string; unreleased?: boolean; site?: string; search?: string };
+
+/** contents.json: the contents as the kit draws them, with the hub's own title and icon (a URL) when it has them, and
+ *  what the docs build says of itself. */
+export type BookContents = {
+  schema: typeof CONTENTS_SCHEMA;
+  title?: string;
+  icon?: string;
+  contents: ReaderContents;
+} & BookBuild;
+
+/** The site's list of guides and their versions (stage 13 writes it; the export's `--site` names it): each guide with
+ *  its versions, next (unreleased) and the releases newest first, then older sites, each at its URL (relative to this
+ *  file, or whole). The reader finds its own guide and version by its folder's URL. */
+export type SiteVersions = {
+  schema: typeof VERSIONS_SCHEMA;
+  guides: {
+    id: string;
+    name: string;
+    app?: string;
+    icon?: string;
+    versions: { id: string; url: string; label?: string; note?: string; unreleased?: boolean }[];
+  }[];
+};
 
 /** The contents in the kit's shape: the start note as the root, its chapters and sections numbered ("2.3"), and the
  *  Other pages unless the hub hides them. With no start note, the root is the hub itself (id "") and every note is
  *  an Other page. */
 export function bookContents(
   c: Contents,
-  o: { hub: string; title?: string; icon?: string; other: "listed" | "hidden" },
+  o: { hub: string; title?: string; icon?: string; other: "listed" | "hidden"; build?: BookBuild },
 ): BookContents {
   const entry = (e: Entry): ReaderEntry => ({
     id: pageId(e.path),
@@ -40,6 +68,10 @@ export function bookContents(
     schema: CONTENTS_SCHEMA,
     ...(o.title ? { title: o.title } : {}),
     ...(o.icon ? { icon: o.icon } : {}),
+    ...(o.build?.version ? { version: o.build.version } : {}),
+    ...(o.build?.unreleased ? { unreleased: true } : {}),
+    ...(o.build?.site ? { site: o.build.site } : {}),
+    ...(o.build?.search ? { search: o.build.search } : {}),
     contents: {
       root,
       ...(o.other === "listed"
@@ -87,8 +119,18 @@ export function withHeadingIds(html: string): { html: string; headings: ReaderHe
   return { html: out, headings };
 }
 
-/** A page for search: its id, title, headings and plain words. */
-export type SearchPage = { page: string; title: string; headings: string[]; text: string };
+/** A page for search: its id, title, headings and plain words. A docs build adds its `version` and the page's `url`
+ *  (its file, relative to the export's folder); a site's merged search (the same schema) adds each page's `guide` and
+ *  makes `url` the page's on the site (relative to the merged file, or whole). */
+export type SearchPage = {
+  page: string;
+  title: string;
+  headings: string[];
+  text: string;
+  guide?: string;
+  version?: string;
+  url?: string;
+};
 
 /** search.json's entry for a note: its words without the Markdown's marks (fences, links' brackets, emphasis). */
 export function searchPage(path: string, title: string, body: string): SearchPage {

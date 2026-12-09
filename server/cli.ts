@@ -305,8 +305,24 @@ export function run(argv: string[]): number | Promise<number> {
     case "site": {
       // the hub as a folder of pages (server/site.ts), as Ctrl K › Export hub as a site… writes it. The hub is a
       // folder (a checkout's docs/, known here or not) or a hub this machine knows, by its name or id; `--check`
-      // fails on what siteCheck.ts lists; `--guides <file>` and `--unreleased` place the other guides (server/guides.ts)
+      // fails on what siteCheck.ts lists; `--guides <file>` and `--unreleased` place the other guides (server/guides.ts);
+      // a docs build says its version, whether it is unreleased, and where the site's versions and merged search are
+      // (BookBuild)
       const guides = readGuides(guidesFile, unreleased);
+      const value = (name: string, what: string) => {
+        if (!args.includes(name)) return undefined;
+        const v = flag(name);
+        if (!v || v.startsWith("--"))
+          throw new HubError(say("malachite.msg.hub-which", { what, verb: `site ${name}` }));
+        return v;
+      };
+      const build = {
+        version: value("--version", "version"),
+        unreleased,
+        site: value("--site", "url"),
+        search: value("--search", "url"),
+      };
+      rest.splice(0, rest.length, ...args.slice(2)); // the flags taken out, wherever they were
       const word = need(0, "hub"),
         to = path.resolve(need(1, "folder"));
       let root: string, name: string;
@@ -318,7 +334,7 @@ export function run(argv: string[]): number | Promise<number> {
           throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: tilde(h.path) }));
         (root = h.path), (name = h.name);
       }
-      return siteOf(root, to, undefined, { guides }).then((r) => {
+      return siteOf(root, to, undefined, { guides, ...build }).then((r) => {
         const errors = r.problems.filter((p) => p.level === "error").length,
           warnings = r.problems.length - errors;
         const { problems, ...done } = r;

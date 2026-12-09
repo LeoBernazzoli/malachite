@@ -171,6 +171,53 @@ test("the export: its files, links that resolve, pages that read without script"
   assert.match(fs.readFileSync(path.join(out, "getting-started.html"), "utf8"), /<h2 id="first-run">First run<\/h2>/);
 });
 
+test("a docs build: its version and unreleased in contents.json, the banner read without script, search's url", {
+  skip,
+}, async () => {
+  const tmp = tempDir("malachite-site-");
+  const root = guide(path.join(tmp, "hub"));
+  const read = (d: string, f: string) => fs.readFileSync(path.join(d, f), "utf8");
+
+  // a release: its version, the site's versions and search; no banner
+  const rel = path.join(tmp, "0.4.0");
+  await exportSite(open(root), rel, path.join(tmp, "no-dist"), {
+    version: "0.4.0",
+    site: "/docs/versions.json",
+    search: "../../_hub/search.json",
+  });
+  const c = JSON.parse(read(rel, "reader/contents.json"));
+  assert.deepEqual(
+    [c.version, c.unreleased, c.site, c.search],
+    ["0.4.0", undefined, "/docs/versions.json", "../../_hub/search.json"],
+  );
+  const wiring = read(rel, "stations/wiring.html");
+  assert.match(wiring, /<span>0\.4\.0 · page 5 of 5<\/span>/, "the foot names the version");
+  assert.ok(!/Unreleased/.test(wiring));
+  const search = JSON.parse(read(rel, "reader/search.json"));
+  assert.equal(search.schema, "malachite-reader-search/1");
+  const w = search.pages.find((p: { page: string }) => p.page === "stations/wiring");
+  assert.deepEqual([w.version, w.url, w.guide], ["0.4.0", "stations/wiring.html", undefined]);
+
+  // next: unreleased, the version `next` when none is given; every page says so without script, on the kit's token
+  const next = path.join(tmp, "next");
+  await exportSite(open(root), next, path.join(tmp, "no-dist"), { unreleased: true });
+  const n = JSON.parse(read(next, "reader/contents.json"));
+  assert.deepEqual([n.version, n.unreleased], ["next", true]);
+  for (const p of PAGES) {
+    const html = read(next, p);
+    const up = "../".repeat(p.split("/").length - 1);
+    assert.match(
+      html,
+      new RegExp(
+        `<div class="example-banner pb-reader-unreleased site-unreleased" role="note" aria-label="Unreleased"><p><b>Unreleased\\.</b> These docs follow Rig guide's main branch, ahead of its next release\\.</p><a class="key sm" href="${up}\\.\\./">The released docs</a></div>`,
+      ),
+      p,
+    );
+  }
+  assert.match(read(next, "stations/wiring.html"), /next · page 5 of 5/);
+  assert.equal(JSON.parse(read(next, "reader/search.json")).pages[0].version, "next");
+});
+
 test("Other pages hidden by the hub are left out", { skip }, async () => {
   const tmp = tempDir("malachite-site-");
   const root = guide(path.join(tmp, "hub"), {
@@ -255,6 +302,30 @@ test("paperboat hub site gives the same folder", { skip }, async () => {
   );
   for (const f of PAGES)
     assert.equal(fs.readFileSync(path.join(viaCli, f), "utf8"), fs.readFileSync(path.join(direct, f), "utf8"), f);
+  // a docs build's keys, wherever they sit; a key without its value is refused
+  const docs = path.join(tmp, "docs-site");
+  const d = cli(
+    "site",
+    "--version",
+    "0.5.0",
+    "Rig hub",
+    docs,
+    "--unreleased",
+    "--site",
+    "/v.json",
+    "--search",
+    "/s.json",
+  );
+  assert.equal(d.status, 0, d.stderr);
+  assert.deepEqual(
+    (({ version, unreleased, site, search }) => ({ version, unreleased, site, search }))(
+      JSON.parse(fs.readFileSync(path.join(docs, "reader/contents.json"), "utf8")),
+    ),
+    { version: "0.5.0", unreleased: true, site: "/v.json", search: "/s.json" },
+  );
+  const bad = cli("site", "Rig hub", docs, "--version");
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /which version\? paperboat hub site --version <version>/);
   // refused: in the hub, said as the CLI says it
   const no = cli("site", "Rig hub", path.join(root, "out"));
   assert.equal(no.status, 2);
