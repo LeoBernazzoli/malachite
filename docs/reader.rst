@@ -50,8 +50,12 @@ click on it, the Contents key or Ctrl B lays them over the page until you pick a
 Exporting the hub as a site
 ---------------------------
 
-``paperboat hub site <hub> <folder>`` writes the hub as a folder of pages that any static server shows,
-from any path (a release build or a docs site makes it this way, without a window):
+In a hub, **Ctrl K › Export hub as a site…** writes the hub as a folder of pages that any static server
+shows, from any path. The first time, it asks for the folder (outside the hub); the next export of this
+hub on this computer goes to the same folder, replacing the last one. Its toast says how many pages it
+wrote and where, with **Open in browser** (Malachite shows the last export at ``/site/``, read-only, as a
+static server would) and **Show folder**. ``paperboat hub site <hub> <folder>`` does the same without a
+window, for a release build or a docs site. The folder holds:
 
 .. code-block:: text
 

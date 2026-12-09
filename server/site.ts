@@ -9,12 +9,14 @@
 // holding files no export made, is refused.
 import fs from "node:fs";
 import path from "node:path";
+import type http from "node:http";
 import { fileURLToPath } from "node:url";
+import { PAGE_ROUTE, servePage } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
 import { bookContents, pageId, slug, withHeadingIds } from "../shared/reader/book.ts";
 import { neighbours, type Contents, type Entry } from "../shared/reader/contents.ts";
 import { Control } from "./control.ts";
-import { Hub, HubError } from "./hub.ts";
+import { Hub, HubError, paperboatHome } from "./hub.ts";
 import { parse } from "./note.ts";
 import { Index } from "./noteIndex.ts";
 import { readerContents, readerPage, readerSearch } from "./reader.ts";
@@ -318,4 +320,40 @@ export function siteOf(root: string, folder: string, dist = SITE_DIST): Promise<
     (l, from) => index.resolve(l, from),
   );
   return exportSite({ hub, index, sessions }, folder, dist);
+}
+
+/** Where this machine keeps the folder a hub was last exported to: beside its history, in `$PAPERBOAT_HOME`, never in
+ *  the hub (the hub travels; the folder is this machine's). */
+const siteFile = (hub: Hub) => path.join(paperboatHome(), "hubs", hub.id, "site.json");
+
+/** The folder `hub` was last exported to on this machine, or null. */
+export function siteFolder(hub: Hub): string | null {
+  try {
+    const f = JSON.parse(fs.readFileSync(siteFile(hub), "utf8")).folder;
+    return typeof f === "string" && path.isAbsolute(f) ? f : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers `folder` as where `hub` is exported to on this machine. */
+export function rememberSite(hub: Hub, folder: string) {
+  const f = siteFile(hub);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, `${JSON.stringify({ folder }, null, 2)}\n`);
+}
+
+export const SITE_ROUTE = "/site/";
+
+/** `/site/…`: the hub's last export, read-only, as a static server shows it (a folder's `index.html` for the folder).
+ *  Served as the kit serves a page in the hub (`servePage`): sandboxed, its scripts in an origin of their own, the
+ *  files beside it loading; no dot file (the mark), nothing outside the folder. */
+export function serveSite(req: http.IncomingMessage, res: http.ServerResponse, hub: Hub | undefined, pathname: string) {
+  const folder = hub && siteFolder(hub);
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.writeHead(405, { allow: "GET, HEAD", "content-type": "text/plain; charset=utf-8" });
+    return res.end("Read-only");
+  }
+  const rel = pathname.slice(SITE_ROUTE.length);
+  servePage(req, res, folder || undefined, PAGE_ROUTE + (rel === "" || rel.endsWith("/") ? `${rel}index.html` : rel));
 }

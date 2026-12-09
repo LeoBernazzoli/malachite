@@ -249,6 +249,13 @@ export const api = {
   links: (p: string) => call<Links>("GET", `/api/links?path=${q(p)}`),
   /** The hub's contents from its toctree blocks (Malachite reader's, and the editor's Contents card's checks). */
   readerContents: () => call<Contents>("GET", "/api/reader/contents"),
+  /** Where this hub was last exported as a site on this machine (null: never). */
+  siteFolder: () => call<{ folder: string | null; shown?: string }>("GET", "/api/reader/export"),
+  /** Exports the hub as a site to `folder`, else to where it went last; remembered for the next. */
+  exportSite: (folder?: string) =>
+    call<{ folder: string; shown: string; pages: number; files: number }>("POST", "/api/reader/export", { folder }),
+  /** Shows the last export's folder in the system's file manager. */
+  revealSite: () => call("POST", "/api/reader/export/reveal", {}),
   log: () => call<LogEvent[]>("GET", "/api/log?limit=300"),
   run: (p: string, hash: string) => call<Run>("POST", "/api/run", { path: p, hash }),
   /** Every cell of the note, in order; after one fails the rest are skipped. */

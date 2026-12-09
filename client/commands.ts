@@ -113,6 +113,7 @@ export type CommandsOf = {
     about: () => void;
     keep: (p: string) => void;
     reader: () => void;
+    exportSite: () => void;
     openExample: (id: string) => void;
     offerExample: (e: Example) => void;
     files: () => void;
@@ -503,6 +504,17 @@ export function malachiteCommands(c: CommandsOf): Command[] {
       when: HUB,
       ...noHub,
       run: c.on.reader,
+    },
+    // the hub as a folder of pages any static server shows: Ctrl K only, beside Open in reader
+    {
+      id: "reader.export",
+      label: "Export hub as a site…",
+      menu: "reader",
+      group: "reader",
+      icon: "desktop-download",
+      when: HUB,
+      ...noHub,
+      run: c.on.exportSite,
     },
     ...exampleCommands(c.examples, c.on.openExample, c.on.offerExample), // Ctrl K only: "examples" is no menu of the bar
     ...hubCommands({ onFiles: c.on.files, onSwitch: c.on.switchApp }).map((x) => ({

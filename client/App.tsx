@@ -634,6 +634,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     openFile,
     openFolder,
     openSwitcher,
+    pickFolder,
     own,
     recentItems,
     ro,

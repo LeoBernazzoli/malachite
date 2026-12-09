@@ -8,6 +8,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import { SITE_ROUTE, serveSite } from "./site.ts";
 import { Control, ControlError } from "./control.ts";
 import { Index } from "./noteIndex.ts";
 import { NoSession, Sessions } from "./sessions.ts";
@@ -24,13 +25,21 @@ import { hubRoutes } from "./routes/hubRoutes.ts";
 import { exampleRoutes } from "./routes/exampleRoutes.ts";
 import { makeRoutes } from "./routes/makeRoutes.ts";
 import { readerRoutes } from "./routes/readerRoutes.ts";
+import { siteRoutes } from "./routes/siteRoutes.ts";
 
 export const DEFAULT_PORT = 30474; // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 /** The API, by `"METHOD /path"`: what works without a hub, and what works in the open one. */
 const WITHOUT_HUB = new Map(Object.entries<Handler<Ctx>>({ ...workspaceRoutes, ...exampleRoutes }));
 const IN_HUB = new Map(
-  Object.entries<Handler<HubCtx>>({ ...cellRoutes, ...makeRoutes, ...hubRoutes, ...readerRoutes, ...fileRoutes }),
+  Object.entries<Handler<HubCtx>>({
+    ...cellRoutes,
+    ...makeRoutes,
+    ...hubRoutes,
+    ...readerRoutes,
+    ...siteRoutes,
+    ...fileRoutes,
+  }),
 );
 const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk image
 
@@ -189,6 +198,8 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         return send(res, 403, refusal(say("malachite.msg.wrong-origin")));
       // a web page in the hub, for the user's browser (the kit's Open in browser): sandboxed, its files beside it
       if (url.pathname.startsWith(PAGE_ROUTE)) return servePage(req, res, cur?.hub.root, url.pathname);
+      // the open hub's last site export, read-only, as a static server shows it (the export's Open in browser)
+      if (url.pathname.startsWith(SITE_ROUTE)) return serveSite(req, res, cur?.hub, url.pathname);
       if (!url.pathname.startsWith("/api/") && url.pathname !== "/events") return file(res, url.pathname);
       if (url.pathname === "/events") {
         res.writeHead(200, {

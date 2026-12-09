@@ -21,7 +21,7 @@ import { useScreenshot } from "@paperboatlab/ui/annotate";
 import type { EditorSettings } from "@paperboatlab/ui/editor";
 import type { FileHistory } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
-import { baseName } from "@paperboatlab/ui/workspace";
+import { baseName, hasShell } from "@paperboatlab/ui/workspace";
 import { type Dispatch, type RefObject, type SetStateAction, useEffect } from "react";
 import { pageId } from "../shared/reader/book.ts";
 import { api, type HubConf, type Item, type NoteData, type Workspace } from "./api.ts";
@@ -69,6 +69,8 @@ export type WindowCommandsOf = {
   openFile: () => void;
   openFolder: () => void;
   openSwitcher: () => void;
+  /** A folder the shell picks, else one typed (hubFlow.ts). */
+  pickFolder: (title: string) => Promise<string | null>;
   own: (p?: string | null) => boolean;
   recentItems: MenuEntry[];
   ro: boolean;
@@ -122,6 +124,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
     openFile,
     openFolder,
     openSwitcher,
+    pickFolder,
     own,
     recentItems,
     ro,
@@ -197,6 +200,31 @@ export function useWindowCommands(o: WindowCommandsOf) {
           `/reader/${current?.endsWith(".md") ? `?page=${encodeURIComponent(pageId(current))}` : ""}`,
           "Malachite reader",
         ),
+      // the hub as a site: to the folder of its last export on this machine, else to one asked for (outside the hub);
+      // the toast opens it as a static server shows it (/site/) or shows the folder
+      exportSite: async () => {
+        try {
+          const last = (await api.siteFolder()).folder;
+          const folder = last ?? (await pickFolder("Export the hub as a site to a folder"));
+          if (!folder) return;
+          const id = show({ title: "Exporting the hub as a site…", state: "working" });
+          const r = await api.exportSite(folder).catch((e: Error) => {
+            show({ id, title: "Couldn't export the hub as a site", detail: e.message, state: "failed" });
+            return null;
+          });
+          if (!r) return;
+          show({
+            id,
+            ...toast("malachite.msg.site-exported", { pages: r.pages, folder: r.shown }),
+            actions: [
+              { label: "Open in browser", primary: true, run: () => window.open("/site/", "_blank", "noreferrer") },
+              ...(hasShell() ? [{ label: "Show folder", run: () => void api.revealSite().catch(fail) }] : []),
+            ],
+          });
+        } catch (e) {
+          fail(e, "Couldn't export the hub as a site");
+        }
+      },
       newNote: () => newNote(),
       connect: () => setDlg("connect"),
       openFile,

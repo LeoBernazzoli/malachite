@@ -518,6 +518,13 @@
       "when": "a hub is open"
     },
     {
+      "id": "reader.export",
+      "label": "Export hub as a site…",
+      "menu": [],
+      "keys": [],
+      "when": "a hub is open"
+    },
+    {
       "id": "hub.files",
       "label": "Show files",
       "menu": [
