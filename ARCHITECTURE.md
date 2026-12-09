@@ -80,7 +80,8 @@ output back as events.
 
 ## Shared modules
 
-Pure modules in `shared/`: the server imports them, and esbuild bundles them into the page.
+Pure modules in `shared/`: the server imports them, and esbuild bundles them into the page. They import nothing from
+`server/` or `client/`, and the page imports nothing from `server/` (`test/layers.test.ts`).
 
 | Module | Owns |
 | --- | --- |
@@ -88,6 +89,7 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | `frontmatter.ts` | A note's front matter, a YAML subset: `split`, `join`, `patch` |
 | `langs.ts` | The cell languages (`Lang`) and the fence names that mean each one (`LANGS`) |
 | `cells.ts` | A note's cells as both sides find them: the fence scanner, the cell at a place in the text, the hash's input and the page's hash |
+| `types.ts` | What the server sends the page: `Entry`, `Item`, `Cell`, `Run`, `Output`, `Trashed`, `StationInfo`, `Made` |
 | `diagram.ts` | A quick diagram's `.diagram.svg` file: read, write, routing, Mermaid conversion |
 | `starters.ts` | What a new file made from a link starts with |
 ## Page modules
@@ -159,7 +161,7 @@ the same file (`test/roundtrip.test.ts`).
 
 | To change… | Look in |
 | --- | --- |
-| An API route | `server/main.ts` (the `switch` in `serve`), its type in `client/api.ts`, its call in `App.tsx` or the component |
+| An API route | `server/main.ts` (the `switch` in `serve`), its type in `shared/types.ts` or `client/api.ts`, its call in `App.tsx` or the component |
 | A menu item, a Ctrl K command or a shortcut | `client/commands.ts`, then `npm run docs:export` |
 | A toast or a server refusal's words | `shared/messages.ts`, then `npm run docs:export` |
 | A new panel or dialog | Give it a help id in `client/help.ts` (`INTERFACE`), then `npm run docs:export` |

@@ -6,20 +6,10 @@ import { createHash } from "node:crypto";
 import { cellHashInput, fenceAt } from "../shared/cells.ts";
 import { join, split, type Props } from "../shared/frontmatter.ts";
 import { LANGS, type Lang } from "../shared/langs.ts";
+import type { Cell } from "../shared/types.ts";
 
-export { join, split, type Lang, type Props };
+export { join, split, type Cell, type Lang, type Props };
 
-/** `file`: a run card, a `.jl` or `.py` file the note embeds (`![[models/step.jl]]`, malachite#91): its code is the file's,
- *  `mtime` when the file last changed; `big`: its size, when it is too big to run in a note (no code then). */
-export type Cell = {
-  lang: Lang;
-  code: string;
-  hash: string;
-  line: number;
-  file?: string;
-  mtime?: number;
-  big?: number;
-};
 /** `embeds`: the `.jl` and `.py` files the note embeds, as written, with their line (its run cards). */
 export type Note = {
   props: Props;

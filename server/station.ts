@@ -3,6 +3,9 @@
 // toolkits and the starter flow its descriptor.toml holds, and the hub's flows made on it. Read only; nothing runs.
 import fs from "node:fs";
 import zlib from "node:zlib";
+import type { StationInfo } from "../shared/types.ts";
+
+export type { StationInfo };
 
 const MAX = 4 << 20; // a member read whole: PACKAGE.json and descriptor.toml are a few kB
 // shortcut: the package is read whole to find its two members; a bigger one is refused rather than read. Read the
@@ -211,16 +214,6 @@ export function parseToml(text: string): Table {
     if (i < text.length && text[i] !== "\n" && text[i] !== "\r") fail("the end of the line");
   }
 }
-
-export type StationInfo = {
-  name: string;
-  version?: string;
-  language?: string;
-  objects: { id: string; type: string }[];
-  toolkits: string[];
-  /** The starter flow (descriptor.toml `[graph]`) as written; the page checks it with the kit's `graphProblem`. */
-  graph?: unknown;
-};
 
 /** What a .pst holds, or an error that says why it can't be read. */
 export function stationInfo(abs: string): StationInfo {

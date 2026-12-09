@@ -1,6 +1,5 @@
 // The app server's API (server/main.ts), typed for the page.
 import type { MakeDry } from "@paperboatlab/ui/packages";
-import type { Made } from "../server/make.ts";
 import type { Ask, Brought, Installed } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import type { TemplateShelf } from "./templateWords.ts";
@@ -12,6 +11,9 @@ import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { eventStream, httpSettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
 import { docsUrl } from "./help.ts";
+import type { Cell, Entry, Item, Lang, Made, Output, Props, Run, StationInfo, Trashed } from "../shared/types.ts";
+
+export type { Cell, Entry, Item, Lang, Made, Output, Props, Run, Trashed };
 /** A hub's packages as it opens (server/hubPackages.ts's Opened). */
 export type HubPackages = {
   hub: string;
@@ -23,68 +25,8 @@ export type HubPackages = {
   clash: { name: string; have: string | null; from: string | null }[];
   notice: HubNeedRow[];
 };
-export type Entry = {
-  path: string;
-  name: string;
-  kind: "dir" | "file";
-  size?: number;
-  mtime?: number;
-  minor?: true;
-  children?: Entry[];
-}; // minor: All files only (Hub.minor)
-export type Props = Record<string, string | string[]>;
-export type Item = {
-  path: string;
-  name: string;
-  type: string;
-  title: string;
-  props: Props;
-  tags: string[];
-  links: string[];
-  cells: number;
-  mtime: number;
-  size: number;
-  minor?: true;
-  diagrams?: string[];
-  labels?: string[];
-};
-export type Output =
-  | { type: "stream"; name: string; text: string }
-  | { type: "display" | "result"; data: Record<string, string> }
-  | { type: "error"; error: { type?: string; message: string; traceback?: string } };
-export type Lang = "julia" | "python";
-export type Run = {
-  note: string;
-  hash: string;
-  lang: Lang;
-  file?: string;
-  state: "queued" | "running" | "done" | "failed" | "skipped";
-  ran?: string;
-  ms?: number;
-  outputs: Output[];
-  runtime?: { name: string; version: string; backend: string };
-};
-/** `file`: a run card, a `.jl` or `.py` file the note embeds (server/note.ts withFiles); `mtime` when it changed, `big`
- *  its size when it is too big to run in a note. */
-export type Cell = {
-  lang: Lang;
-  code: string;
-  hash: string;
-  line: number;
-  file?: string;
-  mtime?: number;
-  big?: number;
-};
-/** A station package (.pst): `graph` is its starter flow as written, checked by the page (the kit's graphProblem). */
-export type Station = {
-  name: string;
-  version?: string;
-  language?: string;
-  objects: { id: string; type: string }[];
-  toolkits: string[];
-  graph?: unknown;
-  flows: string[];
-};
+/** A station package (.pst), and the flows in the hub that use its station. */
+export type Station = StationInfo & { flows: string[] };
 export type NoteData = {
   path: string;
   text: string;
@@ -109,7 +51,6 @@ export type Session = RuntimeSession & {
   lang: Lang;
   running: { note: string; title?: string; path?: string; since?: string }[];
 };
-export type Trashed = { id: string; path: string; kind: "file" | "folder"; time: string; actor: string };
 /** The open hub's settings (.malachite/hub.toml) and where it is. */
 export type HubConf = {
   id: string;

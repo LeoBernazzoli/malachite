@@ -7,6 +7,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Run } from "./hubPackages.ts";
+import type { Made } from "../shared/types.ts";
+
+export type { Made };
 
 export type Kind = { kind: string; by: string; label: string; make?: string[] };
 /** A file of the hub as the dialog lists it: what takes it (its kind's label), or null (greyed: nothing takes it). */
@@ -65,8 +68,6 @@ export async function makeDry(run: Run, root: string, name: string, abs: string[
   const have: { name: string }[] = await run(["package", "list"]).catch(() => []);
   return { ...dry, installed: (Array.isArray(have) ? have : []).find((p) => p.name === name) ?? null };
 }
-
-export type Made = { name: string; version: string; folder: string; shown: string };
 
 /** The make: in the hub (`hub`: its root and name) or a folder. A make refused throws the CLI's words (nothing was
  *  written). Installing it is its own call (installMade), so the page can say it is installing. */

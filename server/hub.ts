@@ -11,19 +11,11 @@ import { starter } from "../shared/starters.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
+import type { Entry, Trashed } from "../shared/types.ts";
 
-/** `minor`: not one of the user's own files (`Hub.minor`): All files shows it, Important files leaves it out. */
-export type Entry = {
-  path: string;
-  name: string;
-  kind: "dir" | "file";
-  size?: number;
-  mtime?: number;
-  minor?: true;
-  children?: Entry[];
-};
+export type { Entry, Trashed };
+
 export type Event = { time: string; actor: string; action: string; target?: string; details?: Record<string, unknown> };
-export type Trashed = { id: string; path: string; kind: "file" | "folder"; time: string; actor: string };
 /** What a move carried besides the file (a note's diagrams): undo puts them back too (paperboat-ui#205). */
 export type Carried = { moved: { from: string; to: string }[]; copied: { path: string }[] };
 /** The hub's `keep` as a time, for the trash: what was trashed longer ago is cleared when the hub opens. */

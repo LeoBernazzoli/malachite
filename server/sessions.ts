@@ -11,33 +11,19 @@
 // hub's Manifest is installed in its deps volume (packages.ts), whose lease keeps the project read-only.
 import fs from "node:fs";
 import path from "node:path";
-import { Control, type Lease } from "./control.ts";
+import type { Control, Lease } from "./control.ts";
 import { parse, withFiles, type Cell, type Lang, type Note } from "./note.ts";
 import { depsVolume, instantiate, missing, readonly } from "./packages.ts";
 import { Runtime, RuntimeError, type ErrorInfo } from "./runtime.ts";
 import { HubError, type Hub } from "./hub.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
+import type { Output, Run } from "../shared/types.ts";
+
+export type { Output, Run };
 
 const KINDS = usedKinds();
 
-export type Output =
-  | { type: "stream"; name: string; text: string }
-  | { type: "display"; data: Record<string, string> }
-  | { type: "result"; data: Record<string, string> }
-  | { type: "error"; error: { type?: string; message: string; traceback?: string } };
-/** `file`: a run card's file (its outputs for an older text of the file are its stale result). */
-export type Run = {
-  note: string;
-  hash: string;
-  lang: Lang;
-  file?: string;
-  state: "queued" | "running" | "done" | "failed" | "skipped";
-  ran?: string;
-  ms?: number;
-  outputs: Output[];
-  runtime?: { name: string; version: string; backend: string; digest?: string; verified?: string };
-};
 /** `ended`: why it was stopped (a restart, an interrupt that didn't stop the cell, the hub closing), which the
  *  cell it ends says instead of "the runtime ended". */
 type Session = { lease: Lease; rt: Runtime; cwd?: string; ended?: string; readOnlyWhy?: string };

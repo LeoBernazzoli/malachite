@@ -3,24 +3,11 @@
 // until those apps publish an index manifest: Malachite never parses a format it does not own.
 import fs from "node:fs";
 import path from "node:path";
-import { diagramLinks, parse, type Props } from "./note.ts";
+import { diagramLinks, parse } from "./note.ts";
 import type { Hub } from "./hub.ts";
+import type { Item } from "../shared/types.ts";
 
-export type Item = {
-  path: string;
-  name: string; // the file name without .md
-  type: string; // the extension: md, pst, mo, jl, mx, csv, …
-  title: string;
-  props: Props;
-  tags: string[];
-  links: string[]; // as written: [[name]]
-  cells: number;
-  mtime: number;
-  size: number; // bytes
-  minor?: true; // not one of the user's own files (Hub.minor): Search leaves it out in Important files
-  diagrams?: string[]; // a note's: the .diagram.svg files its image lines show (hub paths), so Search finds their labels
-  labels?: string[]; // a .diagram.svg's: the text of its shapes and arrows (malachite#45)
-};
+export type { Item };
 
 /** A .diagram.svg's labels, from its metadata (Malachite's own format, shared/diagram.ts); none from any other SVG. */
 export function diagramLabels(svg: string): string[] {
