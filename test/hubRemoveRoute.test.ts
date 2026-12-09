@@ -1,4 +1,4 @@
-// Removing a hub from your list (malachite#204; hub-packages-p7-3a9f.html, section 2): the page asks what only that hub
+// Removing a hub from your list: the page asks what only that hub
 // brought, and the removal forgets the hub, takes back its trust, and removes the packages ticked.
 import assert from "node:assert/strict";
 import fs from "node:fs";

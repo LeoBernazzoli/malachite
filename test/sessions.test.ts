@@ -552,7 +552,7 @@ test("a run card's file over the limit is never read: its card says so, Run refu
   }
 });
 
-// paperboat#258: a Python package installed anywhere imports in the running session: its import caches are cleared
+// a Python package installed anywhere imports in the running session: its import caches are cleared
 // (a site-packages that didn't exist when the session started is otherwise never looked in again)
 test("a Python package installed while the Python session runs: its import caches are cleared, behind the cells", async () => {
   const r = rig([["python", "1"]]);

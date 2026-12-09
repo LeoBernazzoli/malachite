@@ -1,4 +1,4 @@
-// Find and replace in the note (Ctrl F, as the source's and Live's CodeMirror had it): a bar over the note with
+// Find and replace in the note (Ctrl F, as the source's CodeMirror has it): a bar over the note with
 // CodeMirror's search panel's look and parts (find, next, previous, all; match case, regexp, by word; replace,
 // replace all), every match marked as the editor marks one (--code-match), the current one outlined. It finds in
 // every text of the note (paragraphs, headings, cells, code, equations); a replace is one undo step.

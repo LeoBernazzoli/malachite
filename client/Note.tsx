@@ -27,7 +27,7 @@ const COMMON = ["kind", "status", "project", "tags", "due", "assignee"];
 const today = () => new Date().toISOString().slice(0, 10);
 export type AskFn = (title: string, value: string, ok: string, run: (v: string) => void) => void;
 
-/** Live's properties: Read's table, editable. Every change is the note's front matter, rewritten. */
+/** The note's properties table, editable. Every change is the note's front matter, rewritten. */
 export function PropsEditor({
   props,
   sealed,
@@ -285,7 +285,7 @@ export function CellView({
 
 const hhmm = (iso?: string) => (iso ? new Date(iso).toTimeString().slice(0, 5) : "");
 /** A run card's state: a run of its file as it is (fresh), of an older text of it (stale), none, or failed; `good`, under
- *  a failed or a running one, the last run that worked (the server keeps it, malachite#91). */
+ *  a failed or a running one, the last run that worked (the server keeps it). */
 export function cardState(
   cell: Cell,
   runs: Record<string, Run>,
@@ -318,7 +318,7 @@ const day = (t?: number | string) =>
       ? hhmm(new Date(t).toISOString())
       : new Date(t).toISOString().slice(0, 16).replace("T", " ");
 
-/** A `.jl` or `.py` file the note embeds (malachite#91): its path (Open), its language, its source folded, Run
+/** A `.jl` or `.py` file the note embeds: its path (Open), its language, its source folded, Run
  *  (Ctrl Enter, Note › Run all too), and its output below, kept against the file's text: fresh, stale once the
  *  file changed (a banner says when, and Rerun), never run, or failed (the last good result kept under the error).
  *  A file over the server's limit is a card that says so. In an example it runs, and its output stays outside it. */

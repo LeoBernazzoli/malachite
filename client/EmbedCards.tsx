@@ -1,4 +1,4 @@
-// An embed of another kind of file, drawn read-only in the note (malachite#104): `![[note]]` its text (or
+// An embed of another kind of file, drawn read-only in the note: `![[note]]` its text (or
 // `![[note#Heading]]` that section), `![[run.csv]]` its plot (else its first rows), `![[Rig.mo]]` what it declares
 // with Open in Articula. A link to any of them stays a link; these are what an embed adds.
 import { formatBytes, Icon, Key } from "@paperboatlab/ui";

@@ -76,7 +76,7 @@ test("a file another app draws: open it there on the hub, or copy it out of the 
   }
 });
 
-test("Manage runtimes…: the Launcher on its Runtimes page (paperboat#69)", async () => {
+test("Manage runtimes…: the Launcher on its Runtimes page", async () => {
   const { server } = serve(null, 0, new Control(path.join(home, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const port = (server.address() as import("node:net").AddressInfo).port;
@@ -96,7 +96,7 @@ test("Manage runtimes…: the Launcher on its Runtimes page (paperboat#69)", asy
   }
 });
 
-test("Open example: <name>: the CLI's list, and open asks it to open the example where it is (paperboat#72, #75)", async () => {
+test("Open example: <name>: the CLI's list, and open asks it to open the example where it is", async () => {
   const dir = tmp("apps-hubs-"),
     hub = path.join(dir, "mine");
   fs.mkdirSync(hub);
@@ -116,11 +116,7 @@ test("Open example: <name>: the CLI's list, and open asks it to open the example
       list.map((e: { id: string }) => e.id),
       ["malachite/tank-lab"],
     );
-    assert.equal(
-      args(),
-      "example list --app malachite --index --json",
-      "with the examples of packages you don't have (paperboat#296)",
-    );
+    assert.equal(args(), "example list --app malachite --index --json", "with the examples of packages you don't have");
     const r = await open({ id: "malachite/tank-lab" });
     assert.equal(r.status, 200);
     assert.equal((await r.json()).path, "/home/x/examples/malachite/tank-lab");
@@ -147,7 +143,7 @@ test("Open example: <name>: the CLI's list, and open asks it to open the example
   }
 });
 
-test("the example banner's Copy: the CLI copies, the copy becomes a hub of its own, then opens (paperboat#75)", async () => {
+test("the example banner's Copy: the CLI copies, the copy becomes a hub of its own, then opens", async () => {
   const { server } = serve(null, 0, new Control(path.join(home, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const port = (server.address() as import("node:net").AddressInfo).port;
@@ -219,7 +215,7 @@ test("no paperboat CLI: no examples, and the page still works", async () => {
   }
 });
 
-test("what runs now, for Switch app…: the CLI's sessions as it lists them (paperboat-ui#129)", async () => {
+test("what runs now, for Switch app…: the CLI's sessions as it lists them", async () => {
   const dir = tmp("apps-sessions-");
   const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
@@ -233,7 +229,7 @@ test("what runs now, for Switch app…: the CLI's sessions as it lists them (pap
   }
 });
 
-test("an example of a package you don't have: listed, open says the install, the plan and the install (paperboat#296)", async () => {
+test("an example of a package you don't have: listed, open says the install, the plan and the install", async () => {
   // a paperboat with no --index first: the list without it; then one with it
   const dir = tmp("apps-idx-"),
     fake = path.join(dir, "paperboat"),

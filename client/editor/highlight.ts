@@ -1,4 +1,4 @@
-// A snippet's code coloured as the editor colours it (Live drew a fence with CodeMirror's highlighting): its
+// A snippet's code coloured as the editor colours it (CodeMirror's highlighting): its
 // language's grammar, the user's editor theme (the kit's highlightRanges). Each code block's tokens are kept by its
 // node, so a keystroke colours again only the block it changed.
 import { LANGUAGES, highlightRanges, type EditorPalette } from "@paperboatlab/ui/editor";

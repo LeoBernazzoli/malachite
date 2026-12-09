@@ -1,4 +1,4 @@
-// New note from a template (malachite#204; new-note-template-p7-3a9f.html, approved 2026-12-07): what the picker lists.
+// New note from a template: what the picker lists.
 // GET /api/templates gives each installed template add-on with its package (`paperboat addon list template`: its owner),
 // that package's version and the hub it came from (`paperboat package list`), and each note with a look at how it starts
 // (its properties but the note's own, then its first lines). A CLI that can't say leaves the package unknown, never the

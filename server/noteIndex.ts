@@ -1,4 +1,4 @@
-// The index (pb#415 decision 18): built from the files at start and kept live; never the record.
+// The index: built from the files at start and kept live; never the record.
 // Notes give title, tags, links, properties and cells. Other apps' files give their name and type only,
 // until those apps publish an index manifest: Malachite never parses a format it does not own.
 import fs from "node:fs";

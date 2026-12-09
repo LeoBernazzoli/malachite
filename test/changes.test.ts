@@ -1,4 +1,4 @@
-// Package changes (paperboat#258): the ones that touch a kind Malachite uses, in the page's words.
+// Package changes: the ones that touch a kind Malachite uses, in the page's words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -98,7 +98,7 @@ test("the sessions pass it to the page as it comes, beside the raw event", () =>
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("a template is for New note › From a template, not cells; its update needs no session restart (malachite#232)", () => {
+test("a template is for New note › From a template, not cells; its update needs no session restart", () => {
   const tk = [...kinds, "template"];
   const tmpl = { kind: "template", name: "runbook", version: "0.1.0", owners: ["mytools"] };
   const ready = packageNews(

@@ -1,4 +1,4 @@
-// Morph mode (paperboat-ui#116) end to end in a browser: a Julia script (Julix opens it, by apps.toml `opens`) shown
+// Morph mode end to end in a browser: a Julia script (Julix opens it, by apps.toml `opens`) shown
 // in Malachite, typed in, then Open in Julix: the page becomes Julix's at that file, once what is typed is saved. A
 // save that fails keeps the page here, the typing kept, and says why. A stand-in CLI and a stand-in Julix page.
 // Needs the built page (npm run build) and a Chrome or Chromium: set CHROME. Skipped without either.
@@ -70,8 +70,8 @@ test("Open in Julix morphs the page into Julix at the file, after a save; a fail
     await page.waitForURL((u) => u.href.startsWith(`${there}/?open=fit.jl&morph=`), { timeout: 15_000 });
     assert.equal(fs.readFileSync(jl, "utf8"), "k = 1 + 1\n");
 
-    // the file menu's Open in Julix: there, enabled, and the same morph (QA of Morph mode, B2: always greyed,
-    // "Julix isn't installed yet")
+    // the file menu's Open in Julix: there, enabled, and the same morph (never greyed
+    // as "Julix isn't installed yet")
     await page.goto(here);
     await page
       .getByRole("treeitem", { name: /fit\.jl/ })
@@ -88,7 +88,7 @@ test("Open in Julix morphs the page into Julix at the file, after a save; a fail
   }
 });
 
-test("in an example: Open in Julix is there and morphs; the CLI opens Julix on the example as the example (QA of Morph mode, X2)", {
+test("in an example: Open in Julix is there and morphs; the CLI opens Julix on the example as the example", {
   skip,
   timeout: 120_000,
 }, async () => {

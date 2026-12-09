@@ -1,5 +1,5 @@
 // End to end in a browser: the editor's keys (Standard, Vim, Helix) chosen in Settings › Editor reach every
-// Malachite window through settings.json (paperboat-ui#124; malachite.toml's of before moves in once), and in Vim (and Helix, for `:w`) the mode shows, `i` inserts, `:w` saves the note through
+// Malachite window through settings.json (malachite.toml's of before moves in once), and in Vim (and Helix, for `:w`) the mode shows, `i` inserts, `:w` saves the note through
 // Malachite's Save, Malachite's own keys (Ctrl Enter, the cell) still go first, and in an example `:w` says it is
 // read-only. Needs the built page (npm run build) and a Chrome or Chromium: set CHROME, or have one where Linux
 // keeps it. Skipped without either.

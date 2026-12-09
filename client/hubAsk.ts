@@ -1,5 +1,5 @@
-// The words of a hub's packages as it opens (paperboat#259, malachite#204; the server's side is hubPackages.ts), as
-// the approved mockup says them (hub-packages-p7-3a9f.html): the question for a hub that isn't yours, a row per
+// The words of a hub's packages as it opens (the server's side is hubPackages.ts):
+// the question for a hub that isn't yours, a row per
 // package with what it adds and "unverified" (it comes from the hub's folder, not an index), a toolkit's native-code
 // line, Trust this hub; and the toasts for what installed, a clash that changed nothing, and a refusal.
 import { say, type Said } from "../shared/messages.ts";
@@ -83,7 +83,7 @@ export const failedToast = (hub: string, x: { name: string; version: string; why
     error: x.why.replace(/^paperboat [\w-]+ [\w-]+: /, "").trim(),
   });
 
-/** The hub's [packages] that `paperboat package check` can't read (a range it doesn't take, malachite#233): said, in its
+/** The hub's [packages] that `paperboat package check` can't read (a range it doesn't take): said, in its
  *  words, rather than nothing at all, since none of the hub's needs can be checked then. */
 export const unreadToast = (hub: string, e: unknown): Said =>
   say("malachite.msg.hub-packages-unreadable", {
@@ -93,7 +93,7 @@ export const unreadToast = (hub: string, e: unknown): Said =>
       .trim(),
   });
 
-/** What removing a hub from your list offers (hub-packages-p7-3a9f.html, section 2): the server's broughtBy. */
+/** What removing a hub from your list offers: the server's broughtBy. */
 export type Brought = { remove: { name: string; version: string }[]; stays: { name: string; why: string }[] };
 export function removeLines(hub: string, b: Brought) {
   return {

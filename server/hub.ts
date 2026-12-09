@@ -1,4 +1,4 @@
-// The hub: the folder Malachite opens (pb#415). The files are the record; `.malachite/` is a cache
+// The hub: the folder Malachite opens. The files are the record; `.malachite/` is a cache
 // (the outputs of cells, the trash, the activity log in `.malachite/log/<machine>/`). Every path from the page goes through
 // `resolve`, which keeps it inside the hub.
 import fs from "node:fs";
@@ -16,11 +16,10 @@ import type { Entry, Trashed } from "../shared/types.ts";
 export type { Entry, Trashed };
 
 export type Event = { time: string; actor: string; action: string; target?: string; details?: Record<string, unknown> };
-/** What a move carried besides the file (a note's diagrams): undo puts them back too (paperboat-ui#205). */
+/** What a move carried besides the file (a note's diagrams): undo puts them back too. */
 export type Carried = { moved: { from: string; to: string }[]; copied: { path: string }[] };
 /** The hub's `keep` as a time, for the trash: what was trashed longer ago is cleared when the hub opens. */
 const KEEP_MS: Record<string, number | null> = { "90d": 90 * 86400_000, "1y": 365 * 86400_000, always: null };
-/** The kit's trash refusals, as the hub's (their HTTP status: 404 gone, 409 in the way, 410 not in the trash). */
 /** The kit's trash refusals by their reason: the words are the kit's, the message the catalogue's. */
 const TRASH_IDS: Record<string, MessageId> = {
   refused: "malachite.msg.file-refused",
@@ -50,7 +49,7 @@ export class HubError extends Error {
 }
 
 const HIDDEN = new Set([".malachite", ".git", "node_modules", ".DS_Store"]);
-export const SCHEMA = 3; // 1: hub.toml at the root; 2: .malachite/hub.toml, with an id (paperboat#16); 3: the log in .malachite/log/
+export const SCHEMA = 3; // 1: hub.toml at the root; 2: .malachite/hub.toml, with an id; 3: the log in .malachite/log/
 const MONTH = /^\d{4}-\d{2}\.jsonl$/;
 // one collator for the tree's order: `localeCompare` with options builds one per call (seconds on a big hub)
 const byName = new Intl.Collator(undefined, { numeric: true }).compare;
@@ -116,7 +115,7 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
   };
 }
 
-/** What Important files (the default) leaves out and All files shows (malachite#95), with `ignore`'s meaning: the
+/** What Important files (the default) leaves out and All files shows, with `ignore`'s meaning: the
  *  settings and what Malachite, the platform or a build writes. The one list; the tree and the index mark it. */
 export const NOT_IMPORTANT = [
   ".malachite/", // the hub's settings, history bundles, outputs
@@ -159,11 +158,11 @@ const real = (p: string) => {
     return path.resolve(p);
   }
 };
-/** An example opened where it is (paperboat#75): its id (the CLI's, `<group>/<example>`) and its name. */
+/** An example opened where it is: its id (the CLI's, `<group>/<example>`) and its name. */
 export type Example = { id: string; name: string };
 
 /** The folder this server was started on as an example: `paperboat example open <id>` says so with
- *  PAPERBOAT_EXAMPLE=<id> (pb#91), set on that server only (a plain folder, or a copy, has none). */
+ *  PAPERBOAT_EXAMPLE=<id>, set on that server only (a plain folder, or a copy, has none). */
 let launchedAs: { id: string; root: string } | null = null;
 /** The server's start: the folder it was given (its cwd), an example when PAPERBOAT_EXAMPLE says so. */
 export function launched(dir: string | null, env: NodeJS.ProcessEnv = process.env) {
@@ -173,7 +172,7 @@ export function launched(dir: string | null, env: NodeJS.ProcessEnv = process.en
 
 type Listed = { id?: string; name?: string; path?: string; root?: string };
 let listed: { key: string; at: number; roots: string[] | null; entries: Listed[] } | undefined;
-/** The folders the examples are in as paperboat finds them (`example list --json`'s `root`, pb#91), with its
+/** The folders the examples are in as paperboat finds them (`example list --json`'s `root`), with its
  *  entries; `roots` null when it doesn't say (an older paperboat, or none on PATH). Asked at most every minute,
  *  and again when what the CLI reads changes. */
 function listing() {
@@ -255,7 +254,7 @@ export function peek(root: string): (Partial<HubConfig> & { schema: number }) | 
   return null;
 }
 
-/** A copy of a hub made a hub of its own (an example's Copy, paperboat#75): a new id, so it isn't a second root
+/** A copy of a hub made a hub of its own (an example's Copy): a new id, so it isn't a second root
  *  of the original's (hubs.toml keeps one root per id, and the history's Git folder is by id), and none of what
  *  the original's machines left in `.malachite/` (the log, the history bundles, outputs, trash, serving.pid). */
 export function detach(root: string) {
@@ -266,7 +265,7 @@ export function detach(root: string) {
   fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^id\s*=.*$/m, `id = "${newId("h")}"`));
 }
 
-/** What makes a note this one and no other, never taken from a template (malachite#204): its id, time, author and
+/** What makes a note this one and no other, never taken from a template: its id, time, author and
  *  title, and a seal (Seal writes `sealed`, `sealed_by` and `hash`; a sealed template's `status` goes too). */
 export const NOTE_OWN = new Set(["id", "created", "author", "title", "sealed", "sealed_by", "hash"]);
 /** The line of a body's first `# ` heading outside fenced code (as `parse` finds the title), or -1. */
@@ -408,7 +407,7 @@ export class Hub {
         (k) => `${k} = ${typeof c[k] === "number" ? c[k] : JSON.stringify(c[k])}`,
       ),
     );
-    // the settings are the top-level keys; the file's tables after them ([packages], paperboat#259) are kept as written
+    // the settings are the top-level keys; the file's tables after them ([packages]) are kept as written
     let was = "";
     try {
       was = fs.readFileSync(file, "utf8");
@@ -429,7 +428,7 @@ export class Hub {
     }
   }
 
-  /** Settings › Hub › Packages (malachite#204): `[packages] name = value` (TOML text, `"^0.3.1"`) set, or taken off with
+  /** Settings › Hub › Packages: `[packages] name = value` (TOML text, `"^0.3.1"`) set, or taken off with
    *  null (false: it wasn't there). The rest of hub.toml stays as written (hubToml.ts). */
   setPackage(name: string, value: string | null): boolean {
     this.writable();
@@ -647,7 +646,7 @@ export class Hub {
   }
 
   /** A new note with its id, time and author set by the app; a free name if this one is taken. Or one from a template
-   *  (`template`, its text: malachite#204): the template's properties and body kept, but never what makes a note this
+   *  (`template`, its text): the template's properties and body kept, but never what makes a note this
    *  one (`NOTE_OWN`: its own id, time, author and title, and no seal), its first heading (outside code) the title. */
   create(dir: string, title: string, kind = "note", template?: string): string {
     this.writable(dir);
@@ -686,7 +685,7 @@ export class Hub {
   }
 
   /** A file a link names but that isn't written yet, at that path (its folders made), from its kind's starter
-   *  (starters.ts; a note with its id, time and author): malachite#98. One of another kind, or one that exists, is refused.
+   *  (starters.ts; a note with its id, time and author). One of another kind, or one that exists, is refused.
    *  Returns its path as the hub writes paths (`a/../b.md` is `b.md`) and the folders it made, deepest first (for Undo). */
   createFile(rel: string): { path: string; dirs: string[] } {
     this.writable(rel);
@@ -764,7 +763,7 @@ export class Hub {
     if (!was) throw new HubError(say("malachite.msg.file-gone", { error: `${from} isn't there now` }), 404);
     if (fs.existsSync(b))
       throw new HubError(say("malachite.msg.file-in-the-way", { error: `${to} is there now` }), 409);
-    // a note's diagrams (malachite#45) go with it to its new folder, so its `diagrams/…` lines still show them; one
+    // a note's diagrams go with it to its new folder, so its `diagrams/…` lines still show them; one
     // another note's line shows too is copied, so both lines still do. Settled before anything moves; a carry that
     // fails puts everything back
     const dir = (p: string) => path.posix.dirname(p);

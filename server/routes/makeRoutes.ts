@@ -8,7 +8,7 @@ import { say } from "../../shared/messages.ts";
 import { type HubCtx, type Routes, routesFor } from "./context.ts";
 
 export const makeRoutes: Routes<HubCtx> = {
-  // Make a package (malachite#204, #226; server/make.ts): the files something takes, the dry run (the kit's MakePackage
+  // Make a package (server/make.ts): the files something takes, the dry run (the kit's MakePackage
   // words it), the make, its install
   "POST /api/make/files": async ({ body, hub }) => {
     // the asked ones (a note, or a folder's files), else the hub's; each inside the hub, else refused

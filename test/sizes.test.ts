@@ -1,4 +1,4 @@
-// A file's size and a path's name read as the kit says them (paperboat-ui#166, #167): the picker's preview with the
+// A file's size and a path's name read as the kit says them: the picker's preview with the
 // kit's formatBytes, `hub show` with the server's formatBytes (the kit's rule: the server runs without a bundle, so it
 // can't load the kit), and Graph, Note, Side and the file glyphs with the kit's baseName.
 import assert from "node:assert/strict";

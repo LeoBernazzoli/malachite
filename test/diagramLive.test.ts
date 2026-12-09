@@ -1,4 +1,4 @@
-// End to end in a browser: a note's quick diagram (malachite#45, #148). '/' Diagram opens the surface under the line:
+// End to end in a browser: a note's quick diagram. '/' Diagram opens the surface under the line:
 // Esc on an empty one writes nothing; Three steps, a box typed, an arrow from a port, align and Ctrl Z, Done writes
 // diagrams/<note>-1.diagram.svg (byte-stable, a picture any browser draws) and one image line. Edit on the figure
 // opens it again. A Mermaid fence converts to a drawing. The .diagram.svg opened from the tree is the editor; a plain

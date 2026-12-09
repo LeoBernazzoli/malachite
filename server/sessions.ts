@@ -1,12 +1,12 @@
 // Cells run in sessions: one session lease per language for the hub (paperboat-runtime/0 session mode:
-// a live namespace shared by the hub's notes, as a Jupyter kernel is). Malachite runs no code itself
-// (pb#415 §9): it asks paperboatd for the lease and speaks the protocol. Outputs are kept beside the
-// note in `.malachite/out/<note id>/<cell hash>.json` (decision 16), with the runtime that made them; an
+// a live namespace shared by the hub's notes, as a Jupyter kernel is). Malachite runs no code itself:
+// it asks paperboatd for the lease and speaks the protocol. Outputs are kept beside the
+// note in `.malachite/out/<note id>/<cell hash>.json`, with the runtime that made them; an
 // example's in its state folder outside it (Hub.state). A cell writes into the hub the user opened, beside its
-// note (the owner, 2026-12-08: "Yes, like Julix"): its session asks for `policy.writable_project`, and for the hub's
+// note, as Julix's do: its session asks for `policy.writable_project`, and for the hub's
 // own folder, `.malachite`, to stay read-only (`readonly_paths`, paperboat 0.6.0; an older paperboatd keeps the hub
 // read-only to cells, as before, since it can't). An example's runtimes are asked for
-// with `readonly` (pb#91), which paperboatd keeps on every backend (`:ro`, Landlock natively on Linux, else it
+// with `readonly`, which paperboatd keeps on every backend (`:ro`, Landlock natively on Linux, else it
 // refuses the backend), so a cell can't write into it however it names the path. A Julia session starts once the
 // hub's Manifest is installed in its deps volume (juliaPackages.ts), whose lease keeps the project read-only.
 import fs from "node:fs";
@@ -66,7 +66,7 @@ const FIGURE = "application/vnd.paperboat.figure+json";
 const FIGURE_SVG =
   'let x = ans; showable(MIME"image/svg+xml"(), x) && print(sprint(show, MIME"image/svg+xml"(), x)) end; nothing';
 const INTERRUPT_GRACE_MS = 3000; // after an interrupt with no reply, the session restarts (docs/runtime.md)
-/** The largest file a run card reads (malachite#91): above it the card says the file is too big to run in a note. */
+/** The largest file a run card reads: above it the card says the file is too big to run in a note. */
 export const CARD_MAX = 1_000_000;
 const safe = (id: string) => id.replace(/[^\w-]+/g, "_");
 /** The editor asked a session that doesn't run: in the catalogue's words, with its id. */
@@ -522,7 +522,7 @@ export class Sessions {
     this.control.close();
   }
 
-  /** A Python package came while the session runs (paperboat#258): Python's import caches are cleared, so the next
+  /** A Python package came while the session runs: Python's import caches are cleared, so the next
    *  `import` finds it even in a site-packages that didn't exist when the session started. Behind the queue's cells. */
   private importsChanged() {
     const x = this.sessions.get("python");

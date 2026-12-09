@@ -77,9 +77,9 @@ export type KnownHub = {
   conflicts?: string[];
   notes?: number;
 };
-/** What Malachite works in (the kit's `Workspace`): a hub, or nothing (the Start page). */
-/** `example`: an example opened where it is (paperboat-examples), read-only: the server refuses every change.
- *  The server knows it however the window was opened (paperboat's PAPERBOAT_EXAMPLE, pb#91). */
+/** What Malachite works in (the kit's `Workspace`): a hub, or nothing (the Start page). `example`: an example opened where it
+ *  is (paperboat-examples), read-only: the server refuses every change. The server knows it however the window was opened
+ *  (paperboat's PAPERBOAT_EXAMPLE). */
 export type Workspace = {
   kind: "hub";
   root: string;
@@ -121,7 +121,7 @@ export const api = {
   hubs: () => call<KnownHub[]>("GET", "/api/hubs"),
   hubSet: (key: "name" | "author" | "keep" | "ignore", value: string) =>
     call<HubConf>("POST", "/api/hub/config", { key, value }),
-  /** The hub's packages as it opens (malachite#204): its own installed for you when you trust it, else the question. */
+  /** The hub's packages as it opens: its own installed for you when you trust it, else the question. */
   hubPackagesOpen: () => call<HubPackages>("POST", "/api/hub/packages/open", {}),
   hubPackagesAnswer: (a: { install: string[]; trust: boolean; asked: { name: string; version: string }[] }) =>
     call<{ installed: Installed[]; failed: { name: string; version: string; why: string }[]; notice: HubNeedRow[] }>(
@@ -133,7 +133,7 @@ export const api = {
   hubPackagesCheck: () => call<{ notice: HubNeedRow[]; trusted: boolean }>("POST", "/api/hub/packages/check", {}),
   /** Trust this hub: its own packages install and update without asking (kept in your settings). */
   hubTrust: (trusted: boolean) => call<{ trusted: boolean }>("POST", "/api/hub/trust", { trusted }),
-  /** Make a package (malachite#204): `paths` as listed (taken or not), else the hub's files something takes. */
+  /** Make a package: `paths` as listed (taken or not), else the hub's files something takes. */
   makeFiles: (paths?: string[]) =>
     call<{ path: string; takes: string | null; kind: string | null }[]>(
       "POST",
@@ -175,12 +175,11 @@ export const api = {
   recent: () => call<RecentStore>("GET", "/api/recent"),
   opened: (p: string) => call("POST", "/api/recent", { path: p }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),
-  /** malachite.toml, the editor settings file: its path as shown and its text (null while there is none). */
-  /** malachite.toml, where the editor settings and Files' choice were kept before settings.json: read once, to move them. */
+  /** malachite.toml, where the editor settings and Files' choice were kept before settings.json: its path as shown and its text (null while there is none), read once to move them. */
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),
   hubForget: (id: string, packages: string[] = []) =>
     call<{ removed: string[]; failed: { name: string; why: string }[] }>("POST", "/api/hubs/remove", { id, packages }),
-  /** What removing a hub from the list offers to remove too: what only it brought (malachite#204). */
+  /** What removing a hub from the list offers to remove too: what only it brought. */
   hubBrought: (id: string) => call<Brought>("POST", "/api/hubs/brought", { id }),
   /** The registry's apps: the types each opens (apps.toml `opens`) and whether it is installed. */
   apps: () => call<RegistryApp[]>("GET", "/api/apps"),
@@ -205,7 +204,7 @@ export const api = {
   createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
   create: (dir: string, title: string, kind = "note") =>
     call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, kind }),
-  /** New note from a template (malachite#204): the installed ones, by package; a note made from one. */
+  /** New note from a template: the installed ones, by package; a note made from one. */
   templates: () => call<TemplateShelf[]>("GET", "/api/templates"),
   createFrom: (dir: string, title: string, template: { name: string; file: string }) =>
     call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, template }),
@@ -245,7 +244,7 @@ export const api = {
   /** Open example: where it is, in a new Paperboat window whose banner offers to copy it to `to` (left out: the
    *  open hub's parent folder; null: none, the banner asks where). */
   openExample: (id: string, to?: string | null) => call("POST", "/api/examples/open", { id, to }),
-  /** What installing an example's package would add (its install's dry run), for the kit's ExampleOffer (paperboat#296). */
+  /** What installing an example's package would add (its install's dry run), for the kit's ExampleOffer. */
   examplePlan: (pkg: string) => call<unknown>("POST", "/api/examples/plan", { package: pkg }),
   /** Install an example's package for you; the examples again, its own now among them. */
   installExamplePackage: (pkg: string, version?: string) =>
@@ -265,7 +264,6 @@ export const api = {
   },
 };
 
-/** The index with a watcher event's changes: items updated or added, paths gone; the order stays the server's. */
 /** settings.json (every app's settings, the kit's schema), live: the server pushes it as it changes anywhere. */
 export const settingsIO = httpSettingsIO({
   listen: (on) => listen(on),
@@ -278,6 +276,7 @@ export const settingsIO = httpSettingsIO({
   legacyName: "malachite.toml", // moved once, then never read again
 });
 
+/** The index with a watcher event's changes: items updated or added, paths gone; the order stays the server's. */
 export function patchItems(items: Item[], updated: Item[], gone: string[]): Item[] {
   const upd = new Map(updated.map((i) => [i.path, i])),
     out = new Set(gone);

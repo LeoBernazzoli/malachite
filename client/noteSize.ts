@@ -1,4 +1,4 @@
-// The note text's size (malachite#52): a step of the usual size, for the editor and the Read view only (the
+// The note text's size: a step of the usual size, for the note's text only (the
 // interface keeps its size: that is the kit's interface scale). A setting of every Malachite window:
 // `malachite.noteSize` in settings.json (the kit's schema, which takes these sizes).
 

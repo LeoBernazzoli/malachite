@@ -1,4 +1,4 @@
-// Data tables take the kit's .table (paperboat-ui#169): a CSV's rows and a subsystem's parameters; only a Markdown
+// Data tables take the kit's .table: a CSV's rows and a subsystem's parameters; only a Markdown
 // table in a note keeps the note's own grid.
 import assert from "node:assert/strict";
 import fs from "node:fs";

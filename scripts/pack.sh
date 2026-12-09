@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: scripts/pack.sh <out dir> : packs the built app (npm run build first) as <out dir>/malachite-<version>.tar.gz,
 # the asset `paperboat app install malachite` unpacks (one top folder: bin/, server/, dist/, ...), and prints its path.
-# The server imports node: builtins and the kit's node-only trash-server (FolderTrash, malachite#209) and app-server (serverHello, reveal): the tarball
+# The server imports node: builtins and the kit's node-only trash-server (FolderTrash) and app-server (serverHello, reveal): the tarball
 # ships those kit modules, and a server import of a package it lacks fails here (0.2.0's server didn't start).
 set -euo pipefail
 cd "$(dirname "$0")/.."

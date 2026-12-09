@@ -51,7 +51,7 @@ export const MESSAGES = msg([
     fix: "Update Malachite (Paperboat Launcher › Apps), then open the hub again.",
   },
 
-  // ── the hub's packages (malachite#204) ──
+  // ── the hub's packages ──
   {
     id: "malachite.msg.hub-package-installed",
     level: "done",
@@ -216,7 +216,7 @@ export const MESSAGES = msg([
     fix: "Nothing to do.",
   },
 
-  // ── Make a package (malachite#204) ──
+  // ── Make a package ──
   {
     id: "malachite.msg.make-package-unavailable",
     level: "error",

@@ -1,4 +1,4 @@
-// Settings › Hub › Packages, Add to this hub… and × (malachite#204; hub-packages-p7-3a9f.html, section 2): the packages
+// Settings › Hub › Packages, Add to this hub… and ×: the packages
 // you have, to add; one added goes in hub.toml [packages] at ^ the version you have; × takes an entry off and never
 // uninstalls (the CLI is never asked to remove). An example is read as it is.
 import assert from "node:assert/strict";

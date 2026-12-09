@@ -1,4 +1,4 @@
-// End to end in a browser: an embed of a note, a section of it, a CSV and a Modelica file (malachite#104), drawn
+// End to end in a browser: an embed of a note, a section of it, a CSV and a Modelica file, drawn
 // read-only; their links stay links. Needs the built page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps
 // screenshots, light and dark.
 import assert from "node:assert/strict";
@@ -93,7 +93,7 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
     assert.match(await card("runs/run.csv").locator(".chd").innerText(), /4 rows · 3 columns/);
     await shoot("runs/run.csv", "csv");
     assert.deepEqual(await card("runs/names.csv").locator("td").allInnerTexts(), ["ada", "bench", "bo", "model"]);
-    // the kit's .table (paperboat-ui#169), as wide as its columns: a small file's two columns stay together
+    // the kit's .table, as wide as its columns: a small file's two columns stay together
     const [tw, cw] = await card("runs/names.csv").evaluate((c) => [
       c.querySelector("table")!.getBoundingClientRect().width,
       c.getBoundingClientRect().width,

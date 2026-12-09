@@ -20,7 +20,7 @@ export function folderArg(v: unknown): string {
   return p;
 }
 
-/** The examples for Malachite, with those of packages you don't have (paperboat#296); [] without the CLI. */
+/** The examples for Malachite, with those of packages you don't have; [] without the CLI. */
 export const examples = () =>
   paperboat(["example", "list", "--app", "malachite", "--index"])
     .catch(() => paperboat(["example", "list", "--app", "malachite"]))
@@ -66,7 +66,7 @@ export function paperboat(args: string[], input?: string, timeout = 120_000): Pr
         /* not JSON */
       }
       if (code === 0 && j !== undefined) return resolve(j);
-      // its JSON goes with the error: an example's `install` (paperboat#296)
+      // its JSON goes with the error: an example's `install`
       reject(
         Object.assign(
           new HubError(

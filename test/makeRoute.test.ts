@@ -1,4 +1,4 @@
-// Make a package (paperboat#259, P7; malachite#204; make-package-p7-3a9f.html): the hub's files something takes (each
+// Make a package: the hub's files something takes (each
 // kind's `make` endings, `addon kinds`), what the chosen ones become (`package make --dry-run`), and the make itself:
 // in the hub (packages/<name>, added to hub.toml by the CLI) or a folder, then installed for you as its own step, only
 // a folder this server made; a refusal is the CLI's words, and nothing is installed. Save as .pbpkg… is `package pack`; Show in Packages opens the Launcher.
@@ -101,7 +101,7 @@ test("Make a package: the files something takes, what they become, made in the h
       "a folder: its files something takes",
     );
 
-    // the dry run, as the kit's MakePackage takes it (malachite#226): the CLI's answer as it is, and `installed`, the
+    // the dry run, as the kit's MakePackage takes it: the CLI's answer as it is, and `installed`, the
     // package of that name you have (`package list`'s row; warned, never refused), else null
     const dry = await post("/api/make/dry", { name: "mytools", files: ["notes/run.md", "src/fit.jl"] });
     assert.equal(dry.status, 200, JSON.stringify(dry.json));
@@ -123,7 +123,7 @@ test("Make a package: the files something takes, what they become, made in the h
       version: "0.3.1",
       source: "index:paperboat-index",
     });
-    // a CLI whose dry run says `installed` itself (paperboat#375): passed through as it is, `package list` never asked
+    // a CLI whose dry run says `installed` itself: passed through as it is, `package list` never asked
     const lists = () =>
         fs
           .readFileSync(said, "utf8")

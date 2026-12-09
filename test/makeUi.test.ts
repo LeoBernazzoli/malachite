@@ -1,7 +1,7 @@
-// Make a package in the page (malachite#204; make-package-p7-3a9f.html, sections 2 and 3): Make a package from these…
+// Make a package in the page: Make a package from these…
 // on a note opens the kit's Make dialog with it chosen, what it becomes, Where this hub; Make package makes it there and
 // installs it for you, and the toast says so with Show in Packages. Settings › Hub › Packages' Make a package… opens it
-// with the hub's files to pick. The dialog is the kit's MakePackage (malachite#226): a name you have a package of
+// with the hub's files to pick. The dialog is the kit's MakePackage: a name you have a package of
 // already is warned of, and from Files, Add files… offers the hub's other files something takes, unticked. Needs the
 // built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";

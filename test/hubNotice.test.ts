@@ -1,5 +1,5 @@
-// A hub's NeedsNotice (paperboat#259, malachite#204): its rows from `paperboat package check <hub>`, worded as the
-// approved mockup says them (needs-notice-p7-3a9f.html, section 3 and 4): where each comes from, the hub's own
+// A hub's NeedsNotice: its rows from `paperboat package check <hub>`, and their
+// words: where each comes from, the hub's own
 // installed for you, the version that fits, and why nothing is offered.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -26,7 +26,7 @@ const own = {
   folder: "packages/mytools",
 };
 
-test("the rows: where each comes from, and the words the mockup has", () => {
+test("the rows: where each comes from, and their words", () => {
   const [o, m] = hubNeedRows([index, own]);
   assert.equal(o.sub, "from paperboat-index");
   assert.equal(o.detail, "isn't installed: 0.2.0 fits");
@@ -55,7 +55,7 @@ test("the rows: where each comes from, and the words the mockup has", () => {
     },
   ]);
   assert.equal(mine.detail, "isn't installed: 0.2.0 fits");
-  // nothing offered, and the CLI says why (paperboat#344)
+  // nothing offered, and the CLI says why
   const [why] = hubNeedRows([{ ...index, install: null, why: "optimization 0.2.0 is installed already" }]);
   assert.equal(why.detail, "isn't installed · optimization 0.2.0 is installed already");
   // a library another package has: the kit's own words
@@ -71,10 +71,10 @@ test("the head: how many packages the hub needs", () => {
     text: "From its settings (hub.toml [packages]). Notes open; a cell that uses one runs once it is installed.",
   });
   assert.equal(noticeWords("Pump study", 1).title, "Pump study needs 1 package.");
-  // an install's work (installing, done, refused) is the kit's useNeeds and refusedWork, tested there (paperboat-ui#221)
+  // an install's work (installing, done, refused) is the kit's useNeeds and refusedWork, tested there
 });
 
-// Settings › Hub › Packages (hub-packages-p7-3a9f.html, section 2): the same rows as a table, what the hub wants, where
+// Settings › Hub › Packages: the same rows as a table, what the hub wants, where
 // from, what you have; one not installed has its Install.
 test("the Packages table: wants, from, you have", () => {
   const rows = packageRows([
@@ -106,7 +106,7 @@ test("the Packages table: wants, from, you have", () => {
   assert.deepEqual([old.from, old.have, old.ok, !!old.offer], ["lab", "0.1.0", false, false]);
 });
 
-test("Add to this hub…: the packages you have that the hub doesn't ask for, the chosen one saying what it adds (hub-packages-p7-3a9f.html, section 2)", () => {
+test("Add to this hub…: the packages you have that the hub doesn't ask for, the chosen one saying what it adds", () => {
   const have = [
     { name: "control", version: "0.3.1" },
     { name: "controlviz", version: "0.1.0" },

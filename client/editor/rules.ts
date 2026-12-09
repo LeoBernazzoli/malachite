@@ -1,4 +1,4 @@
-// The one-mode editor's line shortcuts (malachite#143), Notion's: at a line's start, # ## ### then a space make a
+// The one-mode editor's line shortcuts, Notion's: at a line's start, # ## ### then a space make a
 // heading, - * + a bulleted list, 1. or 1) a numbered one, [] a to-do, > a quote, and the characters go. Backspace
 // right after one brings the characters back as text (written escaped, \#, so the file reads as the note looks).
 import {
@@ -91,7 +91,7 @@ export const lineRules = inputRules({
 export function plugins(): Plugin[] {
   return [
     lineRules,
-    history({ depth: 200 }), // kept per note across switches (paperboat-ui#205)
+    history({ depth: 200 }), // kept per note across switches
     keymap({
       "Mod-z": undo,
       "Mod-Shift-z": redo,

@@ -1,4 +1,4 @@
-// What an embed of a note, a CSV or a Modelica file shows (malachite#104).
+// What an embed of a note, a CSV or a Modelica file shows.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { csvRows, headings, modelica, section } from "../client/embedContent.ts";

@@ -1,6 +1,6 @@
-// A linked Simplicial file drawn in a note, read-only (malachite#103): `![[flows/x.psf]]` its flow, `![[x.pst]]` the
+// A linked Simplicial file drawn in a note, read-only: `![[flows/x.psf]]` its flow, `![[x.pst]]` the
 // station package (what it holds, its starter flow), `![[x.pss]]` a subsystem or story file as its block with its
-// parameters (its mask), Expand to see inside (simplicial#235); `#name` one group, subsystem or story of any. Opened fitted
+// parameters (its mask), Expand to see inside; `#name` one group, subsystem or story of any. Opened fitted
 // to the card; zoom and drag to look closer. Nothing runs or changes here: Open in Simplicial does that.
 import { formatBytes, Icon, Key, MenuKey } from "@paperboatlab/ui";
 import { FlowPreview, GROUP_KIND as KIND, SubsystemPlate } from "@paperboatlab/ui/canvas";

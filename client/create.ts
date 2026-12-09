@@ -1,4 +1,4 @@
-// A link to a file that isn't written yet (malachite#98): where Create puts it, and a note's links that could be
+// A link to a file that isn't written yet: where Create puts it, and a note's links that could be
 // created (Note › Create all missing). The starters themselves are the server's (shared/starters.ts).
 import { startable } from "../shared/starters.ts";
 

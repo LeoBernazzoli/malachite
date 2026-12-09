@@ -1,4 +1,4 @@
-// A hub's NeedsNotice in the page (malachite#204; needs-notice-p7-3a9f.html, section 3): opening a hub shows what it
+// A hub's NeedsNotice in the page: opening a hub shows what it
 // needs, each with its install; Install turns the row into the work, and once every need is met the notice goes.
 // Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";

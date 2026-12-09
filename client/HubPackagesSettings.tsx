@@ -1,4 +1,4 @@
-// Settings › Hub › Packages (malachite#204; hub-packages-p7-3a9f.html, section 2): what the hub's `hub.toml [packages]`
+// Settings › Hub › Packages: what the hub's `hub.toml [packages]`
 // wants, where from, and what you have, with an install for one that isn't; Add to this hub… (AddToHub.tsx) and × (an
 // entry off hub.toml, never an uninstall); and Trust this hub, kept in your settings, never in the hub. The rows are
 // `paperboat package check <hub>`'s (server/hubPackages.ts's needsOf); words: hubNotice.ts.

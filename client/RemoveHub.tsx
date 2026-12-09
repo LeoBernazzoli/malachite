@@ -1,4 +1,4 @@
-// Removing a hub from your list (malachite#204; hub-packages-p7-3a9f.html, section 2): its folder stays; what only it
+// Removing a hub from your list: its folder stays; what only it
 // brought is offered too, ticked, and what stays says why. Words: hubAsk.ts's removeLines; the server's broughtBy.
 import { ChoiceList, Dialog, Key } from "@paperboatlab/ui";
 import { useState } from "react";

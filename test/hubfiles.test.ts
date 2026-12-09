@@ -1,4 +1,4 @@
-// The hub's files and its other apps (paperboat-ui#129, #130) end to end in a browser: the well's Files key shows and
+// The hub's files and its other apps end to end in a browser: the well's Files key shows and
 // focuses a hidden Files panel; Switch app… (Alt A) lists the app running on this hub and morphs there. A stand-in CLI
 // and a stand-in Julix page. Needs the built page (npm run build) and a Chrome or Chromium: set CHROME.
 import assert from "node:assert/strict";

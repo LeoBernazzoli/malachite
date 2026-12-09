@@ -1,5 +1,5 @@
 // Every dropdown is the kit's Select (a well, a chevron and the kit Menu), as in every Paperboat app: no native
-// <select> in Malachite's own components, which opens the OS's own list and doesn't follow the kit (paperboat-ui#100).
+// <select> in Malachite's own components, which opens the OS's own list and doesn't follow the kit.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

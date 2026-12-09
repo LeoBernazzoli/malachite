@@ -1,5 +1,5 @@
-// A linked flow drawn in a note (malachite#103): which part `#name` names, and a subsystem file's block. What the
-// card draws is the kit's FlowPreview, tested there (paperboat-ui#163).
+// A linked flow drawn in a note: which part `#name` names, and a subsystem file's block. What the
+// card draws is the kit's FlowPreview, tested there.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FlowFileGraph } from "@paperboatlab/ui/flowfile";
@@ -55,7 +55,7 @@ test("#name: a label (any case) that one part has, else an id; a label two share
   );
 });
 
-// a subsystem file (simplicial#235): its block from outside and its parameters
+// a subsystem file: its block from outside and its parameters
 const pss = {
   paperboat: 1,
   kind: "subsystem",

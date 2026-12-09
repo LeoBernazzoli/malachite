@@ -1,4 +1,4 @@
-// A hub's packages when it opens (paperboat#259, P7; malachite#204). `paperboat package check <hub>` reads
+// A hub's packages when it opens. `paperboat package check <hub>` reads
 // `.malachite/hub.toml [packages]` and answers a row each: an index package (`optimization = "^0.2"`), or one of the
 // hub's own (`mytools = { path = "packages/mytools" }`, its row's `install.path`, the folder made absolute). The hub's own install for you,
 // recorded "from hub <name>" (`package install --from <hub>/packages/<name> --hub <hub>`): silently in a hub you
@@ -24,7 +24,7 @@ export type HubRow = {
   install: { package: string; version: string; update: boolean; path?: string; index?: string } | null;
   clash?: boolean;
   why?: string;
-  /** A hub's own: its folder (absolute), installed or not (paperboat#349). */
+  /** A hub's own: its folder (absolute), installed or not. */
   path?: string;
 };
 /** A row of the NeedsNotice: the check's, a hub's own with its folder in the hub ("packages/mytools"). */
@@ -110,7 +110,7 @@ async function installAll(root: string, run: Run, rows: HubRow[]) {
   return { installed, failed };
 }
 
-/** The NeedsNotice's rows (needs-notice-p7-3a9f.html, section 3): every need of the hub as checked, a met one beside
+/** The NeedsNotice's rows: every need of the hub as checked, a met one beside
  *  the rest (the kit shows none while all are met), a hub's own with its folder; never a clash (its toast asks), one
  *  outside the hub, or one being asked about (`asking`). */
 function noticeOf(root: string, rows: HubRow[], asking: string[] = []): NoticeRow[] {
@@ -238,7 +238,7 @@ export async function answer(
   return { ...done, notice: await needsOf(root, run) }; // what wasn't ticked is offered there
 }
 
-/** What removing a hub from your list offers to remove too (hub-packages-p7-3a9f.html, section 2): a package recorded
+/** What removing a hub from your list offers to remove too: a package recorded
  *  from this hub (`package status`'s `hub.id` and `hub.path`: its id and its folder, as trust is keyed, so a copy of the
  *  hub elsewhere claiming the same id never offers this one's) that no other package you have needs and no app brought;
  *  and what stays, with why: one another needs, and an index package the hub wants that you installed yourself. A hub

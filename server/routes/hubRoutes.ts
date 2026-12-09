@@ -31,7 +31,7 @@ export const hubRoutes: Routes<HubCtx> = {
     } // the tree and index as ignore now says (the page reloads them)
     return hubInfo(hub);
   },
-  // the hub's packages as it opens (paperboat#259, malachite#204: hubPackages.ts); an example installs nothing
+  // the hub's packages as it opens (hubPackages.ts); an example installs nothing
   "POST /api/hub/packages/open": async ({ hub }) => {
     if (hub.example)
       return {
@@ -100,7 +100,7 @@ export const hubRoutes: Routes<HubCtx> = {
       : ["package", "install", `${name}@${version}`];
     return await paperboat(args, undefined, 30 * 60_000);
   },
-  // Settings › Hub › Packages, Add to this hub… and × (malachite#204): the packages you have; one added goes in
+  // Settings › Hub › Packages, Add to this hub… and ×: the packages you have; one added goes in
   // hub.toml [packages] at ^ the version you have; × takes an entry off, never uninstalling (the Launcher's Packages page)
   "GET /api/packages/installed": async () => {
     const all: { name?: unknown; version?: unknown }[] = await paperboat(["package", "list"], undefined, 60_000);

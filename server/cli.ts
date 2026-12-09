@@ -1,5 +1,5 @@
 // `paperboat hub …` (Malachite's commands.toml; bin/malachite hub …): the hubs this machine knows and
-// their settings, one command per control on the Launcher's Hubs page (paperboat#16). Words, never Git.
+// their settings, one command per control on the Launcher's Hubs page. Words, never Git.
 import fs from "node:fs";
 import path from "node:path";
 import { Hub, HubError, KEEP, exampleAbove, peek, type HubKey } from "./hub.ts";
@@ -60,7 +60,7 @@ function notExample(dir: string) {
   if (x) throw new HubError(say("malachite.msg.example-copy-first", { path: tilde(dir), example: x.id }), 403);
 }
 
-/** `malachite template install|uninstall|list` (addons.toml's commands for the kind `template`, malachite#204). */
+/** `malachite template install|uninstall|list` (addons.toml's commands for the kind `template`). */
 function template(verb: string, rest: string[], json: boolean, flag: (name: string) => string | undefined): number {
   const dir = flag("--path");
   switch (verb) {

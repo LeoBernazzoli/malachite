@@ -90,7 +90,7 @@ test("the tree hides the cache, git and dotfiles; folders first", () => {
   );
 });
 
-test("what the hub's ignore names is not in the tree, the index or the watch (#69)", async () => {
+test("what the hub's ignore names is not in the tree, the index or the watch", async () => {
   const v = new Hub(tmp());
   v.set("ignore", ".malachite/out/ out/ *.tmp stations/*/build/");
   const w = (p: string) => {
@@ -185,7 +185,7 @@ test("the index resolves links and finds backlinks with their context", () => {
   assert.equal(ix.items.get("tank/level-loop.pst")?.type, "pst");
 });
 
-test("a note moved to another folder takes its diagrams along (malachite#45); renamed in place, they stay", () => {
+test("a note moved to another folder takes its diagrams along; renamed in place, they stay", () => {
   const v = new Hub(tmp());
   const p = v.create("notes", "Tank");
   v.write(
@@ -214,7 +214,7 @@ test("a note moved to another folder takes its diagrams along (malachite#45); re
   );
 });
 
-test("the index has a note's diagrams and their labels, for Search (malachite#45)", () => {
+test("the index has a note's diagrams and their labels, for Search", () => {
   const v = new Hub(tmp());
   const p = v.create("notes", "Tank");
   v.write(p, `${v.read(p)}![Each step](diagrams/tank-1.diagram.svg)\n![A photo](tank.png)\n`);
@@ -236,7 +236,7 @@ test("the index has a note's diagrams and their labels, for Search (malachite#45
   assert.deepEqual(ix.items.get("notes/diagrams/tank-1.diagram.svg")!.labels, ["Drain", "no"]);
 });
 
-test("a note's diagram lines with spaces, parentheses, other letters or a stray %: indexed and moved, never thrown (malachite#45)", () => {
+test("a note's diagram lines with spaces, parentheses, other letters or a stray %: indexed and moved, never thrown", () => {
   const v = new Hub(tmp());
   fs.mkdirSync(path.join(v.root, "notes", "diagrams"), { recursive: true });
   const names = ["Tank run (v2)-1", "Café 水位-1", "angle (old)-1", "Q&A #2?-1"];
@@ -263,7 +263,7 @@ test("a note's diagram lines with spaces, parentheses, other letters or a stray 
   );
 });
 
-test("a note's move whose diagrams can't follow is undone, note and diagrams back where they were (malachite#45)", () => {
+test("a note's move whose diagrams can't follow is undone, note and diagrams back where they were", () => {
   const v = new Hub(tmp());
   fs.mkdirSync(path.join(v.root, "notes", "diagrams"), { recursive: true });
   fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg"), "<svg/>");
@@ -279,7 +279,7 @@ test("a note's move whose diagrams can't follow is undone, note and diagrams bac
   assert.ok(!v.events().some((e: any) => e.action === "file.moved"), "no move logged");
 });
 
-test("a diagram another note also shows is copied with a note that moves, so both lines still show it (malachite#45)", () => {
+test("a diagram another note also shows is copied with a note that moves, so both lines still show it", () => {
   const v = new Hub(tmp());
   fs.mkdirSync(path.join(v.root, "notes", "diagrams"), { recursive: true });
   for (const n of ["shared-1", "own-1"])
@@ -705,7 +705,7 @@ test("a symlink into .malachite/ (link -> .malachite, self -> ., notes/up -> ..)
   }
 });
 
-test("undo in Files, checked on disk (paperboat-ui#205): stamps, a refusal with its reason, what a move carried, old trash cleared", () => {
+test("undo in Files, checked on disk: stamps, a refusal with its reason, what a move carried, old trash cleared", () => {
   const v = new Hub(tmp());
   fs.writeFileSync(v.resolve("fit.jl"), "f\n");
   // a move says what it left, and refuses rather than guess: a file in the way, a file gone

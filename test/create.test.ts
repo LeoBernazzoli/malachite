@@ -1,4 +1,4 @@
-// A linked file that isn't written yet, created from its link (malachite#98): the starters, where a link puts its
+// A linked file that isn't written yet, created from its link: the starters, where a link puts its
 // file, a note's links that could be created, and the hub's createFile. Then in a browser: a missing link and a
 // missing embed create in one click (a .jl embed then a run card, a diagram drawn), Undo puts them in the trash,
 // Note › Create all missing, and an example that never offers it. The browser part needs the built page and a

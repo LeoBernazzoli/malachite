@@ -1,4 +1,4 @@
-// The one-mode editor (malachite#141): a note drawn as it reads and edited in place, no Markdown syntax showing.
+// The one-mode editor: a note drawn as it reads and edited in place, no Markdown syntax showing.
 // ProseMirror over the document of noteDocument.ts: every change is the note's text again (`serialize`), untouched
 // blocks byte for byte. Blocks Malachite can't draw yet are `raw`, a quiet card kept as written.
 import { Search, loadMath, mathHtml, mathLoaded, pageZoom, useDismiss, type SearchItem } from "@paperboatlab/ui";
@@ -131,7 +131,7 @@ export type BlockApi = {
   reload: (text: string) => boolean;
 };
 
-/** What a note leaves in the window's DocStates (paperboat-ui#205): its ProseMirror state, history and all. */
+/** What a note leaves in the window's DocStates: its ProseMirror state, history and all. */
 type KeptBlocks = { state: EditorState };
 
 /** The step that makes `state` read `text`: only the part that differs is replaced, so the caret stays outside it;
@@ -437,7 +437,7 @@ function litView(
 }
 const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs) => ({
   lit: (node: Node, view: EditorView, getPos: () => number | undefined) => litView(node, view, getPos, act, embeds),
-  // a Markdown picture mid-sentence (![alt](path)): the file drawn there, from the hub, as Read drew it
+  // a Markdown picture mid-sentence (![alt](path)): the file drawn there, from the hub
   image: (node: Node) =>
     inlineMedia(embeds, { wiki: false, target: node.attrs.src as string, alt: (node.attrs.alt as string) ?? "" }),
   raw: (node: Node): NodeView => {
@@ -488,7 +488,7 @@ export function BlockEditor({
     render: (lang: string, code: string) => ReactNode;
     convert?: (src: string) => Promise<string | null>;
   };
-  /** How a line that is only an embed is drawn (as Live draws it), and where a new diagram goes ('/' Diagram). */
+  /** How a line that is only an embed is drawn, and where a new diagram goes ('/' Diagram). */
   embeds?: {
     render: (e: EmbedSlot) => ReactNode;
     newDiagram?: () => string;
@@ -506,7 +506,7 @@ export function BlockEditor({
   /** A toast from a part of the note (a table's copy or delete). */
   say?: TableOptions["say"];
   onReady?: (api: BlockApi) => void;
-  /** `look`: a link not written yet, what its hover says (else undefined): drawn dashed, as Read drew it. */
+  /** `look`: a link not written yet, what its hover says (else undefined): drawn dashed. */
   links?: {
     targets: () => Promise<EmbedTarget[]>;
     follow: (target: string, part: string, wiki?: boolean) => void;
@@ -643,7 +643,7 @@ export function BlockEditor({
           pick: (el, e) => {
             const r = el.getBoundingClientRect(),
               limit = (el.closest(".edit") ?? el).getBoundingClientRect().bottom;
-            // a click on one drawn: what it embeds now comes first, chosen, so Enter keeps it (malachite#235)
+            // a click on one drawn: what it embeds now comes first, chosen, so Enter keeps it
             const now = (t: EmbedTarget) => !e.draft && t.wiki === e.wiki && t.target === e.target && t.part === e.part;
             void (embedsRef.current?.targets?.(e) ?? Promise.resolve([])).then((all) => {
               const targets = [

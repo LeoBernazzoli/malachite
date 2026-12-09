@@ -1,8 +1,8 @@
-// End to end in a browser: a note's `![[x.psf]]` and `![[x.pst]]` draw the flow read-only (malachite#103): its
+// End to end in a browser: a note's `![[x.psf]]` and `![[x.pst]]` draw the flow read-only: its
 // blocks by type and id, a part by `#name` with a breadcrumb and stubs, a name that isn't there listing the parts,
 // a damaged file in Simplicial's words, a station package with its starter flow, a subsystem file (.pss) as its block
 // with its parameters, Expand for its inside; a link names its part; Open in
-// Simplicial; Live draws them too; an example offers Copy. Needs the built page and a Chrome, as keys.test.ts.
+// Simplicial; an example offers Copy. Needs the built page and a Chrome, as keys.test.ts.
 // PB_SHOTS=<dir> keeps screenshots, light and dark.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -219,7 +219,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
       "the kit's formatBytes: 12 MB, not 12.3 MB",
     );
 
-    // a subsystem file (simplicial#235): its block with its ports and its parameters; Expand draws its inside
+    // a subsystem file: its block with its ports and its parameters; Expand draws its inside
     const pss = card(one, "parts/pid.pss");
     await pss.locator(".fp-subsystem").waitFor();
     assert.match(await pss.locator(".chd").innerText(), /subsystem · 0\.1\.0/);
@@ -236,7 +236,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
         .evaluateAll((rows) => rows.map((r) => [...r.children].map((c) => c.textContent))),
       [["Controller"], ["Gain kp", "2.4", "0 … 50"], ["ti", "1 s", ""], ["mode", "fast", "slow · fast"]],
     );
-    // the kit's .table (paperboat-ui#169), dense: hairlines under the rows, never the note's Markdown grid round each cell
+    // the kit's .table, dense: hairlines under the rows, never the note's Markdown grid round each cell
     assert.deepEqual(
       await pss
         .locator(".pss-mask th")
@@ -280,7 +280,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     await card(one, "flows/mix.psf").getByRole("button", { name: "Open in Simplicial" }).click();
     assert.deepEqual(JSON.parse((await asked).postData()!), { app: "simplicial", path: "flows/mix.psf", copy: false });
 
-    // an example: read-only; Open in Simplicial opens it there as the example (QA of Morph mode, X2), Copy to Simplicial
+    // an example: read-only; Open in Simplicial opens it there as the example, Copy to Simplicial
     // gives a copy to change
     const r = await fetch(`${url}api/workspace`, {
       method: "POST",

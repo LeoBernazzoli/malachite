@@ -1,4 +1,4 @@
-// The question a hub that isn't yours asks as it opens (paperboat#259, malachite#204), once per new version of its
+// The question a hub that isn't yours asks as it opens, once per new version of its
 // own packages: a row each with what it adds and "unverified", a toolkit unticked with the native-code line, Trust
 // this hub, and the keys. The hub opens either way. Words: hubAsk.ts; the server's side: hubPackages.ts.
 import { ChoiceList, Dialog, Key } from "@paperboatlab/ui";

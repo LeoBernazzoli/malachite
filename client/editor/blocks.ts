@@ -1,4 +1,4 @@
-// The block kinds the '/' menu offers (malachite#144): each part of the editor registers its own (rules.ts the line
+// The block kinds the '/' menu offers: each part of the editor registers its own (rules.ts the line
 // kinds, the equation, the table, …), so adding or removing one is that part alone, never an edit to a list here.
 import type { IconName } from "@paperboatlab/ui";
 import type { EditorView } from "prosemirror-view";

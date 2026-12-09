@@ -1,4 +1,4 @@
-// Make a package's words in Malachite (malachite#204, #226; make-package-p7-3a9f.html): what Malachite gives the kit's
+// Make a package's words in Malachite: what Malachite gives the kit's
 // MakePackage (client/MakePackage.tsx), whose flow and shared words (the toasts among them) are the same in every app.
 // Pure, and no kit value here: node runs its test as it is.
 

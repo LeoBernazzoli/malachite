@@ -1,4 +1,4 @@
-// A linked file that isn't written yet, started from a link (malachite#98): what each of our apps' files starts
+// A linked file that isn't written yet, started from a link: what each of our apps' files starts
 // with. Only these are offered; anything else stays "not written yet". A note's front matter is the hub's (Hub.createFile).
 import { toSvg } from "./diagram.ts";
 
@@ -37,7 +37,7 @@ export function starter(p: string): string | undefined {
       return `model ${ident(p)}\nend ${ident(p)};\n`;
     case ".csv":
       return "time,value\n";
-    // an empty diagram, written by the diagram editor's own writer (malachite#45): the file it would save
+    // an empty diagram, written by the diagram editor's own writer: the file it would save
     case ".diagram.svg":
       return toSvg({ shapes: [], arrows: [] });
   }

@@ -1,5 +1,5 @@
 // A stand-in paperboat CLI for the browser tests: `settings set <json>` merges into settings.json as the CLI does
-// (paperboat#229, without its lock), any other command answers `other`.
+// (without its lock), any other command answers `other`.
 import fs from "node:fs";
 import path from "node:path";
 

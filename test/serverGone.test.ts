@@ -1,4 +1,4 @@
-// A window and the server it was opened from (QA of paperboat 0.5.0, U2): each connection to /events starts with who
+// A window and the server it was opened from: each connection to /events starts with who
 // the server is ({type: "server", id}, the kit's ServerHello), a new id each time a server starts. A window whose stream
 // reconnects to another id (its session stopped, then another, even another Paperboat's, took the port) says so (the
 // kit's ServerGone) instead of carrying on with another hub.

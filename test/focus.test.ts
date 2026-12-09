@@ -1,4 +1,4 @@
-// End to end in a browser: focus mode (paperboat-ui#67). Ctrl Shift F with the focus in a note (the block editor, then
+// End to end in a browser: focus mode. Ctrl Shift F with the focus in a note (the block editor, then
 // its Markdown source) collapses Files and Links (the rail and the bar stay), View › Focus mode is checked, and the key
 // does nothing else: nothing typed, no request sent (no cell run, no Run all cells, no save), no find bar, menu or
 // dialog; the same key opens them again exactly as they were. Ctrl Shift Enter stays Note › Run all cells. Needs the built page (npm run build) and a Chrome or Chromium: set CHROME, or have one where Linux keeps
@@ -116,7 +116,7 @@ test("Ctrl Shift F in a note: Files and Links collapse, and come back as they we
     await waitFor(() => sent.includes("POST /api/run-all"));
     assert.ok(!/\bhidden\b/.test(at(await boxes(page), "Files").cls), "Files still open");
     // the page loaded again in focus mode (a reload, or Back through a morph): still in it, and the key still leaves
-    // it to the layout it had (QA of Morph mode, B5: Malachite lost it)
+    // it to the layout it had (Malachite lost it)
     {
       await page.locator(".pm-doc").click();
       const before = await boxes(page);

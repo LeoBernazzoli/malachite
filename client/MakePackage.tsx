@@ -1,4 +1,4 @@
-// Make a package in Malachite (malachite#204, #226; make-package-p7-3a9f.html): the kit's MakePackage, the flow every
+// Make a package in Malachite: the kit's MakePackage, the flow every
 // app shares, from Settings › Hub › Packages (the hub's files something takes, none chosen: the kit's `pick`) or from
 // the file menu (the note, or a folder's files; with Add files…). What takes each file and what it becomes come from the
 // dry run (server/make.ts), a name you have a package of already is warned of, Where is this hub first (packages/<name>,

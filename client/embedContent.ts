@@ -1,4 +1,4 @@
-// What an embed of another kind of file shows (malachite#104), pure: a note's section by its heading, a CSV's first
+// What an embed of another kind of file shows, pure: a note's section by its heading, a CSV's first
 // rows, and what a Modelica file declares (Articula draws its diagram; Malachite says what it is).
 
 const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/,

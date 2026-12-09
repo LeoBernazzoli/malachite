@@ -1,4 +1,4 @@
-// Settings › Hub › Packages in the page (malachite#204; hub-packages-p7-3a9f.html, section 2): the hub's packages, what
+// Settings › Hub › Packages in the page: the hub's packages, what
 // it wants, where from and what you have; Install for one that isn't; Trust this hub, on and off; Add to this hub…
 // and × (an entry off hub.toml, never an uninstall).
 // Needs the built page and a Chrome, as keys.test.ts.

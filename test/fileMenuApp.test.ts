@@ -1,4 +1,4 @@
-// The owning app's group in the Files menu (Morph QA N3): a .jl's Run all cells, a .psf's Run the station and a .mo's
+// The owning app's group in the Files menu: a .jl's Run all cells, a .psf's Run the station and a .mo's
 // Simulate were greyed "Julix isn't installed yet" with Julix installed, a stub since c4af112. Malachite has no way to
 // have another app run a file, so the item stays greyed, with a why that is true: open it there to run it, or, with
 // the app not installed, that it isn't. Bundled (the menu takes files.tsx), then driven as data.

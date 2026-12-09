@@ -142,7 +142,7 @@ const overlaps = (row: Box[]) =>
   row.flatMap((a) =>
     row.filter((b) => a !== b && a.x < b.x && a.x + a.w > b.x + 0.5).map((b) => `${a.name} over ${b.name}`),
   );
-/** What runs past the window's right edge, the top bar's keys aside (they wait on the owner's choice): the page's
+/** What runs past the window's right edge, the top bar's keys aside (topbar.test.ts checks those): the page's
  *  scroll width, and any shown element outside the bar that ends past the edge. */
 const past = (page: Page) =>
   page.evaluate(() => {

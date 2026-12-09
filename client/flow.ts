@@ -1,8 +1,8 @@
-// A Simplicial flow drawn read-only in a note (malachite#103), pure: which part `#name` names, and a subsystem file's
-// block. The kit's FlowPreview draws the flow (paperboat-ui#163).
+// A Simplicial flow drawn read-only in a note, pure: which part `#name` names, and a subsystem file's
+// block. The kit's FlowPreview draws the flow.
 import type { FlowFileGraph, FlowFileGroup, SubsystemFile } from "@paperboatlab/ui/flowfile";
 
-/** A subsystem or story file (`x.pss`, simplicial#235), read with the kit's parsePss: what Simplicial says of a damaged one. */
+/** A subsystem or story file (`x.pss`), read with the kit's parsePss: what Simplicial says of a damaged one. */
 export type { SubsystemFile };
 
 export type Group = FlowFileGroup;

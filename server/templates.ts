@@ -1,4 +1,4 @@
-// Templates (paperboat#259, P7; malachite#204): notes a package brings, the add-on kind `template` (addons.toml,
+// Templates: notes a package brings, the add-on kind `template` (addons.toml,
 // `make = [".md"]`). Kept for every hub in `$PAPERBOAT_HOME/templates/<add-on name>/`: only its .md files, never a link,
 // copied whole each install (an update leaves nothing from before). New note › From a template lists them.
 import fs from "node:fs";

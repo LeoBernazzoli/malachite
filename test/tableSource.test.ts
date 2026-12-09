@@ -1,4 +1,4 @@
-// End to end in a browser: a note's table (malachite#64, #147). In the note it is Blocks' grid; in its source (Ctrl K
+// End to end in a browser: a note's table. In the note it is Blocks' grid; in its source (Ctrl K
 // › Edit source) the pipe text has the toolbar over it, and Tab, Enter and the alignment keys write it back aligned.
 // The Note menu's Insert table puts a 3 × 3 in where the caret is. An example's table reads as it is. Needs the built
 // page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots, light and dark.

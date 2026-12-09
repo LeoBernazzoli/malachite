@@ -1,4 +1,4 @@
-// Preview tabs (the hub's "Preview tabs" note, paperboat-ui#209): a click in Files opens a note in one italic tab, the
+// Preview tabs (the hub's "Preview tabs" note): a click in Files opens a note in one italic tab, the
 // next click takes its place; a double click, typing, Enter on the shown preview keeps it; a reload keeps the strip as
 // it was. Needs the built page and a Chrome, as fileMenu.test.ts.
 import assert from "node:assert/strict";

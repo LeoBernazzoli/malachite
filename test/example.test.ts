@@ -1,8 +1,8 @@
-// An example opened where it is (paperboat#75) is read-only: every write is refused (403), what Malachite keeps
+// An example opened where it is is read-only: every write is refused (403), what Malachite keeps
 // of it (the log, the cells' outputs) goes outside it, it never joins the hubs this machine knows nor recent.json,
 // and the folder is left byte for byte as it was, its checkout's `git status` clean. A copy of it is a hub like
 // any other. Run against a real paperboat-examples checkout with PAPERBOAT_EXAMPLES_DIR set; else a stand-in.
-// paperboat says which folders are examples (pb#91): PAPERBOAT_EXAMPLE for the one a server was started on, and
+// paperboat says which folders are examples: PAPERBOAT_EXAMPLE for the one a server was started on, and
 // `example list --json`'s `root`; a stand-in CLI (PAPERBOAT_BIN) answers here, as a newer or an older paperboat.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -66,7 +66,7 @@ const tank = path.join(checkout, "malachite", "tank-lab"),
 const TANK = { id: "malachite/tank-lab", name: "Tank Lab" },
   MY_HUB = { id: "hubs/my-hub", name: "My Hub" };
 
-/** A stand-in paperboat CLI whose `example list --json` answers `entries`: with `root` (pb#91), or as an older
+/** A stand-in paperboat CLI whose `example list --json` answers `entries`: with `root`, or as an older
  *  paperboat without. Each call is a new one, so Malachite asks it afresh. */
 function cli(entries: object[]) {
   const dir = tmp("ex-cli-"),
@@ -230,7 +230,7 @@ test("every write to an example is refused, a run writes nothing in it, and it j
       assert.equal(r.status, 403, `${m} ${p}: ${JSON.stringify(r.json)}`);
       assert.match(r.json.error, /is an example: copy/, `${m} ${p}`);
     }
-    // Open in <app> isn't a change: the other app opens the example as the example (QA of Morph mode, X2); here no
+    // Open in <app> isn't a change: the other app opens the example as the example; here no
     // Julix is installed, so it says that, never "is an example"
     const openIn = await call("POST", "/api/apps/open", { app: "julix", path: md, copy: false });
     assert.notEqual(openIn.status, 403, JSON.stringify(openIn.json));

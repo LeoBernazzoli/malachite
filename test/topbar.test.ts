@@ -1,4 +1,4 @@
-// End to end in a browser: the bar in a narrow window (the owner's choice 2026-12-08, option B, icons only; the kit's
+// End to end in a browser: the bar in a narrow window (icons only; the kit's
 // useBarFit). At 720, 560 and 480 px, in a Paperboat window (its window keys), every key of the bar is inside it and the
 // bar never scrolls the page sideways; New note shows its icon only and names itself in the kit's tooltip. At 1280 px
 // the full bar. Needs the built page (npm run build) and a Chrome or Chromium: set CHROME, or have one where Linux

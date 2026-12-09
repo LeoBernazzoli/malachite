@@ -6,7 +6,7 @@ html, body, #root { height: 100%; margin: 0; }
 body { background: var(--surface-ground); color: var(--text); font: var(--size-sm)/1.45 var(--font-sans); }
 
 /* the window, the kit's frame: the bar on top, the rail at the left and the side panels are one surface
-   wrapped round the work, which sits in the kit's bay (REBRAND "Frame") */
+   wrapped round the work, which sits in the kit's bay */
 .win { height: 100%; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; grid-template-rows: var(--bar-height) 1fr; padding: 0 var(--gutter) var(--gutter) 0; }
 .win > .bar { grid-column: 1 / -1; }
 /* the keys at a row's right end (the path line, a cell's head, the Views bar) */
@@ -42,10 +42,10 @@ body { background: var(--surface-ground); color: var(--text); font: var(--size-s
 .note-size-now:focus-visible { outline: 2px solid var(--focus); }
 
 /* reading a note */
-/* a note's text takes --note-scale (the status bar's size, client/noteSize.ts): its type in Read and Live, never the
-   chrome (its properties table keeps the interface's size, as in Live) */
+/* a note's text takes --note-scale (the status bar's size, client/noteSize.ts): its type wherever it is drawn, never
+   the chrome (its properties table keeps the interface's size) */
 .doc { width: 100%; max-width: 760px; margin: 0 auto; padding: 22px 40px 60px; box-sizing: border-box; line-height: 1.6; font-size: calc(var(--size-sm) * var(--note-scale, 1)); }
-/* one type for a note in Read and Live, so switching doesn't move the text; every heading level takes the brand face, the only UI that does */
+/* one type for a note, embedded (.doc) or edited, so the text looks the same in both; every heading level takes the brand face, the only UI that does */
 .doc h1, .livecol .cm-live .cm-lp-h1 { font: 600 calc(var(--size-xl) * var(--note-scale, 1))/1.15 var(--font-brand); letter-spacing: -0.015em; }
 .doc h2, .livecol .cm-live .cm-lp-h2 { font: 600 calc(19px * var(--note-scale, 1))/1.3 var(--font-brand); }
 .doc h3, .livecol .cm-live .cm-lp-h3 { font: 600 calc(var(--size-md) * var(--note-scale, 1))/1.3 var(--font-brand); }
@@ -85,7 +85,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .props { font-size: var(--size-sm); display: grid; grid-template-columns: 128px 1fr; gap: 2px 12px; padding: 4px 0 12px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
 .props dt { display: flex; align-items: center; gap: 6px; color: var(--text-muted); height: 28px; }
 .props dd { margin: 0; display: flex; align-items: center; gap: 6px; min-height: 28px; flex-wrap: wrap; }
-/* Live's properties: the same table, its values editable in place */
+/* the note's properties: the same table, its values editable in place */
 .props.editable dd { position: relative; padding-right: 26px; }
 .props.editable .prm { position: absolute; right: 0; opacity: 0; transition: opacity var(--motion); }
 .props.editable dd:hover .prm, .props.editable dd:focus-within .prm { opacity: 1; }
@@ -121,7 +121,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .out .screen.paper { background: var(--surface-paper); }   /* a runtime's SVG: its own colours, on the figure paper */
 .out .screen img { display: block; max-width: 100%; margin: 0 auto; }
 .ofoot { padding: 0 12px 8px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
-/* a run card (Note.tsx RunCard, malachite#91): a .jl or .py file the note embeds, run in place */
+/* a run card (Note.tsx RunCard): a .jl or .py file the note embeds, run in place */
 .run-slot { display: block; }
 .runcard .chd { flex-wrap: wrap; height: auto; min-height: 36px; padding-block: 4px; }
 .runcard .rpath { all: unset; cursor: pointer; font: 500 var(--size-xs) var(--font-mono); color: var(--text); }
@@ -149,7 +149,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .fcrumb b { font: 600 var(--size-xs) var(--font-sans); color: var(--text); }
 .fcrumb b.gone { color: var(--text-muted); text-decoration: line-through var(--line-strong); }
 .fwait { margin: 0 12px 10px; color: var(--text-muted); font-size: var(--size-2xs); }
-/* a subsystem file (.pss, simplicial#235): its parameters; its block and the flows are the kit's (FlowPreview) */
+/* a subsystem file (.pss): its parameters; its block and the flows are the kit's (FlowPreview) */
 /* its parameters: the kit's .table, dense (FlowCard's Mask) */
 .pss-mask.table { width: auto; margin: 0 12px 8px; } .pss-mask small { color: var(--text-muted); }
 .pss-mask.table :is(th, td):first-child { padding-left: 0; }   /* its names line up with the card's foot (.ofoot) */
@@ -208,7 +208,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 /* the kit's editor filling the note card, or under a file's card */
 .note .edit { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .note .edit .pb-editor { flex: 1; }
-/* Live reads like Read: no gutter, the note's column and type, links in the deeper malachite */
+/* the note's editor reads like the page: no gutter, the note's column and type, links in the deeper malachite */
 .note .edit.live .cm-live .cm-lp-link { color: var(--file-malachite); }
 /* the note's own editor only (> each step), not a cell's small editor drawn inside it */
 .livecol > .pb-editor > .cm-editor > .cm-scroller { overflow: visible; font-family: var(--font-sans) !important; font-size: calc(var(--size-sm) * var(--note-scale, 1)) !important; line-height: 1.6 !important; }
@@ -217,9 +217,9 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .livecol > .pb-editor > .cm-editor > .cm-scroller > .cm-content > .cm-line { padding: 0; }
 .livecol > .pb-editor > .cm-editor > .cm-scroller > .cm-content > .cm-activeLine { background: transparent; }
 .livecol > .pb-editor > .cm-editor.cm-focused { outline: none; }
-.livecol > .pb-editor > .cm-editor, .livecol > .pb-editor > .cm-editor > .cm-scroller { background: transparent; }   /* on the page, as Read; a cell keeps its theme */
-.livecol > .pb-editor > .cm-editor { color: var(--text); }   /* Read's text, not the code theme's */
-/* one scrolling column, as Read: the properties, then the text growing with its content */
+.livecol > .pb-editor > .cm-editor, .livecol > .pb-editor > .cm-editor > .cm-scroller { background: transparent; }   /* on the page; a cell keeps its theme */
+.livecol > .pb-editor > .cm-editor { color: var(--text); }   /* the note's text colour, not the code theme's */
+/* one scrolling column: the properties, then the text growing with its content */
 .note .edit.live { overflow: auto; display: block; }
 .livecol { max-width: 760px; margin: 0 auto; padding: 22px 40px 60px; }
 .livecol > .pb-editor, .livecol > .pb-editor > .cm-editor { height: auto; }
@@ -235,7 +235,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 
 .lgraph { margin: 0 12px 8px; height: 214px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
 
-/* Views (the mockup's): the bar of chips, the board's columns and cards, the list, the timeline */
+/* Views: the bar of chips, the board's columns and cards, the list, the timeline */
 .views > :last-child { display: flex; flex-direction: column; min-height: 0; }
 .vbar { display: flex; align-items: center; gap: var(--space-2); padding: 10px var(--panel-pad); border-bottom: 1px solid var(--line); flex: none; flex-wrap: wrap; }
 .chip { all: unset; box-sizing: border-box; height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface-raised); font: var(--size-2xs) var(--font-sans); color: var(--text); cursor: pointer; white-space: nowrap; }
@@ -287,7 +287,7 @@ table.t tbody tr:hover { background: var(--row-hover); }
 .ms { position: absolute; top: 13px; width: 13px; height: 13px; box-sizing: border-box; transform: rotate(45deg); background: var(--surface-raised); border: 1.5px solid var(--line-ink); cursor: pointer; }
 .today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); z-index: 2; pointer-events: none; }
 
-/* math in Read (Live draws the same, the kit's .cm-lp-math-block) */
+/* math in an embedded note (Blocks draws the same, the kit's .cm-lp-math-block) */
 .doc .math-block { margin: 12px 0; text-align: center; overflow-x: auto; }
 
 /* the hub's trash (Trash.tsx): the kit's list, filling the Files panel */
@@ -320,7 +320,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 /* Settings › Malachite: how it works today, read only (not a well: nothing to type) */
 .set-fact { white-space: nowrap; color: var(--text-muted); }
 
-/* Live's table (SourceTableBar.tsx, malachite#64): Read's table, each cell typed in place; the toolbar over the
+/* the table grid (SourceTableBar.tsx): the note's table, each cell typed in place; the toolbar over the
    table while a cell has the focus, a column's ⌄ menu and its edge to drag */
 .cm-table { padding: 2px 0 12px; white-space: normal; font-family: var(--font-sans); }
 .cm-table .tbw { position: relative; width: max-content; max-width: 100%; }
@@ -346,7 +346,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 :is(.cm-table, .cm-tbar) .tbar .tsz, :is(.cm-table, .cm-tbar) .tbar .thint { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); padding: 0 6px; }
 :is(.cm-table, .cm-tbar) .tbar .menuw, .cm-tbar .tbar .menuw { position: relative; }
 :is(.cm-table, .cm-tbar) .tbar .menuw .tmenu { left: auto; right: 0; }
-/* Edit's table (sourceTable.tsx): the toolbar over the table the cursor is in, the cell under the cursor marked */
+/* a table in the source (sourceTable.tsx): the toolbar over the table the cursor is in, the cell under the cursor marked */
 .cm-tbar { padding: 4px 0 2px; font-family: var(--font-sans); white-space: normal; }
 .cm-tbar .tbar { position: static; display: inline-flex; box-shadow: none; }
 .cm-tcell { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 2px; outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -355,7 +355,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 :is(.cm-table, .cm-tbar) .tbar { flex-wrap: wrap; max-width: 100cqw; box-sizing: border-box; }
 @container (max-width: 640px) { :is(.cm-table, .cm-tbar) .tbar .thint { display: none; } }
 
-/* a note's quick diagram (Diagram.tsx, lineKeys.ts, malachite#45): the line's + in the margin, the figure with its
+/* a note's quick diagram (Diagram.tsx, lineKeys.ts): the line's + in the margin, the figure with its
    Edit, the drawing surface (React Flow, the house's canvas look) and Mermaid's Convert */
 .livecol > .pb-editor > .cm-editor { position: relative; }
 .cm-plus { position: absolute; left: -32px; top: 0; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm, 4px); background: none; color: var(--text-muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity var(--motion); z-index: 3; }
@@ -418,7 +418,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .dg-n .dg-body.connectingto, .dg-n .dg-body.valid { box-shadow: 0 0 0 2px var(--accent); }
 .dg-err { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunken); font-size: var(--size-sm); color: var(--text); }
 .dg-file > .dg-err { margin: 0; }
-/* the one-mode editor (malachite#141): the note drawn as Read draws it, edited in place */
+/* the one-mode editor: the note drawn as it reads, edited in place */
 .note .edit.blocks { overflow: auto; display: block; }
 .pm-doc.doc { padding: 0; max-width: none; outline: none; white-space: pre-wrap; word-wrap: break-word; min-height: 40vh; }
 .pm-doc .cm-lp-wiki { color: var(--file-malachite); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--file-malachite) 40%, transparent); text-underline-offset: 3px; cursor: pointer; }
@@ -431,14 +431,14 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-raw-tag { float: right; font: 500 var(--size-3xs, 10px) var(--font-mono); text-transform: uppercase; letter-spacing: .05em; }
 .pm-doc .pm-embed { margin: 0 0 10px; white-space: normal; }   /* drawn whole by the app (App renderEmbed) */
 .pm-doc .pm-media .media { margin-bottom: 2px; }
-.pm-doc .pm-caption { display: block; width: 100%; border: 0; background: none; padding: 2px 0; font: inherit; font-size: var(--size-2xs); color: var(--text-muted); text-align: center; outline: none; }   /* where Live draws its figcaption */
+.pm-doc .pm-caption { display: block; width: 100%; border: 0; background: none; padding: 2px 0; font: inherit; font-size: var(--size-2xs); color: var(--text-muted); text-align: center; outline: none; }   /* where a figure draws its caption */
 .pm-doc .pm-caption:focus { color: var(--text); }
 .pm-doc .ProseMirror-selectednode { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .pm-doc li > p { margin: 0; }
 .pm-doc .pm-raw pre { background: none; box-shadow: none; padding: 0; }
 .search .pm-glyph { display: inline-grid; place-items: center; width: 16px; height: 16px; font: 600 10px var(--font-mono); color: var(--text-muted); }
 .search-row[aria-selected="true"] .pm-glyph { color: var(--accent-text); }
-/* the equation in place (malachite#145): its LaTeX on top, the drawn equation below, while the caret is in it */
+/* the equation in place: its LaTeX on top, the drawn equation below, while the caret is in it */
 .pm-doc .pm-math { margin: 12px 0; border-radius: var(--radius-sm); }
 .pm-doc .pm-math .pm-math-block { margin: 0; cursor: pointer; }
 .pm-doc .pm-math:not(.pm-editing) .pm-math-src { height: 0; overflow: hidden; }   /* collapsed, not undisplayed: the caret can still go into it */
@@ -447,7 +447,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-math.pm-editing .pm-math-src code { background: none; border: 0; padding: 0; font: inherit; }
 .pm-doc .pm-math.pm-editing .pm-math-block { padding: 8px 12px; cursor: default; }
 .pm-doc .pm-math-empty { color: var(--text-muted); font: var(--size-xs) var(--font-sans); }
-/* a snippet in place (malachite#146): its language, its code edited where it is, and a cell's Run and output below */
+/* a snippet in place: its language, its code edited where it is, and a cell's Run and output below */
 .pm-doc .pm-code { margin: 10px 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); overflow: hidden; }
 .pm-doc .pm-code-head { display: flex; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--surface-panel); }
 .pm-doc .pm-convert { margin-left: auto; }   /* a Mermaid fence's Convert to a drawing */
@@ -457,15 +457,15 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-code-src code { background: none; border: 0; padding: 0; font: inherit; }
 .pm-doc .pm-code-out .cell { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .pm-doc .pm-code-out .cell > .code { display: none; }   /* the code is the block's own, above */
-/* a table in place (malachite#147): Live's grid and toolbar; the toolbar in the flow, above the grid */
+/* a table in place: the grid and its toolbar; the toolbar in the flow, above the grid */
 .pm-doc .pm-grid { margin: 0 0 12px; }
 .pm-doc .pm-grid .tbar { position: static; margin: 0 0 6px; box-shadow: none; }
 .pm-doc .pm-grid .pm-tbox { position: relative; }   /* the grips sit over the table's column edges */
 .pm-doc .pm-grid .pm-grips .rsz { right: auto; top: 0; bottom: 0; height: auto; }
 .pm-doc .pm-grid .pm-grips { position: absolute; inset: 0; pointer-events: none; } .pm-doc .pm-grid .pm-grips .rsz { pointer-events: auto; }
-.pm-doc .pm-grid table.pm-nohead tr:first-child { display: none; }   /* no header (a blank one on disk), as Live drew it */
+.pm-doc .pm-grid table.pm-nohead tr:first-child { display: none; }   /* no header (a blank one on disk) */
 .pm-doc .pm-grid .tbw:not(.on) .tbar { display: none; }
-.pm-doc .pm-grid td, .pm-doc .pm-grid th { min-width: 3ch; padding: 4px 10px; }   /* Live pads a cell's .ce; here the cell is its own text */
+.pm-doc .pm-grid td, .pm-doc .pm-grid th { min-width: 3ch; padding: 4px 10px; }   /* the cell is its own text, padded here */
 /* Blocks' inline formula popover ('$', a click on a formula): the kit's floating surface, LaTeX on top, drawn below */
 .pm-mathpop { position: fixed; z-index: 60; width: 320px; padding: 8px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); }
 .pm-mathin { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: var(--size-xs) var(--font-mono); outline: none; }
@@ -481,7 +481,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-lpen { all: unset; display: none; margin-left: 2px; padding: 0 3px; font-size: var(--size-2xs); color: var(--text-muted); cursor: pointer; border-radius: var(--radius-sm); }
 .pm-doc .cm-lp-wiki:hover .pm-lpen { display: inline; }
 .pm-doc .pm-lpen:hover { color: var(--text); background: var(--line); }
-/* Blocks' handles (option B): the block's kind glyph in the margin is its handle; picked up, a small raised plate */
+/* Blocks' handles: the block's kind glyph in the margin is its handle; picked up, a small raised plate */
 .pm-editor { position: relative; }
 .pm-handle { all: unset; position: absolute; z-index: 5; box-sizing: border-box; min-width: 26px; height: 22px; padding: 0 3px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--text-muted); cursor: grab; touch-action: none; }
 .pm-handle .pb-icon { width: 14px; height: 14px; }
@@ -502,18 +502,18 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-gap-hover { position: relative; height: 0; pointer-events: none; }
 .pm-doc .pm-gap-hover::before { content: ""; position: absolute; left: -6px; right: -6px; top: -7px; height: 14px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .pm-doc .pm-gap-hover.end::before { top: 2px; height: 26px; }
-/* selected blocks (the mockup's B): the accent's soft fill and ring, on --radius-sm; no caret or text highlight while they are */
+/* selected blocks: the accent's soft fill and ring, on --radius-sm; no caret or text highlight while they are */
 .pm-doc .pm-bsel { background: var(--code-selection); box-shadow: 0 0 0 1px var(--accent-select); border-radius: var(--radius-sm); }
 .pm-doc.pm-bsel-on { caret-color: transparent; }
 .pm-doc.pm-bsel-on ::selection { background: transparent; }
 /* a long note: blocks off screen skip layout, paint and hit testing (the browser's own, after every change under a
    still pointer), so a keystroke costs what is on screen, not the whole note; their place is kept by their last size */
 .pm-doc.pm-long > * { content-visibility: auto; contain-intrinsic-size: auto 1.6em; }   /* a long note only (its containment clips) */
-/* a link not written yet (a click creates it), as Read drew it: muted, dashed */
+/* a link not written yet (a click creates it): muted, dashed */
 .pm-doc .miss, .pm-doc .miss a { color: var(--text-muted); text-decoration-style: dashed; }
-/* a callout in the note (editor/calloutBlock.ts): Read's look (.doc .callout), its first line the title */
+/* a callout in the note (editor/calloutBlock.ts): an embedded note's look (.doc .callout), its first line the title */
 .pm-doc blockquote.pm-callout { color: var(--text); }   /* a callout's words, not a quote's muted ones */
-.pm-doc .callout-title-text { font-weight: 600; color: var(--role-text); }   /* Read's .callout-title, the first line */
+.pm-doc .callout-title-text { font-weight: 600; color: var(--role-text); }   /* as .doc's .callout-title, the first line */
 .pm-doc .pm-callout-mark { display: inline-flex; align-items: center; gap: var(--space-2); margin-right: var(--space-2); vertical-align: -2px; }
 .pm-doc .pm-callout-kind { display: none; }
 .pm-doc .pm-callout-first.untitled .pm-callout-kind { display: inline; font-weight: 600; color: var(--role-text); }
@@ -528,19 +528,19 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-find .pm-find-count { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); min-width: 4ch; }
 .pm-doc .pm-match { background: var(--code-match); border-radius: 2px; }
 .pm-doc .pm-match-on { outline: 1px solid var(--text); }
-/* a picture, a video or a sound embedded mid-sentence: drawn in its line (editor/embedBlock.ts inlineMedia), as Read drew it */
+/* a picture, a video or a sound embedded mid-sentence: drawn in its line (editor/embedBlock.ts inlineMedia) */
 .pm-doc .pm-inline-embed { display: inline-block; vertical-align: middle; max-width: 100%; }
 .pm-doc .pm-inline-embed figure.media { margin: 0; }
 
-/* A hub's packages, the question as it opens (malachite#204, HubQuestion.tsx) */
+/* A hub's packages, the question as it opens (HubQuestion.tsx) */
 .hub-question { max-width: 520px; }
 .hub-question-text { margin: 0 0 10px; line-height: 1.45; }
 /* its rows are the kit's ChoiceList; the foot is the Dialog's */
 .hub-question-list.choice-list { margin: 0 0 10px; }
 .hub-question-trust { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; padding-top: 8px; border-top: 1px solid var(--line); }
 
-/* Settings › Hub › Packages (malachite#204, HubPackagesSettings.tsx): what the hub wants and what you have */
-/* the kit's .table; here only its place and its cells' own (paperboat-ui#224) */
+/* Settings › Hub › Packages (HubPackagesSettings.tsx): what the hub wants and what you have */
+/* the kit's .table; here only its place and its cells' own */
 .hub-packages { margin: 4px 0 10px; }
 .hub-packages td { white-space: normal; overflow-wrap: anywhere; }   /* a long hub folder wraps in the Settings column */
 .hub-packages .hp-name { font-family: var(--font-mono); }
@@ -552,7 +552,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .hub-packages .hp-off { width: 1%; text-align: right; }
 .hub-packages-note { color: var(--text-muted); font-size: var(--size-xs); margin: -4px 0 10px; }
 .hub-remove-stays { margin: 4px 0 0; color: var(--text-muted); }
-/* New note from a template… (malachite#204; new-note-template-p7-3a9f.html): the rows by package, the chosen one's look */
+/* New note from a template…: the rows by package, the chosen one's look */
 .template-picker { width: min(560px, calc(100vw - 32px)); }
 /* the rows are the kit's ChoiceList (pick); here only its room */
 .template-list.choice-list { margin: 10px 0; max-height: 46vh; overflow: auto; }

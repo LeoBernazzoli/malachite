@@ -1,4 +1,4 @@
-// A hub's packages when it opens (paperboat#259, P7; malachite#204): `paperboat package check <hub>` says what
+// A hub's packages when it opens: `paperboat package check <hub>` says what
 // `.malachite/hub.toml [packages]` wants. The hub's own packages (`packages/<name>/`) install for you: silently in a hub
 // you trust, else after one question per new version, a toolkit unticked. A clash (that name from elsewhere) changes
 // nothing. Index packages are never installed by opening: the NeedsNotice offers them.
@@ -268,7 +268,7 @@ test("the answer installs only the version that was asked: a newer one the hub g
   );
 });
 
-// The NeedsNotice (needs-notice-p7-3a9f.html, section 3): every need of the hub, checked after what opening installed,
+// The NeedsNotice: every need of the hub, checked after what opening installed,
 // a met one beside the rest (the kit shows none while all are met); never a clash (its toast asks) nor one being asked.
 test("the notice: the hub's needs as they are after opening, the hub's own with its folder; no clash, none being asked", async () => {
   const { root, run } = setup([
@@ -343,7 +343,7 @@ test("installing a declined package of someone else's hub asks again, a toolkit 
   assert.deepEqual((await askAgain(root, run, ["mytools"])).ask, [], "your hub: no question");
 });
 
-// Removing a hub from your list offers what only it brought (hub-packages-p7-3a9f.html, section 2): a package recorded
+// Removing a hub from your list offers what only it brought: a package recorded
 // from this hub that nothing else you have needs, ticked; what stays says why.
 test("removing a hub: what only it brought, ticked; what stays and why", async () => {
   const { root } = setup([]);

@@ -1,4 +1,4 @@
-// Make a package's words in Malachite (malachite#204, #226; make-package-p7-3a9f.html): the lead from Settings or from
+// Make a package's words in Malachite: the lead from Settings or from
 // Files, and the folder key. The toasts (made, installing, refused) are the kit's MakePackage's, tested in paperboat-ui
 // (test/makeFlow.test.ts) and here in makeUi.test.ts.
 import assert from "node:assert/strict";

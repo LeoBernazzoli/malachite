@@ -1,4 +1,4 @@
-// New note from a template (malachite#204; new-note-template-p7-3a9f.html, approved 2026-12-07): the picker's words. A
+// New note from a template: the picker's words. A
 // group's head is its package and version, and the hub it came from; the foot counts them, in every hub (templates are
 // yours, not a hub's); the filter finds a title, a file or a package. Without any, the item stays greyed and says why.
 

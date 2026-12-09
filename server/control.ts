@@ -23,7 +23,7 @@ export type Lease = {
   uptime_s?: number;
   idle_s?: number;
   project?: string;
-  /** A read-only project (an example's, pb#91), and the folder the runtime works in and may write. */
+  /** A read-only project (an example's), and the folder the runtime works in and may write. */
   readonly?: boolean;
   work?: string;
   /** In a writable project, the paths kept read-only (`.malachite`): a container's; none natively (paperboat 0.6.0). */

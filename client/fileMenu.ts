@@ -1,4 +1,4 @@
-// The file menu (REBRAND "File menu"), given to the kit's FileTree: the same groups in the same order in
+// The file menu, given to the kit's FileTree: the same groups in the same order in
 // every app; Malachite's own group under its name; the owner's group for the other apps' files, greyed
 // with why: run there (Open in), or not installed yet. No entry: the tree's empty space (new things at the root).
 import type { MenuEntry, MenuItem } from "@paperboatlab/ui";
@@ -21,7 +21,7 @@ export type FileActions = {
   backlinks: (p: string) => void;
   backlinkCount: (p: string) => number;
   sealed: (p: string) => boolean;
-  /** Make a package from these… (malachite#204): the note, or the folder's files. */
+  /** Make a package from these…: the note, or the folder's files. */
   makePackage: (p: string) => void;
   /** Open in <app>: the kit's item for the installed app that opens it (openInItem), or null. */
   openIn: (p: string) => MenuItem | null;
@@ -81,14 +81,14 @@ export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false):
       {
         id: "app",
         label: owner === "Simplicial" ? "Run the station" : owner === "Julix" ? "Run all cells" : "Simulate",
-        // Malachite can't have another app run a file: greyed, saying where it runs (Morph QA N3), or why not yet
+        // Malachite can't have another app run a file: greyed, saying where it runs, or why not yet
         disabled: true,
         why: a.openIn(e.path) ? `${owner} runs it: Open in ${owner} first` : `${owner} isn't installed yet`,
         run: () => {},
       },
     );
   }
-  // a package of it (make-package-p7-3a9f.html, section 2): notes become templates; the dialog greys what nothing takes
+  // a package of it: notes become templates; the dialog greys what nothing takes
   items.push("-", { id: "make", label: MAKE_ITEM, icon: "package", run: () => a.makePackage(e.path), ...ro });
   items.push("-", { id: "rename", label: "Rename…", shortcut: "F2", run: () => a.rename(e.path), ...ro });
   items.push("-");

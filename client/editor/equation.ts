@@ -1,4 +1,4 @@
-// The equation block in place (malachite#145): drawn while the caret is elsewhere; a click (or the caret arriving)
+// The equation block in place: drawn while the caret is elsewhere; a click (or the caret arriving)
 // opens it where it is, its LaTeX on top and the drawn equation below, redrawn as you type. Esc, a click away or
 // the arrows out close it; one left empty goes. The TeX is the block's own text, so typing in it undoes as typing.
 import { loadMath, mathHtml, mathLoaded } from "@paperboatlab/ui";

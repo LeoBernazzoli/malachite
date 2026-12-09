@@ -1,4 +1,4 @@
-// The quick diagram's file (malachite#45): a .diagram.svg written and read back byte for byte, its metadata one
+// The quick diagram's file: a .diagram.svg written and read back byte for byte, its metadata one
 // line per shape, its own style following the reader's dark mode; align and distribute; a Mermaid flowchart
 // converted; the next free name beside the note.
 import assert from "node:assert/strict";
@@ -115,7 +115,7 @@ test("the next free name, beside the note", () => {
 test("a note named with spaces, parentheses, % or other letters gets an image line every reader parses", async () => {
   const { marked } = await import("marked");
   const { linkPath, backupPath } = await import("../shared/diagram.ts");
-  // the kit's Live embed line (livePreview.ts EMBED_MD), which draws the picture in Live
+  // the kit's embed line (livePreview.ts EMBED_MD), which draws the picture in its editor
   const EMBED_MD = /^\s*!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)\s*$/;
   for (const note of [
     "notes/Tank run (v2).md",
@@ -130,7 +130,7 @@ test("a note named with spaces, parentheses, % or other letters gets an image li
     const img = /<img src="([^"]*)"/.exec(marked.parse(line, { async: false }) as string);
     assert.ok(img, `${note}: an image in CommonMark: ${line}`);
     assert.equal(decodeURIComponent(img![1].replace(/&amp;/g, "&")), rel, `${note}: its path`);
-    assert.equal(decodeURIComponent(EMBED_MD.exec(line)![2]), rel, `${note}: Live draws it`);
+    assert.equal(decodeURIComponent(EMBED_MD.exec(line)![2]), rel, `${note}: the kit's editor draws it`);
   }
   assert.equal(linkPath("diagrams/Tank run (v2)-1.diagram.svg"), "diagrams/Tank%20run%20%28v2%29-1.diagram.svg");
   assert.equal(linkPath("diagrams/Café-1.diagram.svg"), "diagrams/Café-1.diagram.svg", "other letters as they are");

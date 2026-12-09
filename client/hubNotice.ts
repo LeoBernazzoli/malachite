@@ -1,5 +1,5 @@
-// A hub's NeedsNotice (paperboat#259, malachite#204): the rows of `paperboat package check <hub>` (the server's
-// notice, hubPackages.ts) as the approved mockup words them (needs-notice-p7-3a9f.html, sections 3 and 4). The kit's
+// A hub's NeedsNotice: the rows of `paperboat package check <hub>` (the server's
+// notice, hubPackages.ts), in the page's words. The kit's
 // NeedsNotice draws them; what only a hub knows is said here: where each comes from (an index, or this hub's folder),
 // the hub's own installed for you, the version that fits, and why nothing is offered (each install's work is the kit's
 // useNeeds, in App).
@@ -42,7 +42,7 @@ export function noticeWords(hub: string, n: number) {
   };
 }
 
-/** A row of Settings › Hub › Packages (hub-packages-p7-3a9f.html, section 2): what the hub wants and where from, what
+/** A row of Settings › Hub › Packages: what the hub wants and where from, what
  *  you have (a tick when it is met), and the install known to fit when it isn't. */
 export type PackageRow = {
   name: string;
@@ -71,7 +71,7 @@ export function packageRows(rows: HubNeedRow[]): PackageRow[] {
 /** Under the table: × takes an entry off hub.toml and nothing else. */
 export const TAKE_OFF = "Taking one off the hub never uninstalls it: that is the Launcher's Packages page.";
 
-/** Add to this hub…'s words (hub-packages-p7-3a9f.html, section 2). `none`: what it says when there is nothing to add. */
+/** Add to this hub…'s words. `none`: what it says when there is nothing to add. */
 export const addWords = (hub: string) => ({
   title: `Add a package to ${hub}`,
   text: "Everyone who opens the hub is offered it. It goes in hub.toml [packages] at ^ the version you have.",

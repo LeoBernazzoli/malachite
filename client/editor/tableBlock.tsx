@@ -1,5 +1,5 @@
-// A table in place (malachite#147): Malachite's grid, its cells edited where they are, Tab to the next, Enter down
-// a column (on the last row, a new row); while the caret is in it, Live's own table toolbar (TableBar: the size,
+// A table in place: Malachite's grid, its cells edited where they are, Tab to the next, Enter down
+// a column (on the last row, a new row); while the caret is in it, the table toolbar (TableBar: the size,
 // + Row, + Column, the column's alignment, sort, the header, copy as tab-separated, delete), a column's edge dragged
 // for its width, a spreadsheet's rows pasted in. On disk: pipeTable.ts's aligned GFM pipe table, its widths comment after.
 import { keymap } from "prosemirror-keymap";
@@ -20,7 +20,7 @@ function tableAt(state: EditorState): [number, Node] | null {
   for (let d = $f.depth; d > 0; d--) if ($f.node(d).type === S.table) return [$f.before(d), $f.node(d)];
   return null;
 }
-/** Enter in a cell: the cell below; on the last row, a new row first (Live's). */
+/** Enter in a cell: the cell below; on the last row, a new row first. */
 const down: Command = (state, dispatch) => {
   if (!isInTable(state)) return false;
   const rect = selectedRect(state);
@@ -69,7 +69,7 @@ function curOf(state: EditorState): { r: number; c: number } {
   const rect = selectedRect(state);
   return { r: rect.top - 1, c: rect.left };
 }
-/** The table at `at` made `t` (pipeTable.ts's model, so every edit Live's grid had: sort, header, widths, a paste), one
+/** The table at `at` made `t` (pipeTable.ts's model, so every edit the toolbar offers: sort, header, widths, a paste), one
  *  undo step, the caret then in the cell `cur` names. */
 function commitTable(view: EditorView, at: number, t: T.Table, cur?: { r: number; c: number }) {
   const old = view.state.doc.nodeAt(at);
@@ -87,7 +87,7 @@ function commitTable(view: EditorView, at: number, t: T.Table, cur?: { r: number
   view.focus();
 }
 /** A spreadsheet's rows pasted into a cell (a tab or a line break in the text): filled in from that cell, the table
- *  growing to hold them (Live's). */
+ *  growing to hold them. */
 export const gridPaste = new Plugin({
   props: {
     handlePaste(view, e) {
@@ -129,7 +129,7 @@ export class GridView implements NodeView {
     this.dom.className = "cm-table pm-grid";
     this.wrap = document.createElement("div");
     this.wrap.className = "tbw ed";
-    // the toolbar: Live's own (TableBar), the caret's cell its column and row
+    // the toolbar (TableBar), the caret's cell its column and row
     this.bar = document.createElement("div");
     this.bar.className = "pm-tbar";
     this.bar.contentEditable = "false";
@@ -139,7 +139,7 @@ export class GridView implements NodeView {
     this.cols = document.createElement("colgroup");
     this.contentDOM = document.createElement("tbody");
     this.table.append(this.cols, this.contentDOM);
-    // each column's edge, dragged: its width (in characters), kept in the comment after the table (Live's)
+    // each column's edge, dragged: its width (in characters), kept in the comment after the table
     this.grips = document.createElement("div");
     this.grips.className = "pm-grips";
     this.grips.contentEditable = "false";
@@ -228,7 +228,7 @@ export class GridView implements NodeView {
       col = this.cols.children[c] as HTMLElement;
     let w = t.width[c],
       moved = false;
-    // a press that doesn't move (4 px, as a handle's drag) is a click: nothing changes (malachite#187)
+    // a press that doesn't move (4 px, as a handle's drag) is a click: nothing changes
     const mv = (ev: PointerEvent) => {
       if (!moved && Math.abs(ev.clientX - x0) < 4) return;
       moved = true;

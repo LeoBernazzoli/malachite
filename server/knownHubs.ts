@@ -1,4 +1,4 @@
-// The hubs this machine knows (paperboat#16): `$PAPERBOAT_HOME/hubs.toml`, written by Malachite, read by
+// The hubs this machine knows: `$PAPERBOAT_HOME/hubs.toml`, written by Malachite, read by
 // every app and the Launcher. Only where each hub is lives here; a hub's own settings travel inside it
 // (`.malachite/hub.toml`). A hub is found by its id, so a renamed or moved one is still the same hub.
 import fs from "node:fs";
@@ -46,9 +46,8 @@ export const tilde = (p: string) =>
 
 const listFile = () => path.join(paperboatHome(), "hubs.toml");
 
-/** Where new hubs go unless told (REBRAND Settings › Malachite › Hubs). */
-/** A new hub's folder by its name, under ~/Documents/paperboat. A name is never a path: `hub new /x/y` once joined
- *  the path under the default folder (a cloud folder, there) instead of refusing. */
+/** A new hub's folder by its name, under ~/Documents/paperboat. A name is never a path: one with a slash
+ *  or a quote is refused, never joined under the default folder. */
 export const defaultFolder = (name: string) => {
   if (!name || /[\\/"]/.test(name) || name === "." || name === "..")
     throw new HubError(say("malachite.msg.hub-name-not-folder", { name }));
@@ -230,7 +229,7 @@ export function dropRecent(e?: { kind: RecentEntry["kind"]; path: string }) {
 }
 
 /** `settings.json` as it is (`{}` when missing or broken): every setting of every app and the Launcher, which the page
- *  reads through the kit's schema (paperboat-ui#124). */
+ *  reads through the kit's schema. */
 export function settings(): Record<string, unknown> {
   const s = readJson("settings.json");
   return s && typeof s === "object" && !Array.isArray(s) ? s : {};

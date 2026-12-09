@@ -6,11 +6,11 @@ import { say } from "../../shared/messages.ts";
 import { type Ctx, type Routes, Reply, refusal } from "./context.ts";
 
 export const exampleRoutes: Routes<Ctx> = {
-  // Ctrl+K's Open example: <name> (paperboat#72, #75): none without the CLI. It opens where it is (the
+  // Ctrl+K's Open example: <name>: none without the CLI. It opens where it is (the
   // examples checkout or GitHub's cache) in a new window, whose banner offers to copy it to `to`: the page's
   // (an example's window passes its own on, null: none), else the open hub's parent folder, where the
   // user keeps hubs (into the hub itself would nest one hub in another)
-  // The examples of packages you don't have come too (--index, paperboat#296; a paperboat without it: the rest).
+  // The examples of packages you don't have come too (--index; a paperboat without it: the rest).
   // Opening one answers 409 with the install the CLI says; /plan says what that install would add (its dry run)
   // and /install installs it for you (as the Launcher would), then lists the examples again.
   "GET /api/examples": async () => await examples(),

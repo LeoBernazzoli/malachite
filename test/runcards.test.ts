@@ -1,6 +1,6 @@
-// End to end in a browser: a note's `![[x.jl]]` and `![[x.py]]` are run cards (malachite#91). Never run, Run
+// End to end in a browser: a note's `![[x.jl]]` and `![[x.py]]` are run cards. Never run, Run
 // (and Ctrl Enter), its output below, cached against the file's text; stale once the file changes; Note › Run all
-// runs them; the menu's Clear output; a failed run is an error; the source folds; Open; Live draws them too; an example runs them and
+// runs them; the menu's Clear output; a failed run is an error; the source folds; Open; an example runs them and
 // keeps nothing in its folder. A fake paperboatd and runtime (fakes.ts) run the code: they print it. Needs the
 // built page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots, light and dark.
 import assert from "node:assert/strict";

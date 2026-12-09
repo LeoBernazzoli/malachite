@@ -9,8 +9,7 @@ import * as T from "./pipeTable.ts";
 export type TableOptions = {
   /** A cell's Markdown as HTML (links, code, emphasis), for the cells not being typed in. */
   inline: (md: string) => string;
-  /** A toast (a paste, a copy) or why the table can't be edited. */
-  /** A toast, as the catalogue says it (shared/messages.ts). */
+  /** A toast (a paste, a copy) or why the table can't be edited, as the catalogue says it (shared/messages.ts). */
   say: (id: MessageId, values?: Values) => void;
   /** Why the note can't be changed (an example), for a click on its table. */
   locked: () => string | undefined;
@@ -102,7 +101,7 @@ export function TableBar({
       why: "The only column",
       run: () => commit(T.deleteCol(t, col), { r: r0, c: Math.min(col, C - 2) }),
     },
-    // a column given a width (its edge dragged): back to fitting its text, as Live's column menu had it
+    // a column given a width (its edge dragged): back to fitting its text
     ...(t.width[col]
       ? [{ id: "fit", label: "Width: fit the text", run: () => commit(T.setWidth(t, col, 0), { r: r0, c: col }) }]
       : []),

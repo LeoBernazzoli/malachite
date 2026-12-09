@@ -1,4 +1,4 @@
-// A station package (.pst) a note embeds (malachite#103): the zip read, its descriptor's TOML, what /api/station says.
+// A station package (.pst) a note embeds: the zip read, its descriptor's TOML, what /api/station says.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

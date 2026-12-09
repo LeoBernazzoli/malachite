@@ -1,4 +1,4 @@
-// Important files and All files (malachite#95): which of a hub's files are minor (the settings, and what Malachite,
+// Important files and All files: which of a hub's files are minor (the settings, and what Malachite,
 // the platform or a build writes), over real hub layouts: paperboat-examples' hubs/my-hub and malachite/tank-lab,
 // each copied out first (a hub of the user's, not the example). Needs PAPERBOAT_EXAMPLES_DIR (CI checks one out).
 import assert from "node:assert/strict";

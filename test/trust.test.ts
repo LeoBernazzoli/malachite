@@ -1,7 +1,7 @@
-// Hubs you trust (paperboat#259, P7; malachite#204): a hub made on this computer, or one you marked trusted, is
+// Hubs you trust: a hub made on this computer, or one you marked trusted, is
 // yours: its own packages install silently when it opens. Trust is kept in your settings ($PAPERBOAT_HOME/
 // trusted-hubs.json), never in the hub, keyed on the hub's canonical folder together with its id: a hub.toml can claim
-// any id (review of paperboat#335), and a copy of a trusted hub elsewhere is not trusted.
+// any id, and a copy of a trusted hub elsewhere is not trusted.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";

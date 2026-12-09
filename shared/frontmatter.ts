@@ -1,4 +1,4 @@
-// A note's front matter in a YAML subset (pb#415 decision 3): read and written here, by the server and by
+// A note's front matter in a YAML subset: read and written here, by the server and by
 // the page (its properties table edits the text the editor holds), so both agree on every byte.
 export type Props = Record<string, string | string[]>;
 

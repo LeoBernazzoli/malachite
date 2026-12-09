@@ -1,5 +1,5 @@
-// The words of a hub's packages as it opens (paperboat#259, malachite#204), as the approved mockup has them
-// (hub-packages-p7-3a9f.html): the question for a hub that isn't yours, and the toasts.
+// The words of a hub's packages as it opens
+//: the question for a hub that isn't yours, and the toasts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -111,7 +111,7 @@ test("removing a hub: the question, a row per package only it brought, and what 
   assert.equal(w.go, "Remove");
 });
 
-test("a hub.toml [packages] Paperboat can't read says so as the hub opens, in the CLI's words (malachite#233)", () => {
+test("a hub.toml [packages] Paperboat can't read says so as the hub opens, in the CLI's words", () => {
   assert.deepEqual(
     unreadToast("Pump study", new Error("paperboat package check: qa-humanize: '^1.0' isn't a range Paperboat reads")),
     {

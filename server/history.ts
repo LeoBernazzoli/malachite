@@ -1,4 +1,4 @@
-// A hub's history (paperboat#16 §4): Git underneath, never shown as Git. The Git folder lives outside the
+// A hub's history: Git underneath, never shown as Git. The Git folder lives outside the
 // hub ($PAPERBOAT_HOME/hubs/<id>/git), so no .git is ever synced with the files; the history travels
 // inside the hub as one bundle per machine (.malachite/history/<machine>.bundle), written whole and then
 // renamed, so a sync client never sees half a file and no two machines write the same one. Opening the

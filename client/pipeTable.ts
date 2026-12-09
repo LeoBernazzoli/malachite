@@ -1,8 +1,8 @@
-// A GFM pipe table as a grid (malachite#64): read from the note's lines, edited as cells, and written back as a
+// A GFM pipe table as a grid: read from the note's lines, edited as cells, and written back as a
 // plain pipe table, padded so its columns line up, readable anywhere. Alignment is the delimiter row's colons; a
 // header row that is all blank is "no header" (GFM needs one: Malachite hides it). A width set by dragging a
 // column's edge isn't GFM: it is kept in one comment after the table, `<!-- table widths: auto 18 auto -->`.
-// Pure functions: the Live grid (tableGrid.tsx) calls them and puts the text in the editor, so undo is the editor's.
+// Pure functions: the grid (editor/tableBlock.tsx) and the source's table (sourceTable.tsx) call them and puts the text in the editor, so undo is the editor's.
 
 export type Align = "" | "l" | "c" | "r";
 /** `indent`: what each line starts with (a table in a list item), kept on write. */
@@ -285,7 +285,7 @@ export function paste(t: Table, r: number, c: number, grid: string[][]): { table
 /** The grid as tab-separated rows, for a spreadsheet. */
 export const toTsv = (t: Table) => (t.header ? [t.head, ...t.rows] : t.rows).map((r) => r.join("\t")).join("\n");
 
-// ── Edit's table, as text: which cell a position is in, and where a cell's text is in its line ──
+// ── the source's table, as text: which cell a position is in, and where a cell's text is in its line ──
 /** The unescaped pipes of a row, as cell boundaries (a row without a leading pipe starts at -1). */
 function bounds(line: string): number[] {
   const p: number[] = [];

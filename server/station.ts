@@ -1,5 +1,5 @@
 // A Simplicial station package (`.pst`, simplicial scripts/package_station.py): a zip of the station's folder with
-// PACKAGE.json. A note's embed of one shows what is in it (malachite#103): its name, version, language, objects,
+// PACKAGE.json. A note's embed of one shows what is in it: its name, version, language, objects,
 // toolkits and the starter flow its descriptor.toml holds, and the hub's flows made on it. Read only; nothing runs.
 import fs from "node:fs";
 import zlib from "node:zlib";

@@ -1,4 +1,4 @@
-// End to end in a browser: the Files panel's Important / All toggle (malachite#95). Important is the default and
+// End to end in a browser: the Files panel's Important / All toggle. Important is the default and
 // leaves the settings and what a build writes out of the tree and Search; All shows them; the choice is kept in
 // malachite.toml, so another window has it; Ctrl K and the View menu switch it too; a minor file open in Important
 // stays in the tree, marked hidden; an example (read-only) does the same. Needs the built page and a Chrome, as

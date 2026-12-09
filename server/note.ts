@@ -1,6 +1,6 @@
-// A note: Markdown with a front matter in a YAML subset (pb#415 decision 3: what GitHub and Obsidian
+// A note: Markdown with a front matter in a YAML subset (what GitHub and Obsidian
 // show): `---`, `key: value`, `[a, b]` lists, "quoted" strings. Cells are fenced blocks in a runtime's
-// language (decision 16); a cell is known by the hash of its language and code, so changing the code
+// language; a cell is known by the hash of its language and code, so changing the code
 // leaves no stale output behind.
 import { createHash } from "node:crypto";
 import { cellHashInput, fenceAt } from "../shared/cells.ts";
@@ -96,7 +96,7 @@ export function withFiles(
   return [...n.cells, ...cards].sort((a, b) => a.line - b.line);
 }
 
-/** A note's diagrams (malachite#45): the `diagrams/….diagram.svg` its image lines show, as written from the note's
+/** A note's diagrams: the `diagrams/….diagram.svg` its image lines show, as written from the note's
  *  folder and decoded (`%20`, `<…>`); a destination that doesn't decode is left out, never thrown. */
 export function diagramLinks(text: string): string[] {
   const out = new Set<string>();

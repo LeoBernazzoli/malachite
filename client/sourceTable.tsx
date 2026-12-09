@@ -1,5 +1,5 @@
-// Edit's table (malachite#64): the note's pipe text, with the cell under the cursor marked and the same toolbar as
-// Live's above the table while the cursor is in it. Tab, Shift Tab and Enter go to the next cell, the one before and
+// A table in the source: the note's pipe text, with the cell under the cursor marked and the same toolbar as
+// Blocks' above the table while the cursor is in it. Tab, Shift Tab and Enter go to the next cell, the one before and
 // the one below (a row more past the end), and write the table back aligned; so does every key of the toolbar.
 import { Prec, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, keymap, type DecorationSet } from "@codemirror/view";
@@ -124,7 +124,7 @@ function step(view: EditorView, dr: number, dc: number): boolean {
   return true;
 }
 
-/** Edit's tables (pass with the note's editor in Edit, memoised). */
+/** The source's tables (pass with the note's source editor, memoised). */
 export function tableEdit(o: TableOptions): Extension {
   const field = StateField.define<{ at: At | null; deco: DecorationSet }>({
     create: (s) => deco(s, o),

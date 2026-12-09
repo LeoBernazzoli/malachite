@@ -1,4 +1,4 @@
-// The kit's faces (paperboat-ui#140) reach the page: the interface in Schibsted Grotesk, code in IBM Plex Mono, both
+// The kit's faces reach the page: the interface in Schibsted Grotesk, code in IBM Plex Mono, both
 // bundled from the kit's src/fonts; this app's own styles only ever take the kit's tokens, never a face by name.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -19,7 +19,7 @@ test("the page takes the kit's faces: Schibsted Grotesk and IBM Plex Mono, never
   assert.match(tokens, /url\("\.\/fonts\/schibsted-grotesk\.woff2"\)/, "bundled from the kit, not fetched");
 });
 
-// paperboat-ui#150: every UI string is the body face; Funnel Display, the icons' face, is the kit's --font-brand and
+// every UI string is the body face; Funnel Display, the icons' face, is the kit's --font-brand and
 // only for a note's headings (Malachite) and the logo, so a title or panel head never takes it
 test("titles and panel heads take the body face; only a note's headings take the brand face", () => {
   const tokens = fs.readFileSync(

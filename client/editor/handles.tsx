@@ -1,4 +1,4 @@
-// The blocks' handles (malachite#152, option B): the block's own kind glyph in the margin (H1, ¶, ∑, the table, { },
+// The blocks' handles: the block's own kind glyph in the margin (H1, ¶, ∑, the table, { },
 // a file's icon) is its handle, no +. Drag it to move the block; click it for the block's menu (Add a block below,
 // Delete, Duplicate, Move, Turn into). Blocks are selected with Esc, a Shift click on a handle or a drag down the
 // margin; then Alt Shift ↑↓ moves them, Backspace deletes them, Ctrl D duplicates them. Each is one undo step.

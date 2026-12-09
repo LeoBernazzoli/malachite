@@ -1,4 +1,4 @@
-// A byte size as the kit's formatBytes says it (@paperboatlab/ui src/format.ts, paperboat-ui#166): the server runs
+// A byte size as the kit's formatBytes says it (@paperboatlab/ui src/format.ts): the server runs
 // without a bundle, and Node won't strip a package's types, so it can't load the kit. Keep the two the same; test/
 // sizes.test.ts holds this to the kit's own cases.
 const step = (x: number) => String(x < 10 ? Number(x.toFixed(1)) : Math.round(x));

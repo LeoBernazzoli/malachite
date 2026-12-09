@@ -1,4 +1,4 @@
-// A hub's `[packages]` changed from Settings › Hub › Packages (malachite#204; hub-packages-p7-3a9f.html, section 2):
+// A hub's `[packages]` changed from Settings › Hub › Packages:
 // Add to this hub… writes `name = "^<version>"`, × takes an entry off. As text, so the rest of hub.toml stays as it
 // was; a [packages] written in a form this doesn't edit is refused, never half changed. And a settings change (the
 // hub's name, its author) keeps the file's tables: it used to write the top-level keys only, and [packages] went.

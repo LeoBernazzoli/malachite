@@ -1,4 +1,4 @@
-// The one-mode editor's document (malachite#142): a note's Markdown as a ProseMirror document, and back. The
+// The one-mode editor's document: a note's Markdown as a ProseMirror document, and back. The
 // file stays plain Markdown, byte for byte: each top-level block keeps the exact text it was read from, and saving
 // writes an untouched block's text as it was; only a block that was edited is written again by the serializer.
 // The blank lines between blocks are kept on the block before them (`gap`), the front matter and what precedes the
@@ -17,7 +17,7 @@ import {
 import { tableNodes } from "prosemirror-tables";
 import { split } from "../../shared/frontmatter.ts";
 import { formatTable, type Align, type Table } from "../pipeTable.ts";
-/** The comment after a table that keeps its columns' widths (Live's grid, pipeTable.ts WIDTHS). */
+/** The comment after a table that keeps its columns' widths (pipeTable.ts WIDTHS). */
 const TABLE_WIDTHS = /^<!-- table widths: ([\w ]+) -->$/;
 
 // ── the schema: prosemirror-markdown's, a display math block, a raw block, strike, and a `gap` on every block ──
@@ -358,7 +358,7 @@ function block(src: string, gap: string | null, kind: string, tail = ""): Node {
   let n: Node | null = null,
     widths: number[] | null = null;
   if (kind === "table") {
-    // its widths comment (Live's column widths) a table attribute
+    // its widths comment a table attribute
     const m = /(?:\r\n|\r|\n)([ \t]*<!-- table widths: [\w ]+ -->[ \t]*)$/.exec(src),
       w = m && TABLE_WIDTHS.exec(m[1].trim());
     if (m && w) {
@@ -394,7 +394,7 @@ function block(src: string, gap: string | null, kind: string, tail = ""): Node {
   return made;
 }
 
-/** A paragraph that is only an image or only a ![[…]]: an embed block, as Live draws such a line. */
+/** A paragraph that is only an image or only a ![[…]]: an embed block. */
 function asEmbed(n: Node): Node | null {
   if (n.type !== schema.nodes.paragraph || n.childCount !== 1) return null;
   const c = n.firstChild!;
@@ -455,7 +455,7 @@ export function parse(text: string): Node {
   };
   for (const r of ranges) {
     if (r.a < line) continue;
-    // a table's widths comment, on the line right after it (Live's column widths): the table's own, not a block
+    // a table's widths comment, on the line right after it (its column widths): the table's own, not a block
     if (r.kind === "table" && r.b < lines.length && TABLE_WIDTHS.test(lines[r.b].trim())) r.b++;
     fill(r.a);
     all.push(r);
@@ -517,7 +517,7 @@ const serializer = new MarkdownSerializer(
       state.text(node.attrs.src as string, false);
       state.closeBlock(node);
     },
-    // a table: Malachite's own pipe table (pipeTable.ts, what Live writes), its columns padded to line up
+    // a table: Malachite's own pipe table (pipeTable.ts), its columns padded to line up
     table(state, node) {
       const lines = formatTable(tableOf(node)).split("\n");
       lines.forEach((l, i) => {
@@ -529,7 +529,7 @@ const serializer = new MarkdownSerializer(
     embed(state, node) {
       const a = node.attrs as { wiki: boolean; target: string; part: string; alt: string; title: string | null };
       // a caption's brackets and a title's quotes escaped, so what was typed reads back as typed
-      // a wikilink can't escape a ] (Obsidian's and Live's readers end it there): a wiki alt's ] is left out
+      // a wikilink can't escape a ] (Obsidian's reader ends it there): a wiki alt's ] is left out
       const alt = a.alt.replace(/[\\[\]]/g, "\\$&"),
         title = a.title?.replace(/[\\"]/g, "\\$&"),
         walt = a.alt.replace(/\]/g, "");
@@ -703,7 +703,7 @@ export function serialize(doc: Node): string {
   return out;
 }
 
-// ── a table as pipeTable.ts's model (Live's grid and its toolbar edit that), and back ──
+// ── a table as pipeTable.ts's model (the grid and its toolbar edit that), and back ──
 /** The table node's grid: its cells' Markdown, its columns' alignment and widths; no header when the header is blank. */
 export function tableOf(node: Node): Table {
   const rows: string[][] = [],
@@ -739,7 +739,7 @@ export function tableNode(t: Table, attrs?: Record<string, unknown>): Node {
   return made;
 }
 
-// ── the clipboard (malachite#153): Markdown as text/plain, both ways ──
+// ── the clipboard: Markdown as text/plain, both ways ──
 /** What marks a copy as this page's own (its HTML says data-malachite-copy="<this>"): unguessable, so no one else's
  *  HTML can claim to be ours and have its text/plain read as our Markdown. */
 export const COPY_NONCE =

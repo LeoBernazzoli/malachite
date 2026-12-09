@@ -1,14 +1,14 @@
-// Hubs you trust (paperboat#259, P7; malachite#204): a hub's own packages (`hub.toml [packages]`, `{ path =
+// Hubs you trust: a hub's own packages (`hub.toml [packages]`, `{ path =
 // "packages/<name>" }`) install silently when it opens only in a hub you trust: one made on this computer (`hub new`),
 // or one you marked trusted (`hub trust`, Settings › Hub). Kept in your settings, `$PAPERBOAT_HOME/trusted-hubs.json`,
 // never in the hub, so a hub can't trust itself. Keyed on the hub's canonical folder together with its id: a hub.toml
-// can claim any id (review of paperboat#335), and a copy of a trusted hub in another folder is not trusted.
+// can claim any id, and a copy of a trusted hub in another folder is not trusted.
 import fs from "node:fs";
 import path from "node:path";
 import { paperboatHome } from "./hub.ts";
 
 export type Trusted = { id: string; path: string; at: number };
-/** A hub's own package at a version you were asked about (asked once per new version, the owner, 2026-12-06). */
+/** A hub's own package at a version you were asked about (asked once per new version). */
 export type Asked = { id: string; path: string; name: string; version: string };
 
 const file = () => path.join(paperboatHome(), "trusted-hubs.json");

@@ -1,4 +1,4 @@
-// The page server's routes for a hub's packages (malachite#204): opening asks `paperboat package check <hub>`; a hub
+// The page server's routes for a hub's packages: opening asks `paperboat package check <hub>`; a hub
 // you trust installs its own from its folder; the NeedsNotice's install takes a package from the hub or an index, and
 // refuses a name or a path that isn't one.
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-// Views (pb#415 "Views like Jira"): a saved way of looking at the hub's notes by their front matter. A view
+// Views: a saved way of looking at the hub's notes by their front matter. A view
 // is a file, views/<name>.toml, flat keys and a [filter] table (the kit's TOML subset has no arrays, so a
 // list is a comma-separated string). Plain functions, so the page and the tests share them.
 import type { Item } from "./api.ts";

@@ -27,7 +27,7 @@ export const fileRoutes: Routes<HubCtx> = {
   },
   // a file another app draws: open it there on this hub (the app works in the hub), or copy it out. On an example
   // too: `paperboat app open` on the example's folder starts that app on it as the example, read-only with its
-  // banner (paperboat#464; QA of Morph mode, X2)
+  // banner
   "POST /api/apps/open": async ({ body, hub }) => {
     const app = String(body.app),
       rel = String(body.path),
@@ -79,7 +79,7 @@ export const fileRoutes: Routes<HubCtx> = {
     return { mtime: index.update(q("path"))?.mtime };
   },
   // a new note, file or folder says what it left (`expect`), so undoing it can tell whether it changed since;
-  // From a template (malachite#204): an installed template's note, by name and file
+  // From a template: an installed template's note, by name and file
   "POST /api/note": async ({ body, hub, index }) => {
     const t =
       body.template && typeof body.template === "object"
@@ -108,7 +108,7 @@ export const fileRoutes: Routes<HubCtx> = {
     hub.mkdir(String(body.path));
     return { path: String(body.path), expect: hub.stamp(String(body.path)) };
   },
-  // undo in Files (paperboat-ui#205): `expect` the stamp the step left, `undone` an undo or redo (the log says so);
+  // undo in Files: `expect` the stamp the step left, `undone` an undo or redo (the log says so);
   // a refusal is 404 (gone), 409 (in the way) or 410 (not in the trash any more), and nothing changes
   "POST /api/move": async ({ body, hub, index }) => {
     const from = String(body.from),
@@ -181,7 +181,7 @@ export const fileRoutes: Routes<HubCtx> = {
     return ANSWERED;
   },
   "GET /api/station": async ({ q, hub }) => {
-    // a .pst a note embeds: what it holds, and the hub's flows on it (malachite#103)
+    // a .pst a note embeds: what it holds, and the hub's flows on it
     const p = q("path"),
       abs = hub.resolve(p);
     if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())

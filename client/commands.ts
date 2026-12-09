@@ -1,5 +1,4 @@
-// Malachite's command registry: the menu bar, Ctrl K, the shortcuts and Settings › Shortcuts read it (REBRAND "Menu
-// bar"), and `npm run docs:export` writes it to docs/export/ (keys.json, commands.json) from the same list. Pure: the
+// Malachite's command registry: the menu bar, Ctrl K, the shortcuts and Settings › Shortcuts read it, and `npm run docs:export` writes it to docs/export/ (keys.json, commands.json) from the same list. Pure: the
 // page gives what is open and what each command does (`CommandsOf`); the export gives a window with no hub open.
 import {
   THEMES,
@@ -15,7 +14,7 @@ import { editorKeyCommands, keepCommand, type EditorSettings } from "@paperboatl
 import { fileMenu, hubCommands, type Workspace } from "@paperboatlab/ui/workspace";
 
 export type Page = "notes" | "views" | "graph" | "log";
-/** The menu bar (REBRAND "Menu bar"): File, Edit, View, Malachite's own Note, Help. */
+/** The menu bar: File, Edit, View, Malachite's own Note, Help. */
 export const MENUS: CommandMenu[] = [
   { id: "file", label: "File" },
   { id: "edit", label: "Edit" },
@@ -270,7 +269,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         run: () => c.on.setFiles(v),
       }),
     ),
-    // the note's Markdown, raw (CodeMirror), and back: the one way to the source (malachite#141)
+    // the note's Markdown, raw (CodeMirror), and back: the one way to the source
     {
       id: "view.source",
       label: c.source ? "Back to the note" : "Edit source",
@@ -358,7 +357,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
           ]
         : [],
     ),
-    // drafting: every file the note links that isn't written yet (malachite#98); an example never offers it
+    // drafting: every file the note links that isn't written yet; an example never offers it
     ...(c.locked
       ? []
       : [

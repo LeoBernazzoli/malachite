@@ -176,17 +176,14 @@ import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg } from
 
 declare const __VERSION__: string, __COMMIT__: string; // scripts/build.ts
 
-/** The note's view. Blocks is the one-mode editor (malachite#141), in preview beside Read, Live and Edit until it does all they do. */
-/** A note is edited in Blocks (malachite#141); its Markdown, raw, only from Ctrl K › Edit source. */
+/** A note is edited in Blocks; its Markdown, raw, only from Ctrl K › Edit source. */
 type Mode = "blocks" | "source";
-/** The fences that are cells (run in the hub's session), in the note and its source: each language by its name, and the
- *  other names a fence may give it. */
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
 const CELL_LANGS = Object.keys(LANGS);
 /** The NeedsNotice's one key: the open hub (its name the key's context). */
 const NEEDS = "hub";
 
-/** A cell drawn into Live: Read's cell, known by its hash as the server knows it (the code may be unsaved). */
+/** A cell drawn into the note: known by its hash as the server knows it (the code may be unsaved). */
 function LiveCell({
   lang,
   code,
@@ -241,7 +238,7 @@ const SESSIONS: Record<Lang, Session> = {
   julia: { request: (op, args) => api.ask("julia", op, args) },
   python: { request: (op, args) => api.ask("python", op, args) },
 };
-// the example this window opened (paperboat example open's ?example=…, paperboat#75): read once, at load
+// the example this window opened (paperboat example open's ?example=…): read once, at load
 const opened = exampleFromUrl(location.search);
 // the window's sketch for the Panels key's previews (64 × 44)
 // The note's minimum width: about 45 characters of its prose at the usual size, the shortest line that still reads as
@@ -262,7 +259,7 @@ const LAYOUT = { l: [4, 4, 14, 36], m: [20, 4, 26, 36], r: [48, 4, 12, 36] } as 
 export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // every app's settings ($PAPERBOAT_HOME/settings.json through the kit's schema), live: a change anywhere shows here
   const [shared, set] = useSettings(settingsIO, loaded);
-  // Blocks, the one-mode editor in the making (malachite#141), only when Settings › Malachite › Preview asks for it
+  // Blocks, the one-mode editor in the making, only when Settings › Malachite › Preview asks for it
   const theme = shared.theme;
   const shown = useTheme(theme);
   useScale(shared.scale);
@@ -307,13 +304,13 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [page, setPage] = useState<Page>("notes");
   const [wide, setWide] = useState(() => readStored("malachite.rail.wide", isBool) ?? false);
   // Files and Links shown or hidden, kept as the other apps keep theirs: a page loaded again (a reload, Back through a
-  // morph) has them as they were, so focus mode, kept too, still holds (QA of Morph mode, B5)
+  // morph) has them as they were, so focus mode, kept too, still holds
   const [hideL, setHideL] = useState(() => readStored("malachite.panels", isPanels)?.l ?? false);
   const [hideR, setHideR] = useState(() => readStored("malachite.panels", isPanels)?.r ?? false);
   useEffect(() => {
     writeStored("malachite.panels", { l: hideL, r: hideR });
   }, [hideL, hideR]);
-  // Focus mode (Ctrl Shift F, View › Focus mode; paperboat-ui#67; Ctrl Shift Enter is Run all cells): Files and Links collapse, the note stays; the same
+  // Focus mode (Ctrl Shift F, View › Focus mode; Ctrl Shift Enter is Run all cells): Files and Links collapse, the note stays; the same
   // key opens them again as they were
   const panelsHidden = useMemo(() => ({ l: hideL, r: hideR }), [hideL, hideR]);
   const setPanelsHidden = useCallback((h: Record<string, boolean>) => {
@@ -368,7 +365,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     addEventListener("beforeunload", ask);
     return () => removeEventListener("beforeunload", ask);
   }, [dirty]);
-  const [front, setFrontState] = useState<{ path: string; text: string } | null>(null); // the front matter as typed: Live's properties
+  const [front, setFrontState] = useState<{ path: string; text: string } | null>(null); // the front matter as typed: the properties table's
   const frontRef = useRef(front);
   const setFront = (f: { path: string; text: string } | null) => {
     frontRef.current = f;
@@ -381,7 +378,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [log, setLog] = useState<LogEvent[]>([]);
   const [search, setSearch] = useState(false);
   const [examples, setExamples] = useState<Example[]>([]);
-  // the offer to install the package of an example you don't have (paperboat#296): which, and what the package adds
+  // the offer to install the package of an example you don't have: which, and what the package adds
   const [offer, setOffer] = useState<{
     id: string;
     name: string;
@@ -391,7 +388,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     adds?: OfferedAddon[];
   } | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
-  // New note from a template (malachite#204): the installed templates (yours, in every hub), asked again as the window
+  // New note from a template: the installed templates (yours, in every hub), asked again as the window
   // comes back (a package installed from the Launcher brings some) and as the picker opens
   const [shelf, setShelf] = useState<TemplateShelf[]>([]);
   const [picking, setPicking] = useState(false);
@@ -401,10 +398,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const opener = useOpening(); // a hub on its way: Start, the well and Open a hub say so
   const { toasts, show, dismiss, fail, copy } = notes;
   const [hubAsk, setHubAsk] = useState<HubPackages | null>(null);
-  const [making, setMaking] = useState<{ paths?: string[] } | null>(null); // Make a package… (malachite#204)
+  const [making, setMaking] = useState<{ paths?: string[] } | null>(null); // Make a package…
   const [removing, setRemoving] = useState<{ id: string; name: string; brought: Brought } | null>(null); // Remove from the list, and what only it brought  // a hub that isn't yours asks before its own packages install
-  // its NeedsNotice (needs-notice-p7-3a9f.html): the hub's needs, each with its install; hidden until it opens again.
-  // The kit's useNeeds holds them (paperboat-ui#221): one key, the open hub; each install's work on its row (installing,
+  // its NeedsNotice: the hub's needs, each with its install; hidden until it opens again.
+  // The kit's useNeeds holds them: one key, the open hub; each install's work on its row (installing,
   // done, refused in the kit's words, Details the whole), then the hub checked again
   const needs = useNeeds<HubNeedRow, string>({
     check: () => api.hubPackagesCheck().then((c) => c.notice),
@@ -441,7 +438,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const installNeeds = (rows: HubNeedRow[]) => needs.install(NEEDS, rows);
   const currentRef = useRef(current);
   currentRef.current = current;
-  // each file's undo, kept while other files show (paperboat-ui#205): the shown, a pinned or an unsaved one never
+  // each file's undo, kept while other files show: the shown, a pinned or an unsaved one never
   // dropped for room
   const [docStates] = useState(() => new DocStates());
   const modeRef = useRef(mode);
@@ -455,7 +452,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const wsRef = useRef(wsId);
   wsRef.current = wsId;
   // an example opened where it is: the server says so, with its name, however the window was opened (with or
-  // without ?example=, paperboat tells it: pb#91), as does this window's URL for the hub it first opened.
+  // without ?example=, paperboat tells it), as does this window's URL for the hub it first opened.
   // Read-only: nothing on the page changes it (the server refuses anyway); its banner copies it
   const firstHub = useRef<string | null | undefined>(undefined);
   if (firstHub.current === undefined && ws !== undefined) firstHub.current = wsId;
@@ -557,7 +554,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         if (v.conflicts.length === 1) show(toast("malachite.msg.conflict-copy", { hub: v.name, files }));
         else if (v.conflicts.length)
           show(toast("malachite.msg.conflict-copies", { count: v.conflicts.length, hub: v.name, files }));
-        // its packages (malachite#204): its own installed for you when it is yours, else asked; none without the CLI
+        // its packages: its own installed for you when it is yours, else asked; none without the CLI
         needs.keep([]);
         api.hubPackagesOpen().then(
           (o) => {
@@ -580,7 +577,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   }, [wsId]);
 
   /** The file's note or text, read again; `disk`: it changed on disk while it shows, so the editor takes the new text
-   *  in place, as one step Ctrl Z takes back (its key doesn't change, so it wouldn't be drawn again: malachite#207). */
+   *  in place, as one step Ctrl Z takes back (its key doesn't change, so it wouldn't be drawn again). */
   const load = useCallback(
     (p: string | null, disk = false) => {
       if (!p) {
@@ -677,7 +674,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           setRunning((m) => ({ ...m, [r.lang]: r.state === "running" || r.state === "queued" }));
           setPeekVersion((v) => v + 1);
         } else if (e.type === "packages") {
-          // a package installed or removed anywhere (paperboat#258): a new one, no restart;
+          // a package installed or removed anywhere: a new one, no restart;
           // an update takes effect after a session restart, offered here
           // a template's: New note › From a template lists it now, not once the window comes back (QA 0.4.0 N1)
           if (
@@ -868,7 +865,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (!was) setDirty(true); // no state set on the other keys: not even one that ends up the same redraws
     if (was?.path !== path) keep(path); // the first key in this file keeps a preview, even while another file's draft still saves
     if (extOf(path) === "md") {
-      // Live's properties follow the front matter: redrawn only when it changes
+      // the properties table follows the front matter: redrawn only when it changes
       const m = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.exec(text),
         f = m ? m[0] : "",
         o = frontRef.current;
@@ -884,7 +881,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     setDirty(false);
   }
 
-  // undo in Files (paperboat-ui#205): a rename or move, Move to trash and a new file, note or folder are steps of the
+  // undo in Files: a rename or move, Move to trash and a new file, note or folder are steps of the
   // window's; Ctrl Z in the tree, the toast's key and Edit › Undo (while Files has the focus) take them back
   const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
   const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
@@ -947,7 +944,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // the note New note or a template just made: once its editor is ready, the caret goes to its title (QA M-N1: the
   // focus was left on the page, and what the user typed next went nowhere). What is typed from the name's Enter until
   // then is held (the kit's holdKeys) and typed there: meanwhile the old note's editor has the focus back, and keys
-  // typed at once went into it (QA of 0.3.0, N1). A file of another kind takes no caret: they are dropped.
+  // typed at once went into it. A file of another kind takes no caret: they are dropped.
   const made = useRef<{ path: string; release: (replay?: boolean) => void } | null>(null);
   const madeNote = (release: (replay?: boolean) => void, note: boolean) => (r: { path: string; expect?: unknown }) => {
     reload();
@@ -1114,7 +1111,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     openIn: (p) => openInItem(p, apps, "malachite", (a) => void openApp(a.name, p, false)),
     locked,
   };
-  // a right click on a tab (REBRAND "Tab menu"): the tab's group, then the file's menu without Open
+  // a right click on a tab: the tab's group, then the file's menu without Open
   const tabItems = (p: string) => {
     const e = entries.find((x) => x.path === p);
     return tabMenu(
@@ -1207,7 +1204,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       .catch(fail);
   };
   // the well's Files key (Show files): the Files panel shown and its tree focused; Switch app… (Alt A): this hub's
-  // running apps and recent files (paperboat-ui#129)
+  // running apps and recent files
   const showFiles = () => {
     setPage("notes");
     setTrashOpen(false);
@@ -1260,7 +1257,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     keep(current);
     api.runAll(current).catch(fail);
   };
-  /** Files links name that aren't written yet, made from their starters (malachite#98); a link's opens, an embed's
+  /** Files links name that aren't written yet, made from their starters; a link's opens, an embed's
    *  draws in place. One that can't be made says why, and the rest are still made. Undo moves them to the trash and
    *  removes the folders made for them while they are empty. */
   const createFiles = async (paths: string[], openIt: boolean) => {
@@ -1352,7 +1349,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       runCell(cell);
     },
   };
-  // the source's tables: a pipe table kept aligned as it is typed in (malachite#64)
+  // the source's tables: a pipe table kept aligned as it is typed in
   const tableAct = useRef({
     inline: (_s: string): string => "",
     say: (_id: MessageId, _v?: Values) => {},
@@ -1408,7 +1405,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       <ModelicaEmbed {...common} />
     );
   };
-  /** An embed as Live found it: a wikilink's target resolved, a Markdown path from the note's folder. */
+  /** An embed as the note names it: a wikilink's target resolved, a Markdown path from the note's folder. */
   const embedPath = (target: string, wiki: boolean) =>
     wiki
       ? resolve(target)
@@ -1516,7 +1513,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const here = current,
       files = items.filter((i) => i.path !== here && !isDiagram(i.path) && !i.path.startsWith("."));
     // a file as a wikilink names it: its shortest unique name, or as the embed asked about writes it when that names it
-    // too (![[flows/mix.psf]]: from the hub's root), so the picker's "Embedded now" finds it (QA 0.4.0 P1)
+    // too (![[flows/mix.psf]]: from the hub's root), so the picker's "Embedded now" finds it
     const asked = e.target.split("#")[0].trim(),
       byPath = asked.includes("/") && here ? createPath(asked, true, here) : null;
     const link = (p: string, short: string) =>
@@ -1570,7 +1567,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       );
     return out;
   };
-  /** A hub path as a Markdown link from this note's folder (../ where it is elsewhere), encoded as Live writes one. */
+  /** A hub path as a Markdown link from this note's folder (../ where it is elsewhere), encoded. */
   const linkFromNote = (p: string) => {
     const from = folderOf(current!).split("/").filter(Boolean),
       to = p.split("/");
@@ -1647,7 +1644,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           where: folderOf(current!) || "the hub's root",
         }),
       });
-      // another file: a [[link]] by its name, or its path where another file has that name (as Live writes it)
+      // another file: a [[link]] by its name, or its path where another file has that name
       return paths.map((p) =>
         mediaOf(p)
           ? { target: linkFromNote(p), embed: true }
@@ -1685,7 +1682,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       ? made[0].replace(/\.md$/i, "")
       : short;
   };
-  /** A link in the note, as Read drew it: where it goes, or what a click would create (null: nothing, a web or mail link). */
+  /** A link in the note: where it goes, or what a click would create (null: nothing, a web or mail link). */
   const linkTarget = (t: string, wiki: boolean): { path: string } | { create: string } | null => {
     if (!current || (!wiki && /^[a-z][\w+.-]*:/i.test(t))) return null;
     const p = wiki ? resolve(t) : resolve(createPath(t, false, current));
@@ -1711,7 +1708,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => {
     blocksApi.current?.refresh();
   }, [items]); // a file made or gone: links looked at again
-  /** A Mermaid fence's Convert to a drawing (malachite#45, as Live had it): its flowchart a .diagram.svg beside the
+  /** A Mermaid fence's Convert to a drawing: its flowchart a .diagram.svg beside the
    *  note; the link to put in the fence's place, or null (refused, or not a flowchart). */
   const mermaidToDrawing = async (src: string): Promise<string | null> => {
     if (!current) return null;
@@ -1746,7 +1743,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (draft.current) await flush.current();
     runCell(c);
   };
-  /** An embed in a note, as Live and Blocks draw it: a cell's run card, a flow card, a note's section, a diagram
+  /** An embed in a note, as Blocks draws it: a cell's run card, a flow card, a note's section, a diagram
    *  (Edit opens its surface), media; a file not written yet, a card that creates it; a draft (Blocks' new diagram),
    *  the drawing surface until Done writes it. */
   const renderEmbed = (
@@ -2045,7 +2042,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         );
   };
   // Open example: where it is, in a new window (paperboat example open). One of a package you don't have, from the
-  // indexes or a link, is offered first (paperboat#296, the kit's ExampleOffer: what the package adds, from its
+  // indexes or a link, is offered first (the kit's ExampleOffer: what the package adds, from its
   // install's dry run); Install and open installs it for you, then opens it.
   type Offer = NonNullable<typeof offer>;
   const offerExample = (o: Offer) => {
@@ -2337,7 +2334,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           run: () => glance(i.path),
         }),
       ),
-    // a note's diagrams' labels (malachite#45): "Retune" finds the note whose diagram says it
+    // a note's diagrams' labels: "Retune" finds the note whose diagram says it
     ...shownItems
       .filter((i) => i.diagrams)
       .flatMap((i) =>
@@ -2439,7 +2436,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     if (own(src.path) || own(target?.path)) return void refuse(src.path);
                     const to = target ? `${target.path}/${src.name}` : src.name;
                     if (to === src.path) return;
-                    // a folder of over 100 files asks first (the owner, 2026-12-06): a drag is easy to make by mistake
+                    // a folder of over 100 files asks first: a drag is easy to make by mistake
                     const n = src.kind === "folder" ? filesIn(src.path) : 0;
                     if (n <= 100) return void act.current.move(src.path, to);
                     setAsk({
@@ -2500,7 +2497,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             />
           )}
           <span className="bend">
-            {/* New note (the kit SplitKey, the owner's choice 2026-12-07): its press a blank note; its caret Blank note and
+            {/* New note (the kit's SplitKey): its press a blank note; its caret Blank note and
               From a template…, greyed with why when there is none */}
             {ws && page === "notes" && !ro && (
               <SplitKey

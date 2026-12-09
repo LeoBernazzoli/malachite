@@ -1,4 +1,4 @@
-// New note from a template… (malachite#204; new-note-template-p7-3a9f.html, section 2, approved 2026-12-07): the kit
+// New note from a template…: the kit
 // Dialog lists every installed template by its package, each row its first heading and file, with a look at how the
 // chosen one starts; Next… hands it on, and the name is asked as New note asks it (the kit's AskDialog, in App).
 // Words: templateWords.ts.

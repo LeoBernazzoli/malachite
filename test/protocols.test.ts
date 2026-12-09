@@ -186,7 +186,7 @@ test("a cell runs in a session lease and its output is kept beside the note", as
   dsrv.close();
 });
 
-test("an interrupt answers at once and stops a cell whose session is still starting (malachite#29)", async () => {
+test("an interrupt answers at once and stops a cell whose session is still starting", async () => {
   const dir = tmp(),
     ipc = path.join(dir, "ipc"),
     calls: string[] = [];
@@ -199,7 +199,7 @@ test("an interrupt answers at once and stops a cell whose session is still start
   const run = s.run(p, (await import("../server/note.ts")).parse(hub.read(p)).cells[0].hash);
   while (!calls.includes("acquire")) await new Promise((r) => setTimeout(r, 10));
   const peek = await s.peek();
-  assert.equal(peek.sessions[0].running[0].title, "Slow start"); // the note's title, not its id (malachite#30)
+  assert.equal(peek.sessions[0].running[0].title, "Slow start"); // the note's title, not its id
   const t0 = Date.now();
   assert.deepEqual(s.interrupt("python"), { interrupted: true });
   while (run.state !== "failed" && run.state !== "done") await new Promise((r) => setTimeout(r, 10));

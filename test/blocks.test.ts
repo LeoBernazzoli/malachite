@@ -1,4 +1,4 @@
-// End to end in a browser: the one-mode editor's line shortcuts (malachite#143). In Blocks, # ## ### - * 1. 1) []
+// End to end in a browser: the one-mode editor's line shortcuts. In Blocks, # ## ### - * 1. 1) []
 // and > then a space turn the line into its kind and the characters go; Backspace right after one brings them back
 // as text (written \#, so the file reads as the note looks); Backspace at a heading's start makes it text again.
 // Opening a note and typing nothing writes nothing. Needs the built page and a Chrome, as keys.test.ts.
@@ -574,7 +574,7 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
       while (!ok(first()) && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
       assert.ok(ok(first()), `${what}: ${first()}`);
     };
-    // what Live's grid had (its toolbar, TableBar): sort, the header off and on, a column's width, a spreadsheet's paste
+    // what the toolbar (TableBar) offers: sort, the header off and on, a column's width, a spreadsheet's paste
     await grid.locator("td", { hasText: "0.425" }).click();
     await bar.getByRole("button", { name: /^Sort/ }).click(); // sorted A–Z already: Z–A
     await until((t) => /\| {2}2 {3}\| {2}0\.57 \|\n\| {2}1 {3}\| 0\.425 \|$/.test(t), "sorted Z–A by the level");
@@ -590,7 +590,7 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     const grip = grid.locator(".pm-grips .rsz").first();
     await grip.waitFor();
     const g = (await grip.boundingBox())!;
-    // a click on it, no drag: nothing written, the column as drawn (malachite#187)
+    // a click on it, no drag: nothing written, the column as drawn
     const was = read();
     await page.mouse.click(g.x + 3, g.y + 10);
     await page.waitForTimeout(1200);
@@ -669,7 +669,7 @@ test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draw
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(`${url}?open=notes/tank.md&mode=blocks`);
     const doc = page.locator(".pm-doc");
-    // the diagram drawn in place, as Live draws it; Edit opens its surface there, Done unchanged writes the same bytes
+    // the diagram drawn in place; Edit opens its surface there, Done unchanged writes the same bytes
     const fig = doc.locator(".pm-embed .dg-fig");
     await fig.locator("img").waitFor();
     assert.ok(
@@ -722,7 +722,7 @@ test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draw
     await saved(NOTE_D + "\n![Diagram](diagrams/tank-1.diagram.svg)\n");
     assert.deepEqual(fromSvg(fs.readFileSync(svg1, "utf8"))!.shapes.length, 3);
     await doc.locator(".pm-embed .dg-fig img").nth(1).waitFor();
-    // one undo takes the '/' pick back, the '/' as typed (as any kind's); the file stays, as Live's
+    // one undo takes the '/' pick back, the '/' as typed (as any kind's); the file stays
     await doc.locator("p", { hasText: "The steps." }).click();
     await page.keyboard.press("Control+z");
     await saved(NOTE_D + "\n/\n");
@@ -808,7 +808,7 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
     await page.keyboard.press("Enter");
     await saved(NOTE_E + "\n![[Pump notes#Curve]]\n");
     await doc.locator(".pm-embed .notebody", { hasText: "The head falls with flow." }).waitFor();
-    // a flow: its card, as Live draws it
+    // a flow: its card
     await slashEmbed();
     await page.keyboard.type("mix");
     await picker.getByRole("option", { name: /mix\.psf/ }).waitFor();
@@ -841,7 +841,7 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
       .click();
     const now = NOTE_E + "\n![[Pump notes]]\n\n![[mix.psf]]\n\n![[Valve log]]\n";
     await saved(now);
-    // malachite#235: a click, then Enter, keeps what it embeds (it comes first, chosen); another pick is one undo step
+    // a click, then Enter, keeps what it embeds (it comes first, chosen); another pick is one undo step
     await doc
       .locator(".pm-embed .flowcard")
       .first()
@@ -907,7 +907,7 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
   }
 });
 
-test("Blocks: an embed written with a folder path (![[flows/mix.psf]], ![[notes/Pump notes#Curve]]): a click shows it first, Embedded now, and Enter keeps it (QA 0.4.0 P1)", {
+test("Blocks: an embed written with a folder path (![[flows/mix.psf]], ![[notes/Pump notes#Curve]]): a click shows it first, Embedded now, and Enter keeps it", {
   skip,
   timeout: 120_000,
 }, async () => {
@@ -1096,7 +1096,7 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
     await saved(
       now.replace("# Photos\n", "# Photos\n\n[[data.csv]]\n").replace("The rig.\n", `The rig.\n\n![](${pasted})\n`),
     );
-    // a dropped file whose name another file has: linked by its path, as Live links it
+    // a dropped file whose name another file has: linked by its path
     const now2 = read();
     await doc.evaluate(
       (el, at) => {
@@ -1118,7 +1118,7 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
       dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], "rig.png", { type: "image/png" }));
       el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
     }, png.toString("base64"));
-    await saved(before.replace("The rig.\n", "The rig.\n![[rig.png]]\n\n")); // the source's line, as Live always wrote it
+    await saved(before.replace("The rig.\n", "The rig.\n![[rig.png]]\n\n")); // the source's line, as Malachite always wrote it
     assert.deepEqual(errors, []);
   } finally {
     await close();
@@ -1731,7 +1731,7 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
   }
 });
 
-test("Blocks: a callout is drawn as Read drew it: its kind's icon and colour, the title line; a folding one opens and shuts; nothing written", {
+test("Blocks: a callout is drawn: its kind's icon and colour, the title line; a folding one opens and shuts; nothing written", {
   skip,
   timeout: 120_000,
 }, async () => {
@@ -1789,7 +1789,7 @@ test("Blocks: a callout is drawn as Read drew it: its kind's icon and colour, th
   }
 });
 
-test("Blocks: a snippet's code is coloured as the editor colours it (Live's fence), in the theme, light and dark", {
+test("Blocks: a snippet's code is coloured as the editor colours it, in the theme, light and dark", {
   skip,
   timeout: 120_000,
 }, async () => {
@@ -2021,7 +2021,7 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
   }
 });
 
-test("Blocks: a picture embedded mid-sentence is drawn in its line, as Read drew it; a note embedded so stays a link", {
+test("Blocks: a picture embedded mid-sentence is drawn in its line; a note embedded so stays a link", {
   skip,
   timeout: 120_000,
 }, async () => {
@@ -2164,7 +2164,7 @@ test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl 
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    // Read's, Live's and Blocks' links open the note in Blocks; no Read, Live or Edit switch in its foot
+    // a link with any mode (read and live from older links) opens the note in Blocks; no mode switch in its foot
     for (const m of ["", "&mode=read", "&mode=live", "&mode=blocks"]) {
       await page.goto(base + m);
       await page.locator(".pm-doc h1", { hasText: "Tank fill" }).waitFor();

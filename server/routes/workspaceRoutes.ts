@@ -74,7 +74,7 @@ export const workspaceRoutes: Routes<Ctx> = {
     return { workspace: workspace(), open };
   },
   "GET /api/hubs": async () => infos(),
-  // removing a hub from the list (malachite#204): what only it brought is offered first; the removal forgets it,
+  // removing a hub from the list: what only it brought is offered first; the removal forgets it,
   // takes back its trust (as `malachite hub remove` does), and removes the packages ticked
   "POST /api/hubs/brought": async ({ body }) => {
     const id = String(body.id),
@@ -127,12 +127,12 @@ export const workspaceRoutes: Routes<Ctx> = {
   // About: the hub format and Paperboat's version (null: not installed); never starts paperboatd
   "GET /api/about": async () => ({ format: SCHEMA, paperboat: await paperboatVersion() }),
   "POST /api/launcher": async ({ body }) => {
-    // Manage runtimes… (paperboat#69); Show in Packages (a package made, malachite#204)
+    // Manage runtimes…; Show in Packages (a package made)
     await paperboat(["launcher", "--page", body.page === "packages" ? "packages" : "runtimes"]);
     return {};
   },
   "GET /api/apps": async () => await registryApps().catch(() => []),
   "GET /api/sessions": async () => {
-    return await paperboat(["session", "list"], undefined, 10_000).catch(() => []); // what runs now: Switch app… (paperboat-ui#129)
+    return await paperboat(["session", "list"], undefined, 10_000).catch(() => []); // what runs now: Switch app…
   },
 };

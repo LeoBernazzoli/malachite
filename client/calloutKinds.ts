@@ -1,7 +1,7 @@
-// The callout kinds (Obsidian's `> [!tip] Title`, malachite#51): each with its icon (one meaning each, in
+// The callout kinds (Obsidian's `> [!tip] Title`): each with its icon (one meaning each, in
 // agent-docs rebrand/icons.toml) and its colour role. An alias reads as its kind; an unknown kind as a note.
 // Roles, as the rebrand has them: most in ink, a tip or a success in the app's accent, red only for harm and
-// failure; a warning stays in ink (REBRAND: red is only for what failed).
+// failure; a warning stays in ink (red is only for what failed).
 import type { IconName } from "@paperboatlab/ui";
 
 export type Role = "ink" | "accent" | "danger";

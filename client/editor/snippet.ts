@@ -1,5 +1,5 @@
-// A snippet in place (malachite#146): a fenced block's code edited where it is, its language in a small field above
-// it, and for a language the hub runs (the app's list, the one Live uses) the cell below: Run (Ctrl Enter) and the
+// A snippet in place: a fenced block's code edited where it is, its language in a small field above
+// it, and for a language the hub runs (the app's list) the cell below: Run (Ctrl Enter) and the
 // output, as Malachite draws a cell today (the app portals it into `out`). On disk: the fence and its language.
 import type { Node } from "prosemirror-model";
 import { keymap } from "prosemirror-keymap";
@@ -53,7 +53,7 @@ export class SnippetView implements NodeView {
       }
     });
     head.appendChild(this.lang);
-    // a ```mermaid fence (Malachite draws no Mermaid: its source shows): Convert to a drawing, as Live had it
+    // a ```mermaid fence (Malachite draws no Mermaid: its source shows): Convert to a drawing
     this.convert = document.createElement("button");
     this.convert.type = "button";
     this.convert.className = "key quiet sm pm-convert";

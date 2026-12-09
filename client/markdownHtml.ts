@@ -1,5 +1,5 @@
-// Markdown to HTML for the Read view: `marked`, plus wikilinks (`[[note]]`, `[[note|text]]`), embeds
-// (`![[file]]`) and math (`$…$`, `$$…$$`, the kit's KaTeX, as Live draws it). A note is someone's text, maybe from a cloned hub: raw HTML is shown as text and a
+// Markdown to HTML for an embedded note and inline text: `marked`, plus wikilinks (`[[note]]`, `[[note|text]]`), embeds
+// (`![[file]]`) and math (`$…$`, `$$…$$`, the kit's KaTeX, as Blocks draws it). A note is someone's text, maybe from a cloned hub: raw HTML is shown as text and a
 // link may only go to http(s), mailto or inside the hub.
 import { ICONS, INLINE_MATH, mathHtml, type IconName } from "@paperboatlab/ui";
 import { calloutKind } from "./calloutKinds.ts";
@@ -15,8 +15,8 @@ const raw = (p: string) => `/api/raw?path=${encodeURIComponent(p)}`;
 /** Where a picture, a video or a sound goes: ReadView draws the kit's player or the picture into it. */
 const slot = (p: string, alt: string) =>
   `<span class="media-slot" data-path="${esc(p)}" data-alt="${esc(alt)}"></span>`;
-/** A registered icon as markup (the kit's <Icon>, for HTML made outside React). */
-/** A kit icon as HTML (Read's callouts, and Blocks' callout marker). */
+/** A registered icon as markup (the kit's <Icon>, for HTML made outside React): an embedded note's callouts, and Blocks'
+ *  callout marker. */
 export const icon = (name: IconName, cls = "") => {
   const [box, body, line] = ICONS[name] as readonly [string, string, true?];
   return `<svg class="pb-icon${line ? " line" : ""}${cls ? ` ${cls}` : ""}" viewBox="${box}" aria-hidden="true">${body}</svg>`;
@@ -34,8 +34,8 @@ type Wiki = Tokens.Generic & { embed: boolean; target: string; part: string; lab
 type Math = Tokens.Generic & { tex: string };
 const INLINE = new RegExp(`^${INLINE_MATH.source}`);
 
-/** `create`: a link to a file not written yet offers to create it (malachite#98); never in an example. `flat`: a note
- *  shown inside another (an embed's section, malachite#104): a picture still shows, any other embed is a link. */
+/** `create`: a link to a file not written yet offers to create it; never in an example. `flat`: a note
+ *  shown inside another (an embed's section): a picture still shows, any other embed is a link. */
 export function renderer(resolve: Resolve, here: string, create = false, flat = false) {
   const dir = here.includes("/") ? here.slice(0, here.lastIndexOf("/") + 1) : "";
   // a file a link names that isn't written yet: Create makes it at `to` when it is one Malachite starts
@@ -112,7 +112,7 @@ export function renderer(resolve: Resolve, here: string, create = false, flat = 
       },
     ],
     renderer: {
-      // a table's widths (pipeTable.ts) are Live's; any other HTML shows as text
+      // a table's widths comment (pipeTable.ts) is not shown; any other HTML shows as text
       html: (t: Tokens.HTML | Tokens.Tag) => (/^<!-- table widths: [\w ]+ -->\s*$/.test(t.text) ? "" : esc(t.text)),
       // an Obsidian callout (`> [!tip]+ Title`): its kind's icon and colour (calloutKinds.ts); `+` or `-` makes it
       // fold (a <details>, open or closed), its title the key
@@ -147,13 +147,13 @@ export function renderer(resolve: Resolve, here: string, create = false, flat = 
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return esc(t.text);
         const p = normal(decoded(dir + t.href));
         if (startable(p) && !resolve(p)) return missCard(p, t.text || p); // a diagram not drawn yet
-        if (!flat && CARD.test(p)) return `<span class="file-slot" data-path="${esc(p)}" data-part=""></span>`; // as Live draws ![](x.csv)
+        if (!flat && CARD.test(p)) return `<span class="file-slot" data-path="${esc(p)}" data-part=""></span>`; // as Blocks draws ![](x.csv)
         return mediaOf(p) && !flat ? slot(p, t.text) : `<img src="${raw(p)}" alt="${esc(t.text)}">`;
       },
     },
   });
   return Object.assign((md: string) => m.parse(md, { async: false }) as string, {
-    /** A line's Markdown (a table's cell in Live). */
+    /** A line's Markdown (a table's cell, say). */
     inline: (md: string) => m.parseInline(md, { async: false }) as string,
   });
 }

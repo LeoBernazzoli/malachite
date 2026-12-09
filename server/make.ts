@@ -1,9 +1,8 @@
-// Make a package (paperboat#259, P7; malachite#204; make-package-p7-3a9f.html): Malachite gathers, the CLI does the
+// Make a package: Malachite gathers, the CLI does the
 // work. Which files something takes comes from each kind's `make` endings (`paperboat addon kinds`: paperboat knows no
 // file types, each app and runtime declares its own); what the chosen ones become from `package make --dry-run`; the
 // make from `package make` (in the hub: `--hub`, which also adds the hub.toml entry; else `--to` a folder), then
-// `package install --from` it as its own call. Nothing here writes a package itself; the kit's MakePackage words it
-// (malachite#226).
+// `package install --from` it as its own call. Nothing here writes a package itself; the kit's MakePackage words it.
 import fs from "node:fs";
 import path from "node:path";
 import type { Run } from "./hubPackages.ts";
@@ -64,7 +63,7 @@ export async function makeDry(run: Run, root: string, name: string, abs: string[
     root,
     "--dry-run",
   ]);
-  if (dry.installed !== undefined) return { ...dry, installed: dry.installed }; // the CLI says it (paperboat#375); `package list` only for one older than that
+  if (dry.installed !== undefined) return { ...dry, installed: dry.installed }; // the CLI says it; `package list` only for one older than that
   const have: { name: string }[] = await run(["package", "list"]).catch(() => []);
   return { ...dry, installed: (Array.isArray(have) ? have : []).find((p) => p.name === name) ?? null };
 }
@@ -93,8 +92,8 @@ export async function make(
   };
 }
 
-/** The version make wrote, from the made folder's manifest (a CLI whose answer doesn't say it, older than
- *  paperboat#375): `[package] version`, or "" when it can't be read. */
+/** The version make wrote, from the made folder's manifest (for a CLI whose answer
+ *  doesn't say it): `[package] version`, or "" when it can't be read. */
 export function madeVersion(folder: string): string {
   try {
     const toml = fs.readFileSync(path.join(folder, "paperboat-package.toml"), "utf8");

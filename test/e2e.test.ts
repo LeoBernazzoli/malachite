@@ -169,7 +169,7 @@ test("a cell in an example where it is runs, and writes nothing in its folder", 
   assert.deepEqual(list(), before, "the example's folder is as it was");
 });
 
-/** A paperboatd at 0.2.0-beta.9 or newer (read-only projects, pb#91), or why there is none. */
+/** A paperboatd at 0.2.0-beta.9 or newer (read-only projects), or why there is none. */
 function newDaemon(): string | { skip: string } {
   if (!daemon) return { skip: "no paperboatd" };
   let v = "";

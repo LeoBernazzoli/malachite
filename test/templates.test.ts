@@ -1,4 +1,4 @@
-// Templates (paperboat#259, P7; malachite#204): a package's notes made templates, the add-on kind `template` Malachite
+// Templates: a package's notes made templates, the add-on kind `template` Malachite
 // declares (addons.toml, `make = [".md"]`). `malachite template install <name> --path <dir>` keeps its .md files in
 // $PAPERBOAT_HOME/templates/<name>/, for every hub; `uninstall` takes them back; `list --json` says what is there.
 import assert from "node:assert/strict";

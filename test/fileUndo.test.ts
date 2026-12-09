@@ -1,4 +1,4 @@
-// Undo in Files (malachite#207, paperboat-ui#205): a rename or move, Move to trash (no question now) and a new file are
+// Undo in Files: a rename or move, Move to trash (no question now) and a new file are
 // steps; Ctrl Z and Ctrl Shift Z in the tree take them back and do them again, as does the toast's key; a step the
 // disk no longer allows says why and changes nothing. The trash is the kit's list. In a browser: needs the built page
 // and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
@@ -81,7 +81,7 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
     await waitFor(() => !there("b.md"));
     assert.equal(await page.getByRole("dialog").count(), 0, "no question before the trash");
     await toast("Moved b.md to the trash");
-    // the focus stays in the tree, on the row in its place: Ctrl Z at once (malachite#236, paperboat-ui#232)
+    // the focus stays in the tree, on the row in its place: Ctrl Z at once
     await waitFor(() => page.evaluate(() => !!document.activeElement?.closest(".files-tree")));
     await page.keyboard.press("Control+z");
     await waitFor(() => there("b.md"));

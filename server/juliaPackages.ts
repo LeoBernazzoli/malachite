@@ -12,7 +12,7 @@ import type { Hub } from "./hub.ts";
 export class PackageError extends Error {}
 
 /** What every lease on a hub asks for beside its project: an example's runtime may read and run it but never
- *  write into it (`readonly`, pb#91), which paperboatd enforces on every backend or refuses the backend. */
+ *  write into it (`readonly`), which paperboatd enforces on every backend or refuses the backend. */
 export const readonly = (hub: Pick<Hub, "example">) => (hub.example ? { readonly: true } : {});
 
 /** The packages a Manifest.toml records from a registry or a repository (not the standard library's, nor a

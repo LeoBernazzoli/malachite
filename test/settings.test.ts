@@ -1,4 +1,4 @@
-// settings.json, every app's (paperboat-ui#124): GET is the file as it is, PUT a patch of the keys that changed, written
+// settings.json, every app's: GET is the file as it is, PUT a patch of the keys that changed, written
 // by `paperboat settings set` (the CLI's lock; here a stand-in that merges as it does), and a change made anywhere
 // reaches the page on /events at once.
 import assert from "node:assert/strict";

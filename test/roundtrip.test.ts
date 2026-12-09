@@ -1,4 +1,4 @@
-// The one-mode editor's golden rule (malachite#142): a note opened and saved unchanged is the same file, byte for
+// The one-mode editor's golden rule: a note opened and saved unchanged is the same file, byte for
 // byte. Over every .md in paperboat-examples (PAPERBOAT_EXAMPLES_DIR, as CI checks it out) and over test/roundtrip/,
 // the hard cases kept here so the rule is checked without a checkout too. An edit rewrites only the block it touched.
 import assert from "node:assert/strict";
@@ -61,7 +61,7 @@ test("what the schema can't hold is a raw block, kept as written", () => {
     ["heading", "table", "raw", "raw"],
     "a table is a table (#147), its widths comment its own; HTML and a reference definition are raw",
   );
-  assert.deepEqual(doc.child(1).attrs.widths, [4, 0], "Live's widths, the table's");
+  assert.deepEqual(doc.child(1).attrs.widths, [4, 0], "the widths comment, the table's");
   assert.equal(serialize(doc), text);
 });
 
@@ -96,7 +96,7 @@ test("a ragged table (rows of other lengths, as pasted HTML or another app's fil
   );
 });
 
-test("a table's model (Live's grid's): sorted, a width set, the header off and on, written back as Live writes it", () => {
+test("a table's model (the grid's): sorted, a width set, the header off and on, written back as pipe text", () => {
   const text = "| step | level |\n| ---- | ----: |\n| 2    |  0.57 |\n| 10   |  0.42 |\n| 1    |   0.9 |\n\nEnd.\n";
   const doc = parse(text),
     t = tableOf(doc.firstChild!);

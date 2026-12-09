@@ -1,4 +1,4 @@
-// A note's quick diagram (malachite#45): boxes, decisions and labels joined by arrows, kept beside the note as
+// A note's quick diagram: boxes, decisions and labels joined by arrows, kept beside the note as
 // `diagrams/<note>-<n>.diagram.svg`. The file is the picture (any viewer draws it, and its own <style> follows the
 // reader's light or dark), and its <metadata id="malachite-diagram"> holds what Malachite edits, as JSON with one
 // line per shape and per arrow, so a diff reads. Pure functions: written the same every time (byte-stable).
@@ -331,7 +331,7 @@ export function diagramPath(note: string, taken: (p: string) => boolean): string
 }
 export const isDiagram = (p: string) => p.toLowerCase().endsWith(".diagram.svg");
 /** A path as an image line's destination: a space, a parenthesis, `<`, `>`, `#`, `?` or `%` percent-encoded, so CommonMark, GitHub
- *  and Live all read `![…](diagrams/Tank run (v2)-1.diagram.svg)` as a picture; other letters (é, 水) stay as they are. */
+ *  and Blocks all read `![…](diagrams/Tank run (v2)-1.diagram.svg)` as a picture; other letters (é, 水) stay as they are. */
 export const linkPath = (p: string) =>
   p.replace(/[%\s()<>#?]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 /** Where Start over keeps a diagram it can't read: beside it, `<name>.backup-YYYYMMDD-HHMMSS.svg` (a plain picture). */

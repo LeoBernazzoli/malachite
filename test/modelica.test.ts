@@ -1,6 +1,6 @@
 // A .mo file with a /* block comment */ opens in the editor (no Articula installed: it opens here), highlighted,
 // with no error on the page: the kit's Modelica grammar called this.token, which CodeMirror calls bare, so it threw
-// and the page could blank (paperboat-ui#135). Needs the built page and a Chrome, as keys.test.ts.
+// and the page could blank. Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

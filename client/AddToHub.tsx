@@ -1,4 +1,4 @@
-// Add to this hub… (malachite#204; hub-packages-p7-3a9f.html, section 2): the packages you have that the hub doesn't ask
+// Add to this hub…: the packages you have that the hub doesn't ask
 // for, one chosen; it goes in hub.toml [packages] at ^ the version you have. Words: hubNotice.ts's addWords, addChoices.
 import { ChoiceList, Dialog, Key } from "@paperboatlab/ui";
 import { useEffect, useState } from "react";

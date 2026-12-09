@@ -1,4 +1,4 @@
-// Undo history (malachite#207, paperboat-ui#205): a note or file keeps its undo while other files show, in Blocks, in
+// Undo history: a note or file keeps its undo while other files show, in Blocks, in
 // Edit source and in the code editor; a note changed on disk while it shows is drawn again (it wasn't: the editor
 // kept its first text), and that change is one more step to undo. In a browser: needs the built page and a Chrome,
 // as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.

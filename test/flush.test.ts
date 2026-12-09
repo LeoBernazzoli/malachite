@@ -1,5 +1,5 @@
 // A pick the page hasn't written yet when it goes (a morph, a close) is flushed in a request that outlives it
-// (paperboat-ui#131's SettingsIO.flush: a keepalive PUT). A stand-in CLI whose first write hangs, then fails: only
+// (the kit's SettingsIO.flush: a keepalive PUT). A stand-in CLI whose first write hangs, then fails: only
 // the flush can get the pick into settings.json.
 import assert from "node:assert/strict";
 import fs from "node:fs";

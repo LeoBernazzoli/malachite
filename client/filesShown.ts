@@ -1,4 +1,4 @@
-// Files › Important or All (malachite#95) is the setting `malachite.files` in settings.json (the kit's schema); before
+// Files › Important or All is the setting `malachite.files` in settings.json (the kit's schema); before
 // it, `[files] show` in malachite.toml, read here once to move it.
 import { parseToml, type TomlTable } from "@paperboatlab/ui";
 

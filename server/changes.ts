@@ -1,4 +1,4 @@
-// Package changes (paperboat#258): paperboatd passes on `packages.changed` after every install, update or remove,
+// Package changes: paperboatd passes on `packages.changed` after every install, update or remove,
 // wherever it was made (the Launcher, a terminal, another app). Malachite acts on those that touch a kind it uses,
 // with no restart for a new package: the runtimes' paths have the user's environment, so a running session imports it
 // (Python once its import caches are cleared, which the sessions do on the news), and completions are asked of the
@@ -64,7 +64,7 @@ export function newsNote(n: PackageNews): Said & { restart: string[] } {
   const by = n.package ? `from ${n.package.name}${n.package.version ? ` ${n.package.version}` : ""} · ` : "";
   const langs = (l: { kind: string }[]) =>
     [...new Set(l.map((a) => LANG[a.kind]).filter(Boolean))].join(" and ") || "the";
-  // a template is for New note › From a template, never cells, and no session loads it (malachite#232)
+  // a template is for New note › From a template, never cells, and no session loads it
   const template = (a: { kind: string }) => a.kind === "template";
   const names = (l: { name: string }[]) => l.map((a) => a.name).join(", ");
   if (n.updated.length) {

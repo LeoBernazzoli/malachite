@@ -1,4 +1,4 @@
-// The table's grid (malachite#64): a GFM pipe table read and written back as identical GFM, every edit kept an
+// The table's grid: a GFM pipe table read and written back as identical GFM, every edit kept an
 // aligned pipe table, and a spreadsheet's tab-separated paste.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -117,7 +117,7 @@ test("tables are found outside code fences, with their widths comment", () => {
   );
 });
 
-test("Edit's text: the cell a position is in, and where its text is", async () => {
+test("the source's table text: the cell a position is in, and where its text is", async () => {
   const { cellAt, cellSpan } = await import("../client/pipeTable.ts");
   const row = "| Fill | open  |         42 |";
   assert.deepEqual(

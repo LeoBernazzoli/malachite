@@ -1,4 +1,4 @@
-// New note from a template in the page (malachite#204; new-note-template-p7-3a9f.html, approved 2026-12-07). With no
+// New note from a template in the page. With no
 // template installed, Note › New note from a template… stays, greyed, and says why, as it does on New note's caret (the
 // kit SplitKey, its press a blank note). With some, the caret says how many and opens the picker, as the command search
 // does; the kit Dialog lists them by package with a look at how the chosen one starts, the filter narrows them; Next…
@@ -49,7 +49,7 @@ else console.log("[]");
     assert.equal(await item.isDisabled(), true);
     await page.getByText("no templates: Make a package from these… makes some").waitFor();
     await page.keyboard.press("Escape");
-    // and on New note's caret (the kit SplitKey, the owner's choice 2026-12-07): Blank note, From a template… greyed
+    // and on New note's caret (the kit's SplitKey): Blank note, From a template… greyed
     const caret = page.getByRole("button", { name: "New note: more" });
     await caret.click();
     const ways = page.getByRole("menu", { name: "New note" });
@@ -113,7 +113,7 @@ else console.log("[]");
     await dlg.getByRole("textbox", { name: "Find a template" }).fill("");
     await dlg.locator(".choice-row", { hasText: "Run log" }).click();
 
-    // Next… (here Enter, from the radio the click left the focus on: malachite#234) asks the name; the note is made in
+    // Next… (here Enter, from the radio the click left the focus on) asks the name; the note is made in
     // the open folder and opened
     assert.equal(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type), "radio");
     await page.keyboard.press("Enter");

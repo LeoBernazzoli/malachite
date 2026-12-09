@@ -1,5 +1,5 @@
-// An embed in place (malachite#148, #149, #150): a line that is only ![[file]] or ![alt](path) is drawn whole by the
-// app, as Live draws it: a diagram (its surface opens in place to edit), a flow card, a note's section, a run card,
+// An embed in place: a line that is only ![[file]] or ![alt](path) is drawn whole by the
+// app: a diagram (its surface opens in place to edit), a flow card, a note's section, a run card,
 // media; a draft (a new diagram from '/') is the drawing surface until Done writes the file.
 import type { Node } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
@@ -17,7 +17,7 @@ export type EmbedAttrs = {
   accept: string | null;
 };
 /** What the app draws: the embed's parts, and how it changes it (a draft written, a caption) or takes it out. */
-/** `inline`: a picture, a video or a sound embedded mid-sentence (drawn in its line, as Read drew it; no caption field). */
+/** `inline`: a picture, a video or a sound embedded mid-sentence (drawn in its line; no caption field). */
 export type EmbedSlot = EmbedAttrs & {
   set: (attrs: Partial<EmbedAttrs>) => void;
   remove: () => void;
@@ -73,7 +73,7 @@ export class EmbedView implements NodeView {
     return {
       ...(this.node.attrs as EmbedAttrs),
       // a draft written is no step of its own: one undo takes back the '/' pick that made it, as any kind's. Another
-      // pick for one drawn is a step (malachite#235: Ctrl Z brings back what it embedded)
+      // pick for one drawn is a step (Ctrl Z brings back what it embedded)
       set: (attrs) => {
         const p = at();
         if (p !== undefined)
@@ -129,7 +129,7 @@ export function insertEmbed(view: EditorView, attrs: Partial<EmbedAttrs>) {
   view.focus();
 }
 
-/** A media file a line names mid-sentence (`![[pic.png]]`, `![alt](clip.mp4)`): drawn there by the app, as Read drew it. */
+/** A media file a line names mid-sentence (`![[pic.png]]`, `![alt](clip.mp4)`): drawn there by the app. */
 export function inlineMedia(
   slots: EmbedSlots | undefined,
   e: { wiki: boolean; target: string; alt: string },

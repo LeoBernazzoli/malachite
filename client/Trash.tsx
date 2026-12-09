@@ -1,4 +1,4 @@
-// The hub's trash (in the Files panel, behind its Trash key): the kit's list (paperboat-ui#205), the same in every
+// The hub's trash (in the Files panel, behind its Trash key): the kit's list, the same in every
 // app, read from this server. Restore puts it back (beside a newcomer that took its name); Delete forever and Empty
 // trash ask first. Every action is a line in the activity log.
 import { keptWords, Trash } from "@paperboatlab/ui/files";
@@ -7,7 +7,7 @@ import { api, type HubConf, type Trashed } from "./api.ts";
 
 const DAY = 86400_000;
 /** The hub's `keep`, as the Files panel's head says it beside "Trash" (it is the list's title here, so the kit's own
- *  head isn't shown): the kit's words, the same in every app (paperboat-ui#220). */
+ *  head isn't shown): the kit's words, the same in every app. */
 export const kept = (keep: HubConf["keep"]) => keptWords(keep === "90d" ? 90 * DAY : keep === "1y" ? 365 * DAY : null);
 
 export function HubTrash({

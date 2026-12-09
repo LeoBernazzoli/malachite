@@ -1,8 +1,8 @@
-// The drawing surface (malachite#45), on React Flow as the kit's node canvas is: boxes, decisions and labels,
+// The drawing surface, on React Flow as the kit's node canvas is: boxes, decisions and labels,
 // arrows from a shape's port dots that snap to the nearest shape, double click to type, moves that snap to an 8 px
 // grid and to the other shapes' edges and centres (with a guide), frame select, Shift click, align and distribute,
 // Del, and the kit's undo. Its arrows are drawn by diagram.ts's `route`, as the saved picture draws them.
-// `DiagramEmbed` is a note's figure in Live (Edit opens the surface in place), `DiagramFile` a .diagram.svg opened
+// `DiagramEmbed` is a note's figure in Blocks (Edit opens the surface in place), `DiagramFile` a .diagram.svg opened
 // on its own; both save the file through `save`.
 import "@xyflow/react/dist/base.css";
 import {
@@ -210,7 +210,7 @@ function ArrowEdge({ id, source, target, data, selected }: EdgeProps<AE>) {
 const nodeTypes = { shape: ShapeNode },
   edgeTypes = { arrow: ArrowEdge };
 
-/** `states`: the window's kept histories (paperboat-ui#205): a diagram file keeps its undo while other files show. */
+/** `states`: the window's kept histories: a diagram file keeps its undo while other files show. */
 type SurfaceProps = {
   diagram: Diagram;
   path: string;
