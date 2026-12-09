@@ -535,6 +535,35 @@
       "from": "kit"
     },
     {
+      "id": "screenshot.annotate",
+      "label": "Screenshot and annotate…",
+      "menu": [
+        "View"
+      ],
+      "keys": [
+        "Alt S"
+      ],
+      "from": "kit"
+    },
+    {
+      "id": "screenshot.copy",
+      "label": "Screenshot the window to the clipboard",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
+      "id": "screenshot.retake",
+      "label": "Retake the last screenshot",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "from": "kit"
+    },
+    {
       "id": "note.runCell",
       "label": "Run the cell at the caret",
       "menu": [

@@ -126,6 +126,8 @@ import { NO_TEMPLATES, templateAskNote, templateCount, type TemplateRow, type Te
 import { clashToast, failedToast, installedToast, unreadToast, type Brought } from "./hubAsk.ts";
 import { hubNeedRows, noticeWords, type HubNeedRow } from "./hubNotice.ts";
 import { NeedsNotice, useNeeds } from "@paperboatlab/ui/packages";
+import { useScreenshot } from "@paperboatlab/ui/annotate";
+import { screenshotSave } from "./screenshot.ts";
 import {
   api,
   fileOps,
@@ -2142,6 +2144,15 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     }, fail);
   };
 
+  // Screenshot and annotate (Alt S, the kit's): Save puts the files into the hub's screenshots/, over the ones
+  // there (they go to the trash); none in an example
+  const shot = useScreenshot({
+    app: "malachite",
+    folder: hub?.name,
+    save: ws && !ro ? screenshotSave(api.upload) : null,
+    notify: show,
+  });
+
   // ── the commands: the menu bar, the command search (Ctrl K) and the shortcuts read this one list (commands.ts) ──
   const editing = () => !ro && !!note && !note.sealed && mode === "source" && !!liveView.current;
   const commands: Command[] = malachiteCommands({
@@ -2290,6 +2301,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       switchApp: openSwitcher,
     },
   });
+  commands.push(...shot.commands);
   useShortcuts(commands);
   // F1: the docs' page of the panel, page or dialog with the focus (its help id); elsewhere, Malachite's docs
   useEffect(() => {
@@ -3505,6 +3517,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
             />
           </HelpScope>
         )}
+        {shot.element}
         <Toasts toasts={toasts} onDismiss={dismiss} />
         <HelpScope id={HELP["server-gone"]}>
           <ServerGone app="Malachite" />
