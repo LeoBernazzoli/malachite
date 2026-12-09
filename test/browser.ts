@@ -1,7 +1,8 @@
-// What the browser tests share: the Chrome to drive, why a test is skipped without one, a temporary folder, and the
+// What the browser tests share: the Chrome to drive, why a test is skipped without one, a temporary folder and hub, and the
 // app itself (the server on a free port, its environment kept inside the test's folder, and a browser).
 // A browser test needs the built page (npm run build) and a Chrome or Chromium: set CHROME, or have one where Linux
 // keeps it. Without either it is skipped.
+import assert from "node:assert/strict";
 import fs from "node:fs";
 import type http from "node:http";
 import os from "node:os";
@@ -33,6 +34,13 @@ export const PAPERBOAT_WINDOW = `window.paperboatWindow = { platform: "linux", m
 
 /** A new empty folder under the system's temporary folder, by its real path (the server compares real paths). */
 export const tempDir = (prefix: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+
+/** An empty hub at `dir`, folders made: its `.malachite/hub.toml`, schema 3. */
+export function makeHub(dir: string, o: { id: string; name: string }) {
+  fs.mkdirSync(path.join(dir, ".malachite"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".malachite", "hub.toml"), `id = "${o.id}"\nname = "${o.name}"\nschema = 3\n`);
+  return dir;
+}
 
 export interface App {
   server: http.Server;
@@ -74,4 +82,14 @@ export async function startApp(
       fs.rmSync(o.tmp, { recursive: true, force: true, maxRetries: 5 }); // the server may still be writing in the hub
     },
   };
+}
+
+/** Waits up to `ms` for `file` to read as `want` (or to pass it, a test), then asserts it does. */
+export async function waitForFile(file: string, want: string | ((text: string) => boolean), ms = 8000) {
+  const read = () => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+  const ok = (t: string) => (typeof want === "string" ? t === want : want(t));
+  const end = Date.now() + ms;
+  while (!ok(read()) && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+  if (typeof want === "string") assert.equal(read(), want);
+  else assert.ok(ok(read()), read());
 }

@@ -9,24 +9,9 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
 import { fromSvg, toSvg } from "../server/diagram.ts";
+import { chrome, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
 const NOTE =
   "---\ntags: [tank]\n---\n# Tank fill\n\nThe level follows $\\dot h = q/A$, see [[Pump notes]].\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
 
@@ -34,32 +19,22 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-blocks-")));
+  const tmp = tempDir("malachite-blocks-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "tank.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_blockstest", name: "blocks" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_blockstest"\nname = "blocks"\nschema = 3\n');
   fs.writeFileSync(file, NOTE);
   fs.writeFileSync(path.join(hub, "notes", "Pump notes.md"), "# Pump notes\n");
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/tank.md&mode=blocks`);
     const doc = page.locator(".pm-doc");
     await doc.waitFor();
     // drawn, no syntax: the heading, the link's words, the math drawn, the table kept as written
@@ -130,10 +105,7 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
       }
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -141,34 +113,24 @@ test("Blocks: '/' opens the menu on its line, below it or above it, and the fiel
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-slash-")));
+  const tmp = tempDir("malachite-slash-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "tank.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_slashtest", name: "slash" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_slashtest"\nname = "slash"\nschema = 3\n');
   const body =
     "# Tank fill\n\nThe first line.\n\n" +
     Array.from({ length: 30 }, (_, i) => `Line ${i + 1} of filler text.\n`).join("\n");
   fs.writeFileSync(file, body);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (ok: (t: string) => boolean) => {
-    const end = Date.now() + 8000;
-    while (!ok(read()) && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.ok(ok(read()), read());
-  };
+  const saved = (ok: (t: string) => boolean) => waitForFile(file, ok);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/tank.md&mode=blocks`);
     const doc = page.locator(".pm-doc");
     await doc.locator("p", { hasText: "The first line." }).click();
     await page.keyboard.press("End");
@@ -231,10 +193,7 @@ test("Blocks: '/' opens the menu on its line, below it or above it, and the fiel
     assert.equal(await page.locator(".search.line").count(), 0);
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -242,24 +201,13 @@ test("Blocks: a '/' pick is one step: one undo after each kind gives the line ba
   skip,
   timeout: 180_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-undo-")));
+  const tmp = tempDir("malachite-undo-");
   const hub = path.join(tmp, "hub"),
     file = path.join(hub, "notes", "u.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_undotest", name: "undo" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_undotest"\nname = "undo"\nschema = 3\n');
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
@@ -275,7 +223,7 @@ test("Blocks: a '/' pick is one step: one undo after each kind gives the line ba
     ];
     for (const [label, want] of kinds) {
       fs.writeFileSync(file, "Start.\n\nx\n");
-      await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/u.md&mode=blocks`);
+      await page.goto(`${url}?open=notes/u.md&mode=blocks`);
       const doc = page.locator(".pm-doc");
       await doc.locator("p", { hasText: /^x$/ }).click();
       await page.keyboard.press("End");
@@ -289,10 +237,7 @@ test("Blocks: a '/' pick is one step: one undo after each kind gives the line ba
     }
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -300,32 +245,22 @@ test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' make
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-eq-")));
+  const tmp = tempDir("malachite-eq-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "tank.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_eqtest", name: "eq" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_eqtest"\nname = "eq"\nschema = 3\n');
   const NOTE_EQ = "# Tank fill\n\nThe level falls as\n\n$$\nh(t) = h_0 - k t\n$$\n\nEnd.\n";
   fs.writeFileSync(file, NOTE_EQ);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/tank.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       eq = doc.locator(".pm-math").first();
     await eq.locator(".katex").waitFor();
@@ -378,10 +313,7 @@ test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' make
     assert.doesNotMatch(read(), /\$\$\n\n\$\$/);
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -389,12 +321,11 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-eq2-")));
+  const tmp = tempDir("malachite-eq2-");
   const hub = path.join(tmp, "hub"),
     dir = path.join(hub, "notes");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_eq2test", name: "eq2" });
   fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_eq2test"\nname = "eq2"\nschema = 3\n');
   const files: Record<string, string> = {
     "last.md": "Text\n\n$$\nx\n$$\n",
     "first.md": "$$\ny\n$$\n\nText\n",
@@ -402,23 +333,14 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
     "all.md": "# T\n\nOne two.\n\nThree.\n",
   };
   for (const [f, t] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), t);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
-  const saved = async (f: string, want: string) => {
-    const end = Date.now() + 8000;
-    while (read(f) !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(f), want);
-  };
+  const saved = (f: string, want: string) => waitForFile(path.join(dir, f), want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const base = url;
     const open = async (f: string) => {
       await page.goto(`${base}?open=notes/${f}&mode=blocks`);
       await page.locator(".pm-doc").waitFor();
@@ -461,10 +383,7 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
     await saved("all.md", "# T\n\nX\n\nThree.\n");
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -472,27 +391,17 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-code-")));
+  const tmp = tempDir("malachite-code-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "fit.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_codetest", name: "code" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_codetest"\nname = "code"\nschema = 3\n');
   const NOTE_C = "# Fit\n\n```julia\nh = [0.42, 0.57]\n```\n\n```toml\ntolerance = 1e-6\n```\n\nEnd.\n";
   fs.writeFileSync(file, NOTE_C);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
@@ -514,7 +423,7 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
       runs.push({ hash: JSON.parse(route.request().postData()!).hash, text: read() });
       await route.fulfill({ json: { state: "queued", outputs: [] } });
     });
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/fit.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/fit.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       jl = doc.locator(".pm-code").first(),
       toml = doc.locator(".pm-code").nth(1);
@@ -575,10 +484,7 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
     await saved(after.replace("```toml", "```python").replace("End.\n", "End.\n\n```julia\nx = 1\n```\n"));
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -586,32 +492,22 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-grid-")));
+  const tmp = tempDir("malachite-grid-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "r.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_gridtest", name: "grid" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_gridtest"\nname = "grid"\nschema = 3\n');
   const NOTE_T = "## Readings\n\n| step | level |\n| ---- | ----: |\n| 1    |  0.42 |\n\nEnd.\n";
   fs.writeFileSync(file, NOTE_T);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/r.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/r.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       grid = doc.locator(".pm-grid").first();
     await grid.locator("td", { hasText: "0.42" }).waitFor();
@@ -681,7 +577,7 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     // what Live's grid had (its toolbar, TableBar): sort, the header off and on, a column's width, a spreadsheet's paste
     await grid.locator("td", { hasText: "0.425" }).click();
     await bar.getByRole("button", { name: /^Sort/ }).click(); // sorted A–Z already: Z–A
-    await until((t) => /\|  2   \|  0\.57 \|\n\|  1   \| 0\.425 \|$/.test(t), "sorted Z–A by the level");
+    await until((t) => /\| {2}2 {3}\| {2}0\.57 \|\n\| {2}1 {3}\| 0\.425 \|$/.test(t), "sorted Z–A by the level");
     await bar.getByRole("button", { name: "Header" }).click();
     await until(
       (t) => /^## Readings\n\n\| +\| +\|\n\| :-+: \| -+: \|\n\| step \| level \|\n/.test(t),
@@ -739,10 +635,7 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     await until((t) => !t.includes("ok"), "one undo takes the paste back");
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -750,13 +643,12 @@ test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draw
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bdiag-")));
+  const tmp = tempDir("malachite-bdiag-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "tank.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bdiagtest", name: "bdiag" });
   fs.mkdirSync(path.join(hub, "notes", "diagrams"), { recursive: true });
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bdiagtest"\nname = "bdiag"\nschema = 3\n');
   const loop = toSvg({
     shapes: [
       { id: "n1", kind: "box", text: "Fill", x: 0, y: 0, w: 120, h: 48 },
@@ -767,24 +659,15 @@ test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draw
   fs.writeFileSync(path.join(hub, "notes", "diagrams", "loop.diagram.svg"), loop);
   const NOTE_D = "# Tank\n\n![The loop](diagrams/loop.diagram.svg)\n\nThe steps.\n";
   fs.writeFileSync(file, NOTE_D);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = () => fs.readFileSync(file, "utf8"),
     svg1 = path.join(hub, "notes", "diagrams", "tank-1.diagram.svg");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/tank.md&mode=blocks`);
     const doc = page.locator(".pm-doc");
     // the diagram drawn in place, as Live draws it; Edit opens its surface there, Done unchanged writes the same bytes
     const fig = doc.locator(".pm-embed .dg-fig");
@@ -846,10 +729,7 @@ test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draw
     assert.ok(fs.existsSync(svg1));
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -857,14 +737,13 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bembed-")));
+  const tmp = tempDir("malachite-bembed-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "test.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bembedtest", name: "bembed" });
   fs.mkdirSync(path.join(hub, "notes"));
   fs.mkdirSync(path.join(hub, "flows"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bembedtest"\nname = "bembed"\nschema = 3\n');
   fs.writeFileSync(
     path.join(hub, "notes", "Pump notes.md"),
     "# Pump notes\n\nIntro.\n\n## Curve\n\nThe head falls with flow.\n",
@@ -875,23 +754,14 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
   );
   const NOTE_E = "# Pump test\n\nThe run.\n";
   fs.writeFileSync(file, NOTE_E);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/test.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/test.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       picker = page.locator(".search.line");
     await doc.locator("p", { hasText: "The run." }).waitFor();
@@ -1033,10 +903,7 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
     assert.ok(fs.existsSync(path.join(hub, "Pump log.md")));
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -1044,7 +911,7 @@ test("Blocks: an embed written with a folder path (![[flows/mix.psf]], ![[notes/
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bembedpath-")));
+  const tmp = tempDir("malachite-bembedpath-");
   const hub = path.join(tmp, "hub"),
     file = path.join(hub, "notes", "test.md");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
@@ -1065,17 +932,12 @@ test("Blocks: an embed written with a folder path (![[flows/mix.psf]], ![[notes/
   );
   const NOTE_P = "# Pump test\n\n![[flows/mix.psf]]\n\n![[notes/Pump notes#Curve]]\n";
   fs.writeFileSync(file, NOTE_P);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/test.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/test.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       picker = page.locator(".search.line");
     await doc.locator(".pm-embed .flowcard").waitFor();
@@ -1099,10 +961,7 @@ test("Blocks: an embed written with a folder path (![[flows/mix.psf]], ![[notes/
     }
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -1110,14 +969,13 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bmedia-")));
+  const tmp = tempDir("malachite-bmedia-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "photos.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bmediatest", name: "bmedia" });
   fs.mkdirSync(path.join(hub, "notes"));
   fs.mkdirSync(path.join(hub, "media"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bmediatest"\nname = "bmedia"\nschema = 3\n');
   // a 64 × 40 PNG, drawn by the browser itself
   const probe = await chromium.launch({ executablePath: chrome });
   const png = Buffer.from(
@@ -1137,25 +995,14 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
   fs.writeFileSync(path.join(hub, "media", "log.csv"), "t\n1\n"); // a name a dropped file will share
   const NOTE_M = "# Photos\n\nThe rig.\n";
   fs.writeFileSync(file, NOTE_M);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(
-      `http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/photos.md&mode=blocks`,
-    );
+    await page.goto(`${url}?open=notes/photos.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       picker = page.locator(".search.line");
     await doc.locator("p", { hasText: "The rig." }).waitFor();
@@ -1264,7 +1111,7 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
     await saved(now2.replace("# Photos\n", "# Photos\n\n[[notes/log.csv]]\n"));
     // the source's paste (an old ?mode=edit link opens it) shares the upload: a ![[…]] line of its own
     const before = read();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/photos.md&mode=edit`);
+    await page.goto(`${url}?open=notes/photos.md&mode=edit`);
     await page.locator(".cm-line", { hasText: "The rig." }).click();
     await page.locator(".cm-content").evaluate((el, b64) => {
       const dt = new DataTransfer();
@@ -1274,10 +1121,7 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
     await saved(before.replace("The rig.\n", "The rig.\n![[rig.png]]\n\n")); // the source's line, as Live always wrote it
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -1285,35 +1129,23 @@ test("Blocks: '$' opens a formula popover at the caret, '[[' the link picker; af
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-binline-")));
+  const tmp = tempDir("malachite-binline-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "tank.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_binlinetest", name: "binline" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_binlinetest"\nname = "binline"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "notes", "Pump notes.md"), "# Pump notes\n\n## Curve\n\nThe head falls.\n");
   fs.writeFileSync(path.join(hub, "notes", "Valve log.md"), "# Valve log\n");
   const NOTE_I = "# Tank\n\nThe level\n";
   fs.writeFileSync(file, NOTE_I);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
-  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`${base}/?open=notes/tank.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/tank.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       para = doc.locator("p").first(),
       pop = page.locator(".pm-mathpop"),
@@ -1417,10 +1249,7 @@ test("Blocks: '$' opens a formula popover at the caret, '[[' the link picker; af
     await page.locator(".crumb b", { hasText: "Pump notes.md" }).waitFor();
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -1428,30 +1257,24 @@ test("Blocks: over the line, the formula popover's field sits at the bottom touc
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bmathup-")));
+  const tmp = tempDir("malachite-bmathup-");
   const hub = path.join(tmp, "hub"),
     file = path.join(hub, "notes", "long.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bmathuptest", name: "bmathup" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bmathuptest"\nname = "bmathup"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "notes", "Valve log.md"), "# Valve log\n");
   const NOTE_L =
     "# Long\n\n" +
     Array.from({ length: 30 }, (_, i) => `Line ${i + 1}.`).join("\n\n") +
     "\n\nSee [[Pump notes|the pump]].\n\nLast\n";
   fs.writeFileSync(file, NOTE_L);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = () => fs.readFileSync(file, "utf8");
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 700 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/long.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/long.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       pop = page.locator(".pm-mathpop"),
       last = doc.locator("p", { hasText: "Last" });
@@ -1505,10 +1328,7 @@ test("Blocks: over the line, the formula popover's field sits at the bottom touc
     assert.equal(await doc.locator(".cm-lp-wiki").evaluate((e) => e.firstChild!.textContent), "the pump");
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -1516,32 +1336,21 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bhandle-")));
+  const tmp = tempDir("malachite-bhandle-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "h.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bhandletest", name: "bhandle" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bhandletest"\nname = "bhandle"\nschema = 3\n');
   const NOTE_H = "# Tank\n\nFirst.\n\nSecond.\n\n$$\nx^2\n$$\n\n- a\n- b\n";
   fs.writeFileSync(file, NOTE_H);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/h.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/h.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       handle = page.locator(".pm-handle");
     // the note's blocks by their place: Tank, First., Second., the equation, the list
@@ -1645,10 +1454,7 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
     assert.equal(await doc.locator("h1.pm-bsel").count(), 1, "from Tank (not the Shift click's three)");
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -1656,35 +1462,23 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bclip-")));
+  const tmp = tempDir("malachite-bclip-");
   const hub = path.join(tmp, "hub"),
     file = path.join(hub, "notes", "c.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bcliptest", name: "bclip" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bcliptest"\nname = "bclip"\nschema = 3\n');
   const NOTE_C =
     "# Clip\n\nThe level follows $x^2$, see [[Pump notes|the pump]].\n\n| a |b|\n|-|-|\n| 1 | 2|\n\n$$\nq = k\\sqrt{h}\n$$\n\nEnd.\n";
   fs.writeFileSync(file, NOTE_C);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
-  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
-    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(url).origin });
     const page = await ctx.newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`${base}/?open=notes/c.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/c.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       line = doc.locator("p").first(),
       end = doc.locator("p", { hasText: "End." });
@@ -1742,10 +1536,7 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
     assert.equal(await doc.locator("h2", { hasText: "From elsewhere" }).count(), 1);
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -1753,35 +1544,23 @@ test("Blocks: one history: typing, a property, a '/' pick, a move, a paste, a ta
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bundo-")));
+  const tmp = tempDir("malachite-bundo-");
   const hub = path.join(tmp, "hub"),
     file = path.join(hub, "notes", "u.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bundotest", name: "bundo" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bundotest"\nname = "bundo"\nschema = 3\n');
   const NOTE_U =
     "---\ntags: [tank, fill]\n---\n# Undo\n\nOne.\n\nTwo.\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n$$\nx\n$$\n";
   fs.writeFileSync(file, NOTE_U);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
-  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
-    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(url).origin });
     const page = await ctx.newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`${base}/?open=notes/u.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/u.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       one = doc.locator("p", { hasText: "One" });
     await one.waitFor();
@@ -1843,10 +1622,7 @@ test("Blocks: one history: typing, a property, a '/' pick, a move, a paste, a ta
     }
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -1854,7 +1630,7 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bclipsafe-")));
+  const tmp = tempDir("malachite-bclipsafe-");
   const hub = path.join(tmp, "hub"),
     file = path.join(hub, "notes", "s.md");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
@@ -1865,21 +1641,15 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
   );
   const NOTE_S = "# Safe\n\nA [bad](javascript:alert(1)) link and a [good](https://example.org) one.\n\nEnd.\n";
   fs.writeFileSync(file, NOTE_S);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   const read = () => fs.readFileSync(file, "utf8");
-  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   try {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
-    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(url).origin });
     const page = await ctx.newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`${base}/?open=notes/s.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/s.md&mode=blocks`);
     const doc = page.locator(".pm-doc"),
       end = doc.locator("p", { hasText: "End." });
     await end.waitFor();
@@ -1957,10 +1727,7 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
     assert.ok(!/(?<!\\)<(script|img)/.test(text), text);
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -1968,27 +1735,21 @@ test("Blocks: a callout is drawn as Read drew it: its kind's icon and colour, th
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bcallout-")));
+  const tmp = tempDir("malachite-bcallout-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "c.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bcallouttest", name: "bcallout" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bcallouttest"\nname = "bcallout"\nschema = 3\n');
   const NOTE_C =
     "# Callouts\n\n> [!tip] Remember the valve\n> Close it before the run.\n\n> [!warning]- Folded\n> The hidden words.\n\n> [!note]\n> No title of its own.\n\n> A plain quote.\n";
   fs.writeFileSync(file, NOTE_C);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/c.md`);
+    await page.goto(`${url}?open=notes/c.md`);
     const doc = page.locator(".pm-doc"),
       tip = doc.locator('blockquote[data-callout="tip"]');
     await tip.waitFor();
@@ -2024,10 +1785,7 @@ test("Blocks: a callout is drawn as Read drew it: its kind's icon and colour, th
     assert.equal(fs.readFileSync(file, "utf8"), NOTE_C, "nothing written");
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -2035,28 +1793,22 @@ test("Blocks: a snippet's code is coloured as the editor colours it (Live's fenc
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bhl-")));
+  const tmp = tempDir("malachite-bhl-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "h.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bhltest", name: "bhl" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bhltest"\nname = "bhl"\nschema = 3\n');
   fs.writeFileSync(
     file,
     "# Code\n\n```python\nx = 42  # the answer\n```\n\n```julia\nf(x) = 2x + 1\n```\n\n```nolang\nplain words 42\n```\n",
   );
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/h.md`);
+    await page.goto(`${url}?open=notes/h.md`);
     const code = (i: number) => page.locator(".pm-doc .pm-code-src").nth(i);
     await code(0).waitFor();
     const colour = (i: number, text: string) =>
@@ -2097,10 +1849,7 @@ test("Blocks: a snippet's code is coloured as the editor colours it (Live's fenc
     );
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -2108,26 +1857,15 @@ test("Blocks: Ctrl Shift Enter in the note runs every cell; Edit › Undo and Re
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bkeys-")));
+  const tmp = tempDir("malachite-bkeys-");
   const hub = path.join(tmp, "hub"),
     file = path.join(hub, "notes", "k.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bkeystest", name: "bkeys" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bkeystest"\nname = "bkeys"\nschema = 3\n');
   const NOTE_K = "# Keys\n\nSome words.\n\n```python\nx = 1\n```\n\n```julia\ny = 2\n```\n";
   fs.writeFileSync(file, NOTE_K);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
@@ -2137,7 +1875,7 @@ test("Blocks: Ctrl Shift Enter in the note runs every cell; Edit › Undo and Re
       asked.push(JSON.parse(route.request().postData()!).path);
       await route.fulfill({ json: [] });
     });
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/k.md`);
+    await page.goto(`${url}?open=notes/k.md`);
     const doc = page.locator(".pm-doc"),
       words = doc.locator("p", { hasText: "Some words." });
     await words.waitFor();
@@ -2167,10 +1905,7 @@ test("Blocks: Ctrl Shift Enter in the note runs every cell; Edit › Undo and Re
     await saved(NOTE_K.replace("Some words.", "Some words. More"));
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -2178,49 +1913,32 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bfind-")));
+  const tmp = tempDir("malachite-bfind-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "f.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bfindtest", name: "bfind" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bfindtest"\nname = "bfind"\nschema = 3\n');
   const NOTE_F = "# Tank notes\n\nThe tank fills; a Tankard is not a tank.\n\n- tank 2\n\n```python\ntank = 3\n```\n";
   fs.writeFileSync(file, NOTE_F);
   // an example (read-only), as the Launcher lists one
   const ex = path.join(tmp, "examples", "malachite", "lab"),
     bin = path.join(tmp, "paperboat");
-  fs.mkdirSync(path.join(ex, ".malachite"), { recursive: true });
+  makeHub(ex, { id: "h_bfindexample", name: "lab" });
   fs.writeFileSync(path.join(ex, "example.toml"), 'app = "malachite"\nname = "Lab"\n');
-  fs.writeFileSync(path.join(ex, ".malachite", "hub.toml"), 'id = "h_bfindexample"\nname = "lab"\nschema = 3\n');
   fs.writeFileSync(path.join(ex, "tank.md"), NOTE_F);
   fs.writeFileSync(
     bin,
     `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }])}'\n`,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const { browser, url, close } = await startApp(hub, { tmp, bin });
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/f.md`);
+    await page.goto(`${url}?open=notes/f.md`);
     const doc = page.locator(".pm-doc");
     await doc.locator("h1").waitFor();
     await doc
@@ -2277,7 +1995,6 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
     assert.deepEqual(errors, []);
     // a read-only example: Ctrl F finds there too (the window's Edit › Find and replace: its note takes no focus), even
     // after a click outside the note; no replace, nothing written
-    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     const w = await fetch(`${url}api/workspace`, {
       method: "POST",
       headers: { "content-type": "application/json", origin: url.slice(0, -1) },
@@ -2300,10 +2017,7 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
     assert.equal(await roBar.getByRole("textbox", { name: "Replace" }).count(), 0, "nothing to replace in");
     assert.equal(fs.readFileSync(path.join(ex, "tank.md"), "utf8"), NOTE_F, "the example as it was");
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -2311,13 +2025,12 @@ test("Blocks: a picture embedded mid-sentence is drawn in its line, as Read drew
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-binl-")));
+  const tmp = tempDir("malachite-binl-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     file = path.join(hub, "notes", "i.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_binltest", name: "binl" });
   fs.mkdirSync(path.join(hub, "notes", "media"), { recursive: true });
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_binltest"\nname = "binl"\nschema = 3\n');
   const probe = await chromium.launch({ executablePath: chrome });
   const png = Buffer.from(
     await (await probe.newPage()).evaluate(() => {
@@ -2338,17 +2051,12 @@ test("Blocks: a picture embedded mid-sentence is drawn in its line, as Read drew
   const NOTE_I =
     "# Inline\n\nHere ![[pic.png]] sits mid-sentence, ![the b](media/b.png) too, and ![[Other]] is a note.\n";
   fs.writeFileSync(file, NOTE_I);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/i.md`);
+    await page.goto(`${url}?open=notes/i.md`);
     const line = page.locator(".pm-doc p").first(),
       pics = line.locator(".pm-inline-embed img");
     await pics.nth(1).waitFor();
@@ -2373,10 +2081,7 @@ test("Blocks: a picture embedded mid-sentence is drawn in its line, as Read drew
     assert.equal(fs.readFileSync(file, "utf8"), NOTE_I, "nothing written");
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -2384,33 +2089,22 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bctx-")));
+  const tmp = tempDir("malachite-bctx-");
   const hub = path.join(tmp, "hub"),
     file = path.join(hub, "notes", "x.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_bctxtest", name: "bctx" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bctxtest"\nname = "bctx"\nschema = 3\n');
   const NOTE_X = "# Menu\n\nFirst.\n\nSecond.\n";
   fs.writeFileSync(file, NOTE_X);
   const SEALED_X = "---\nid: n_sx\nsealed: 2026-11-29T10:00:00Z\n---\n# Sealed\n\nKept as it is.\n";
   fs.writeFileSync(path.join(hub, "notes", "s.md"), SEALED_X);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const read = () => fs.readFileSync(file, "utf8");
-  const saved = async (want: string) => {
-    const end = Date.now() + 8000;
-    while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(), want);
-  };
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/x.md`);
+    await page.goto(`${url}?open=notes/x.md`);
     const doc = page.locator(".pm-doc"),
       first = doc.locator("p", { hasText: "First." });
     await first.waitFor();
@@ -2435,7 +2129,7 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
     await page.waitForTimeout(300);
     assert.equal(await page.locator(".ctxmenu").count(), 0);
     // a sealed note: the menu all the same, its inserts greyed with why (0.1.7's), nothing written
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/s.md`);
+    await page.goto(`${url}?open=notes/s.md`);
     const kept = page.locator(".pm-doc p", { hasText: "Kept as it is." });
     await kept.waitFor();
     await kept.click({ button: "right" });
@@ -2450,10 +2144,7 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
     assert.equal(fs.readFileSync(path.join(hub, "notes", "s.md"), "utf8"), SEALED_X);
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -2461,20 +2152,14 @@ test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl 
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-onemode-")));
+  const tmp = tempDir("malachite-onemode-");
   const hub = path.join(tmp, "hub"),
     file = path.join(hub, "notes", "tank.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_onemode", name: "onemode" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_onemode"\nname = "onemode"\nschema = 3\n');
   fs.writeFileSync(file, NOTE);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md`;
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const base = `${url}?open=notes/tank.md`;
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
@@ -2507,10 +2192,7 @@ test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl 
     assert.equal(fs.readFileSync(file, "utf8"), NOTE, "nothing written");
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -2518,20 +2200,14 @@ test("Blocks: read-only (a sealed note, as an example's): a snippet's language f
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-rocode-")));
+  const tmp = tempDir("malachite-rocode-");
   const hub = path.join(tmp, "hub"),
     file = path.join(hub, "notes", "s.md");
-  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  makeHub(hub, { id: "h_rocode", name: "rocode" });
   fs.mkdirSync(path.join(hub, "notes"));
-  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_rocode"\nname = "rocode"\nschema = 3\n');
   const SEALED = "---\nid: n_s\nsealed: 2026-11-29T10:00:00Z\n---\n```toml\nx = 1\n```\n";
   fs.writeFileSync(file, SEALED);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
@@ -2540,7 +2216,7 @@ test("Blocks: read-only (a sealed note, as an example's): a snippet's language f
     page.on("request", (r) => {
       if (r.method() === "PUT" && r.url().includes("/api/note")) writes.push(r.url());
     });
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/s.md&mode=blocks`);
+    await page.goto(`${url}?open=notes/s.md&mode=blocks`);
     const lang = page.locator(".pm-doc .pm-lang");
     await lang.waitFor();
     assert.equal(await lang.getAttribute("readonly"), "", "the language field is read-only");
@@ -2564,10 +2240,7 @@ test("Blocks: read-only (a sealed note, as an example's): a snippet's language f
     assert.equal(fs.readFileSync(file, "utf8"), SEALED);
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -2621,23 +2294,8 @@ async function gapHub(
     `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }])}'\n`,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const read = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
-  const saved = async (f: string, want: string) => {
-    const end = Date.now() + 8000;
-    while (read(f) !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-    assert.equal(read(f), want);
-  };
+  const { browser, url, close } = await startApp(hub, { tmp, bin });
+  const saved = (f: string, want: string) => waitForFile(path.join(dir, f), want);
   try {
     const page = await (
       await browser.newContext({ viewport: { width: 1200, height: 900 }, hasTouch: touch })
@@ -2648,7 +2306,7 @@ async function gapHub(
     page.on("request", (r) => {
       if (r.method() === "PUT" && r.url().includes("/api/note")) writes.push(r.url());
     });
-    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const base = url;
     const open = async (f: string) => {
       await page.goto(`${base}?open=notes/${f}&mode=blocks`);
       await page.locator(".pm-doc > h1").waitFor();
@@ -2657,10 +2315,7 @@ async function gapHub(
     await body({ page, base, dir, ex, open, saved, writes });
     assert.deepEqual(errors, []);
   } finally {
-    await browser.close();
-    server.close();
-    Object.assign(process.env, env);
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 }
 /** The gap cursor's neighbours: the classes of the blocks before and after it ("" at the note's end), or null: none. */
