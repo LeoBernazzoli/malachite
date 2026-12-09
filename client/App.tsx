@@ -7,20 +7,14 @@
 import { EditorView } from "@codemirror/view";
 import {
   About,
-  AppMark,
   DocsScope,
   type Example,
   ExampleBanner,
   examplePackage,
   formatBytes,
   HelpScope,
-  MenuBar,
-  Notifications,
-  Panel,
-  PanelsKey,
   Rail,
   readStored,
-  SplitKey,
   type Theme,
   Toasts,
   useBarFit,
@@ -29,7 +23,6 @@ import {
   useScale,
   useTheme,
   useToasts,
-  WindowKeys,
   writeStored,
 } from "@paperboatlab/ui";
 import {
@@ -52,13 +45,11 @@ import {
   openInApp,
   type RecentEntry,
   ServerGone,
-  Start,
   type SwitchItem,
   switchItems,
   tilde,
   useOpening,
   useSettings,
-  WorkspaceWell,
 } from "@paperboatlab/ui/workspace";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { split } from "../shared/frontmatter.ts";
@@ -82,14 +73,14 @@ import {
   settingsIO,
   type Workspace,
 } from "./api.ts";
-import { MENUS, type Mode, OWN, type Page } from "./commands.ts";
+import { type Mode, OWN, type Page } from "./commands.ts";
 import { missingIn, startable } from "./create.ts";
 import { CREDITS } from "./credits.ts";
 import { useFileActions } from "./fileActions.ts";
 import { fileMenu } from "./fileMenu.ts";
 import { extOf, knowApps, ownerOf, type RegistryApp, TEXT } from "./files.tsx";
 import { FilesPanel } from "./FilesPanel.tsx";
-import { HubGraph, hubLinks } from "./Graph.tsx";
+import { hubLinks } from "./Graph.tsx";
 import { docsAt, HELP, news, toast } from "./help.ts";
 import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
 import { HubDialogs } from "./HubDialogs.tsx";
@@ -102,12 +93,13 @@ import { NoteBay } from "./NoteBay.tsx";
 import { useNoteEditing } from "./noteEditing.tsx";
 import { noteSizeKeys } from "./noteSize.ts";
 import { OpenDialogs } from "./OpenDialogs.tsx";
-import { type HubPageActs, kitHub } from "./SettingsDialog.tsx";
-import { Ev, Runtimes } from "./Side.tsx";
+import { OtherPages } from "./OtherPages.tsx";
+import type { HubPageActs } from "./SettingsDialog.tsx";
+import { StartPage } from "./StartPage.tsx";
 import { PageProvider, useDialogs } from "./state/context.tsx";
-import { NO_TEMPLATES, templateCount, type TemplateShelf } from "./templateWords.ts";
+import type { TemplateShelf } from "./templateWords.ts";
+import { TopBar } from "./TopBar.tsx";
 import { useDraft } from "./useDraft.ts";
-import { ViewsPage } from "./ViewsPage.tsx";
 import { FILES_W, LINKS_W, NOTE_MIN, ROW_FIXED } from "./widths.ts";
 import { useWindowCommands } from "./windowCommands.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
@@ -121,11 +113,6 @@ const NEEDS = "hub";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-// the window's sketch for the Panels key's previews (64 × 44)
-const LAYOUT = { l: [4, 4, 14, 36], m: [20, 4, 26, 36], r: [48, 4, 12, 36] } as const satisfies Record<
-  string,
-  [number, number, number, number]
->;
 
 export function App({ settings }: { settings: LoadedSettings }) {
   return (
@@ -1129,63 +1116,31 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       {/* the kit's own toasts link Learn more to Malachite's docs */}
       <div className={`win frame${ws ? "" : " start"}`}>
         <Morph app="malachite" label="Malachite" before={settle} />
-        <header ref={bar} className="bar">
-          <span className="lk">
-            <AppMark app="malachite" size={26} idle label="Malachite" />
-            <span className="wm">Malachite</span>
-          </span>
-          <MenuBar commands={commands} menus={MENUS} />
-          {ws && (
-            <WorkspaceWell
-              workspace={ws}
-              home={home}
-              recent={recentItems}
-              hubs={hubs.map(kitHub)}
-              opening={opener.opening}
-              onOpenFolder={openFolder}
-              onConnect={() => setDlg("connect")}
-              onClose={closeHub}
-              onSwitchHub={switchHub}
-              onNewHub={newHub}
-              onFiles={showFiles}
-            />
-          )}
-          <span className="bend">
-            {/* New note (the kit's SplitKey): its press a blank note; its caret Blank note and
-              From a template…, greyed with why when there is none */}
-            {ws && page === "notes" && !ro && (
-              <SplitKey
-                kind="primary"
-                icon="new-file"
-                menu="New note"
-                aria-label="New note"
-                data-tip-keys="Ctrl N"
-                onClick={() => newNote()}
-                items={[
-                  { id: "blank", label: "Blank note", shortcut: "Ctrl N", run: () => newNote() },
-                  shelf.some((t) => t.notes.length)
-                    ? { id: "template", label: "From a template…", meta: templateCount(shelf), run: fromTemplate }
-                    : { id: "template", label: "From a template…", disabled: true, why: NO_TEMPLATES, run: () => {} },
-                ]}
-              >
-                <span className="bar-label">New note</span>
-              </SplitKey>
-            )}
-            <Runtimes running={nRunning} version={peekVersion} />
-            <Notifications {...notes} />
-            {ws && page === "notes" && (
-              <PanelsKey
-                layout={LAYOUT}
-                onToggle={fit.toggle}
-                panels={[
-                  { id: "l", label: "Files", keys: "Ctrl B", shown: fit.shown("l") },
-                  { id: "r", label: "Links", keys: "Ctrl Alt B", shown: fit.shown("r") },
-                ]}
-              />
-            )}
-            <WindowKeys />
-          </span>
-        </header>
+        <TopBar
+          {...{
+            bar,
+            closeHub,
+            commands,
+            fit,
+            fromTemplate,
+            home,
+            hubs,
+            nRunning,
+            newHub,
+            newNote,
+            notes,
+            openFolder,
+            opener,
+            page,
+            peekVersion,
+            recentItems,
+            ro,
+            shelf,
+            showFiles,
+            switchHub,
+            ws,
+          }}
+        />
 
         {ws && (
           <Rail
@@ -1214,32 +1169,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           />
         )}
 
-        {!ws && (
-          <main className="pages">
-            <div className="bay">
-              <section className="panel start" aria-label="Start" data-help={HELP.start}>
-                {ws === null && (
-                  <Start
-                    app="Malachite"
-                    noun="note"
-                    nouns="notes"
-                    hubs
-                    hubOnly
-                    recent={recent}
-                    home={home}
-                    opening={opener.opening}
-                    onOpenFolder={openFolder}
-                    onOpenFile={openFile}
-                    onNew={() => setDlg("connect")}
-                    onConnect={() => setDlg("connect")}
-                    onNewHub={newHub}
-                    onRecent={onRecent}
-                  />
-                )}
-              </section>
-            </div>
-          </main>
-        )}
+        {!ws && <StartPage {...{ home, newHub, onRecent, openFile, openFolder, opener, recent, ws }} />}
         {ws && (
           <main className="pages">
             {example && (
@@ -1400,61 +1330,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
               </div>
             )}
             {page !== "notes" && (
-              <div className="bay">
-                {page === "graph" && (
-                  <Panel
-                    help={HELP.graph}
-                    name="Graph"
-                    showName={false}
-                    count={`${mdCount} notes · ${allLinks.length} links`}
-                  >
-                    <HubGraph
-                      focus={current}
-                      links={allLinks}
-                      items={items}
-                      hub={wsId ?? undefined}
-                      onOpen={(p) => {
-                        glance(p);
-                        setPage("notes");
-                      }}
-                    />
-                  </Panel>
-                )}
-                {page === "log" && (
-                  <Panel
-                    help={HELP.log}
-                    name="Activity log"
-                    showName={false}
-                    count={`${log.length} events · .malachite/log`}
-                  >
-                    <div className="lev big">
-                      {log.map((e, i) => (
-                        <Ev key={i} e={e} path />
-                      ))}
-                    </div>
-                  </Panel>
-                )}
-                {page === "views" && (
-                  <ViewsPage
-                    help={HELP.views}
-                    items={items}
-                    onOpen={(p) => glance(p)}
-                    fail={fail}
-                    show={show}
-                    readOnly={ro}
-                    ask={(title, value, ok, run) =>
-                      setAsk({
-                        help: HELP["view-name"],
-                        title,
-                        label: "Name",
-                        value,
-                        ok,
-                        run: (n) => n.trim() && run(n.trim()),
-                      })
-                    }
-                  />
-                )}
-              </div>
+              <OtherPages
+                {...{ allLinks, current, fail, glance, items, log, mdCount, page, ro, setPage, show, wsId }}
+              />
             )}
           </main>
         )}
