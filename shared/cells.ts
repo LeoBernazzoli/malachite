@@ -1,0 +1,52 @@
+// A note's cells, as the server and the page both find them: a fenced block in a runtime's language, known by the
+// hash of its language and code. The server hashes with node:crypto and the page with Web Crypto, over one input.
+import { split } from "./frontmatter.ts";
+import { LANGS, type Lang } from "./langs.ts";
+
+/** The fenced block that opens at `lines[i]`, if one does: its info word (the language) and the line that closes it,
+ *  `lines.length` when none does. Only a bare fence of the same character closes. */
+export function fenceAt(lines: string[], i: number): { info: string; close: number } | null {
+  const open = /^(`{3,}|~{3,})\s*([\w+-]*)/.exec(lines[i]);
+  if (!open) return null;
+  let close = i + 1;
+  while (close < lines.length && !(/^(`{3,}|~{3,})\s*$/.test(lines[close]) && lines[close][0] === open[1][0])) close++;
+  return { info: open[2], close };
+}
+
+/** What a cell's hash is taken over. A run card's has its file's path too: two files of the same text keep their
+ *  own outputs. */
+export const cellHashInput = (lang: Lang, code: string, file?: string) =>
+  file ? `${lang}\n${file}\n${code}` : `${lang}\n${code}`;
+
+/** A note cell's hash with Web Crypto, for the page: the same as the server's `cellHash`. */
+export async function webCellHash(lang: Lang, code: string) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(cellHashInput(lang, code)));
+  return [...new Uint8Array(d)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 16);
+}
+
+/** The cell around `pos` in a note's whole text: its language, code and line in the body, else null (outside any
+ *  fenced block, or in one of no runtime's language). */
+export function cellAt(text: string, pos: number): { lang: Lang; code: string; line: number } | null {
+  const front = text.length - split(text).body.length,
+    lines = text.slice(front).split("\n");
+  let at = front;
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(lines, i);
+    if (!fence) {
+      at += lines[i].length + 1;
+      continue;
+    }
+    const j = fence.close;
+    let end = at;
+    for (let k = i; k < j; k++) end += lines[k].length + 1;
+    const lang = LANGS[fence.info.toLowerCase()];
+    if (pos >= at && pos <= end + (lines[j]?.length ?? 0))
+      return lang ? { lang, code: lines.slice(i + 1, j).join("\n"), line: i } : null;
+    at = end + (j < lines.length ? lines[j].length + 1 : 0);
+    i = j;
+  }
+  return null;
+}

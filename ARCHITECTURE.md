@@ -87,6 +87,7 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | `messages.ts` | The message catalogue: every toast and refusal, with its id, meaning and fix |
 | `frontmatter.ts` | A note's front matter, a YAML subset: `split`, `join`, `patch` |
 | `langs.ts` | The cell languages (`Lang`) and the fence names that mean each one (`LANGS`) |
+| `cells.ts` | A note's cells as both sides find them: the fence scanner, the cell at a place in the text, the hash's input and the page's hash |
 | `diagram.ts` | A quick diagram's `.diagram.svg` file: read, write, routing, Mermaid conversion |
 | `starters.ts` | What a new file made from a link starts with |
 ## Page modules

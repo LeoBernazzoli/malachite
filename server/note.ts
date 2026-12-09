@@ -3,6 +3,7 @@
 // language (decision 16); a cell is known by the hash of its language and code, so changing the code
 // leaves no stale output behind.
 import { createHash } from "node:crypto";
+import { cellHashInput, fenceAt } from "../shared/cells.ts";
 import { join, split, type Props } from "../shared/frontmatter.ts";
 import { LANGS, type Lang } from "../shared/langs.ts";
 
@@ -30,10 +31,10 @@ export type Note = {
   embeds: { target: string; line: number }[];
 };
 
-/** A run card's hash has its file's path too: two files of the same text keep their own outputs. */
+/** A cell's hash (`webCellHash` in the page). */
 export const cellHash = (lang: Lang, code: string, file?: string) =>
   createHash("sha256")
-    .update(file ? `${lang}\n${file}\n${code}` : `${lang}\n${code}`)
+    .update(cellHashInput(lang, code, file))
     .digest("hex")
     .slice(0, 16);
 const FILE_LANG: Record<string, Lang> = { jl: "julia", py: "python" };
@@ -53,16 +54,14 @@ export function parse(text: string, name = ""): Note {
   let title = typeof props.title === "string" ? props.title : "";
   const lines = body.split("\n");
   for (let i = 0; i < lines.length; i++) {
-    const fence = /^(`{3,}|~{3,})\s*([\w+-]*)/.exec(lines[i]);
+    const fence = fenceAt(lines, i);
     if (fence) {
-      let j = i + 1;
-      while (j < lines.length && !(/^(`{3,}|~{3,})\s*$/.test(lines[j]) && lines[j][0] === fence[1][0])) j++; // a bare fence closes
-      const lang = LANGS[fence[2].toLowerCase()];
+      const lang = LANGS[fence.info.toLowerCase()];
       if (lang) {
-        const code = lines.slice(i + 1, j).join("\n");
+        const code = lines.slice(i + 1, fence.close).join("\n");
         cells.push({ lang, code, hash: cellHash(lang, code), line: i });
       }
-      i = j;
+      i = fence.close;
       continue;
     }
     const line = lines[i].replace(/`[^`]*`/g, "");

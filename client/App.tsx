@@ -112,6 +112,7 @@ import {
 } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cellAt, webCellHash } from "../shared/cells.ts";
 import { join, patch, split } from "../shared/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { EDITOR_KEYS, MENUS, OWN, malachiteCommands, type Page } from "./commands.ts";
@@ -204,7 +205,7 @@ function LiveCell({
   const L: Lang = lang.startsWith("j") ? "julia" : "python";
   const [hash, setHash] = useState(() => note.cells.find((c) => c.lang === L && c.code === code)?.hash ?? "");
   useEffect(() => {
-    hashOf(L, code).then(setHash);
+    webCellHash(L, code).then(setHash);
   }, [L, code]);
   const at = note.cells.findIndex((c) => c.hash === hash),
     cell: Cell = { lang: L, code, hash, line: at >= 0 ? note.cells[at].line : 0 };
@@ -219,38 +220,6 @@ function LiveCell({
       onStop={() => onStop(cell)}
     />
   );
-}
-/** server/note.ts cellHash, in the page. */
-async function hashOf(lang: Lang, code: string) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${lang}\n${code}`));
-  return [...new Uint8Array(d)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("")
-    .slice(0, 16);
-}
-/** The cell around `pos` in a note's text (server/note.ts parse's fences): its language and code, else null. */
-function cellAt(text: string, pos: number): { lang: Lang; code: string; line: number } | null {
-  const front = text.length - split(text).body.length,
-    lines = text.slice(front).split("\n");
-  const LANGS: Record<string, Lang> = { julia: "julia", jl: "julia", python: "python", py: "python" };
-  let at = front;
-  for (let i = 0; i < lines.length; i++) {
-    const fence = /^(`{3,}|~{3,})\s*([\w+-]*)/.exec(lines[i]);
-    if (!fence) {
-      at += lines[i].length + 1;
-      continue;
-    }
-    let j = i + 1,
-      end = at + lines[i].length + 1;
-    while (j < lines.length && !(/^(`{3,}|~{3,})\s*$/.test(lines[j]) && lines[j][0] === fence[1][0]))
-      end += lines[j++].length + 1;
-    const lang = LANGS[fence[2].toLowerCase()];
-    if (pos >= at && pos <= end + (lines[j]?.length ?? 0))
-      return lang ? { lang, code: lines.slice(i + 1, j).join("\n"), line: i } : null;
-    at = end + (j < lines.length ? lines[j].length + 1 : 0);
-    i = j;
-  }
-  return null;
 }
 /** a/b/../c → a/c */
 const normalise = (p: string) =>
@@ -1340,7 +1309,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         }
       }
       if (!c || !note || note.sealed) return false;
-      hashOf(c.lang, c.code).then((hash) => liveAct.current.run({ ...c, hash }));
+      webCellHash(c.lang, c.code).then((hash) => liveAct.current.run({ ...c, hash }));
       return true;
     },
     runAll: () => {
