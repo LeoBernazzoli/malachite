@@ -111,6 +111,7 @@ import { HubQuestion } from "./HubQuestion.tsx";
 import { MENUS, OWN, malachiteCommands, type Page } from "./commands.ts";
 import { HELP, docsAt, f1Key, news, openDocs, toast } from "./help.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
+import { useDraft } from "./useDraft.ts";
 import { SettingsDialog, kitHub, type HubPageActs } from "./SettingsDialog.tsx";
 import { MakePackage } from "./MakePackage.tsx";
 import { RemoveHub } from "./RemoveHub.tsx";
@@ -346,17 +347,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       );
   }, [mode]);
   const [ctx, setCtx] = useState<{ x: number; y: number; at: number | null } | null>(null);
-  // what is typed and not yet saved, and in which file: kept out of React state, so a key redraws the editor
-  // only (not the whole page); the page hears that there is some (`dirty`), and saves 700 ms after the last key
-  const draft = useRef<{ path: string; text: string } | null>(null);
-  const [dirty, setDirty] = useState(false);
-  // leaving the page (a reload, a morph, the window closing) asks while something typed isn't saved
-  useEffect(() => {
-    if (!dirty) return;
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener("beforeunload", ask);
-    return () => removeEventListener("beforeunload", ask);
-  }, [dirty]);
   const [front, setFrontState] = useState<{ path: string; text: string } | null>(null); // the front matter as typed: the properties table's
   const frontRef = useRef(front);
   const setFront = (f: { path: string; text: string } | null) => {
@@ -389,6 +379,29 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const notes = useToasts();
   const opener = useOpening(); // a hub on its way: Start, the well and Open a hub say so
   const { toasts, show, dismiss, fail, copy } = notes;
+  // what is typed and not yet saved (useDraft.ts): saved 700 ms after the last key, on Ctrl S, and before what needs it
+  const { draft, dirty, saved, flush, typed, dropDraft } = useDraft({
+    locked: () => lockedRef.current,
+    onSaved: (p) => {
+      if (extOf(p) === "md")
+        api.note(p).then(
+          (n) => currentRef.current === p && setNote(n),
+          () => {},
+        ); // the note as saved (properties, cells)
+    },
+    onTyped: (path, text, first) => {
+      if (first) keep(path); // the first key in this file keeps a preview, even while another file's draft still saves
+      if (extOf(path) === "md") {
+        // the properties table follows the front matter: redrawn only when it changes
+        const m = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.exec(text),
+          f = m ? m[0] : "",
+          o = frontRef.current;
+        if (!o || o.path !== path || o.text !== f) setFront({ path, text: f });
+      }
+    },
+    show,
+    asking: !!unsaved,
+  });
   const [hubAsk, setHubAsk] = useState<HubPackages | null>(null);
   const [making, setMaking] = useState<{ paths?: string[] } | null>(null); // Make a package…
   const [removing, setRemoving] = useState<{ id: string; name: string; brought: Brought } | null>(null); // Remove from the list, and what only it brought  // a hub that isn't yours asks before its own packages install
@@ -438,7 +451,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const plainView = useRef<EditorView | null>(null);
   docStates.hold = (p) => p === currentRef.current || pinned.has(p) || draft.current?.path === p;
   const sessionNote = useRef<Partial<Record<Lang, number>>>({});
-  const saveNote = useRef<number | undefined>(undefined); // a failed save's toast; the next save that works ends it
 
   const wsId = ws?.hub ?? null;
   const wsRef = useRef(wsId);
@@ -793,85 +805,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const allLinks = useMemo(() => hubLinks(items, resolve), [items, resolve]);
   /** The open note's links to files not written yet that Create can start (Note › Create all missing). */
   const missing = useMemo(() => (note ? missingIn(note.body, note.path, resolve) : []), [note, resolve]);
-
-  const saved = useRef(""); // "<path>:<mtime>" of this page's last save: its watcher event is not news
-  const save = useCallback(
-    async (p: string, text: string) => {
-      if (lockedRef.current) {
-        dropDraft();
-        show(toast("malachite.msg.not-saved-example", { why: lockedRef.current }));
-        return;
-      }
-      try {
-        const r = await api.save(p, text);
-        saved.current = `${p}:${r.mtime}`;
-        if (draft.current?.path === p && draft.current.text === text) dropDraft(); // typed on while it saved: that stays to save next
-        if (extOf(p) === "md")
-          api.note(p).then(
-            (n) => currentRef.current === p && setNote(n),
-            () => {},
-          ); // the note as saved (properties, cells)
-        if (saveNote.current) show({ id: saveNote.current, ...toast("malachite.msg.saved-again", { path: p }) });
-        saveNote.current = undefined;
-      } catch (e) {
-        saveNote.current = show({
-          id: saveNote.current,
-          ...toast("malachite.msg.save-failed", { name: baseName(p), error: (e as Error).message ?? String(e) }),
-        });
-      }
-    },
-    [show],
-  );
-  // save what is typed after a pause (and on Ctrl+S); the file is the record
-  const timer = useRef<number | undefined>(undefined);
-  const unsavedRef = useRef(unsaved);
-  unsavedRef.current = unsaved;
-  const flush = useRef(async () => {});
-  const saving = useRef<{ d: { path: string; text: string }; done: Promise<void> } | null>(null);
-  flush.current = async () => {
-    clearTimeout(timer.current);
-    const d = draft.current;
-    if (!d) return;
-    if (saving.current?.d === d) return saving.current.done; // Ctrl S heard twice (the editor's key and the window's): one save
-    const done = save(d.path, d.text);
-    saving.current = { d, done };
-    try {
-      await done;
-    } finally {
-      if (saving.current?.d === d) saving.current = null;
-    }
-  };
-  const arm = () => {
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      if (!unsavedRef.current) flush.current();
-    }, 700);
-  }; // asking Save or Don't save: it waits for the answer
-  useEffect(() => {
-    if (!unsaved && draft.current) arm();
-  }, [unsaved]);
-  /** A key in an editor: the text is held, the save armed; the page redraws only when it becomes dirty. */
-  const typed = useCallback((path: string, text: string) => {
-    const was = draft.current;
-    draft.current = { path, text };
-    if (!was) setDirty(true); // no state set on the other keys: not even one that ends up the same redraws
-    if (was?.path !== path) keep(path); // the first key in this file keeps a preview, even while another file's draft still saves
-    if (extOf(path) === "md") {
-      // the properties table follows the front matter: redrawn only when it changes
-      const m = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.exec(text),
-        f = m ? m[0] : "",
-        o = frontRef.current;
-      if (!o || o.path !== path || o.text !== f) setFront({ path, text: f });
-    }
-    arm();
-  }, []);
-  /** Nothing typed any more (saved, discarded, or the file shown again); with `path`, only when it was typed there. */
-  function dropDraft(path?: string) {
-    if (path !== undefined && draft.current && draft.current.path !== path) return;
-    clearTimeout(timer.current);
-    draft.current = null;
-    setDirty(false);
-  }
 
   // undo in Files: a rename or move, Move to trash and a new file, note or folder are steps of the
   // window's; Ctrl Z in the tree, the toast's key and Edit › Undo (while Files has the focus) take them back
