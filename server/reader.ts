@@ -70,14 +70,16 @@ export function readerHub(
   };
 }
 
-/** The note `rel` as the reader shows it: its title and its body's HTML. */
+/** The note `rel` as the reader shows it: its title and its body's HTML. `links`: what the renderer is told of where
+ *  a link goes and where a file's bytes are (Read mode's `?page=`, the export's pages). */
 export async function readerPage(
   o: { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> },
   rel: string,
+  links: Pick<ReaderHub, "href" | "src"> = {},
 ): Promise<{ title: string; html: string }> {
   const r = await renderModule(),
     { hub, title, body } = readerHub(o, rel);
-  return { title, html: r.renderNote(hub, rel, body) };
+  return { title, html: r.renderNote({ ...hub, ...links }, rel, body) };
 }
 
 /** The hub's contents from its toctree blocks, from `start` (the root note, `index.md` unless the hub says). */

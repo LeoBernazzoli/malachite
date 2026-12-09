@@ -1333,6 +1333,16 @@ export const MESSAGES = msg([
     fix: "Choose Listed or Hidden in Settings › Hub › Reader › Other pages.",
   },
   {
+    id: "malachite.msg.reader-no-page",
+    level: "error",
+    from: "server",
+    title: "{page} is not a page of the reader",
+    params: { page: "the page asked for, its path without .md" },
+    meaning:
+      "Malachite reader shows the notes in the hub's contents, and the notes in no toctree unless the hub hides them; this one is neither, or no longer there.",
+    fix: "Pick a page from the contents, or set Settings › Hub › Reader › Other pages to Listed.",
+  },
+  {
     id: "malachite.msg.hub-id-differs",
     level: "error",
     from: "server",

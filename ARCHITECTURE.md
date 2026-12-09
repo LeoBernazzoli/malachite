@@ -63,7 +63,7 @@ session and streams the output back as events.
 | Module | Owns |
 | --- | --- |
 | `main.ts` | `serve`: the HTTP server, the Host and Origin check, `/events` (SSE), uploads, the page's files, opening and switching the hub, and finding a request's route |
-| `routes/` | The `/api/…` routes, a table of `"METHOD /path"` to a handler per area: `workspaceRoutes.ts` (what is open, the hubs, recent files, settings, About), `exampleRoutes.ts` (list, open, the package one needs, copy one out), `hubRoutes.ts` (the hub's settings and packages, trust, the reader's settings), `readerRoutes.ts` (Malachite reader's, GET only: its settings, the hub's contents), `makeRoutes.ts` (make a package from hub files, install it, pack it), `fileRoutes.ts` (notes, files, trash, versions, links, a file's bytes), `cellRoutes.ts` (run, clear, interrupt, restart, ask); `context.ts` is what a handler is given and returns |
+| `routes/` | The `/api/…` routes, a table of `"METHOD /path"` to a handler per area: `workspaceRoutes.ts` (what is open, the hubs, recent files, settings, About), `exampleRoutes.ts` (list, open, the package one needs, copy one out), `hubRoutes.ts` (the hub's settings and packages, trust, the reader's settings), `readerRoutes.ts` (Malachite reader's, GET only: its settings, the hub's contents, a page, search), `makeRoutes.ts` (make a package from hub files, install it, pack it), `fileRoutes.ts` (notes, files, trash, versions, links, a file's bytes), `cellRoutes.ts` (run, clear, interrupt, restart, ask); `context.ts` is what a handler is given and returns |
 | `paperboatCli.ts` | The `paperboat` CLI as the server runs it (`--json`), and the checks that keep what the page sends from reaching it as an option |
 | `responses.ts` | Writing a response: JSON, a refusal, a file's bytes with ranges |
 | `hub.ts` | `Hub`: one hub's settings (`.malachite/hub.toml`), `resolve` (every path from the page), read and write, create, rename and move, trash, seal, the activity log (`.malachite/log/<machine>/YYYY-MM.jsonl`), important files (`NOT_IMPORTANT`), and examples opened read-only (`exampleAt`, `detach`) |
@@ -110,6 +110,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `embeds.ts` | Every embed's static form, from what the hub gives (`ReaderHub`): a cell's code and saved output (no Run), a run card fresh, stale or never run, pictures, video and sound, a flow as the kit's `flowPreviewSvg`, a CSV's plot, a Modelica card, a note or its section, a quick diagram; a `.pbr` gets its form here later |
 | `plotSvg.ts` | A CSV's numeric columns as one SVG plot |
 | `contents.ts` | The hub's contents from its `toctree` blocks: the lines, the walk from `start` (chapters, sections, numbers), previous and next, Other pages, and the checks the editor, the reader and the export show |
+| `book.ts` | The hub as the reader reads it, kit-free so the server imports it as source: a page's id (its path without `.md`), the contents in the kit's shape (`contents.json`), headings' ids for On this page, a page's words for search (`search.json`) |
 | `content.ts`, `flow.ts`, `callouts.ts`, `paths.ts` | A note's section and headings, a CSV's rows, a Modelica file's classes; a flow's parts; the callout kinds; a link's path |
 ## Page modules
 

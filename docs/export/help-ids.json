@@ -898,6 +898,11 @@
       "title": "other_pages is \"listed\" or \"hidden\", not \"{value}\""
     },
     {
+      "id": "malachite.msg.reader-no-page",
+      "kind": "message",
+      "title": "{page} is not a page of the reader"
+    },
+    {
       "id": "malachite.msg.hub-id-differs",
       "kind": "message",
       "title": "{path} is not {name} (its id differs)"

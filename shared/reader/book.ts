@@ -1,0 +1,110 @@
+// The hub as Malachite reader reads it, as the kit's reader takes it (@paperboatlab/ui/reader): a page's id (its hub
+// path without `.md`, as the site export names its pages), the contents in the kit's shape (contents.json's), a page's
+// headings with ids for On this page and `#heading` links, and a page's words for search (search.json's). Pure: the
+// server's routes use it for Read mode, and the site export for its files.
+import type { ReaderEntry, ReaderHeading } from "@paperboatlab/ui/reader";
+import type { Contents, Entry } from "./contents.ts";
+
+export const CONTENTS_SCHEMA = "malachite-reader-contents/1";
+export const SEARCH_SCHEMA = "malachite-reader-search/1";
+
+/** A page's id: its note's hub path without `.md`. */
+export const pageId = (path: string) => path.replace(/\.md$/i, "");
+/** The note of a page id. */
+export const pagePath = (id: string) => `${id}.md`;
+
+/** The kit's ReaderContents (its index names the component so; this is the model's shape). */
+export type ReaderContents = { root: ReaderEntry; other?: ReaderEntry[] };
+
+/** contents.json: the contents as the kit draws them, with the hub's own title and icon (a URL) when it has them. */
+export type BookContents = { schema: typeof CONTENTS_SCHEMA; title?: string; icon?: string; contents: ReaderContents };
+
+/** The contents in the kit's shape: the start note as the root, its chapters and sections numbered ("2.3"), and the
+ *  Other pages unless the hub hides them. With no start note, the root is the hub itself (id "") and every note is
+ *  an Other page. */
+export function bookContents(
+  c: Contents,
+  o: { hub: string; title?: string; icon?: string; other: "listed" | "hidden" },
+): BookContents {
+  const entry = (e: Entry): ReaderEntry => ({
+    id: pageId(e.path),
+    title: e.title,
+    path: e.path,
+    number: e.number.join("."),
+    ...(e.children.length ? { kids: e.children.map(entry) } : {}),
+  });
+  const root: ReaderEntry = c.start
+    ? { id: pageId(c.start.path), title: c.start.title, path: c.start.path, kids: c.tree.map(entry) }
+    : { id: "", title: o.hub, kids: [] };
+  return {
+    schema: CONTENTS_SCHEMA,
+    ...(o.title ? { title: o.title } : {}),
+    ...(o.icon ? { icon: o.icon } : {}),
+    contents: {
+      root,
+      ...(o.other === "listed"
+        ? { other: c.other.map((n) => ({ id: pageId(n.path), title: n.title, path: n.path })) }
+        : {}),
+    },
+  };
+}
+
+/** The pages the reader shows: those in the contents, and the Other pages unless hidden. */
+export function shownPages(c: Contents, other: "listed" | "hidden"): string[] {
+  return [...c.order, ...(other === "listed" ? c.other.map((n) => n.path) : [])];
+}
+
+const textOf = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .trim();
+
+/** A heading's id from its words: lower case, letters and digits, `-` between ("Wiring a station" → wiring-a-station). */
+export const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "") || "section";
+
+/** The page's HTML with an id on each `<h2>` and `<h3>` (a second "Notes" is notes-2), and those headings, for On this
+ *  page and links to `page#heading`. */
+export function withHeadingIds(html: string): { html: string; headings: ReaderHeading[] } {
+  const headings: ReaderHeading[] = [],
+    taken = new Set<string>();
+  const out = html.replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_m, level: string, inner: string) => {
+    const text = textOf(inner);
+    let id = slug(text);
+    for (let n = 2; taken.has(id); n++) id = `${slug(text)}-${n}`;
+    taken.add(id);
+    headings.push({ id, text, level: Number(level) });
+    return `<h${level} id="${id}">${inner}</h${level}>`;
+  });
+  return { html: out, headings };
+}
+
+/** A page for search: its id, title, headings and plain words. */
+export type SearchPage = { page: string; title: string; headings: string[]; text: string };
+
+/** search.json's entry for a note: its words without the Markdown's marks (fences, links' brackets, emphasis). */
+export function searchPage(path: string, title: string, body: string): SearchPage {
+  const headings: string[] = [];
+  const text = body
+    .split("\n")
+    .filter((l) => {
+      const h = /^#{2,6}\s+(.*)$/.exec(l);
+      if (h) headings.push(h[1].trim());
+      return !/^(`{3,}|~{3,})/.test(l) && !/^#\s/.test(l);
+    })
+    .join(" ")
+    .replace(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g, (_m, t: string, label?: string) => label ?? t)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[#*_`>|$~]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return { page: pageId(path), title, headings, text };
+}
