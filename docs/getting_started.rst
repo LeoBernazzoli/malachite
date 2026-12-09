@@ -25,8 +25,7 @@ of your Paperboat packages; the list needs the Paperboat CLI.
 
 An example that came with a package shows the package's name beside it, in the search and on that line. The examples
 of packages you don't have yet are listed after the rest, under **Examples in packages to install**
-(``paperboat example list --app malachite --index``, from Paperboat 0.5.0:
-`paperboat#427 <https://github.com/paperboatlab/paperboat/pull/427>`_; Paperboat 0.4.0 lists none). Opening one says what its
+(``paperboat example list --app malachite --index``; it needs Paperboat 0.5.0 or later). Opening one says what its
 package adds and offers **Install and open**: the package installs for you, then the example opens.
 
 Without a folder, Malachite opens on the **Start** page: Open a hub… (the hubs this machine knows),

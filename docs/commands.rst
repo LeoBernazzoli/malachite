@@ -39,7 +39,7 @@ Launcher's Hubs page does the same, one to one. Picking the hub to work in is th
 
 A hub you trust is yours: one made on this computer (``hub new`` trusts it), or one you trusted. Its own packages
 (``.malachite/hub.toml [packages]``, kept in ``packages/<name>/``) install for you when it opens, without asking;
-any other hub asks first (paperboat#259). Trust is kept in your settings, ``$PAPERBOAT_HOME/trusted-hubs.json``,
+any other hub asks first. Trust is kept in your settings, ``$PAPERBOAT_HOME/trusted-hubs.json``,
 never in the hub, so a hub can't trust itself. It is the hub's folder (as it really is, links resolved) and its id
 together: a ``hub.toml`` can claim any id, and a copy of a trusted hub in another folder isn't trusted. ``hub move``
 takes the trust with the hub, ``hub remove`` forgets it, and ``hub list --json`` and ``hub show`` say it.

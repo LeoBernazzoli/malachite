@@ -24,7 +24,7 @@ Python) starts afresh: the variables are gone.
 Where a cell's files go
 -----------------------
 
-From 0.3.0, cells write into the hub you opened. A cell runs in its note's folder, and a run card in its file's, so a
+Cells write into the hub you opened. A cell runs in its note's folder, and a run card in its file's, so a
 relative path lands beside the note:
 ``plt.savefig("figure.svg")`` or ``CSV.write("results.csv", df)`` in ``notes/tank.md`` writes
 ``notes/figure.svg`` or ``notes/results.csv``, and ``out/data.csv`` writes ``notes/out/data.csv``. An absolute
@@ -35,9 +35,8 @@ into an ``out/`` folder (:doc:`hubs`).
 
 A cell can't write the hub's own folder, ``.malachite/``: its settings, the history bundles, the kept outputs, the
 trash. Writing, adding, removing or renaming anything there fails with *Read-only file system*. Paperboat
-mounts the folder read-only over the hub in the runtime's container, which needs Paperboat 0.6.0 or later
-(Paperboat's next release). With an older Paperboat (0.5.0 and before), a cell writes nothing in the hub, as with
-Malachite 0.2.1, and the first write it refuses says so. Natively, with no
+mounts the folder read-only over the hub in the runtime's container, which needs Paperboat 0.6.0 or later.
+With an older Paperboat (0.5.0 and before), a cell writes nothing in the hub, and the first write it refuses says so. Natively, with no
 container engine, the runtime is your own process: a cell writes the hub, and nothing keeps it out of ``.malachite/``.
 
 In an example, a cell writes nothing. A write into it fails with *is read-only: it is an example; copy it to change

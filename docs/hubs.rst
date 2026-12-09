@@ -3,7 +3,7 @@ Hubs
 
 A hub is a folder that has ``.malachite/hub.toml``. Everything Paperboat writes for the hub itself is
 under ``.malachite/``, hidden from every file tree, so your files stay plain files in any layout you
-choose. From 0.3.0, a cell writes into the hub you opened, beside its note, but never into ``.malachite/``; an
+choose. A cell writes into the hub you opened, beside its note, but never into ``.malachite/``; an
 example stays read-only, to cells too (:doc:`cells`, Where a cell's files go).
 
 The hub's settings
@@ -80,7 +80,7 @@ in the bar's hub menu and in ``paperboat hub list``.
 A hub's packages
 ----------------
 
-``.malachite/hub.toml [packages]`` lists the packages a hub relies on (paperboat#259):
+``.malachite/hub.toml [packages]`` lists the packages a hub relies on:
 
 .. code-block:: toml
 

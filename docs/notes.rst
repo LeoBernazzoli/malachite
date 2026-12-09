@@ -55,7 +55,7 @@ New note from a template
 
 **New note**, the key in the bar, makes a blank note (as :kbd:`Ctrl N` does), and the caret waits at the end of its
 title, so you can type straight away: what you type right after the name's :kbd:`Enter`, before the note shows, is
-kept and goes into its title, never into the note you were in (from 0.3.0). A note made from a template takes it the
+kept and goes into its title, never into the note you were in. A note made from a template takes it the
 same way; a new file of another kind takes no caret, and what is typed meanwhile is dropped. Its caret (▾) has **Blank note** and
 **From a template…**, with how many templates you have (*5 templates*). **From a template…**, like **Note › New note
 from a template…** and :kbd:`Ctrl K`, lists the templates installed, by the package that brought them (*labnotes
