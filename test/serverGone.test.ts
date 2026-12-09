@@ -62,9 +62,9 @@ test("the page says when its server is another (the kit's ServerGone)", () => {
 });
 
 test("a folder is shown in the file manager by the kit's reveal, without the session's tag (paperboat's S1)", () => {
-  const main = fs.readFileSync(new URL("../server/main.ts", import.meta.url), "utf8");
-  assert.match(main, /reveal\(dir\)/);
-  assert.doesNotMatch(main, /xdg-open/);
+  const routes = fs.readFileSync(new URL("../server/routes/fileRoutes.ts", import.meta.url), "utf8");
+  assert.match(routes, /reveal\(dir\)/);
+  assert.doesNotMatch(routes, /xdg-open/);
 });
 
 test("in the page: its server stopped, nothing on the port: the card at once, and no command behind it (QA N2, K1)", {

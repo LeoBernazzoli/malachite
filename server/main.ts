@@ -8,12 +8,10 @@ import os from "node:os";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { reveal, serverHello } from "@paperboatlab/ui/app-server";
+import { serverHello } from "@paperboatlab/ui/app-server";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Index } from "./index.ts";
-import { bodyHash, parse } from "./note.ts";
 import { NoSession, Sessions } from "./sessions.ts";
-import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, exampleAbove, launched } from "./hub.ts";
 import {
@@ -33,21 +31,21 @@ import {
 } from "./hubs.ts";
 import { broughtBy, removeBrought } from "./hubPackages.ts";
 import { untrust } from "./trust.ts";
-import * as templates from "./templates.ts";
 import { say } from "../shared/messages.ts";
 import { refusal, send, stream, TYPES } from "./responses.ts";
 import { ANSWERED, type Ctx, type Handler, type HubCtx, type Open, Reply, type Workspace } from "./routes/context.ts";
 import { cellRoutes } from "./routes/cellRoutes.ts";
+import { fileRoutes } from "./routes/fileRoutes.ts";
 import { hubRoutes } from "./routes/hubRoutes.ts";
 import { exampleRoutes } from "./routes/exampleRoutes.ts";
 import { makeRoutes } from "./routes/makeRoutes.ts";
-import { copyFolder, paperboat, registryApps } from "./paperboatCli.ts";
+import { paperboat, registryApps } from "./paperboatCli.ts";
 
 export const DEFAULT_PORT = 30474; // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 /** The API, by `"METHOD /path"`: what works without a hub, and what works in the open one. */
 const WITHOUT_HUB = new Map(Object.entries<Handler<Ctx>>({ ...exampleRoutes }));
-const IN_HUB = new Map(Object.entries<Handler<HubCtx>>({ ...cellRoutes, ...makeRoutes, ...hubRoutes }));
+const IN_HUB = new Map(Object.entries<Handler<HubCtx>>({ ...cellRoutes, ...makeRoutes, ...hubRoutes, ...fileRoutes }));
 const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk image
 
 export type { Workspace };
@@ -372,218 +370,10 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "GET /api/sessions":
           return send(res, 200, await paperboat(["session", "list"], undefined, 10_000).catch(() => [])); // what runs now: Switch app… (paperboat-ui#129)
       }
-      const open = need();
-      const { hub, history, index, sessions, holdSave } = open;
-      const inHub = IN_HUB.get(route);
+      const open = need(),
+        inHub = IN_HUB.get(route);
       if (inHub) return respond(res, await inHub({ ...c, ...open }));
-      switch (route) {
-        case "GET /api/versions":
-          return send(res, 200, {
-            ok: history.ok,
-            example: !!hub.example,
-            versions: history.versions(url.searchParams.get("path") ?? ""),
-          });
-        case "POST /api/versions/restore": {
-          holdSave();
-          const id = history.restore(String(body.id), String(body.path ?? ""));
-          for (const f of hub.files()) index.update(f.path);
-          return send(res, 200, { id });
-        }
-        // a file another app draws: open it there on this hub (the app works in the hub), or copy it out. On an example
-        // too: `paperboat app open` on the example's folder starts that app on it as the example, read-only with its
-        // banner (paperboat#464; QA of Morph mode, X2)
-        case "POST /api/apps/open": {
-          const app = String(body.app),
-            rel = String(body.path),
-            copy = !!body.copy;
-          if (!(await registryApps()).some((a) => a.name === app && a.installed))
-            throw new HubError(say("malachite.msg.app-not-installed", { app }), 409);
-          if (!fs.statSync(hub.resolve(rel)).isFile())
-            throw new HubError(say("malachite.msg.not-a-file", { path: rel }));
-          let folder = hub.root,
-            open = rel;
-          if (copy) {
-            folder = copyFolder(app);
-            fs.mkdirSync(folder, { recursive: true });
-            const ext = path.extname(rel),
-              stem = path.basename(rel, ext);
-            open = `${stem}${ext}`;
-            for (let n = 2; fs.existsSync(path.join(folder, open)); n++) open = `${stem} (${n})${ext}`;
-            fs.copyFileSync(hub.resolve(rel), path.join(folder, open), fs.constants.COPYFILE_EXCL);
-            hub.log("file.copied", rel, { app, to: path.join(folder, open) });
-          }
-          const s = await paperboat(["app", "open", app, folder, "--no-open"]);
-          return send(res, 200, {
-            url: `${s.url.replace(/\/?$/, "/")}?open=${encodeURIComponent(open)}`,
-            folder: tilde(folder),
-            file: open,
-          });
-        }
-        case "GET /api/tree":
-          return send(res, 200, hub.shown());
-        case "GET /api/index":
-          return send(res, 200, index.list());
-        case "GET /api/note": {
-          const p = q("path"),
-            text = hub.read(p),
-            n = parse(text, path.basename(p, ".md"));
-          const id = typeof n.props.id === "string" ? n.props.id : p;
-          const intact = n.props.hash ? `sha256:${bodyHash(n.body)}` === n.props.hash : undefined;
-          return send(res, 200, {
-            path: p,
-            text,
-            props: n.props,
-            body: n.body,
-            title: n.title,
-            cells: sessions.cells(p, n),
-            sealed: !!n.props.sealed,
-            intact,
-            outputs: sessions.outputs(id),
-          });
-        }
-        case "PUT /api/note": {
-          hub.write(q("path"), String(body.text ?? ""));
-          return send(res, 200, { mtime: index.update(q("path"))?.mtime });
-        }
-        // a new note, file or folder says what it left (`expect`), so undoing it can tell whether it changed since;
-        // From a template (malachite#204): an installed template's note, by name and file
-        case "POST /api/note": {
-          const t =
-            body.template && typeof body.template === "object"
-              ? templates.read(String(body.template.name), String(body.template.file))
-              : undefined;
-          const p = hub.create(
-            String(body.dir ?? ""),
-            String(body.title ?? "Untitled"),
-            String(body.kind ?? "note"),
-            t,
-          );
-          index.update(p);
-          return send(res, 200, { path: p, expect: hub.stamp(p) });
-        }
-        case "GET /api/templates":
-          return send(res, 200, await templates.shelf((a) => paperboat(a, undefined, 30_000))); // the picker: by package, each note's look
-        case "POST /api/create": {
-          const made = hub.createFile(String(body.path));
-          index.update(made.path);
-          return send(res, 200, { ...made, expect: hub.stamp(made.path) });
-        }
-        case "POST /api/create/undo": {
-          const paths = (body.paths ?? []).map(String),
-            dirs = (body.dirs ?? []).map(String);
-          hub.uncreate(paths, dirs);
-          index.apply([...paths, ...dirs]);
-          return send(res, 200, {});
-        }
-        case "POST /api/folder": {
-          hub.mkdir(String(body.path));
-          return send(res, 200, { path: String(body.path), expect: hub.stamp(String(body.path)) });
-        }
-        // undo in Files (paperboat-ui#205): `expect` the stamp the step left, `undone` an undo or redo (the log says so);
-        // a refusal is 404 (gone), 409 (in the way) or 410 (not in the trash any more), and nothing changes
-        case "POST /api/move": {
-          const from = String(body.from),
-            to = String(body.to),
-            r = hub.rename(from, to, body.expect, body.undone === true);
-          index.apply([
-            from,
-            to,
-            ...r.carried.moved.flatMap((m) => [m.from, m.to]),
-            ...r.carried.copied.map((c) => c.path),
-          ]);
-          return send(res, 200, r);
-        }
-        case "POST /api/trash": {
-          const prune = Array.isArray(body.prune) ? body.prune.map(String) : [];
-          const r = hub.trash(String(body.path), body.expect, prune, body.undone === true);
-          index.apply([r.path, ...prune]);
-          return send(res, 200, r);
-        }
-        case "GET /api/trash":
-          return send(res, 200, hub.trashed());
-        case "POST /api/trash/restore": {
-          const p = hub.restore(
-            String(body.id),
-            body.undone === true,
-            typeof body.to === "string" ? body.to : undefined,
-          );
-          index.apply([p]);
-          return send(res, 200, { path: p, expect: hub.stamp(p) });
-        }
-        case "POST /api/trash/delete": {
-          hub.purge(String(body.id));
-          return send(res, 200, {});
-        }
-        case "POST /api/trash/empty": {
-          hub.purge();
-          return send(res, 200, {});
-        }
-        case "POST /api/prop": {
-          hub.setProp(String(body.path), String(body.key), String(body.value ?? ""));
-          index.update(String(body.path));
-          return send(res, 200, {});
-        }
-        case "POST /api/seal": {
-          hub.seal(String(body.path));
-          index.update(String(body.path));
-          return send(res, 200, {});
-        }
-        case "GET /api/links": {
-          const p = q("path");
-          return send(res, 200, {
-            links: index.links(p),
-            backlinks: index
-              .backlinks(p)
-              .map((b) => ({ path: b, title: index.items.get(b)?.title ?? b, context: index.context(b, p) })),
-            history: hub.events(20, p),
-          });
-        }
-        case "POST /api/reveal": {
-          // the folder in the OS file manager (this server runs on the user's machine)
-          const abs = hub.resolve(String(body.path)),
-            dir = fs.statSync(abs).isDirectory() ? abs : path.dirname(abs);
-          reveal(dir); // the kit's: without the session's tag, so its stop leaves the file manager alone
-          return send(res, 200, {});
-        }
-        case "GET /api/log":
-          return send(res, 200, hub.events(Number(url.searchParams.get("limit") ?? 200)));
-        case "GET /api/raw": {
-          const abs = hub.resolve(q("path"));
-          return stream(
-            res,
-            abs,
-            {
-              "content-type": TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream",
-              "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
-              "x-content-type-options": "nosniff",
-              "cache-control": "no-cache",
-            },
-            req.headers.range,
-          );
-        }
-        case "GET /api/station": {
-          // a .pst a note embeds: what it holds, and the hub's flows on it (malachite#103)
-          const p = q("path"),
-            abs = hub.resolve(p);
-          if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
-            throw new HubError(say("malachite.msg.file-not-found", { path: p }), 404);
-          let info: StationInfo;
-          try {
-            info = stationInfo(abs);
-          } catch (e) {
-            throw new HubError(say("malachite.msg.bad-request", { why: (e as Error).message }), 422);
-          }
-          const flows = hub
-            .files()
-            .filter(
-              (e) => e.path.endsWith(".psf") && (e.size ?? 0) < 1 << 20 && flowStation(hub.read(e.path)) === info.name,
-            )
-            .map((e) => e.path);
-          return send(res, 200, { ...info, flows });
-        }
-        default:
-          return send(res, 404, refusal(say("malachite.msg.bad-request", { why: `no ${route}` })));
-      }
+      return send(res, 404, refusal(say("malachite.msg.bad-request", { why: `no ${route}` })));
     } catch (e) {
       // a refusal names its catalogue message (shared/messages.ts): the page's toast offers Learn more on its page
       if (e instanceof HubError) return send(res, e.status, { error: e.message, id: e.id });

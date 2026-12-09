@@ -37,11 +37,11 @@ flowchart LR
 ```
 
 A typical round trip: the user types in a note; the page saves its text (`PUT /api/note`, through `client/api.ts`);
-`server/main.ts` hands it to `Hub.write`, which writes the file and appends an event to the log, and `Index.update`
-refreshes that note's entry. Changes made outside Malachite (another app, a sync client) reach the server through
-its file watcher: `Index.apply` updates only the paths that changed, and a `files` event tells the page what to
-patch. A cell's Run goes from the page to `Sessions`, which queues it on its language's session and streams the
-output back as events.
+its route (`server/routes/fileRoutes.ts`) hands it to `Hub.write`, which writes the file and appends an event to the
+log, and `Index.update` refreshes that note's entry. Changes made outside Malachite (another app, a sync client)
+reach the server through its file watcher: `Index.apply` updates only the paths that changed, and a `files` event
+tells the page what to patch. A cell's Run goes from the page to `Sessions`, which queues it on its language's
+session and streams the output back as events.
 
 ## Folders
 
@@ -62,7 +62,7 @@ output back as events.
 | Module | Owns |
 | --- | --- |
 | `main.ts` | `serve`: the HTTP server, the Host and Origin check, `/events` (SSE), uploads, switching the open hub, and finding a request's route: in a table of `routes/`, else in its `switch` on `"METHOD /path"` |
-| `routes/` | `/api/…` routes as tables of `"METHOD /path"` to a handler, one per area: `cellRoutes.ts` (run, clear, interrupt, restart, ask), `makeRoutes.ts` (make a package from hub files, install it, pack it), `exampleRoutes.ts` (list, open, the package one needs, copy one out), `hubRoutes.ts` (the hub's settings and packages, trust); `context.ts` is what a handler is given and returns |
+| `routes/` | `/api/…` routes as tables of `"METHOD /path"` to a handler, one per area: `cellRoutes.ts` (run, clear, interrupt, restart, ask), `makeRoutes.ts` (make a package from hub files, install it, pack it), `exampleRoutes.ts` (list, open, the package one needs, copy one out), `hubRoutes.ts` (the hub's settings and packages, trust), `fileRoutes.ts` (notes, files, trash, versions, links, a file's bytes); `context.ts` is what a handler is given and returns |
 | `paperboatCli.ts` | The `paperboat` CLI as the server runs it (`--json`), and the checks that keep what the page sends from reaching it as an option |
 | `responses.ts` | Writing a response: JSON, a refusal, a file's bytes with ranges |
 | `hub.ts` | `Hub`: one hub's settings (`.malachite/hub.toml`), `resolve` (every path from the page), read and write, create, rename and move, trash, seal, the activity log (`.malachite/log/<machine>/YYYY-MM.jsonl`), important files (`NOT_IMPORTANT`), and examples opened read-only (`exampleAt`, `detach`) |
