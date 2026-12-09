@@ -79,7 +79,7 @@ test("one page, everything inside, no script", { skip }, async () => {
   assert.match(html, /<title>Rig report<\/title>/);
   // no script: none of the page's, and the note's own shows as text
   assert.ok(!/<script/i.test(html), "no <script>");
-  assert.ok(!/\son\w+=/i.test(html.replace(/&lt;[^]*?&gt;/g, "")), "no event handler attributes");
+  assert.ok(!/<[a-z][^>]*\son\w+=/i.test(html), "no event handler attributes");
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   // everything it shows is inside it: every src a data: URL, every href the web or a heading of the page
   for (const [, url] of html.matchAll(/\ssrc="([^"]*)"/g)) assert.match(url, /^data:/, `src ${url.slice(0, 40)}`);
