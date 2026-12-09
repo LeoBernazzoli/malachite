@@ -5,9 +5,9 @@ import { formatBytes, Icon, Key } from "@paperboatlab/ui";
 import { Plot2D, type PlotSeries } from "@paperboatlab/ui/plot";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
-import { csvRows, headings, modelica, section } from "./embeds.ts";
+import { csvRows, headings, modelica, section } from "./embedContent.ts";
 import { FileGlyph } from "./files.tsx";
-import { renderer, type Resolve } from "./markdown.ts";
+import { renderer, type Resolve } from "./markdownHtml.ts";
 
 /** An embed's way out: the owning app when it is installed (Open in it, in an example as the example, or Copy to it),
  *  else here. */

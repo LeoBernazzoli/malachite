@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Item } from "../client/api.ts";
-import { DEFAULT, columnsOf, dayOf, itemsOf, readView, viewPath, viewToml } from "../client/views.ts";
+import { DEFAULT, columnsOf, dayOf, itemsOf, readView, viewPath, viewToml } from "../client/viewFiles.ts";
 
 const item = (name: string, props: Record<string, string | string[]>, tags: string[] = []): Item => ({
   path: `notes/${name}.md`,

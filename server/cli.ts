@@ -5,7 +5,7 @@ import path from "node:path";
 import { Hub, HubError, KEEP, exampleAbove, peek, type HubKey } from "./hub.ts";
 import { formatBytes } from "./bytes.ts";
 import { History } from "./history.ts";
-import { defaultFolder, find, forget, infos, remember, tilde, type HubInfo, type Place } from "./hubs.ts";
+import { defaultFolder, find, forget, infos, remember, tilde, type HubInfo, type Place } from "./knownHubs.ts";
 import { moveTrust, trust, untrust } from "./trust.ts";
 import { say } from "../shared/messages.ts";
 import * as templates from "./templates.ts";

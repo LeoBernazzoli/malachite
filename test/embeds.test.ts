@@ -1,7 +1,7 @@
 // What an embed of a note, a CSV or a Modelica file shows (malachite#104).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { csvRows, headings, modelica, section } from "../client/embeds.ts";
+import { csvRows, headings, modelica, section } from "../client/embedContent.ts";
 
 const NOTE =
   "# E1\n\nIntro.\n\n## Result\n\nIt held.\n\n### Figures\n\n85.6°\n\n```md\n## Not a heading\n```\n\n## Next ##\n\nE2.\n";

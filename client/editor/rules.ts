@@ -23,7 +23,7 @@ import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-li
 import { TextSelection, type Command, type Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { wrapIn } from "prosemirror-commands";
-import { schema } from "./markdown.ts";
+import { schema } from "./noteDocument.ts";
 import { registerBlock } from "./blocks.ts";
 
 const s = schema.nodes;

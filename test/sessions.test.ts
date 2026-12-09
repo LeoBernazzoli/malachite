@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { parse } from "../server/note.ts";
-import { INSTANTIATE, missing, recorded, slug } from "../server/packages.ts";
+import { INSTANTIATE, missing, recorded, slug } from "../server/juliaPackages.ts";
 import { CARD_MAX, Sessions, type Run } from "../server/sessions.ts";
 import { Hub, launched } from "../server/hub.ts";
 import { fakeDaemon, fakeRuntime } from "./fakes.ts";

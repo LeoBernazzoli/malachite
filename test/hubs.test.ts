@@ -67,7 +67,7 @@ test("a hub that Malachite has open won't move", () => {
 });
 
 test("the sync client is read from the folder's path; Paperboat syncs nothing itself", async () => {
-  const { placeOf, isConflictCopy } = await import("../server/hubs.ts");
+  const { placeOf, isConflictCopy } = await import("../server/knownHubs.ts");
   const cases: [string, string][] = [
     ["/home/a/hubs/x", "local"],
     ["/home/a/Dropbox/hubs/x", "dropbox"],

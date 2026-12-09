@@ -14,7 +14,7 @@ import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { History } from "../server/history.ts";
 import { Hub, exampleAbove, exampleAt, launched } from "../server/hub.ts";
-import { addRecent, known, recent, remember } from "../server/hubs.ts";
+import { addRecent, known, recent, remember } from "../server/knownHubs.ts";
 import { serve } from "../server/main.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));

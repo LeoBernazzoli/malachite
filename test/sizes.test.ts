@@ -90,7 +90,7 @@ test("Open file…'s preview gives a note's size in the kit's steps: 20 kB, not 
 
 test("the too-big messages and the embed handle's glyph use the kit's formatBytes and baseName, none of their own", () => {
   const read = (f: string) => fs.readFileSync(path.join(root, "client", f), "utf8");
-  for (const f of ["Note.tsx", "Embeds.tsx", "FlowCard.tsx"]) {
+  for (const f of ["Note.tsx", "EmbedCards.tsx", "FlowCard.tsx"]) {
     assert.doesNotMatch(read(f), /1e6\)\.toFixed\(1\)\} MB/, `${f} writes a size in MB by hand`);
     assert.match(
       read(f),

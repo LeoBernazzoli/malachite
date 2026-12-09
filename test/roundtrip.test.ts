@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { EditorState } from "prosemirror-state";
-import * as T from "../client/table.ts";
+import * as T from "../client/pipeTable.ts";
 import { history, undo } from "prosemirror-history";
 import { Fragment, type Node } from "prosemirror-model";
 import {
@@ -21,7 +21,7 @@ import {
   sliceText,
   sourceOf,
   textSlice,
-} from "../client/editor/markdown.ts";
+} from "../client/editor/noteDocument.ts";
 
 const mdFiles = (dir: string): string[] =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -89,7 +89,7 @@ test("a ragged table (rows of other lengths, as pasted HTML or another app's fil
     "no cell dropped",
   );
   assert.equal(serialize(parse(out)), out);
-  // table.ts's own: a model with short rows (the source's toolbar) writes them padded
+  // pipeTable.ts's own: a model with short rows (the source's toolbar) writes them padded
   assert.equal(
     T.formatTable({ head: ["a", "b"], rows: [["1"], []], align: ["", ""], width: [0, 0], header: true }),
     "| a   | b   |\n| --- | --- |\n| 1   |     |\n|     |     |",

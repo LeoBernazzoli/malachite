@@ -16,8 +16,8 @@ import {
 } from "prosemirror-markdown";
 import { tableNodes } from "prosemirror-tables";
 import { split } from "../../shared/frontmatter.ts";
-import { formatTable, type Align, type Table } from "../table.ts";
-/** The comment after a table that keeps its columns' widths (Live's grid, table.ts WIDTHS). */
+import { formatTable, type Align, type Table } from "../pipeTable.ts";
+/** The comment after a table that keeps its columns' widths (Live's grid, pipeTable.ts WIDTHS). */
 const TABLE_WIDTHS = /^<!-- table widths: ([\w ]+) -->$/;
 
 // ── the schema: prosemirror-markdown's, a display math block, a raw block, strike, and a `gap` on every block ──
@@ -517,7 +517,7 @@ const serializer = new MarkdownSerializer(
       state.text(node.attrs.src as string, false);
       state.closeBlock(node);
     },
-    // a table: Malachite's own pipe table (table.ts, what Live writes), its columns padded to line up
+    // a table: Malachite's own pipe table (pipeTable.ts, what Live writes), its columns padded to line up
     table(state, node) {
       const lines = formatTable(tableOf(node)).split("\n");
       lines.forEach((l, i) => {
@@ -703,7 +703,7 @@ export function serialize(doc: Node): string {
   return out;
 }
 
-// ── a table as table.ts's model (Live's grid and its toolbar edit that), and back ──
+// ── a table as pipeTable.ts's model (Live's grid and its toolbar edit that), and back ──
 /** The table node's grid: its cells' Markdown, its columns' alignment and widths; no header when the header is blank. */
 export function tableOf(node: Node): Table {
   const rows: string[][] = [],

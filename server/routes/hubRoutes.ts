@@ -1,7 +1,7 @@
 // The open hub's settings and packages: hub.toml, the packages it needs, trust, and adding or taking off one.
 import { type Hub, HubError, type HubKey } from "../hub.ts";
 import { answer, askAgain, needsOf, openHub, ownFolder } from "../hubPackages.ts";
-import { conflictsIn, placeOf, tilde } from "../hubs.ts";
+import { conflictsIn, placeOf, tilde } from "../knownHubs.ts";
 import { isTrusted, trust, untrust } from "../trust.ts";
 import { paperboat } from "../paperboatCli.ts";
 import { say } from "../../shared/messages.ts";

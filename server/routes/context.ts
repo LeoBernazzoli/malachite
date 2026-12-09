@@ -4,7 +4,7 @@
 import type http from "node:http";
 import type { History } from "../history.ts";
 import type { Example, Hub } from "../hub.ts";
-import type { Index } from "../index.ts";
+import type { Index } from "../noteIndex.ts";
 import type { Sessions } from "../sessions.ts";
 
 /** What the page works in (the kit's `Workspace`): Malachite works in hubs only; null is the Start page. */

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { Index } from "../server/index.ts";
+import { Index } from "../server/noteIndex.ts";
 import { split } from "../server/note.ts";
 import { execFileSync } from "node:child_process";
 import { Hub, ignoreTest, machine } from "../server/hub.ts";
@@ -316,7 +316,7 @@ test("a diagram another note also shows is copied with a note that moves, so bot
 });
 
 test("a diagram's labels read whatever its metadata holds: nulls, odd entries and odd lists skipped, never thrown", async () => {
-  const { diagramLabels } = await import("../server/index.ts");
+  const { diagramLabels } = await import("../server/noteIndex.ts");
   const meta = (j: string) => `<svg><metadata id="malachite-diagram">${j}</metadata></svg>`;
   assert.deepEqual(
     diagramLabels(

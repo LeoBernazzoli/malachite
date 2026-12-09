@@ -1,5 +1,5 @@
 // The Views page (the mockup's): the hub's notes by their front matter, as Board, List or Timeline. A view
-// is a file (views/<name>.toml, client/views.ts); changing a saved one rewrites it, and moving a card to
+// is a file (views/<name>.toml, client/viewFiles.ts); changing a saved one rewrites it, and moving a card to
 // another column sets that property on the note.
 import type { ToastNews } from "@paperboatlab/ui";
 import { toast } from "./help.ts";
@@ -22,7 +22,7 @@ import {
   viewToml,
   type Show,
   type View,
-} from "./views.ts";
+} from "./viewFiles.ts";
 
 type Ask = (title: string, value: string, ok: string, run: (v: string) => void) => void;
 

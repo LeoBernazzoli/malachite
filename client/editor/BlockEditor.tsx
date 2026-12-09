@@ -1,5 +1,5 @@
 // The one-mode editor (malachite#141): a note drawn as it reads and edited in place, no Markdown syntax showing.
-// ProseMirror over the document of markdown.ts: every change is the note's text again (`serialize`), untouched
+// ProseMirror over the document of noteDocument.ts: every change is the note's text again (`serialize`), untouched
 // blocks byte for byte. Blocks Malachite can't draw yet are `raw`, a quiet card kept as written.
 import { Search, loadMath, mathHtml, mathLoaded, pageZoom, useDismiss, type SearchItem } from "@paperboatlab/ui";
 import { DOMSerializer, type Node } from "prosemirror-model";
@@ -20,12 +20,12 @@ import { createPortal } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
 import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
-import { MARKER, calloutOf, callouts, toggleFold } from "./callouts.ts";
+import { MARKER, calloutOf, callouts, toggleFold } from "./calloutBlock.ts";
 import { codeHighlight, highlightKey } from "./highlight.ts";
 import { FindBar, findMarks } from "./find.tsx";
 import type { DocStates, EditorPalette } from "@paperboatlab/ui/editor";
-import { calloutKind } from "../callouts.ts";
-import { icon } from "../markdown.ts";
+import { calloutKind } from "../calloutKinds.ts";
+import { icon } from "../markdownHtml.ts";
 import {
   COPY_NONCE,
   isOwnCopy,
@@ -36,15 +36,15 @@ import {
   serialize,
   sliceText,
   textSlice,
-} from "./markdown.ts";
+} from "./noteDocument.ts";
 import { plugins } from "./rules.ts";
 import { GapCursor, gapKeys, gapPlugins } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
-import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./grid.tsx";
-import type { TableOptions } from "../TableGrid.tsx";
+import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./tableBlock.tsx";
+import type { TableOptions } from "../SourceTableBar.tsx";
 import { Handles, blockEscape, blockKeys, blockSelection, overlayEscape } from "./handles.tsx";
 import { mediaOf } from "../files.tsx";
-import { EmbedView, inlineMedia, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embed.ts";
+import { EmbedView, inlineMedia, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embedBlock.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
 /** `choose`: a file from elsewhere (From this computer…), its target once it is in the hub, null when none was. */
@@ -361,14 +361,14 @@ function litView(
   }
   const el = document.createElement("span");
   const at = () => getPos();
-  // a callout's [!kind] (callouts.ts): its icon, and the kind's name when the title line has nothing else; a click on
+  // a callout's [!kind] (calloutKinds.ts): its icon, and the kind's name when the title line has nothing else; a click on
   // a folding one's icon folds or unfolds it
   const callout = kind === "bracket" && MARKER.exec(src);
   if (callout) {
     const k = calloutKind(callout[1]);
     el.className = "pm-callout-mark";
     el.contentEditable = "false";
-    // the kind's name shows while the title line is empty (callouts.ts marks it `untitled`)
+    // the kind's name shows while the title line is empty (calloutBlock.ts marks it `untitled`)
     el.innerHTML =
       icon(k.icon, "callout-icon") +
       icon("chevron-right", "callout-fold") +

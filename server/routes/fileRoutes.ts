@@ -10,7 +10,7 @@ import { bodyHash, parse } from "../note.ts";
 import { copyFolder, paperboat, registryApps } from "../paperboatCli.ts";
 import { reveal } from "@paperboatlab/ui/app-server";
 import { say } from "../../shared/messages.ts";
-import { tilde } from "../hubs.ts";
+import { tilde } from "../knownHubs.ts";
 import { type HubCtx, type Routes, ANSWERED } from "./context.ts";
 
 export const fileRoutes: Routes<HubCtx> = {

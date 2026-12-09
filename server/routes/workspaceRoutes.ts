@@ -16,7 +16,7 @@ import {
   recent,
   settings,
   tilde,
-} from "../hubs.ts";
+} from "../knownHubs.ts";
 import { broughtBy, removeBrought } from "../hubPackages.ts";
 import { paperboat, registryApps } from "../paperboatCli.ts";
 import { paperboatVersion } from "../control.ts";

@@ -4,7 +4,7 @@
 import type { Node } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
-import { schema } from "./markdown.ts";
+import { schema } from "./noteDocument.ts";
 
 /** `accept`: a new media embed's kind ("image", "video", "audio"), what its picker offers; never written. */
 export type EmbedAttrs = {

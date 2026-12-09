@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
-import { known } from "../server/hubs.ts";
+import { known } from "../server/knownHubs.ts";
 import { serve } from "../server/main.ts";
 import { isTrusted, trust } from "../server/trust.ts";
 

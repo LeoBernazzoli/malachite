@@ -56,7 +56,7 @@ body { background: var(--surface-ground); color: var(--text); font: var(--size-s
 .doc pre code { border: 0; padding: 0; background: none; }
 .doc > div > pre { background: var(--surface-well); box-shadow: var(--well-shadow); border-radius: var(--radius-md); padding: 10px 12px; overflow: auto; }
 .doc blockquote { margin: 0 0 10px; padding: 2px 14px; border-left: 2px solid var(--line-strong); color: var(--text-muted); }
-/* a callout (client/callouts.ts): its kind's icon and title, on a surface tinted by its role (never a bar at
+/* a callout (client/calloutKinds.ts): its kind's icon and title, on a surface tinted by its role (never a bar at
    its side); one that folds is a <details>, its title the key, the chevron turning as it opens */
 .doc .callout { --role: var(--text-muted); --role-text: var(--text); margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunken); }
 .doc .callout.accent { --role: var(--accent); --role-text: var(--accent-text); }
@@ -162,7 +162,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .fnames { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0 12px 10px; list-style: none; }
 .fnames li { padding: 3px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-raised); font-size: var(--size-2xs); }
 .fnames small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
-/* another kind of file embedded (Embeds.tsx): a note's text, a CSV, a Modelica class, in the run card's frame */
+/* another kind of file embedded (EmbedCards.tsx): a note's text, a CSV, a Modelica class, in the run card's frame */
 .embedcard .chd { flex-wrap: nowrap; }
 .embedcard .rpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .embedcard .nudge > span { flex: 1; min-width: 0; }
@@ -320,7 +320,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 /* Settings › Malachite: how it works today, read only (not a well: nothing to type) */
 .set-fact { white-space: nowrap; color: var(--text-muted); }
 
-/* Live's table (TableGrid.tsx, malachite#64): Read's table, each cell typed in place; the toolbar over the
+/* Live's table (SourceTableBar.tsx, malachite#64): Read's table, each cell typed in place; the toolbar over the
    table while a cell has the focus, a column's ⌄ menu and its edge to drag */
 .cm-table { padding: 2px 0 12px; white-space: normal; font-family: var(--font-sans); }
 .cm-table .tbw { position: relative; width: max-content; max-width: 100%; }
@@ -346,7 +346,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 :is(.cm-table, .cm-tbar) .tbar .tsz, :is(.cm-table, .cm-tbar) .tbar .thint { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); padding: 0 6px; }
 :is(.cm-table, .cm-tbar) .tbar .menuw, .cm-tbar .tbar .menuw { position: relative; }
 :is(.cm-table, .cm-tbar) .tbar .menuw .tmenu { left: auto; right: 0; }
-/* Edit's table (tableEdit.tsx): the toolbar over the table the cursor is in, the cell under the cursor marked */
+/* Edit's table (sourceTable.tsx): the toolbar over the table the cursor is in, the cell under the cursor marked */
 .cm-tbar { padding: 4px 0 2px; font-family: var(--font-sans); white-space: normal; }
 .cm-tbar .tbar { position: static; display: inline-flex; box-shadow: none; }
 .cm-tcell { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 2px; outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -405,7 +405,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .dg-empty b { font: 600 var(--size-md) var(--font-display); color: var(--text); }
 .dg-empty .dg-acts { display: flex; gap: 6px; pointer-events: auto; }
 .dg-empty small { font: var(--size-3xs) var(--font-mono); }
-/* the line's + menu: Table, its size picked on a grid (TableGrid.tsx TableSize) */
+/* the line's + menu: Table, its size picked on a grid (SourceTableBar.tsx TableSize) */
 .tsize { padding: 4px 6px 6px; }
 .tsize-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--size-sm); }
 .tsize-head span { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
@@ -511,7 +511,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc.pm-long > * { content-visibility: auto; contain-intrinsic-size: auto 1.6em; }   /* a long note only (its containment clips) */
 /* a link not written yet (a click creates it), as Read drew it: muted, dashed */
 .pm-doc .miss, .pm-doc .miss a { color: var(--text-muted); text-decoration-style: dashed; }
-/* a callout in the note (editor/callouts.ts): Read's look (.doc .callout), its first line the title */
+/* a callout in the note (editor/calloutBlock.ts): Read's look (.doc .callout), its first line the title */
 .pm-doc blockquote.pm-callout { color: var(--text); }   /* a callout's words, not a quote's muted ones */
 .pm-doc .callout-title-text { font-weight: 600; color: var(--role-text); }   /* Read's .callout-title, the first line */
 .pm-doc .pm-callout-mark { display: inline-flex; align-items: center; gap: var(--space-2); margin-right: var(--space-2); vertical-align: -2px; }
@@ -528,7 +528,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-find .pm-find-count { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); min-width: 4ch; }
 .pm-doc .pm-match { background: var(--code-match); border-radius: 2px; }
 .pm-doc .pm-match-on { outline: 1px solid var(--text); }
-/* a picture, a video or a sound embedded mid-sentence: drawn in its line (editor/embed.ts inlineMedia), as Read drew it */
+/* a picture, a video or a sound embedded mid-sentence: drawn in its line (editor/embedBlock.ts inlineMedia), as Read drew it */
 .pm-doc .pm-inline-embed { display: inline-block; vertical-align: middle; max-width: 100%; }
 .pm-doc .pm-inline-embed figure.media { margin: 0; }
 

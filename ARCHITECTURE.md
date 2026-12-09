@@ -66,12 +66,12 @@ session and streams the output back as events.
 | `paperboatCli.ts` | The `paperboat` CLI as the server runs it (`--json`), and the checks that keep what the page sends from reaching it as an option |
 | `responses.ts` | Writing a response: JSON, a refusal, a file's bytes with ranges |
 | `hub.ts` | `Hub`: one hub's settings (`.malachite/hub.toml`), `resolve` (every path from the page), read and write, create, rename and move, trash, seal, the activity log (`.malachite/log/<machine>/YYYY-MM.jsonl`), important files (`NOT_IMPORTANT`), and examples opened read-only (`exampleAt`, `detach`) |
-| `hubs.ts` | The hubs this machine knows (`$PAPERBOAT_HOME/hubs.toml`), `recent.json` and `settings.json` shared with the other apps, `malachite.toml` (editor settings), synced-folder detection (`placeOf`, `conflictsIn`) |
-| `index.ts` | `Index`: titles, tags, links and backlinks, built at start and then patched per changed path (`apply`) |
+| `knownHubs.ts` | The hubs this machine knows (`$PAPERBOAT_HOME/hubs.toml`), `recent.json` and `settings.json` shared with the other apps, `malachite.toml` (editor settings), synced-folder detection (`placeOf`, `conflictsIn`) |
+| `noteIndex.ts` | `Index`: titles, tags, links and backlinks, built at start and then patched per changed path (`apply`) |
 | `history.ts` | `History`: versions with Git, its folder outside the hub (`$PAPERBOAT_HOME/hubs/<id>/git`); per-machine bundles in `.malachite/history/` |
 | `sessions.ts` | `Sessions`: one session lease per language, the cell queue, Run all, interrupt and restart, outputs in `.malachite/out/`, and what a cell may write (`sessionAccess`) |
 | `control.ts`, `runtime.ts` | `Control`: the connection to `paperboatd`, which owns the leases. `Runtime`: the framed client of one session's socket |
-| `packages.ts` | Installs the Julia packages a hub's `Manifest.toml` records before its first Julia session |
+| `juliaPackages.ts` | Installs the Julia packages a hub's `Manifest.toml` records before its first Julia session |
 | `changes.ts` | Turns `paperboatd`'s package changes into the page's toast |
 | `note.ts` | A note's parts: title, tags, links, cells and run cards, and its front matter (`shared/frontmatter.ts`) |
 | `station.ts` | Reads a Simplicial station package (`.pst`, a zip) for its embed |
@@ -106,14 +106,14 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | `help.ts` | Help ids for every panel and dialog (`INTERFACE`), F1, and toasts from the message catalogue |
 | `Note.tsx` | The properties table, a cell, a run card |
 | `Side.tsx` | The Links card and the runtimes key |
-| `Graph.tsx`, `Views.tsx` + `views.ts`, `Trash.tsx` | The hub graph; board, list and timeline views over `views/*.toml`; the trash |
+| `Graph.tsx`, `ViewsPage.tsx` + `viewFiles.ts`, `Trash.tsx` | The hub graph; board, list and timeline views over `views/*.toml`; the trash |
 | `files.tsx`, `fileMenu.ts`, `filesShown.ts`, `create.ts` | File types, icons and owning apps; the Files menu; Important or All files; where a link's new file goes |
-| `markdown.ts`, `callouts.ts` | Markdown to HTML with `marked` (wikilinks, embeds, math, callouts), for embedded notes and inline text |
-| `Embeds.tsx` + `embeds.ts` | Embeds of a note's section, a CSV and a Modelica file |
+| `markdownHtml.ts`, `calloutKinds.ts` | Markdown to HTML with `marked` (wikilinks, embeds, math, callouts), for embedded notes and inline text |
+| `EmbedCards.tsx` + `embedContent.ts` | Embeds of a note's section, a CSV and a Modelica file |
 | `FlowCard.tsx` + `flow.ts` | Embeds of Simplicial flows, stations and subsystems, read-only |
 | `Diagram.tsx` | The quick-diagram drawing surface (React Flow), embedded or opened on its own |
 | `Media.tsx` | Pictures, video and sound, with the kit's player and image editor |
-| `table.ts`, `TableGrid.tsx`, `tableEdit.tsx` | GFM tables: parse and write aligned; the grid and its toolbar; table editing in Source |
+| `pipeTable.ts`, `SourceTableBar.tsx`, `sourceTable.tsx` | GFM tables: parse and write aligned; the grid and its toolbar; table editing in Source |
 | `noteSize.ts` | The note's text size |
 | `HubQuestion.tsx`, `HubPackagesSettings.tsx`, `AddToHub.tsx`, `RemoveHub.tsx` + `hubAsk.ts`, `hubNotice.ts` | A hub's packages: the question on open, the settings pane, removing a hub; their wording |
 | `MakePackage.tsx` + `makeWords.ts`, `TemplatePicker.tsx` + `templateWords.ts` | Make a package; new note from a template |
@@ -126,7 +126,7 @@ the same file (`test/roundtrip.test.ts`).
 
 | Module | Owns |
 | --- | --- |
-| `markdown.ts` | The note's Markdown as a ProseMirror document and back. Each top-level block keeps the text it was read from, and an untouched block is written as it was; what the schema can't hold is a `raw` block, kept as written |
+| `noteDocument.ts` | The note's Markdown as a ProseMirror document and back. Each top-level block keeps the text it was read from, and an untouched block is written as it was; what the schema can't hold is a `raw` block, kept as written |
 | `BlockEditor.tsx` | The editor component: the ProseMirror view, its plugins, paste and drop, and the API `App` uses |
 | `blocks.ts` | The `/` menu's block kinds; each part registers its own |
 | `rules.ts` | Line shortcuts (`# `, `- `, `1. `, `[] `, `> `) and their Backspace |
@@ -134,9 +134,9 @@ the same file (`test/roundtrip.test.ts`).
 | `gap.ts` | The gap cursor between blocks that have no line to click |
 | `snippet.ts`, `highlight.ts` | A code block edited in place, with its cell (Run, output) for a language the hub runs; its colouring |
 | `equation.ts` | The `$$` equation block (KaTeX) |
-| `grid.tsx` | A table in place (the grid from `TableGrid.tsx`) |
-| `embed.ts` | A line that is only an embed (`![[file]]`, `![alt](path)`), drawn by the app's embeds |
-| `callouts.ts` | Callouts (`> [!tip]`) |
+| `tableBlock.tsx` | A table in place (the grid from `SourceTableBar.tsx`) |
+| `embedBlock.ts` | A line that is only an embed (`![[file]]`, `![alt](path)`), drawn by the app's embeds |
+| `calloutBlock.ts` | Callouts (`> [!tip]`) |
 | `find.tsx` | Find and replace (Ctrl F) |
 
 ## Rules the code keeps
@@ -168,10 +168,10 @@ the same file (`test/roundtrip.test.ts`).
 | A menu item, a Ctrl K command or a shortcut | `client/commands.ts`, then `npm run docs:export` |
 | A toast or a server refusal's words | `shared/messages.ts`, then `npm run docs:export` |
 | A new panel or dialog | Give it a help id in `client/help.ts` (`INTERFACE`), then `npm run docs:export` |
-| How a note's Markdown is read or written | `client/editor/markdown.ts`; add a case to `test/roundtrip/` |
+| How a note's Markdown is read or written | `client/editor/noteDocument.ts`; add a case to `test/roundtrip/` |
 | A block kind in the editor | Its own module in `client/editor/`, registered in `blocks.ts` |
-| What an embed draws | `client/editor/embed.ts` (where it sits), then `Embeds.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` |
-| Front matter, links, tags, cells of a note | `server/note.ts`, `shared/frontmatter.ts`; the index in `server/index.ts` |
+| What an embed draws | `client/editor/embedBlock.ts` (where it sits), then `EmbedCards.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` |
+| Front matter, links, tags, cells of a note | `server/note.ts`, `shared/frontmatter.ts`; the index in `server/noteIndex.ts` |
 | Hub settings (`hub.toml`) | `server/hub.ts`, and Settings › Hub in `App.tsx` |
 | How cells run | `server/sessions.ts`; the daemon side in `control.ts` and `runtime.ts` |
 | Versions and Restore | `server/history.ts` |

@@ -1,7 +1,7 @@
 // A table in place (malachite#147): Malachite's grid, its cells edited where they are, Tab to the next, Enter down
 // a column (on the last row, a new row); while the caret is in it, Live's own table toolbar (TableBar: the size,
 // + Row, + Column, the column's alignment, sort, the header, copy as tab-separated, delete), a column's edge dragged
-// for its width, a spreadsheet's rows pasted in. On disk: table.ts's aligned GFM pipe table, its widths comment after.
+// for its width, a spreadsheet's rows pasted in. On disk: pipeTable.ts's aligned GFM pipe table, its widths comment after.
 import { keymap } from "prosemirror-keymap";
 import type { Node } from "prosemirror-model";
 import { Plugin, TextSelection, type Command, type EditorState } from "prosemirror-state";
@@ -9,9 +9,9 @@ import { TableMap, addRowAfter, goToNextCell, isInTable, selectedRect, tableEdit
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "prosemirror-view";
 import { registerBlock } from "./blocks.ts";
 import { createRoot, type Root } from "react-dom/client";
-import * as T from "../table.ts";
-import { TableBar, type TableOptions } from "../TableGrid.tsx";
-import { schema, tableNode, tableOf } from "./markdown.ts";
+import * as T from "../pipeTable.ts";
+import { TableBar, type TableOptions } from "../SourceTableBar.tsx";
+import { schema, tableNode, tableOf } from "./noteDocument.ts";
 
 const S = schema.nodes;
 /** The table the caret is in: [its position, the node], or null. */
@@ -63,13 +63,13 @@ let say: TableOptions["say"] = () => {};
 export const setGridSay = (f: TableOptions["say"]) => {
   say = f;
 };
-/** The caret's cell as table.ts counts it: the header row -1, the body rows from 0. */
+/** The caret's cell as pipeTable.ts counts it: the header row -1, the body rows from 0. */
 function curOf(state: EditorState): { r: number; c: number } {
   if (!isInTable(state)) return { r: -1, c: 0 };
   const rect = selectedRect(state);
   return { r: rect.top - 1, c: rect.left };
 }
-/** The table at `at` made `t` (table.ts's model, so every edit Live's grid had: sort, header, widths, a paste), one
+/** The table at `at` made `t` (pipeTable.ts's model, so every edit Live's grid had: sort, header, widths, a paste), one
  *  undo step, the caret then in the cell `cur` names. */
 function commitTable(view: EditorView, at: number, t: T.Table, cur?: { r: number; c: number }) {
   const old = view.state.doc.nodeAt(at);

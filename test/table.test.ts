@@ -20,7 +20,7 @@ import {
   toggleHeader,
   toTsv,
   tsv,
-} from "../client/table.ts";
+} from "../client/pipeTable.ts";
 
 const T = `| Step | Valve | Level (cm) |
 | ---- | :---: | ---------: |
@@ -118,7 +118,7 @@ test("tables are found outside code fences, with their widths comment", () => {
 });
 
 test("Edit's text: the cell a position is in, and where its text is", async () => {
-  const { cellAt, cellSpan } = await import("../client/table.ts");
+  const { cellAt, cellSpan } = await import("../client/pipeTable.ts");
   const row = "| Fill | open  |         42 |";
   assert.deepEqual(
     [0, 3, 8, 11, 27].map((ch) => cellAt(row, ch)),

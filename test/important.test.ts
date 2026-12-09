@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { Hub, type Entry } from "../server/hub.ts";
-import { Index } from "../server/index.ts";
+import { Index } from "../server/noteIndex.ts";
 
 const examples = process.env.PAPERBOAT_EXAMPLES_DIR;
 const skip = !examples && "no paperboat-examples checkout (set PAPERBOAT_EXAMPLES_DIR)";

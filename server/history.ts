@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { machine, type Hub } from "./hub.ts";
-import { paperboatHome } from "./hubs.ts";
+import { paperboatHome } from "./knownHubs.ts";
 
 export type Version = { id: string; time: string; author: string; what: string };
 

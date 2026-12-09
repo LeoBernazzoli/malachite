@@ -2,7 +2,7 @@
 // (`![[file]]`) and math (`$…$`, `$$…$$`, the kit's KaTeX, as Live draws it). A note is someone's text, maybe from a cloned hub: raw HTML is shown as text and a
 // link may only go to http(s), mailto or inside the hub.
 import { ICONS, INLINE_MATH, mathHtml, type IconName } from "@paperboatlab/ui";
-import { calloutKind } from "./callouts.ts";
+import { calloutKind } from "./calloutKinds.ts";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { Marked, type Tokens } from "marked";
 import { mediaOf, ownerOf, extOf } from "./files.tsx";
@@ -100,7 +100,7 @@ export function renderer(resolve: Resolve, here: string, create = false, flat = 
               : `<a class="wl" data-wl="${esc(p)}">${esc(label)}</a>`;
           if (embed && mediaOf(p)) return slot(p, label === target ? "" : label); // a picture, a video, a sound: drawn by the page
           if (embed && /\.(jl|py)$/i.test(p)) return `<span class="run-slot" data-path="${esc(p)}"></span>`; // a run card (Note.tsx RunCard)
-          // a flow (FlowCard.tsx), a note or its section, a CSV's plot, a Modelica class (Embeds.tsx)
+          // a flow (FlowCard.tsx), a note or its section, a CSV's plot, a Modelica class (EmbedCards.tsx)
           if (embed && CARD.test(p))
             return `<span class="file-slot" data-path="${esc(p)}" data-part="${esc(part)}"></span>`;
           if (embed && type !== "md") {
@@ -112,9 +112,9 @@ export function renderer(resolve: Resolve, here: string, create = false, flat = 
       },
     ],
     renderer: {
-      // a table's widths (table.ts) are Live's; any other HTML shows as text
+      // a table's widths (pipeTable.ts) are Live's; any other HTML shows as text
       html: (t: Tokens.HTML | Tokens.Tag) => (/^<!-- table widths: [\w ]+ -->\s*$/.test(t.text) ? "" : esc(t.text)),
-      // an Obsidian callout (`> [!tip]+ Title`): its kind's icon and colour (callouts.ts); `+` or `-` makes it
+      // an Obsidian callout (`> [!tip]+ Title`): its kind's icon and colour (calloutKinds.ts); `+` or `-` makes it
       // fold (a <details>, open or closed), its title the key
       blockquote(t: Tokens.Blockquote) {
         const c = /^\[!([\w-]+)\]([+-]?)[ \t]*(.*)(?:\n|$)/.exec(t.text);

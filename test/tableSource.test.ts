@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { findTables, parseTable } from "../client/table.ts";
+import { findTables, parseTable } from "../client/pipeTable.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
 
 const TABLE = `| Step | Valve | Level (cm) |

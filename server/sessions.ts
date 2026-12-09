@@ -8,12 +8,12 @@
 // read-only to cells, as before, since it can't). An example's runtimes are asked for
 // with `readonly` (pb#91), which paperboatd keeps on every backend (`:ro`, Landlock natively on Linux, else it
 // refuses the backend), so a cell can't write into it however it names the path. A Julia session starts once the
-// hub's Manifest is installed in its deps volume (packages.ts), whose lease keeps the project read-only.
+// hub's Manifest is installed in its deps volume (juliaPackages.ts), whose lease keeps the project read-only.
 import fs from "node:fs";
 import path from "node:path";
 import type { Control, Lease } from "./control.ts";
 import { parse, withFiles, type Cell, type Lang, type Note } from "./note.ts";
-import { depsVolume, instantiate, missing, readonly } from "./packages.ts";
+import { depsVolume, instantiate, missing, readonly } from "./juliaPackages.ts";
 import { Runtime, RuntimeError, type ErrorInfo } from "./runtime.ts";
 import { HubError, type Hub } from "./hub.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
@@ -46,7 +46,7 @@ function chdir(lang: Lang, dir: string): string {
  *  read-only over the hub in a container (`readonly_paths`, paperboat 0.6.0). So the hub is writable only when
  *  paperboatd says it keeps `readonly_paths` (`hello`'s `features`); an older one would ignore the field and leave
  *  `.malachite` to the cell, so the session keeps the hub read-only there, as before (natively the runtime is the
- *  user's own process either way). An example is `readonly` (`packages.ts`). */
+ *  user's own process either way). An example is `readonly` (`juliaPackages.ts`). */
 export const sessionAccess = (hub: Pick<Hub, "example">, features: readonly string[] = []) =>
   hub.example
     ? readonly(hub)

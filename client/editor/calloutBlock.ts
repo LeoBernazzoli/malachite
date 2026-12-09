@@ -1,11 +1,11 @@
-// Obsidian's callouts in the note (as Read drew them, callouts.ts): a quote whose first line starts `[!kind]` is drawn
+// Obsidian's callouts in the note (as Read drew them, calloutKinds.ts): a quote whose first line starts `[!kind]` is drawn
 // as that kind's callout, its icon and colour, its first line the title (`[!tip]+ Title`: `+` or `-` makes it fold,
 // `-` folded at first; a click on its icon folds or unfolds it, in the view only, as Read's <details> did).
 import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { calloutKind } from "../callouts.ts";
-import { schema } from "./markdown.ts";
+import { calloutKind } from "../calloutKinds.ts";
+import { schema } from "./noteDocument.ts";
 
 export const MARKER = /^\[!([\w-]+)\]$/;
 /** The callout a block is, or null: its kind and whether it folds (`+`, `-`). */
