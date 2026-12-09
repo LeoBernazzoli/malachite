@@ -16,6 +16,7 @@ import {
 } from "prosemirror-markdown";
 import { tableNodes } from "prosemirror-tables";
 import { split } from "../../shared/frontmatter.ts";
+import { guideHref, guideLink } from "../../shared/reader/guides.ts";
 import { formatTable, type Align, type Table } from "../pipeTable.ts";
 /** The comment after a table that keeps its columns' widths (pipeTable.ts WIDTHS). */
 const TABLE_WIDTHS = /^<!-- table widths: ([\w ]+) -->$/;
@@ -83,12 +84,16 @@ let nodes = base.spec.nodes
       litWords(n.attrs.src as string, n.attrs.kind as string),
     ],
   });
-/** A link Malachite follows or keeps: http(s), mailto, or a relative path (a note, a hub file). */
+/** A link Malachite follows or keeps: http(s), mailto, a relative path (a note, a hub file), or a page of another
+ *  guide (`pb:`, which is drawn as its web address: shared/reader/guides.ts). */
 export function safeHref(href: string): boolean {
   const h = href.replace(/[\u0000-\u0020\u007f-\u009f]/g, ""); // what a browser ignores in a scheme (" JAVASCRIPT:")
   const scheme = /^([a-z][a-z\d+.-]*):/i.exec(h)?.[1].toLowerCase();
+  if (scheme === "pb") return !!guideLink(h);
   return !scheme || scheme === "http" || scheme === "https" || scheme === "mailto";
 }
+/** Where a kept link goes in the page: a `pb:` link to its guide's page on the web (it opens in the browser). */
+const shownHref = (href: string) => guideHref(href.trim()) ?? href;
 /** What an inline literal reads as: a link's words (its alias, or the note › its section), an escape's character. */
 export function litWords(src: string, kind: string) {
   if (kind === "escape") return src.slice(1);
@@ -149,7 +154,7 @@ export const schema = new Schema({
       toDOM: (m) => [
         "a",
         safeHref(m.attrs.href as string)
-          ? { href: m.attrs.href as string, title: m.attrs.title as string | null }
+          ? { href: shownHref(m.attrs.href as string), title: m.attrs.title as string | null }
           : { title: m.attrs.title as string | null },
       ],
     })

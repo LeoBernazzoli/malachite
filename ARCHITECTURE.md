@@ -82,6 +82,7 @@ session and streams the output back as events.
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
 | `cli.ts` | `malachite hub …` (also `paperboat hub …`) and `malachite template …` |
 | `site.ts` | The site export (`paperboat hub site`, Ctrl K › Export hub as a site…): one page per note the reader shows, whole HTML that reads without script, the files they show, `reader/contents.json`, `search.json` and `help.json`, `help/<id>.html` for each help id (the address released apps open for F1, going on to its page and heading; a `kit.msg.*` id no page documents to the platform's guide), the build's `dist/site/` (the reader's script) copied in, and `.malachite-site`, which lets the next export replace it; the folder last exported to, kept in `$PAPERBOAT_HOME/hubs/<id>/site.json`; `/site/`; `paperboat hub site` opens the hub read-only (`Hub`'s `readOnly`: nothing written in it or in `$PAPERBOAT_HOME`), so a checkout this machine doesn't know exports as it is |
+| `guides.ts` | The export's `--guides <file>` (each guide's base URL for this build, which the website writes) read for `pb:` links, with `--unreleased` |
 | `siteCheck.ts` | The export's `--check`: a link or an embed to no file (the renderer's `miss`), the contents' problems, the help ids against the hub's `export/help-ids.json` and their shape, a `reference` block it can't draw, a root `help` or `reader`, a picture without its light or dark twin, a screenshot in `shots/` no page shows; each an error or a warning |
 | `noteHtml.ts` | Export note as HTML: one note as one self-contained page (its files as `data:` URLs, the build's `dist/note.css` with its fonts inside, no script) |
 | `bytes.ts` | Byte sizes worded as the kit words them (the server can't load the kit) |
@@ -110,7 +111,8 @@ in Node and in the page (`test/reader.test.ts`).
 
 | Module | Owns |
 | --- | --- |
-| `render.ts` | Markdown to HTML with `marked`: wikilinks, embeds, math (the kit's KaTeX), callouts, cells, `reference` blocks; raw HTML as text, links only to http(s), mailto or the hub |
+| `render.ts` | Markdown to HTML with `marked`: wikilinks, embeds, math (the kit's KaTeX), callouts, cells, `reference` blocks; raw HTML as text, links only to http(s), mailto, the hub or another guide (`pb:`) |
+| `guides.ts` | Links between guides: `pb:<guide>/<page>#<heading>` read, and made the https address of that page for this build (the export's `--guides`, else the guide's newest release on paperboatlab.org, or its `next/` with `--unreleased`) |
 | `embeds.ts` | Every embed's static form, from what the hub gives (`ReaderHub`): a cell's code and saved output (no Run), a run card fresh, stale or never run, pictures, video and sound, a flow as the kit's `flowPreviewSvg`, a CSV's plot, a Modelica card, a note or its section, a quick diagram; a `.pbr` gets its form here later |
 | `plotSvg.ts` | A CSV's numeric columns as one SVG plot |
 | `pairs.ts` | Light and dark pictures: a `-light` picture's `-dark` twin and back, by name; the pair is drawn as two pictures that `app.css` shows one of by the theme (`.pair-light`, `.pair-dark`), in the renderer and Blocks' `Media.tsx` |
@@ -220,8 +222,9 @@ the same file (`test/roundtrip.test.ts`).
 8. **Local only.** The server listens on 127.0.0.1 and answers only its own Host and Origin.
 9. **One hub at a time, only hubs.** Switching closes the old hub's sessions and saves its history. A plain folder
    becomes a hub before Malachite works in it.
-10. **A note's text is not trusted as HTML.** Raw HTML shows as text, links go only to http(s), mailto or the hub,
-    and a runtime's HTML output shows as its text.
+10. **A note's text is not trusted as HTML.** Raw HTML shows as text, links go only to http(s), mailto, the hub or
+    another guide (`pb:<guide>/<page>#<heading>`, which always becomes an https link: `shared/reader/guides.ts`), and
+    a runtime's HTML output shows as its text.
 
 ## Where to change things
 

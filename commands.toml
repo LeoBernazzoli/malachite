@@ -73,8 +73,8 @@ group = "Hubs"
 [[command]]
 id = "hub.site"
 name = "hub site"
-args = "<hub> <folder> [--check] [--json]"
-desc = "Export a hub (a known one, or any folder) as a site: a folder of pages any static server shows; --check fails on broken links and contents"
+args = "<hub> <folder> [--check] [--json] [--guides <file>] [--unreleased]"
+desc = "Export a hub (a known one, or any folder) as a site: a folder of pages any static server shows; --check fails on broken links and contents; --guides and --unreleased say where pb: links to other guides go"
 group = "Hubs"
 
 [[command]]

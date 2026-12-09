@@ -1375,6 +1375,16 @@ export const MESSAGES = msg([
     fix: "Pick an empty folder, or a new one.",
   },
   {
+    id: "malachite.msg.site-guides-bad",
+    level: "error",
+    from: "server",
+    title: "--guides {file}: {why}",
+    params: { file: "the guides file given", why: "what is wrong with it" },
+    meaning:
+      "The guides file maps each guide to its base URL for this build, an https address; this one can't be read so.",
+    fix: 'Give a JSON object such as { "paperboat": "https://paperboatlab.org/docs/paperboat/0.4/" }.',
+  },
+  {
     id: "malachite.msg.site-exported",
     level: "done",
     from: "page",

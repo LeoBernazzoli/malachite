@@ -149,6 +149,37 @@ It warns of a note in no toctree (an Other page, allowed, listed apart or hidden
 link into another guide (``[text](pb:simplicial/blocks)``: it isn't checked without that guide's export),
 and of a ``kit.msg.*`` id no page documents.
 
+Links between guides
+--------------------
+
+The docs site has a guide per app (``paperboat``, ``malachite``, ``julix``, ``articula``, ``simplicial``,
+``develop``). A note links a page of another guide with ``pb:`` in an ordinary Markdown link, as Sphinx's
+``:pb:`` did:
+
+.. code-block:: markdown
+
+   See [the bar](pb:paperboat/reference/interface#the-bar) in the platform's guide.
+
+``pb:<guide>/<page>#<heading>`` names the guide, the page (its note's path in that guide's hub, without
+``.md``) and, if you like, a heading's id on it (``#the-bar`` for "The bar"); ``pb:<guide>`` alone is the
+guide's start page. GitHub shows the link's text. The reader, the export and Malachite (Blocks, Read mode)
+draw it as a web link to that page, and a click opens it in the browser:
+
+- by default, to the guide's newest release: ``https://paperboatlab.org/docs/<guide>/<page>.html``;
+- with ``--unreleased`` (an export of ``main``), to the guide's ``next/``:
+  ``https://paperboatlab.org/docs/<guide>/next/<page>.html``;
+- with ``--guides <file>``, to the base URL the file gives that guide for this build. The website writes
+  the file, a JSON object of each guide to its https address; a guide it doesn't name goes as above:
+
+  .. code-block:: json
+
+     { "paperboat": "https://paperboatlab.org/docs/paperboat/0.4/",
+       "simplicial": "https://paperboatlab.org/docs/simplicial/0.9/" }
+
+.. code-block:: console
+
+   $ malachite hub site docs/ _site/ --unreleased --guides guides.json --check
+
 Exporting a note as HTML
 ------------------------
 

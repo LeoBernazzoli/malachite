@@ -2,7 +2,8 @@
 // export: the build bundles it for Node into dist/). `marked`, plus wikilinks (`[[note]]`, `[[note|text]]`), embeds
 // (`![[file]]`, `![](file)`), math (`$…$`, `$$…$$`, the kit's KaTeX, as Blocks draws it) and callouts. Every embed
 // has a static form (embeds.ts) drawn from what the hub gives. A note is someone's text, maybe from a cloned hub: raw
-// HTML is shown as text and a link may only go to http(s), mailto or inside the hub (ARCHITECTURE.md rule 10).
+// HTML is shown as text and a link may only go to http(s), mailto or inside the hub, or into another guide (`pb:`,
+// made a web link by guides.ts) (ARCHITECTURE.md rule 10).
 import { INLINE_MATH, loadMath, mathHtml } from "@paperboatlab/ui";
 import { mediaOf } from "@paperboatlab/ui/files";
 import { Marked, type Tokens } from "marked";
@@ -20,6 +21,7 @@ import {
   type ReaderHub,
   type Resolve,
 } from "./embeds.ts";
+import { guideHref, isGuideHref } from "./guides.ts";
 import { createPath, decoded, dirOf, normal } from "./paths.ts";
 import { REFERENCE_KINDS, type ReferenceKind, readReference, referenceHtml, referenceOf } from "./reference.ts";
 
@@ -181,7 +183,12 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         const text = this.parser.parseInline(t.tokens);
         if (/^(https?:|mailto:)/i.test(t.href))
           return `<a href="${esc(t.href)}" target="_blank" rel="noreferrer">${text}</a>`;
-        if (/^pb:/i.test(t.href)) miss(t.href, "guide"); // another guide's page: step 11.5 resolves it
+        if (isGuideHref(t.href)) {
+          // another guide's page: a web link, as this build places that guide; the export's check looks at it
+          miss(t.href, "guide");
+          const url = guideHref(t.href, hub.guides);
+          return url ? `<a href="${esc(url)}" target="_blank" rel="noreferrer">${text}</a>` : text;
+        }
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return text; // javascript:, file:, …: not a link here
         const to = normal(decoded(dir + t.href));
         const file = t.href.replace(/[#?].*$/s, ""); // a heading or a query after the file: the file is checked

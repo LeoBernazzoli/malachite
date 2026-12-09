@@ -15,6 +15,7 @@ import type { Cell, Output, Run, StationInfo } from "../types.ts";
 import { csvRows, headings, modelica, section } from "./content.ts";
 import { findPart, trail, type SubsystemFile } from "./flow.ts";
 import { pairOf } from "./pairs.ts";
+import type { Guides } from "./guides.ts";
 import { csvPlotSvg, plotOf } from "./plotSvg.ts";
 
 /** `[[x]]` to a hub path, from the note `from`; null when there is none. */
@@ -37,6 +38,8 @@ export type ReaderHub = {
   href?: (path: string) => string | undefined;
   /** The app that opens a file of another kind (`Simplicial`), installed or not. */
   owner?: (path: string) => string | undefined;
+  /** Where a link into another guide (`pb:`) goes in this build (guides.ts): its newest release unless given. */
+  guides?: Guides;
   /** Told of each link or embed in the note `from` that names no file of the hub (`kind` "link" or "embed"), of
    *  each link into another guide (`pb:`, "guide"), and of each `reference` block whose file can't be drawn (no kind,
    *  no file, another schema: "reference", `why` says which): the site export's `--check`. */

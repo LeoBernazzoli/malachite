@@ -72,12 +72,13 @@ export function readerHub(
 }
 
 /** The note `rel` as the reader shows it: its title and its body's HTML. `links`: what the renderer is told of where
- *  a link goes and where a file's bytes are (Read mode's `?page=`, the export's pages), and who hears of a link to
+ *  a link goes and where a file's bytes are (Read mode's `?page=`, the export's pages), where other guides are (the
+ *  export's `--guides`), and who hears of a link to
  *  nothing (the export's check) and of each message section's help id (the export's help.json). */
 export async function readerPage(
   o: { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> },
   rel: string,
-  links: Pick<ReaderHub, "href" | "src" | "miss" | "help"> = {},
+  links: Pick<ReaderHub, "href" | "src" | "miss" | "help" | "guides"> = {},
 ): Promise<{ title: string; html: string }> {
   const r = await renderModule(),
     { hub, title, body } = readerHub(o, rel);

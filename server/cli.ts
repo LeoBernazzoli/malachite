@@ -11,6 +11,7 @@ import { moveTrust, trust, untrust } from "./trust.ts";
 import { say } from "../shared/messages.ts";
 import * as templates from "./templates.ts";
 import { siteOf } from "./site.ts";
+import { readGuides } from "./guides.ts";
 import { problemLine } from "./siteCheck.ts";
 
 const PLACES: Record<Place, string> = {
@@ -98,10 +99,13 @@ export function run(argv: string[]): number | Promise<number> {
   const args = argv.filter((a) => a !== "--json");
   const check = args.includes("--check");
   if (check) args.splice(args.indexOf("--check"), 1);
+  const unreleased = args.includes("--unreleased");
+  if (unreleased) args.splice(args.indexOf("--unreleased"), 1);
   const flag = (name: string) => {
     const i = args.indexOf(name);
     return i >= 0 ? args.splice(i, 2)[1] : undefined;
   };
+  const guidesFile = flag("--guides"); // hub site's, wherever it is on the line
   const [group, verb, ...rest] = args;
   const need = (i: number, what: string) => {
     if (!rest[i]) throw new HubError(say("malachite.msg.hub-which", { what, verb }));
@@ -301,7 +305,8 @@ export function run(argv: string[]): number | Promise<number> {
     case "site": {
       // the hub as a folder of pages (server/site.ts), as Ctrl K › Export hub as a site… writes it. The hub is a
       // folder (a checkout's docs/, known here or not) or a hub this machine knows, by its name or id; `--check`
-      // fails on what siteCheck.ts lists
+      // fails on what siteCheck.ts lists; `--guides <file>` and `--unreleased` place the other guides (server/guides.ts)
+      const guides = readGuides(guidesFile, unreleased);
       const word = need(0, "hub"),
         to = path.resolve(need(1, "folder"));
       let root: string, name: string;
@@ -313,7 +318,7 @@ export function run(argv: string[]): number | Promise<number> {
           throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: tilde(h.path) }));
         (root = h.path), (name = h.name);
       }
-      return siteOf(root, to).then((r) => {
+      return siteOf(root, to, undefined, { guides }).then((r) => {
         const errors = r.problems.filter((p) => p.level === "error").length,
           warnings = r.problems.length - errors;
         const { problems, ...done } = r;
