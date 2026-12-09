@@ -1595,19 +1595,6 @@
       "fix": "Pick an empty folder, or a new one."
     },
     {
-      "id": "malachite.msg.site-exported",
-      "level": "done",
-      "from": "page",
-      "title": "Exported the hub as a site",
-      "detail": "{pages} pages to {folder}",
-      "params": {
-        "pages": "how many pages",
-        "folder": "the folder"
-      },
-      "meaning": "The hub is a folder of pages now, which any static server shows; the next export goes to the same folder.",
-      "fix": "Open in browser shows it; Show folder opens the folder."
-    },
-    {
       "id": "malachite.msg.hub-id-differs",
       "level": "error",
       "from": "server",
