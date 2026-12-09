@@ -22,7 +22,9 @@ const KINDS: [kind: string, icon: IconName, role: Role, aliases: string[]][] = [
   ["example", "list-unordered", "ink", []],
   ["quote", "quote", "ink", ["cite"]],
 ];
-const BY = new Map<string, Kind>(KINDS.flatMap(([kind, icon, role, aliases]) => [kind, ...aliases].map((a) => [a, { kind, icon, role }] as const)));
+const BY = new Map<string, Kind>(
+  KINDS.flatMap(([kind, icon, role, aliases]) => [kind, ...aliases].map((a) => [a, { kind, icon, role }] as const)),
+);
 
 /** The kind a callout's type names (any case); a note for one it doesn't know. */
 export const calloutKind = (type: string): Kind => BY.get(type.toLowerCase()) ?? BY.get("note")!;

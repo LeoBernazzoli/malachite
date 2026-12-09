@@ -5,7 +5,12 @@ import { ChoiceList, Dialog, Key } from "@paperboatlab/ui";
 import { useState } from "react";
 import { askLines, type Ask } from "./hubAsk.ts";
 
-export function HubQuestion({ hub, author, ask, onAnswer }: {
+export function HubQuestion({
+  hub,
+  author,
+  ask,
+  onAnswer,
+}: {
   hub: string;
   author: string;
   ask: Ask[];
@@ -17,16 +22,39 @@ export function HubQuestion({ hub, author, ask, onAnswer }: {
   const w = askLines(hub, author, ask, picked);
   const flip = (name: string) => setPicked((p) => (p.includes(name) ? p.filter((x) => x !== name) : [...p, name]));
   return (
-    <Dialog title={w.title} className="hub-question" wait onClose={() => onAnswer([], false)} foot={w.foot}
-      actions={<>
-        <Key onClick={() => onAnswer([], trust)}>{w.skip}</Key>
-        <Key kind="primary" onClick={() => onAnswer(picked, trust)}>{w.go}</Key>
-      </>}>
+    <Dialog
+      title={w.title}
+      className="hub-question"
+      wait
+      onClose={() => onAnswer([], false)}
+      foot={w.foot}
+      actions={
+        <>
+          <Key onClick={() => onAnswer([], trust)}>{w.skip}</Key>
+          <Key kind="primary" onClick={() => onAnswer(picked, trust)}>
+            {w.go}
+          </Key>
+        </>
+      }
+    >
       <>
         <p className="hub-question-text">{w.text}</p>
-        <ChoiceList label={w.title} multiple className="hub-question-list" chosen={picked} onChoose={flip}
-          rows={w.rows.map((r, i) => ({ key: r.name, head: r.head, sub: r.sub, note: ask[i].native ? w.native : undefined }))} />
-        <label className="hub-question-trust"><input type="checkbox" checked={trust} onChange={() => setTrust(!trust)} /> {w.trust}</label>
+        <ChoiceList
+          label={w.title}
+          multiple
+          className="hub-question-list"
+          chosen={picked}
+          onChoose={flip}
+          rows={w.rows.map((r, i) => ({
+            key: r.name,
+            head: r.head,
+            sub: r.sub,
+            note: ask[i].native ? w.native : undefined,
+          }))}
+        />
+        <label className="hub-question-trust">
+          <input type="checkbox" checked={trust} onChange={() => setTrust(!trust)} /> {w.trust}
+        </label>
       </>
     </Dialog>
   );

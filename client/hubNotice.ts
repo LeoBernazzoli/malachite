@@ -9,7 +9,10 @@ import type { NeedRow } from "@paperboatlab/ui/packages";
 /** A row as the server sends it: the check's, a hub's own with its folder (`path`, absolute; `folder`, in the hub). */
 export type HubNeedRow = NeedRow & {
   install: (NonNullable<NeedRow["install"]> & { index?: string }) | null;
-  path?: string; folder?: string; why?: string; clash?: boolean;
+  path?: string;
+  folder?: string;
+  why?: string;
+  clash?: boolean;
 };
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -17,14 +20,16 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** The rows with what the hub adds to the kit's words: `sub` (where it comes from) and `detail` where they differ. */
 export function hubNeedRows(rows: HubNeedRow[]): HubNeedRow[] {
   return rows.map((r) => {
-    const own = !!(r.path ?? r.install?.path), i = r.install;
+    const own = !!(r.path ?? r.install?.path),
+      i = r.install;
     const index = i?.index ?? /^index:(\S+)/.exec(r.from ?? "")?.[1];
     const sub = own ? `from this hub${r.folder ? ` · ${r.folder}` : ""}` : index ? `from ${index}` : r.sub;
     let detail = r.detail;
     if (own && r.state === "ok") detail = "installed for you, from this hub";
     else if (i && i.package === r.name && r.state === "missing") detail = `isn't installed: ${i.version} fits`;
     else if (i && i.package === r.name && r.state === "old") detail = `you have ${r.have}, older: ${i.version} fits`;
-    else if (!i && r.why && (r.state === "missing" || r.state === "old")) detail = `${r.state === "old" ? `you have ${r.have}, older` : "isn't installed"} · ${r.why}`;
+    else if (!i && r.why && (r.state === "missing" || r.state === "old"))
+      detail = `${r.state === "old" ? `you have ${r.have}, older` : "isn't installed"} · ${r.why}`;
     return { ...r, sub, detail };
   });
 }
@@ -39,15 +44,26 @@ export function noticeWords(hub: string, n: number) {
 
 /** A row of Settings › Hub › Packages (hub-packages-p7-3a9f.html, section 2): what the hub wants and where from, what
  *  you have (a tick when it is met), and the install known to fit when it isn't. */
-export type PackageRow = { name: string; wants: string; from: string; have: string; ok: boolean; offer: HubNeedRow | null };
+export type PackageRow = {
+  name: string;
+  wants: string;
+  from: string;
+  have: string;
+  ok: boolean;
+  offer: HubNeedRow | null;
+};
 export function packageRows(rows: HubNeedRow[]): PackageRow[] {
   return rows.map((r) => {
     const own = !!(r.path ?? r.install?.path);
     const index = r.install?.index ?? /^index:(\S+)/.exec(r.from ?? "")?.[1] ?? "an index";
     const ok = r.state === "ok" || r.state === "newer";
     return {
-      name: r.name, wants: r.range, from: own ? `this hub${r.folder ? ` · ${r.folder}` : ""}` : index,
-      have: r.have ?? "not installed", ok, offer: !ok && r.install ? r : null,
+      name: r.name,
+      wants: r.range,
+      from: own ? `this hub${r.folder ? ` · ${r.folder}` : ""}` : index,
+      have: r.have ?? "not installed",
+      ok,
+      offer: !ok && r.install ? r : null,
     };
   });
 }
@@ -59,13 +75,27 @@ export const TAKE_OFF = "Taking one off the hub never uninstalls it: that is the
 export const addWords = (hub: string) => ({
   title: `Add a package to ${hub}`,
   text: "Everyone who opens the hub is offered it. It goes in hub.toml [packages] at ^ the version you have.",
-  none: (have: number) => (have ? "Every package you have is in the hub already." : "You have no packages yet: the Launcher's Packages page installs them."),
+  none: (have: number) =>
+    have
+      ? "Every package you have is in the hub already."
+      : "You have no packages yet: the Launcher's Packages page installs them.",
 });
 export type AddChoice = { name: string; version: string; line: string };
 /** The packages you have that the hub doesn't ask for (`inHub`), matching `filter` (any case); the chosen one says the
  *  entry it would write. */
-export function addChoices(have: { name: string; version: string }[], inHub: string[], filter: string, chosen: string | null): AddChoice[] {
+export function addChoices(
+  have: { name: string; version: string }[],
+  inHub: string[],
+  filter: string,
+  chosen: string | null,
+): AddChoice[] {
   const f = filter.trim().toLowerCase();
-  return have.filter((p) => !inHub.includes(p.name) && (!f || p.name.toLowerCase().includes(f)))
-    .map((p) => ({ name: p.name, version: p.version, line: p.name === chosen ? `${p.version} installed · would add ${p.name} = ^${p.version}` : `${p.version} installed` }));
+  return have
+    .filter((p) => !inHub.includes(p.name) && (!f || p.name.toLowerCase().includes(f)))
+    .map((p) => ({
+      name: p.name,
+      version: p.version,
+      line:
+        p.name === chosen ? `${p.version} installed · would add ${p.name} = ^${p.version}` : `${p.version} installed`,
+    }));
 }

@@ -11,22 +11,51 @@ import { chromium, type Page } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 const write = (root: string, files: Record<string, string>) => {
-  for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); }
+  for (const [f, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    fs.writeFileSync(path.join(root, f), text);
+  }
 };
 async function waitFor(f: () => boolean | Promise<boolean>, ms = 8000) {
   const end = Date.now() + ms;
-  while (!(await f())) { if (Date.now() > end) throw new Error("timed out"); await new Promise((r) => setTimeout(r, 50)); }
+  while (!(await f())) {
+    if (Date.now() > end) throw new Error("timed out");
+    await new Promise((r) => setTimeout(r, 50));
+  }
 }
 
-test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and Ctrl Shift Z in the tree, a refusal says why", { skip, timeout: 120_000 }, async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-fundo-"))), hub = path.join(dir, "hub"), shots = process.env.PB_SHOTS;
-  write(hub, { ".malachite/hub.toml": 'id = "h_fundotest"\nname = "fundo"\nschema = 3\n', "a.md": "# Alpha\n\none\n", "b.md": "# Beta\n\ntwo\n", "fit.jl": "x = 1\n", "models/keep.md": "# Keep\n" });
+test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and Ctrl Shift Z in the tree, a refusal says why", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-fundo-"))),
+    hub = path.join(dir, "hub"),
+    shots = process.env.PB_SHOTS;
+  write(hub, {
+    ".malachite/hub.toml": 'id = "h_fundotest"\nname = "fundo"\nschema = 3\n',
+    "a.md": "# Alpha\n\none\n",
+    "b.md": "# Beta\n\ntwo\n",
+    "fit.jl": "x = 1\n",
+    "models/keep.md": "# Keep\n",
+  });
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home"); process.env.XDG_CONFIG_HOME = path.join(dir, "config");
+  process.env.PAPERBOAT_HOME = path.join(dir, "home");
+  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
   const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -38,7 +67,10 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     const row = (name: string) => page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}`) });
     const toast = (text: string | RegExp) => page.getByText(text).first().waitFor({ timeout: 6000 });
-    const inTree = async (name: string) => { await row(name).click(); await row(name).focus(); };
+    const inTree = async (name: string) => {
+      await row(name).click();
+      await row(name).focus();
+    };
 
     // a rename into a folder is a move: its toast, and Undo on the toast puts it back
     await inTree("fit.jl");
@@ -57,7 +89,10 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
     await page.getByRole("menuitem", { name: "Edit" }).click();
     await page.getByRole("menuitem", { name: /Undo typing/ }).waitFor({ timeout: 4000 });
     await page.keyboard.press("Escape");
-    await page.locator(".toast", { hasText: "Moved fit.jl to models/" }).getByRole("button", { name: "Undo", exact: true }).click();
+    await page
+      .locator(".toast", { hasText: "Moved fit.jl to models/" })
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
     await waitFor(() => there("fit.jl") && !there("models/fit.jl"));
     await toast("Moved fit.jl back to the root");
 
@@ -92,25 +127,42 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
     // the trash is the kit's list: b.md is in it, with where it was
     await page.getByRole("button", { name: "Trash", exact: true }).click();
     await page.locator(".trash-row", { hasText: "b.md" }).waitFor({ timeout: 4000 });
-    await page.locator(":text('kept until emptied'):visible").waitFor({ timeout: 4000 });   // the hub's keep, beside the panel's name
+    await page.locator(":text('kept until emptied'):visible").waitFor({ timeout: 4000 }); // the hub's keep, beside the panel's name
     if (shots) await page.screenshot({ path: path.join(shots, "file-undo.png") });
     assert.deepEqual(errors, [], "no error in the page");
   } catch (e) {
-    if (shots) for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, "file-undo-failed.png") }).catch(() => {});
+    if (shots)
+      for (const c of browser.contexts())
+        for (const p of c.pages())
+          await p.screenshot({ path: path.join(shots, "file-undo-failed.png") }).catch(() => {});
     throw e;
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
   }
 });
 
-test("what is typed goes with a move or Move to trash, never back to the old path; a folder of over 100 files asks before a drag moves it", { skip, timeout: 120_000 }, async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-fundo2-"))), hub = path.join(dir, "hub");
-  const big = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`big/f${String(i).padStart(3, "0")}.md`, `# F${i}\n`]));
-  write(hub, { ".malachite/hub.toml": 'id = "h_fundotwo"\nname = "fundo2"\nschema = 3\n', "a.md": "# Alpha\n\none\n", "dest/keep.md": "# Keep\n", ...big });
+test("what is typed goes with a move or Move to trash, never back to the old path; a folder of over 100 files asks before a drag moves it", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-fundo2-"))),
+    hub = path.join(dir, "hub");
+  const big = Object.fromEntries(
+    Array.from({ length: 101 }, (_, i) => [`big/f${String(i).padStart(3, "0")}.md`, `# F${i}\n`]),
+  );
+  write(hub, {
+    ".malachite/hub.toml": 'id = "h_fundotwo"\nname = "fundo2"\nschema = 3\n',
+    "a.md": "# Alpha\n\none\n",
+    "dest/keep.md": "# Keep\n",
+    ...big,
+  });
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home"); process.env.XDG_CONFIG_HOME = path.join(dir, "config");
+  process.env.PAPERBOAT_HOME = path.join(dir, "home");
+  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
   const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -147,12 +199,22 @@ test("what is typed goes with a move or Move to trash, never back to the old pat
     await new Promise((r) => setTimeout(r, 1500));
     assert.ok(!there("moved.md"), "moved.md not written again");
     const trash = path.join(hub, ".malachite", "trash");
-    assert.ok(fs.readdirSync(trash).some((id) => fs.existsSync(path.join(trash, id, "moved.md")) && fs.readFileSync(path.join(trash, id, "moved.md"), "utf8").includes("one typed again")));
+    assert.ok(
+      fs
+        .readdirSync(trash)
+        .some(
+          (id) =>
+            fs.existsSync(path.join(trash, id, "moved.md")) &&
+            fs.readFileSync(path.join(trash, id, "moved.md"), "utf8").includes("one typed again"),
+        ),
+    );
 
     // a drag of a folder holding over 100 files asks; Cancel moves nothing, Move moves it
     const folder = (name: string) => page.locator(`.file-row[title="${name}"]`);
-    await folder("big").click();   // folded, so the tree doesn't scroll under the drag
-    await page.waitForFunction(() => document.querySelector('.file-row[title="big"]')?.getAttribute("aria-expanded") === "false");
+    await folder("big").click(); // folded, so the tree doesn't scroll under the drag
+    await page.waitForFunction(
+      () => document.querySelector('.file-row[title="big"]')?.getAttribute("aria-expanded") === "false",
+    );
     await folder("big").dragTo(folder("dest"));
     const ask = page.getByRole("dialog");
     await ask.getByText(/101 files/).waitFor({ timeout: 4000 });
@@ -165,6 +227,8 @@ test("what is typed goes with a move or Move to trash, never back to the old pat
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
   }
 });

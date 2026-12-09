@@ -13,7 +13,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "malachite-uni-"));
 process.env.PAPERBOAT_HOME = tmp();
 
 const FRONT = "---\r\nid: n_1\r\ntitle: Ünïcode 😀\r\ntags: [α, 中文]\r\n---\r\n";
-const BODY = "# Ünïcode 😀\r\n\r\nα β ∑ 中文 👩‍🔬 x̂\r\n\r\n```julia\r\nθ = \"é\"\r\n```\r\n";
+const BODY = '# Ünïcode 😀\r\n\r\nα β ∑ 中文 👩‍🔬 x̂\r\n\r\n```julia\r\nθ = "é"\r\n```\r\n';
 
 test("front matter reads with CRLF and after a byte order mark", () => {
   for (const text of [FRONT + BODY, `﻿${FRONT}${BODY}`]) {
@@ -22,8 +22,10 @@ test("front matter reads with CRLF and after a byte order mark", () => {
     assert.equal(body, BODY);
   }
   // a property set on such a note keeps the rest as written; the mark goes (UTF-8 needs none)
-  assert.equal(patch(`﻿${FRONT}${BODY}`, { id: "n_1", title: "Ünïcode 😀", tags: ["α", "中文"], status: "draft" }),
-    `---\nid: n_1\ntitle: Ünïcode 😀\ntags: [α, 中文]\nstatus: draft\n---\n${BODY}`);
+  assert.equal(
+    patch(`﻿${FRONT}${BODY}`, { id: "n_1", title: "Ünïcode 😀", tags: ["α", "中文"], status: "draft" }),
+    `---\nid: n_1\ntitle: Ünïcode 😀\ntags: [α, 中文]\nstatus: draft\n---\n${BODY}`,
+  );
   assert.equal(split(join({ title: "naïve 😀" }, BODY)).props.title, "naïve 😀");
 });
 

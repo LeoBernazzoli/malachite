@@ -6,7 +6,14 @@
 
 export type Align = "" | "l" | "c" | "r";
 /** `indent`: what each line starts with (a table in a list item), kept on write. */
-export type Table = { head: string[]; rows: string[][]; align: Align[]; width: number[]; header: boolean; indent?: string };
+export type Table = {
+  head: string[];
+  rows: string[][];
+  align: Align[];
+  width: number[];
+  header: boolean;
+  indent?: string;
+};
 
 const DELIM = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const WIDTHS = /^<!-- table widths: ([\w ]+) -->$/;
@@ -16,13 +23,24 @@ const FENCE = /^\s*(`{3,}|~{3,})/;
  *  it, and the cell keeps the run less one: `\|` is `|`, `\\\|` is `\\|`), the outer ones dropped. */
 export function cells(line: string): string[] {
   const out: string[] = [];
-  let cur = "", last = -1;
+  let cur = "",
+    last = -1;
   for (let i = 0; i < line.length; i++) {
     if (line[i] === "\\") {
       let n = 1;
       while (line[i + n] === "\\") n++;
-      if (line[i + n] === "|" && n % 2) { cur += `${"\\".repeat(n - 1)}|`; i += n; } else { cur += "\\".repeat(n); i += n - 1; }
-    } else if (line[i] === "|") { out.push(cur); cur = ""; last = i; } else cur += line[i];
+      if (line[i + n] === "|" && n % 2) {
+        cur += `${"\\".repeat(n - 1)}|`;
+        i += n;
+      } else {
+        cur += "\\".repeat(n);
+        i += n - 1;
+      }
+    } else if (line[i] === "|") {
+      out.push(cur);
+      cur = "";
+      last = i;
+    } else cur += line[i];
   }
   out.push(cur);
   if (line.trimStart().startsWith("|")) out.shift();
@@ -35,7 +53,7 @@ const LIST = /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s+|$)/;
 /** Indented `indent` spaces, is the line `i` inside a list item that takes that indent (else 4 or more is code)? */
 function inList(lines: readonly string[], i: number, indent: number): boolean {
   for (let k = i - 1; k >= 0; k--) {
-    if (!lines[k].trim() || indentOf(lines[k]) >= indent) continue;   // blank, or the item's own continuation
+    if (!lines[k].trim() || indentOf(lines[k]) >= indent) continue; // blank, or the item's own continuation
     const m = LIST.exec(lines[k]);
     return !!m && m[0].length <= indent && indent - m[0].length < 4;
   }
@@ -48,14 +66,26 @@ export function findTables(lines: readonly string[]): { from: number; to: number
   const out: { from: number; to: number }[] = [];
   for (let i = 0; i < lines.length; i++) {
     const f = FENCE.exec(lines[i]);
-    if (f) { i++; while (i < lines.length && !lines[i].trim().startsWith(f[1])) i++; continue; }
-    if (!lines[i].includes("|") || i + 1 >= lines.length || !DELIM.test(lines[i + 1]) || !lines[i + 1].includes("-")) continue;
+    if (f) {
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith(f[1])) i++;
+      continue;
+    }
+    if (!lines[i].includes("|") || i + 1 >= lines.length || !DELIM.test(lines[i + 1]) || !lines[i + 1].includes("-"))
+      continue;
     const indent = indentOf(lines[i]);
-    if (/\t/.test(lines[i].slice(0, indent)) || (indent >= 4 && !inList(lines, i, indent))) continue;   // shortcut: a tab-indented table is left as text
+    if (/\t/.test(lines[i].slice(0, indent)) || (indent >= 4 && !inList(lines, i, indent))) continue; // shortcut: a tab-indented table is left as text
     const n = cells(lines[i]).length;
     if (n < 1 || cells(lines[i + 1]).length !== n || indentOf(lines[i + 1]) < indent) continue;
     let j = i + 2;
-    while (j < lines.length && lines[j].trim() && lines[j].includes("|") && !FENCE.test(lines[j]) && indentOf(lines[j]) >= indent) j++;
+    while (
+      j < lines.length &&
+      lines[j].trim() &&
+      lines[j].includes("|") &&
+      !FENCE.test(lines[j]) &&
+      indentOf(lines[j]) >= indent
+    )
+      j++;
     if (j < lines.length && WIDTHS.test(lines[j].trim())) j++;
     out.push({ from: i, to: j - 1 });
     i = j - 1;
@@ -65,12 +95,23 @@ export function findTables(lines: readonly string[]): { from: number; to: number
 
 /** A table's lines (as findTables found them) as its grid; short rows are padded, long ones cut, as GFM reads them. */
 export function parseTable(lines: readonly string[]): Table {
-  const head = cells(lines[0]), n = head.length;
-  const align = cells(lines[1]).map((d): Align => (d.startsWith(":") ? (d.endsWith(":") ? "c" : "l") : d.endsWith(":") ? "r" : ""));
-  let body = lines.slice(2), width = head.map(() => 0);
+  const head = cells(lines[0]),
+    n = head.length;
+  const align = cells(lines[1]).map(
+    (d): Align => (d.startsWith(":") ? (d.endsWith(":") ? "c" : "l") : d.endsWith(":") ? "r" : ""),
+  );
+  let body = lines.slice(2),
+    width = head.map(() => 0);
   const w = body.length ? WIDTHS.exec(body.at(-1)!.trim()) : null;
-  if (w) { body = body.slice(0, -1); width = head.map((_, c) => +(w[1].split(" ")[c] ?? 0) || 0); }
-  const rows = body.map((l) => { const r = cells(l).slice(0, n); while (r.length < n) r.push(""); return r; });
+  if (w) {
+    body = body.slice(0, -1);
+    width = head.map((_, c) => +(w[1].split(" ")[c] ?? 0) || 0);
+  }
+  const rows = body.map((l) => {
+    const r = cells(l).slice(0, n);
+    while (r.length < n) r.push("");
+    return r;
+  });
   return { head, rows, align, width, header: head.some(Boolean), indent: lines[0].slice(0, indentOf(lines[0])) };
 }
 
@@ -85,35 +126,73 @@ export function formatTable(t: Table): string {
   const all = [t.head, ...t.rows].map((r) => t.head.map((_, c) => pipe(r[c] ?? "")));
   const w = t.head.map((_, c) => Math.max(3, ...all.map((r) => len(r[c]))));
   const pad = (s: string, c: number) => {
-    const n = w[c] - len(s), a = t.align[c];
-    return a === "r" ? " ".repeat(n) + s : a === "c" ? " ".repeat(n >> 1) + s + " ".repeat(n - (n >> 1)) : s + " ".repeat(n);
+    const n = w[c] - len(s),
+      a = t.align[c];
+    return a === "r"
+      ? " ".repeat(n) + s
+      : a === "c"
+        ? " ".repeat(n >> 1) + s + " ".repeat(n - (n >> 1))
+        : s + " ".repeat(n);
   };
-  const dash = (c: number) => { const a = t.align[c]; return (a === "l" || a === "c" ? ":" : "-") + "-".repeat(w[c] - 2) + (a === "r" || a === "c" ? ":" : "-"); };
+  const dash = (c: number) => {
+    const a = t.align[c];
+    return (a === "l" || a === "c" ? ":" : "-") + "-".repeat(w[c] - 2) + (a === "r" || a === "c" ? ":" : "-");
+  };
   const line = (r: string[]) => `${t.indent ?? ""}| ${r.join(" | ")} |`;
   const out = [line(all[0].map(pad)), line(w.map((_, c) => dash(c))), ...all.slice(1).map((r) => line(r.map(pad)))];
-  if (t.width.some(Boolean)) out.push(`${t.indent ?? ""}<!-- table widths: ${t.width.map((v) => v || "auto").join(" ")} -->`);
+  if (t.width.some(Boolean))
+    out.push(`${t.indent ?? ""}<!-- table widths: ${t.width.map((v) => v || "auto").join(" ")} -->`);
   return out.join("\n");
 }
 
 /** A new table, `rows` × `cols` with its header row: Column 1, Column 2, … */
 export const newTable = (rows: number, cols: number): Table => ({
-  head: Array.from({ length: cols }, (_, c) => `Column ${c + 1}`), rows: Array.from({ length: Math.max(rows - 1, 1) }, () => Array(cols).fill("")),
-  align: Array(cols).fill(""), width: Array(cols).fill(0), header: true,
+  head: Array.from({ length: cols }, (_, c) => `Column ${c + 1}`),
+  rows: Array.from({ length: Math.max(rows - 1, 1) }, () => Array(cols).fill("")),
+  align: Array(cols).fill(""),
+  width: Array(cols).fill(0),
+  header: true,
 });
 
 // ── the edits: each returns a new grid (the row r is -1 for the header) ──
-const copy = (t: Table): Table => ({ head: [...t.head], rows: t.rows.map((r) => [...r]), align: [...t.align], width: [...t.width], header: t.header, indent: t.indent });
+const copy = (t: Table): Table => ({
+  head: [...t.head],
+  rows: t.rows.map((r) => [...r]),
+  align: [...t.align],
+  width: [...t.width],
+  header: t.header,
+  indent: t.indent,
+});
 export const getCell = (t: Table, r: number, c: number) => (r < 0 ? t.head[c] : t.rows[r]?.[c]) ?? "";
 export function setCell(t: Table, r: number, c: number, v: string): Table {
-  const n = copy(t), s = v.replace(/[\r\n]+/g, " ");
-  if (r < 0) { n.head[c] = s; n.header = n.header || !!s; } else n.rows[r][c] = s;
+  const n = copy(t),
+    s = v.replace(/[\r\n]+/g, " ");
+  if (r < 0) {
+    n.head[c] = s;
+    n.header = n.header || !!s;
+  } else n.rows[r][c] = s;
   return n;
 }
-export function insertRow(t: Table, at: number): Table { const n = copy(t); n.rows.splice(at, 0, t.head.map(() => "")); return n; }
-export function deleteRow(t: Table, r: number): Table { const n = copy(t); if (n.rows.length > 1 && r >= 0) n.rows.splice(r, 1); return n; }
+export function insertRow(t: Table, at: number): Table {
+  const n = copy(t);
+  n.rows.splice(
+    at,
+    0,
+    t.head.map(() => ""),
+  );
+  return n;
+}
+export function deleteRow(t: Table, r: number): Table {
+  const n = copy(t);
+  if (n.rows.length > 1 && r >= 0) n.rows.splice(r, 1);
+  return n;
+}
 export function insertCol(t: Table, at: number): Table {
   const n = copy(t);
-  n.head.splice(at, 0, t.header ? `Column ${t.head.length + 1}` : ""); n.rows.forEach((r) => r.splice(at, 0, "")); n.align.splice(at, 0, ""); n.width.splice(at, 0, 0);
+  n.head.splice(at, 0, t.header ? `Column ${t.head.length + 1}` : "");
+  n.rows.forEach((r) => r.splice(at, 0, ""));
+  n.align.splice(at, 0, "");
+  n.width.splice(at, 0, 0);
   return n;
 }
 export function deleteCol(t: Table, c: number): Table {
@@ -121,8 +200,16 @@ export function deleteCol(t: Table, c: number): Table {
   if (n.head.length > 1) for (const a of [n.head, ...n.rows, n.align, n.width] as unknown[][]) a.splice(c, 1);
   return n;
 }
-export function align(t: Table, c: number, a: Align): Table { const n = copy(t); n.align[c] = a; return n; }
-export function setWidth(t: Table, c: number, w: number): Table { const n = copy(t); n.width[c] = w; return n; }
+export function align(t: Table, c: number, a: Align): Table {
+  const n = copy(t);
+  n.align[c] = a;
+  return n;
+}
+export function setWidth(t: Table, c: number, w: number): Table {
+  const n = copy(t);
+  n.width[c] = w;
+  return n;
+}
 /** The rows sorted by a column, as a person reads them: 2 before 10, case ignored. */
 export function sortBy(t: Table, c: number, dir: 1 | -1): Table {
   const n = copy(t);
@@ -132,7 +219,14 @@ export function sortBy(t: Table, c: number, dir: 1 | -1): Table {
 /** The header on: the first row becomes it; off: it goes back into the rows, and a blank header is written. */
 export function toggleHeader(t: Table): Table {
   const n = copy(t);
-  if (t.header) { n.rows.unshift(n.head); n.head = t.head.map(() => ""); n.header = false; } else if (n.rows.length > 1) { n.head = n.rows.shift()!; n.header = true; }
+  if (t.header) {
+    n.rows.unshift(n.head);
+    n.head = t.head.map(() => "");
+    n.header = false;
+  } else if (n.rows.length > 1) {
+    n.head = n.rows.shift()!;
+    n.header = true;
+  }
   return n;
 }
 
@@ -146,12 +240,19 @@ export function tsv(text: string): string[][] | null {
     let cell = "";
     if (s[i] === '"') {
       // a quoted cell only when its closing quote ends the cell; else (a lone quote, `"Hi" she said`) the quote is text
-      let j = i + 1, q = "";
+      let j = i + 1,
+        q = "";
       for (; j < s.length; j++) {
         if (s[j] !== '"') q += s[j];
-        else if (s[j + 1] === '"') { q += '"'; j++; } else break;
+        else if (s[j + 1] === '"') {
+          q += '"';
+          j++;
+        } else break;
       }
-      if (j < s.length && (j + 1 === s.length || s[j + 1] === "\t" || s[j + 1] === "\n")) { cell = q; i = j + 1; }
+      if (j < s.length && (j + 1 === s.length || s[j + 1] === "\t" || s[j + 1] === "\n")) {
+        cell = q;
+        i = j + 1;
+      }
     }
     for (; i < s.length && s[i] !== "\t" && s[i] !== "\n"; i++) cell += s[i];
     rows.at(-1)!.push(cell.trim());
@@ -161,13 +262,23 @@ export function tsv(text: string): string[][] | null {
 }
 /** The grid pasted from the cell (r, c) on, the table grown to hold it; says how many rows and columns it added. */
 export function paste(t: Table, r: number, c: number, grid: string[][]): { table: Table; rows: number; cols: number } {
-  let n = copy(t), cols = 0, rows = 0;
+  let n = copy(t),
+    cols = 0,
+    rows = 0;
   const need = c + Math.max(...grid.map((g) => g.length));
-  while (n.head.length < need) { n = insertCol(n, n.head.length); cols++; }
+  while (n.head.length < need) {
+    n = insertCol(n, n.head.length);
+    cols++;
+  }
   grid.forEach((g, k) => {
     const rr = r + k;
-    while (rr >= n.rows.length) { n.rows.push(n.head.map(() => "")); rows++; }
-    g.forEach((s, j) => { n = setCell(n, rr, c + j, s); });
+    while (rr >= n.rows.length) {
+      n.rows.push(n.head.map(() => ""));
+      rows++;
+    }
+    g.forEach((s, j) => {
+      n = setCell(n, rr, c + j, s);
+    });
   });
   return { table: n, rows, cols };
 }
@@ -178,7 +289,10 @@ export const toTsv = (t: Table) => (t.header ? [t.head, ...t.rows] : t.rows).map
 /** The unescaped pipes of a row, as cell boundaries (a row without a leading pipe starts at -1). */
 function bounds(line: string): number[] {
   const p: number[] = [];
-  for (let i = 0; i < line.length; i++) { if (line[i] === "\\") i++; else if (line[i] === "|") p.push(i); }
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === "\\") i++;
+    else if (line[i] === "|") p.push(i);
+  }
   return line.trimStart().startsWith("|") ? p : [-1, ...p];
 }
 /** The column the position `ch` of a row is in. */
@@ -190,7 +304,11 @@ export function cellAt(line: string, ch: number): number {
 }
 /** Where the text of the column `c` is in a row: [from, to], its padding left out (an empty cell: where to type). */
 export function cellSpan(line: string, c: number): [number, number] {
-  const b = bounds(line), a = (b[c] ?? line.length) + 1, z = b[c + 1] ?? line.length, s = line.slice(a, z);
-  const lead = s.length - s.trimStart().length, text = s.trim();
+  const b = bounds(line),
+    a = (b[c] ?? line.length) + 1,
+    z = b[c + 1] ?? line.length,
+    s = line.slice(a, z);
+  const lead = s.length - s.trimStart().length,
+    text = s.trim();
   return text ? [a + lead, a + lead + text.length] : [Math.min(a + 1, z), Math.min(a + 1, z)];
 }

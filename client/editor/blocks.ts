@@ -22,5 +22,7 @@ export type BlockKind = {
 };
 
 const kinds: BlockKind[] = [];
-export const registerBlock = (...k: BlockKind[]) => { for (const x of k) if (!kinds.some((y) => y.id === x.id)) kinds.push(x); };
+export const registerBlock = (...k: BlockKind[]) => {
+  for (const x of k) if (!kinds.some((y) => y.id === x.id)) kinds.push(x);
+};
 export const blockKinds = (): readonly BlockKind[] => kinds;

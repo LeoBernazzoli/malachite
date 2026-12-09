@@ -13,17 +13,22 @@ test("an empty PAPERBOAT_RUNTIME_DIR counts as unset", () => {
 
 test("a $PAPERBOATD that isn't there fails at once and says so, and the process lives on", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "malachite-control-"));
-  const was = process.env.PAPERBOATD, missing = path.join(dir, "missing-paperboatd");
+  const was = process.env.PAPERBOATD,
+    missing = path.join(dir, "missing-paperboatd");
   process.env.PAPERBOATD = missing;
   try {
     const t0 = Date.now();
     await assert.rejects(new Control(path.join(dir, "control.sock")).call("status"), (e: Error) => {
-      assert.match(e.message, /^paperboatd couldn't start \(.*missing-paperboatd: spawn .*ENOENT\): install Paperboat \(the paperboat-cli package\), or set PAPERBOATD/);
+      assert.match(
+        e.message,
+        /^paperboatd couldn't start \(.*missing-paperboatd: spawn .*ENOENT\): install Paperboat \(the paperboat-cli package\), or set PAPERBOATD/,
+      );
       return true;
     });
     assert.ok(Date.now() - t0 < 2000, "not the 20 s wait");
   } finally {
-    if (was === undefined) delete process.env.PAPERBOATD; else process.env.PAPERBOATD = was;
+    if (was === undefined) delete process.env.PAPERBOATD;
+    else process.env.PAPERBOATD = was;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

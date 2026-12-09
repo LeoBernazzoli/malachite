@@ -14,26 +14,51 @@ import { shoot } from "./shots.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 
-test("New note from a template: greyed with why when there are none; the picker, its look, Next…, the note made", { skip, timeout: 60_000 }, async () => {
+test("New note from a template: greyed with why when there are none; the picker, its look, Next…, the note made", {
+  skip,
+  timeout: 60_000,
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-tplui-")));
-  const hub = path.join(tmp, "hub"), home = path.join(tmp, "home");
+  const hub = path.join(tmp, "hub"),
+    home = path.join(tmp, "home");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.mkdirSync(path.join(hub, "runs"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_tpl"\nname = "Pump study"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "runs", "pump-2-at-30.md"), "# Pump 2 at 30 %\n");
   const bin = path.join(tmp, "paperboat-standin");
-  fs.writeFileSync(bin, `#!/usr/bin/env node
+  fs.writeFileSync(
+    bin,
+    `#!/usr/bin/env node
 const args = process.argv.slice(2).filter((x) => x !== "--json");
 if (args.join(" ") === "addon list template") console.log(JSON.stringify([{ kind: "template", name: "labnotes", owner: "labnotes" }, { kind: "template", name: "pumps", owner: "mytools" }]));
 else if (args.join(" ") === "package list") console.log(JSON.stringify([{ name: "labnotes", version: "0.2.0", hub: null }, { name: "mytools", version: "0.3.0", hub: "Pump study" }]));
 else console.log("[]");
-`, { mode: 0o755 });
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = home; process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
+`,
+    { mode: 0o755 },
+  );
+  const env = {
+    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
+    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
+  };
+  process.env.PAPERBOAT_HOME = home;
+  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  process.env.PAPERBOAT_BIN = bin;
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -43,7 +68,11 @@ else console.log("[]");
     await page.goto(url);
 
     // none installed: the item stays, greyed, and says why
-    await page.getByRole("menuitem", { name: "Note", exact: true }).or(page.getByRole("button", { name: "Note", exact: true })).first().click();
+    await page
+      .getByRole("menuitem", { name: "Note", exact: true })
+      .or(page.getByRole("button", { name: "Note", exact: true }))
+      .first()
+      .click();
     const item = page.getByRole("menuitem", { name: /New note from a template…/ });
     await item.waitFor({ timeout: 10_000 });
     assert.equal(await item.isDisabled(), true);
@@ -63,8 +92,14 @@ else console.log("[]");
     await page.keyboard.press("Escape");
 
     // two packages' templates, installed for you (in every hub)
-    for (const [f, text] of [["labnotes/run.md", "---\nid: n_template\ntags: [run, pump]\nkind: experiment\n---\n# Run log\n\nSetpoint:\n\nResult:\n"],
-      ["labnotes/plan.md", "# Experiment plan\n\nAim:\n"], ["pumps/sizing.md", "# Pump sizing\n\nFlow:\n"]] as const) {
+    for (const [f, text] of [
+      [
+        "labnotes/run.md",
+        "---\nid: n_template\ntags: [run, pump]\nkind: experiment\n---\n# Run log\n\nSetpoint:\n\nResult:\n",
+      ],
+      ["labnotes/plan.md", "# Experiment plan\n\nAim:\n"],
+      ["pumps/sizing.md", "# Pump sizing\n\nFlow:\n"],
+    ] as const) {
       fs.mkdirSync(path.dirname(path.join(home, "templates", f)), { recursive: true });
       fs.writeFileSync(path.join(home, "templates", f), text);
     }
@@ -74,14 +109,23 @@ else console.log("[]");
     // the caret says how many, and opens the picker
     await page.getByRole("button", { name: "New note: more" }).click();
     await page.getByRole("menu", { name: "New note" }).getByText("3 templates").waitFor({ timeout: 5000 });
-    await page.getByRole("menu", { name: "New note" }).getByRole("menuitem", { name: /From a template…/ }).click();
+    await page
+      .getByRole("menu", { name: "New note" })
+      .getByRole("menuitem", { name: /From a template…/ })
+      .click();
     await page.getByRole("dialog", { name: "New note from a template" }).waitFor({ timeout: 5000 });
-    await page.getByRole("dialog", { name: "New note from a template" }).getByRole("button", { name: /Cancel/ }).click();
+    await page
+      .getByRole("dialog", { name: "New note from a template" })
+      .getByRole("button", { name: /Cancel/ })
+      .click();
 
     // the command search finds it; the dialog lists them by package
     await page.keyboard.press("Control+k");
     await page.keyboard.type("from a template");
-    await page.getByRole("option", { name: /New note from a template…/ }).first().click();
+    await page
+      .getByRole("option", { name: /New note from a template…/ })
+      .first()
+      .click();
     const dlg = page.getByRole("dialog", { name: "New note from a template" });
     await dlg.waitFor({ timeout: 10_000 });
     await dlg.getByText("labnotes 0.2.0").waitFor();
@@ -103,9 +147,11 @@ else console.log("[]");
     assert.equal(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type), "radio");
     await page.keyboard.press("Enter");
     const ask = page.getByRole("dialog", { name: "New note from Run log" });
-    await ask.getByText("In runs/ as untitled.md. Its properties and body come from labnotes' Run log; it gets its own id.").waitFor({ timeout: 5000 });
+    await ask
+      .getByText("In runs/ as untitled.md. Its properties and body come from labnotes' Run log; it gets its own id.")
+      .waitFor({ timeout: 5000 });
     await ask.getByRole("textbox", { name: "Name" }).fill("Pump 3 at 40 %");
-    await ask.getByText("In runs/ as pump-3-at-40.md.", { exact: false }).waitFor({ timeout: 5000 });   // as it is typed
+    await ask.getByText("In runs/ as pump-3-at-40.md.", { exact: false }).waitFor({ timeout: 5000 }); // as it is typed
     await ask.getByRole("button", { name: "Make the note" }).click();
     const made = path.join(hub, "runs", "pump-3-at-40.md");
     for (let i = 0; i < 50 && !fs.existsSync(made); i++) await new Promise((r) => setTimeout(r, 100));
@@ -118,7 +164,9 @@ else console.log("[]");
   } finally {
     await browser.close();
     server.close();
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

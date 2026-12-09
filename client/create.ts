@@ -5,9 +5,19 @@ import { startable } from "../server/starters.ts";
 export { startable };
 /** A link's path decoded (`%20`, `%23` too); one that doesn't decode (a stray `%`: `results-50%.csv`) as written, never
  *  thrown (it blanked the page). Every link the page reads is decoded here. */
-export const decoded = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+export const decoded = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
 /** a/b/../c → a/c */
-const normal = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
+const normal = (p: string) =>
+  p
+    .split("/")
+    .reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), [])
+    .join("/");
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "");
 
 /** Where a Create “name” from an embed picker makes its file (as `![[name]]` finds it, `createPath`), or null: no
@@ -15,9 +25,13 @@ const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 
  *  it), or a file Malachite doesn't start. */
 export function createIn(name: string, here: string): string | null {
   const t = name.trim().replace(/\\/g, "/");
-  if (!t || /[#|[\]^]/.test(t)) return null;   // ![[a#b]] would read as a's section b: no name a wikilink reads otherwise
+  if (!t || /[#|[\]^]/.test(t)) return null; // ![[a#b]] would read as a's section b: no name a wikilink reads otherwise
   let depth = 0;
-  for (const s of (t.includes("/") ? t : dirOf(here) + t).split("/")) { if (s === "..") { if (--depth < 0) return null; } else if (s && s !== ".") depth++; }
+  for (const s of (t.includes("/") ? t : dirOf(here) + t).split("/")) {
+    if (s === "..") {
+      if (--depth < 0) return null;
+    } else if (s && s !== ".") depth++;
+  }
   const p = createPath(t, true, here);
   return p && startable(p) ? p : null;
 }
@@ -27,7 +41,7 @@ export function createIn(name: string, here: string): string | null {
 export function createPath(target: string, wiki: boolean, here: string): string {
   const t = target.trim().replace(/\\/g, "/");
   if (!wiki) return normal(dirOf(here) + decoded(t));
-  const named = /\.\w+$/.test(t) ? t : `${t}.md`;   // a type on its last name: \w never crosses a /
+  const named = /\.\w+$/.test(t) ? t : `${t}.md`; // a type on its last name: \w never crosses a /
   return normal(t.includes("/") ? named : dirOf(here) + named);
 }
 
@@ -36,11 +50,14 @@ export function createPath(target: string, wiki: boolean, here: string): string 
 export function missingIn(body: string, here: string, resolve: (link: string) => string | null): string[] {
   const out = new Set<string>();
   const text = body.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\s*$/gm, "").replace(/`[^`\n]*`/g, "");
-  for (const m of text.matchAll(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]|!?\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g)) {
-    const wiki = m[1] !== undefined, target = (m[1] ?? m[2]).trim();
-    if (!wiki && (/^[a-z][\w+.-]*:/i.test(target) || target.startsWith("#"))) continue;   // a web address, a heading
+  for (const m of text.matchAll(
+    /!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]|!?\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g,
+  )) {
+    const wiki = m[1] !== undefined,
+      target = (m[1] ?? m[2]).trim();
+    if (!wiki && (/^[a-z][\w+.-]*:/i.test(target) || target.startsWith("#"))) continue; // a web address, a heading
     const p = createPath(target, wiki, here);
-    if (/^(\.malachite|~)(\/|$)/.test(p)) continue;   // the hub's own, a home path: never Malachite's to make
+    if (/^(\.malachite|~)(\/|$)/.test(p)) continue; // the hub's own, a home path: never Malachite's to make
     if (startable(p) && !(wiki ? resolve(target) : resolve(p))) out.add(p);
   }
   return [...out];

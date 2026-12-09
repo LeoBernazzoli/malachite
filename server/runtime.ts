@@ -4,9 +4,18 @@
 import net from "node:net";
 
 export type Hello = { protocol: string; mode: string; runtime: { name: string; version: string }; ops: string[] };
-export type Note = { type: "stream"; id: number; name: string; text: string } | { type: "display"; id: number; data: Record<string, string> } | { type: "log"; level: string; text: string };
+export type Note =
+  | { type: "stream"; id: number; name: string; text: string }
+  | { type: "display"; id: number; data: Record<string, string> }
+  | { type: "log"; level: string; text: string };
 export type ErrorInfo = { type?: string; message: string; traceback?: string };
-export class RuntimeError extends Error { readonly error: ErrorInfo; constructor(error: ErrorInfo) { super(error.message); this.error = error; } }
+export class RuntimeError extends Error {
+  readonly error: ErrorInfo;
+  constructor(error: ErrorInfo) {
+    super(error.message);
+    this.error = error;
+  }
+}
 
 export class Runtime {
   hello?: Hello;
@@ -18,7 +27,9 @@ export class Runtime {
   onClose: () => void = () => {};
 
   private sock: net.Socket;
-  private constructor(sock: net.Socket) { this.sock = sock; }
+  private constructor(sock: net.Socket) {
+    this.sock = sock;
+  }
 
   /** Connects, retrying until the runtime listens (a first Julia start compiles), and waits for its hello;
    *  `signal` stops the wait (the session was stopped, or its runtime ended). */
@@ -27,16 +38,32 @@ export class Runtime {
     for (;;) {
       signal?.throwIfAborted();
       try {
-        const s = await new Promise<net.Socket>((res, rej) => { const x = net.connect(socket); x.once("connect", () => { x.off("error", rej); res(x); }); x.once("error", rej); });
+        const s = await new Promise<net.Socket>((res, rej) => {
+          const x = net.connect(socket);
+          x.once("connect", () => {
+            x.off("error", rej);
+            res(x);
+          });
+          x.once("error", rej);
+        });
         const r = new Runtime(s);
-        r.ready = new Promise((res, rej) => { r.wait.set(0, { resolve: res, reject: rej }); });
+        r.ready = new Promise((res, rej) => {
+          r.wait.set(0, { resolve: res, reject: rej });
+        });
         s.on("data", (d) => r.data(d));
-        s.on("close", () => { for (const w of r.wait.values()) w.reject(new RuntimeError({ type: "closed", message: "the runtime ended" })); r.wait.clear(); r.onClose(); });
+        s.on("close", () => {
+          for (const w of r.wait.values()) w.reject(new RuntimeError({ type: "closed", message: "the runtime ended" }));
+          r.wait.clear();
+          r.onClose();
+        });
         s.on("error", () => {});
         const stop = () => s.destroy();
         signal?.addEventListener("abort", stop);
-        try { r.hello = await withTimeout(r.ready, Math.max(1000, end - Date.now()), "no hello from the runtime"); }
-        finally { signal?.removeEventListener("abort", stop); }
+        try {
+          r.hello = await withTimeout(r.ready, Math.max(1000, end - Date.now()), "no hello from the runtime");
+        } finally {
+          signal?.removeEventListener("abort", stop);
+        }
         return r;
       } catch (e) {
         signal?.throwIfAborted();
@@ -52,12 +79,26 @@ export class Runtime {
       const n = this.buf.readUInt32LE(0);
       if (this.buf.length < 4 + n) break;
       let m: any;
-      try { m = JSON.parse(this.buf.subarray(4, 4 + n).toString("utf8")); } catch { m = null; }
+      try {
+        m = JSON.parse(this.buf.subarray(4, 4 + n).toString("utf8"));
+      } catch {
+        m = null;
+      }
       this.buf = this.buf.subarray(4 + n);
       if (!m) continue;
-      if (m.type === "hello") { this.wait.get(0)?.resolve(m); this.wait.delete(0); continue; }
-      if (m.type === "stream" || m.type === "display") { this.wait.get(m.id)?.note?.(m); continue; }
-      if (m.type === "log") { this.onLog(m); continue; }
+      if (m.type === "hello") {
+        this.wait.get(0)?.resolve(m);
+        this.wait.delete(0);
+        continue;
+      }
+      if (m.type === "stream" || m.type === "display") {
+        this.wait.get(m.id)?.note?.(m);
+        continue;
+      }
+      if (m.type === "log") {
+        this.onLog(m);
+        continue;
+      }
       const w = this.wait.get(m.id);
       if (!w) continue;
       this.wait.delete(m.id);
@@ -76,12 +117,23 @@ export class Runtime {
     });
   }
 
-  close() { this.sock.destroy(); }
+  close() {
+    this.sock.destroy();
+  }
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   return new Promise((res, rej) => {
     const t = setTimeout(() => rej(new Error(what)), ms);
-    p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); });
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        res(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        rej(e);
+      },
+    );
   });
 }

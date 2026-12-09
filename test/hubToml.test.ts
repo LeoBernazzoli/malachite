@@ -17,24 +17,42 @@ test("Add to this hub: a new [packages] table at the end, or the entry in the on
   assert.equal(added, HEAD + '\n[packages]\ncontrol = "^0.3.1"\n');
   assert.deepEqual(packagesIn(added), { control: '"^0.3.1"' });
 
-  const there = HEAD + '\n[packages]\n# what the hub wants\nmytools = { path = "packages/mytools" }\n\n[other]\nkeep = 1\n';
+  const there =
+    HEAD + '\n[packages]\n# what the hub wants\nmytools = { path = "packages/mytools" }\n\n[other]\nkeep = 1\n';
   const two = withPackage(there, "control", '"^0.3.1"');
-  assert.equal(two, HEAD + '\n[packages]\n# what the hub wants\nmytools = { path = "packages/mytools" }\ncontrol = "^0.3.1"\n\n[other]\nkeep = 1\n');
+  assert.equal(
+    two,
+    HEAD +
+      '\n[packages]\n# what the hub wants\nmytools = { path = "packages/mytools" }\ncontrol = "^0.3.1"\n\n[other]\nkeep = 1\n',
+  );
   assert.deepEqual(packagesIn(two), { mytools: '{ path = "packages/mytools" }', control: '"^0.3.1"' });
   // one there already: its value replaced, in its place
   assert.equal(withPackage(two, "control", '"^0.4.0"'), two.replace('"^0.3.1"', '"^0.4.0"'));
 });
 
 test("× takes an entry off: only its line; the table stays, as do its comments", () => {
-  const there = HEAD + '\n[packages]\n# what the hub wants\nmytools = { path = "packages/mytools" }\n"control" = "^0.3.1"  # added here\n';
-  assert.equal(withoutPackage(there, "control"), HEAD + '\n[packages]\n# what the hub wants\nmytools = { path = "packages/mytools" }\n');
+  const there =
+    HEAD +
+    '\n[packages]\n# what the hub wants\nmytools = { path = "packages/mytools" }\n"control" = "^0.3.1"  # added here\n';
+  assert.equal(
+    withoutPackage(there, "control"),
+    HEAD + '\n[packages]\n# what the hub wants\nmytools = { path = "packages/mytools" }\n',
+  );
   assert.equal(withoutPackage(there, "nothing"), null, "not there: nothing to take off");
 });
 
 test("a [packages] written in a form this doesn't edit is refused, not half changed", () => {
-  for (const text of [HEAD + 'packages = { control = "^0.3" }\n', HEAD + 'packages.control = "^0.3"\n', HEAD + '[packages.control]\nversion = "^0.3"\n',
-    HEAD + '[packages]\nmytools = { path = "packages/mytools",\n  extra = 1 }\n'])
-    assert.throws(() => withPackage(text, "x", '"^1.0.0"'), /hub\.toml's \[packages\] is written in a way Malachite doesn't change/, text);
+  for (const text of [
+    HEAD + 'packages = { control = "^0.3" }\n',
+    HEAD + 'packages.control = "^0.3"\n',
+    HEAD + '[packages.control]\nversion = "^0.3"\n',
+    HEAD + '[packages]\nmytools = { path = "packages/mytools",\n  extra = 1 }\n',
+  ])
+    assert.throws(
+      () => withPackage(text, "x", '"^1.0.0"'),
+      /hub\.toml's \[packages\] is written in a way Malachite doesn't change/,
+      text,
+    );
 });
 
 test("a settings change keeps hub.toml's tables: renaming the hub never drops its [packages]", () => {
@@ -50,7 +68,10 @@ test("a settings change keeps hub.toml's tables: renaming the hub never drops it
     assert.deepEqual(packagesIn(text), { mytools: '{ path = "packages/mytools" }' });
     hub.setPackage("control", '"^0.3.1"');
     hub.set("author", "Mara Lind");
-    assert.deepEqual(packagesIn(fs.readFileSync(file, "utf8")), { mytools: '{ path = "packages/mytools" }', control: '"^0.3.1"' });
+    assert.deepEqual(packagesIn(fs.readFileSync(file, "utf8")), {
+      mytools: '{ path = "packages/mytools" }',
+      control: '"^0.3.1"',
+    });
     assert.equal(hub.setPackage("control", null), true);
     assert.equal(hub.setPackage("control", null), false);
     assert.deepEqual(packagesIn(fs.readFileSync(file, "utf8")), { mytools: '{ path = "packages/mytools" }' });

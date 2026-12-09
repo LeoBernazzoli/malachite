@@ -5,6 +5,9 @@ import type { Credit } from "@paperboatlab/ui";
 export const SHIPPED: [Credit, string[]][] = [
   [["ProseMirror", "the note editor", "MIT", "https://prosemirror.net"], ["prosemirror-*"]],
   [["marked", "Markdown", "MIT", "https://marked.js.org"], ["marked"]],
-  [["markdown-it", "Markdown, in the note editor", "MIT", "https://github.com/markdown-it/markdown-it"], ["markdown-it"]],
+  [
+    ["markdown-it", "Markdown, in the note editor", "MIT", "https://github.com/markdown-it/markdown-it"],
+    ["markdown-it"],
+  ],
 ];
 export const CREDITS: Credit[] = SHIPPED.map(([c]) => c);

@@ -8,7 +8,7 @@ test("a callout's type names its kind, an alias too, in any case; an unknown one
   assert.equal(calloutKind("HINT").kind, "tip");
   assert.equal(calloutKind("error").kind, "danger");
   assert.equal(calloutKind("fail").role, "danger");
-  assert.equal(calloutKind("caution").role, "ink");   // a warning stays in ink: red is only for harm and failure
+  assert.equal(calloutKind("caution").role, "ink"); // a warning stays in ink: red is only for harm and failure
   assert.equal(calloutKind("whatever").kind, "note");
   const names = CALLOUT_KINDS.flatMap((k) => [k.kind, ...k.aliases]);
   assert.equal(new Set(names).size, names.length, "no alias names two kinds");

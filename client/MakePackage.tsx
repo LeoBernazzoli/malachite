@@ -17,8 +17,14 @@ export function malachiteMake(addFiles: boolean): MakeCalls {
   return {
     make: async ({ name, files, dry, to, license }) => {
       if (dry) return api.makeDry(name, files);
-      const made = await api.makePackage({ name, files, licence: license ?? "", where: to ? "folder" : "hub", folder: to });
-      return { name: made.name, folder: made.folder, version: made.version || undefined } as MakeDry;  // what it became: the dry run's add-ons
+      const made = await api.makePackage({
+        name,
+        files,
+        licence: license ?? "",
+        where: to ? "folder" : "hub",
+        folder: to,
+      });
+      return { name: made.name, folder: made.folder, version: made.version || undefined } as MakeDry; // what it became: the dry run's add-ons
     },
     install: async (folder) => (await api.installMade(folder)).installed,
     pack: async (folder, to) => (await api.packPackage(folder, to)).file ?? `in ${to}`,
@@ -27,7 +33,17 @@ export function malachiteMake(addFiles: boolean): MakeCalls {
   };
 }
 
-export function MakePackage({ hub, root, paths, apps, show, pickFolder, onMade, onClose, onFail }: {
+export function MakePackage({
+  hub,
+  root,
+  paths,
+  apps,
+  show,
+  pickFolder,
+  onMade,
+  onClose,
+  onFail,
+}: {
   /** The hub's name: Where offers it first. */
   hub: string;
   /** The hub's folder on this computer: the dry run's paths are under it. */
@@ -47,10 +63,30 @@ export function MakePackage({ hub, root, paths, apps, show, pickFolder, onMade, 
   const [files, setFiles] = useState<string[] | null>(null);
   const [calls] = useState(() => malachiteMake(fromFiles));
   // a folder stands for its files something takes; a note, itself (greyed when nothing takes it)
-  useEffect(() => { api.makeFiles(paths).then((r) => setFiles(r.map((f) => f.path)), (e) => { onFail(e); onClose(); }); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    api.makeFiles(paths).then(
+      (r) => setFiles(r.map((f) => f.path)),
+      (e) => {
+        onFail(e);
+        onClose();
+      },
+    );
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!files) return null;
   return (
-    <KitMakePackage paths={files} root={root} hub={hub} pick={!fromFiles} apps={apps} lead={makeLead(fromFiles)} calls={calls} show={show}
-      pickFolder={pickFolder} folderKey={MAKE_FOLDER} onMade={onMade} onClose={onClose} />
+    <KitMakePackage
+      paths={files}
+      root={root}
+      hub={hub}
+      pick={!fromFiles}
+      apps={apps}
+      lead={makeLead(fromFiles)}
+      calls={calls}
+      show={show}
+      pickFolder={pickFolder}
+      folderKey={MAKE_FOLDER}
+      onMade={onMade}
+      onClose={onClose}
+    />
   );
 }

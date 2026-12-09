@@ -13,16 +13,32 @@ import { serve } from "../server/main.ts";
 import { standInCli } from "./standIn.ts";
 
 // the browser itself, not a wrapper script that outlives close() (Fedora's /usr/bin/chromium-browser)
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
+const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
+const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
 
-const lines = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `Line ${from + i} of the note.\n`).join("\n");
+const lines = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => `Line ${from + i} of the note.\n`).join("\n");
 const NOTE = `# Long\n\n${lines(1, 3)}\n\`\`\`julia\n${Array.from({ length: 12 }, (_, i) => `x${i} = ${i}`).join("\n")}\n\`\`\`\n\n${lines(4, 120)}`;
 
-test("a long note: the mode line stays at the pane's bottom while editing mid-note, and : then Esc leaves nothing behind", { skip, timeout: 120_000 }, async () => {
+test("a long note: the mode line stays at the pane's bottom while editing mid-note, and : then Esc leaves nothing behind", {
+  skip,
+  timeout: 120_000,
+}, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-modeline-")));
-  const hub = path.join(tmp, "hub"), conf = path.join(tmp, "config");
+  const hub = path.join(tmp, "hub"),
+    conf = path.join(tmp, "config");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_modeline"\nname = "modeline"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "long.md"), NOTE);
@@ -30,8 +46,14 @@ test("a long note: the mode line stays at the pane's bottom while editing mid-no
   fs.mkdirSync(path.join(tmp, "home"), { recursive: true });
   fs.writeFileSync(path.join(tmp, "home", "settings.json"), '{"version": 1, "editor.keymap": "vim"}');
 
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = conf; process.env.PAPERBOAT_BIN = standInCli(tmp);
+  const env = {
+    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
+    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
+  };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  process.env.XDG_CONFIG_HOME = conf;
+  process.env.PAPERBOAT_BIN = standInCli(tmp);
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const browser = await chromium.launch({ executablePath: chrome });
@@ -42,25 +64,54 @@ test("a long note: the mode line stays at the pane's bottom while editing mid-no
 
     // the note's source (Ctrl K › Edit source): Vim's mode line held at the pane's bottom
     await page.locator(".pm-doc").waitFor();
-    await page.keyboard.press("Control+k"); await page.keyboard.type("Edit source"); await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("Edit source");
+    await page.keyboard.press("Enter");
     {
-      const view = "Edit source", note = ".note .edit > .pb-editor > .cm-editor";
+      const view = "Edit source",
+        note = ".note .edit > .pb-editor > .cm-editor";
       await page.locator(`${note} > .cm-panels-bottom .cm-vim-panel`).waitFor();
       // to the note's middle (the source scrolls its editor), then a click in the pane's middle: a line there
-      await page.evaluate((sel) => { for (const e of [document.querySelector(".note .edit")!, document.querySelector(sel)!.querySelector(":scope > .cm-scroller")!]) e.scrollTop = (e.scrollHeight - e.clientHeight) / 2; }, note);
+      await page.evaluate((sel) => {
+        for (const e of [
+          document.querySelector(".note .edit")!,
+          document.querySelector(sel)!.querySelector(":scope > .cm-scroller")!,
+        ])
+          e.scrollTop = (e.scrollHeight - e.clientHeight) / 2;
+      }, note);
       await page.waitForTimeout(300);
       const box = (await page.locator(".note .edit").boundingBox())!;
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       await page.waitForTimeout(300);
-      const clicked = await page.evaluate((sel) => { const ed = document.activeElement?.closest(".cm-editor"); return ed === document.querySelector(sel) ? ed!.querySelector(".cm-activeLine")?.textContent ?? "?" : "focus elsewhere"; }, note);
-      assert.match(clicked, /^(Line \d+ of the note\.)?$/, `${view}: the note's editor clicked, mid-note: ${JSON.stringify(clicked)}`);
-      // where the mode line is, against the pane; how far the pane and the note's scroller are scrolled
-      const at = () => page.evaluate((sel) => {
-        const pane = document.querySelector(".note .edit")!, ed = document.querySelector(sel)!, panel = ed.querySelector(":scope > .cm-panels-bottom")!;
-        const p = pane.getBoundingClientRect(), r = panel.getBoundingClientRect();
-        return { top: r.top - p.top, bottom: p.bottom - r.bottom, height: r.height, scroll: [pane.scrollTop, ed.querySelector(":scope > .cm-scroller")!.scrollTop],
-          typing: !!panel.querySelector("input"), text: (panel as HTMLElement).innerText, panels: ed.querySelectorAll(":scope > .cm-panels-bottom > *").length };
+      const clicked = await page.evaluate((sel) => {
+        const ed = document.activeElement?.closest(".cm-editor");
+        return ed === document.querySelector(sel)
+          ? (ed!.querySelector(".cm-activeLine")?.textContent ?? "?")
+          : "focus elsewhere";
       }, note);
+      assert.match(
+        clicked,
+        /^(Line \d+ of the note\.)?$/,
+        `${view}: the note's editor clicked, mid-note: ${JSON.stringify(clicked)}`,
+      );
+      // where the mode line is, against the pane; how far the pane and the note's scroller are scrolled
+      const at = () =>
+        page.evaluate((sel) => {
+          const pane = document.querySelector(".note .edit")!,
+            ed = document.querySelector(sel)!,
+            panel = ed.querySelector(":scope > .cm-panels-bottom")!;
+          const p = pane.getBoundingClientRect(),
+            r = panel.getBoundingClientRect();
+          return {
+            top: r.top - p.top,
+            bottom: p.bottom - r.bottom,
+            height: r.height,
+            scroll: [pane.scrollTop, ed.querySelector(":scope > .cm-scroller")!.scrollTop],
+            typing: !!panel.querySelector("input"),
+            text: (panel as HTMLElement).innerText,
+            panels: ed.querySelectorAll(":scope > .cm-panels-bottom > *").length,
+          };
+        }, note);
       const mid = await at();
       const say = (what: string, m: object) => `${view}, ${what}: ${JSON.stringify(m)}`;
       assert.ok(mid.scroll[0] + mid.scroll[1] > 0, say("the note is scrolled, a long one", mid));
@@ -83,11 +134,12 @@ test("a long note: the mode line stays at the pane's bottom while editing mid-no
       assert.ok(after.height <= 22 && Math.abs(after.bottom) <= 1, say("the one row, at the pane's bottom", after));
       assert.deepEqual(after.scroll, mid.scroll, say("no scroll left behind", after));
     }
-
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
