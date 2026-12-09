@@ -1,4 +1,4 @@
-// Builds the page into dist/: the bundle (esbuild), its fonts, the app mark's frames (AppMark loads them
+// Builds the page into dist/: the bundle (esbuild) and Malachite reader's (dist/reader/), its fonts, the app mark's frames (AppMark loads them
 // beside the bundle) and index.html; and the note renderer (shared/reader/render.ts) for Node, dist/render.js, which
 // the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle. `--watch` rebuilds
 // on change.
@@ -31,6 +31,23 @@ fs.writeFileSync(
 </html>
 `,
 );
+// Malachite reader (Read mode, /reader/): its own page, the same fonts and marks
+fs.cpSync(path.join(dist, "marks"), path.join(dist, "reader", "marks"), { recursive: true }); // AppMark: beside the page
+fs.writeFileSync(
+  path.join(dist, "reader", "index.html"),
+  `<!doctype html>
+<html lang="en" data-app="malachite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malachite reader</title>
+<link rel="icon" href="../marks/malachite/rest.webp">
+<link rel="stylesheet" href="main.css">
+</head>
+<body><div id="root"></div><script type="module" src="main.js"></script></body>
+</html>
+`,
+);
 // About shows the version and, from a git checkout, the commit
 const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
 let commit = "";
@@ -46,7 +63,7 @@ try {
 // the docs F1 and Learn more open (client/help.ts): this release's, when the commit is its tag, else next (the kit's docsVersion)
 const docs = docsVersion(root, version);
 const options: esbuild.BuildOptions = {
-  entryPoints: [path.join(root, "client/main.tsx")],
+  entryPoints: { main: path.join(root, "client/main.tsx"), "reader/main": path.join(root, "client/reader/main.tsx") },
   bundle: true,
   format: "esm",
   outdir: dist,

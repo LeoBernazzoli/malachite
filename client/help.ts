@@ -28,6 +28,7 @@ export const INTERFACE = [
   { id: "malachite.page.views", kind: "page", title: "Views" },
   { id: "malachite.page.graph", kind: "page", title: "Graph" },
   { id: "malachite.page.log", kind: "page", title: "Activity log" },
+  { id: "malachite.page.reader", kind: "page", title: "Malachite reader" },
   { id: "malachite.dialog.search", kind: "dialog", title: "Search (Ctrl K)" },
   { id: "malachite.dialog.settings", kind: "dialog", title: "Settings" },
   { id: "malachite.dialog.about", kind: "dialog", title: "About Malachite" },

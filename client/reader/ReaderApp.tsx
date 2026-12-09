@@ -1,0 +1,213 @@
+// Malachite reader in Read mode (/reader/?page=<id>, Ctrl K › Open in reader): the hub read as a book, on the kit's
+// reader frame (@paperboatlab/ui/reader). Read-only by construction: it asks only the reader's GET routes (and
+// /api/settings and /api/raw, also GETs), and follows the hub live through the server's events. Search (Ctrl K) goes
+// over the pages' titles, headings and words; a link to a page moves within the reader, one to another file opens it.
+import { Search, type SearchItem, useScale, useTheme, type Scale, type Theme } from "@paperboatlab/ui";
+import { Reader, type ReaderHeading } from "@paperboatlab/ui/reader";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
+import { bookContents, type BookContents, type SearchPage } from "../../shared/reader/book.ts";
+import type { Contents } from "../../shared/reader/contents.ts";
+import type { ReaderConf } from "../../shared/types.ts";
+import { HELP } from "../help.ts";
+
+type Book = BookContents & { hub: string };
+type Page = { id: string; path: string; title: string; html: string; headings: ReaderHeading[] };
+
+const get = async <T,>(url: string): Promise<T> => {
+  const r = await fetch(url);
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw new Error(j.title ?? j.error ?? r.statusText);
+  return j as T;
+};
+const pageOfUrl = () => new URLSearchParams(location.search).get("page");
+
+export function ReaderApp() {
+  const [look, setLook] = useState<{ theme: Theme; scale: Scale }>({ theme: "system", scale: 1 as Scale });
+  useTheme(look.theme);
+  useScale(look.scale);
+  const [book, setBook] = useState<Book | null>(null);
+  const [current, setCurrent] = useState<string | null>(pageOfUrl());
+  const [page, setPage] = useState<Page | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [words, setWords] = useState<SearchPage[] | null>(null);
+  const [fresh, setFresh] = useState(0); // the hub changed: the contents and the page again
+
+  useEffect(() => {
+    get<{ theme?: Theme; scale?: Scale }>("/api/settings").then(
+      (s) => setLook({ theme: s.theme ?? "system", scale: s.scale ?? (1 as Scale) }),
+      () => {},
+    );
+    const events = new EventSource("/events");
+    events.onmessage = (m) => {
+      const e = JSON.parse(m.data);
+      if (e.type === "settings") setLook({ theme: e.settings.theme ?? "system", scale: e.settings.scale ?? 1 });
+      else if (e.type === "files" || e.type === "workspace") {
+        setFresh((n) => n + 1);
+        setWords(null);
+      }
+    };
+    const back = () => setCurrent(pageOfUrl());
+    addEventListener("popstate", back);
+    return () => {
+      events.close();
+      removeEventListener("popstate", back);
+    };
+  }, []);
+
+  useEffect(() => {
+    // the contents (stage 8's, as the editor's Contents card reads them), how the hub names itself, and its name
+    Promise.all([
+      get<Contents>("/api/reader/contents"),
+      get<ReaderConf>("/api/reader/conf"),
+      get<{ name: string }>("/api/hub"),
+    ]).then(
+      ([c, conf, hub]) =>
+        setBook({
+          ...bookContents(c, {
+            hub: hub.name,
+            title: conf.own ? conf.title : undefined,
+            icon: conf.icon ? `/api/raw?path=${encodeURIComponent(conf.icon)}` : undefined,
+            other: conf.other_pages,
+          }),
+          hub: hub.name,
+        }),
+      (e) => setFailed(String(e.message)),
+    );
+  }, [fresh]);
+
+  // the page shown: the one asked for, else the start note
+  const shown = current ?? book?.contents.root.id ?? null;
+  useEffect(() => {
+    if (shown === null || shown === "") return;
+    get<Page>(`/api/reader/page?page=${encodeURIComponent(shown)}`).then(
+      (p) => {
+        setPage(p);
+        setFailed(null);
+      },
+      (e) => setFailed(String(e.message)),
+    );
+  }, [shown, fresh]);
+
+  const name = book ? (book.title ?? "Malachite reader") : "Malachite reader";
+  useEffect(() => {
+    document.title = page ? `${page.title} · ${name}` : name;
+  }, [page, name]);
+
+  const go = useCallback((id: string, hash = "") => {
+    history.pushState(null, "", `?page=${encodeURIComponent(id)}${hash}`);
+    setCurrent(id);
+  }, []);
+
+  // Ctrl K: search
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching((s) => !s);
+      }
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, []);
+  useEffect(() => {
+    if (searching && !words)
+      get<{ pages: SearchPage[] }>("/api/reader/search").then(
+        (s) => setWords(s.pages),
+        () => {},
+      );
+  }, [searching, words]);
+
+  // a link in the page: to a page, within the reader; to another of the hub's files or out of it, a new tab
+  const click = (e: MouseEvent) => {
+    const a = (e.target as HTMLElement).closest("a");
+    if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const href = a.getAttribute("href") ?? "";
+    const to = /^\?page=([^#]*)(#.*)?$/.exec(href);
+    if (to) {
+      e.preventDefault();
+      go(decodeURIComponent(to[1]), to[2] ?? "");
+    } else if (a.hasAttribute("data-wl")) {
+      e.preventDefault();
+      if (href) window.open(href, "_blank", "noreferrer");
+    }
+  };
+
+  const items = useMemo<SearchItem[]>(
+    () =>
+      (words ?? []).flatMap((p) => [
+        { id: p.page, label: p.title, group: "Pages", icon: "file" as const, run: () => go(p.page) },
+        ...p.headings.map((h, i) => ({
+          id: `${p.page}#${i}`,
+          label: h,
+          group: "Headings",
+          detail: p.title,
+          run: () => go(p.page),
+        })),
+      ]),
+    [words, go],
+  );
+  // the pages whose words hold what is typed, after the titles and headings that match it
+  const inText = useCallback(
+    (q: string): SearchItem[] => {
+      const t = q.trim().toLowerCase();
+      if (t.length < 2 || !words) return [];
+      return words
+        .filter((p) => p.text.toLowerCase().includes(t))
+        .slice(0, 12)
+        .map((p) => {
+          const at = p.text.toLowerCase().indexOf(t);
+          return {
+            id: `${p.page}:text`,
+            label: p.title,
+            group: "In the text",
+            detail: `…${p.text.slice(Math.max(0, at - 30), at + t.length + 40)}…`,
+            run: () => go(p.page),
+          };
+        });
+    },
+    [words, go],
+  );
+
+  // a page's #heading (a link to it, or the address) scrolled to once the page is drawn
+  useEffect(() => {
+    if (!page || !location.hash) return;
+    document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ block: "start" });
+  }, [page]);
+
+  if (!book)
+    return <div className="reader-failed">{failed ? `Malachite reader couldn't open the hub: ${failed}` : null}</div>;
+  return (
+    <>
+      <Reader
+        contents={book.contents}
+        current={shown ?? ""}
+        onGo={(id) => go(id)}
+        hub={book.hub}
+        title={book.title}
+        icon={book.icon}
+        headings={page?.id === shown ? page.headings : []}
+        onSearch={() => setSearching(true)}
+        help={HELP.reader}
+      >
+        {failed ? (
+          <p className="reader-failed" role="alert">
+            {failed}
+          </p>
+        ) : page ? (
+          // the server's HTML (shared/reader/render.ts): raw HTML of the note's shown as text, links checked
+          <div className="doc reader-doc" onClick={click} dangerouslySetInnerHTML={{ __html: page.html }} />
+        ) : null}
+      </Reader>
+      {searching && (
+        <Search
+          items={items}
+          extra={inText}
+          placeholder={`Search ${name}`}
+          empty={words ? "No page matches" : "Reading the pages…"}
+          onClose={() => setSearching(false)}
+        />
+      )}
+    </>
+  );
+}

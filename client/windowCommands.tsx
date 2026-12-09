@@ -23,6 +23,7 @@ import type { FileHistory } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { type Dispatch, type RefObject, type SetStateAction, useEffect } from "react";
+import { pageId } from "../shared/reader/book.ts";
 import { api, type HubConf, type Item, type NoteData, type Workspace } from "./api.ts";
 import { malachiteCommands, MENUS, type Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
@@ -189,6 +190,13 @@ export function useWindowCommands(o: WindowCommandsOf) {
     examples,
     inserts: noteMenu(),
     on: {
+      // Malachite reader in its own window (the Launcher makes it a Paperboat window; a browser, a tab), at the note
+      // shown, else at the start of the contents
+      reader: () =>
+        window.open(
+          `/reader/${current?.endsWith(".md") ? `?page=${encodeURIComponent(pageId(current))}` : ""}`,
+          "Malachite reader",
+        ),
       newNote: () => newNote(),
       connect: () => setDlg("connect"),
       openFile,

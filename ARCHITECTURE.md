@@ -50,6 +50,7 @@ session and streams the output back as events.
 | `server/` | The app server, and the `malachite hub …` and `malachite template …` commands |
 | `client/` | The page: the shell (`App.tsx`), its panels and cards, and helpers |
 | `client/editor/` | The note editor (ProseMirror) |
+| `client/reader/` | Malachite reader's page (Read mode), a second build entry served at `/reader/` |
 | `client/state/` | The page's shared state: one reducer over its parts, each a pure module with its own test |
 | `shared/` | Code the page and the server both run as is: the message catalogue, front matter, cell languages, quick diagrams and starters; `shared/reader/`, the one renderer of a note |
 | `bin/malachite` | The command: starts the server, or runs `server/cli.ts` for `hub` and `template` |
@@ -158,6 +159,17 @@ in Node and in the page (`test/reader.test.ts`).
 | `HubQuestion.tsx`, `HubPackagesSettings.tsx`, `AddToHub.tsx`, `RemoveHub.tsx` + `hubAsk.ts`, `hubNotice.ts` | A hub's packages: the question on open, the settings pane, removing a hub; their wording |
 | `MakePackage.tsx` + `makeWords.ts`, `TemplatePicker.tsx` + `templateWords.ts` | Make a package; new note from a template |
 | `credits.ts` | About › Built on |
+
+### Malachite reader (`client/reader/`)
+
+The hub read as a book, on the kit's reader frame (`@paperboatlab/ui/reader`), built to `dist/reader/` and served at
+`/reader/?page=<id>` (Ctrl K › Open in reader). Read-only by construction: it asks only GET routes (the reader's,
+`/api/hub`, `/api/settings`, `/api/raw`) and follows the hub through `/events`.
+
+| Module | Owns |
+| --- | --- |
+| `main.tsx` | The kit's styles and `app.css` (a note reads as in the app), then `ReaderApp` |
+| `ReaderApp.tsx` | The contents (stage 8's, in the kit's shape by `shared/reader/book.ts`), the page shown and its address, links in it, search (Ctrl K) over titles, headings and words, the theme from the settings |
 
 ### The note editor (`client/editor/`)
 

@@ -112,6 +112,7 @@ export type CommandsOf = {
     keys: () => void;
     about: () => void;
     keep: (p: string) => void;
+    reader: () => void;
     openExample: (id: string) => void;
     offerExample: (e: Example) => void;
     files: () => void;
@@ -492,6 +493,17 @@ export function malachiteCommands(c: CommandsOf): Command[] {
     },
     { id: "help.about", label: "About Malachite", menu: "help", group: "about", run: c.on.about },
     keepCommand({ current: c.current, preview: c.preview }, c.on.keep), // Keep open: Ctrl K only, as the examples
+    // Malachite reader, on this hub at the note shown: Ctrl K only (no menu of the bar is "reader"), as Keep open
+    {
+      id: "reader.open",
+      label: "Open in reader",
+      menu: "reader",
+      group: "reader",
+      icon: "link-external",
+      when: HUB,
+      ...noHub,
+      run: c.on.reader,
+    },
     ...exampleCommands(c.examples, c.on.openExample, c.on.offerExample), // Ctrl K only: "examples" is no menu of the bar
     ...hubCommands({ onFiles: c.on.files, onSwitch: c.on.switchApp }).map((x) => ({
       ...x,

@@ -15,4 +15,5 @@ scripts.
    notes
    cells
    history
+   reader
    commands

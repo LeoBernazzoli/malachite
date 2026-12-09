@@ -511,6 +511,13 @@
       "from": "kit"
     },
     {
+      "id": "reader.open",
+      "label": "Open in reader",
+      "menu": [],
+      "keys": [],
+      "when": "a hub is open"
+    },
+    {
       "id": "hub.files",
       "label": "Show files",
       "menu": [

@@ -68,6 +68,11 @@
       "title": "Activity log"
     },
     {
+      "id": "malachite.page.reader",
+      "kind": "page",
+      "title": "Malachite reader"
+    },
+    {
       "id": "malachite.dialog.search",
       "kind": "dialog",
       "title": "Search (Ctrl K)"

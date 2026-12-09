@@ -315,6 +315,9 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 
 /* the Start page (the one file workflow): no hub, so no rail; the bay holds the kit's Start */
 .win.start { grid-template-columns: 1fr; padding-left: var(--gutter); }
+/* Malachite reader (client/reader/): the kit's frame lays itself out (no rail column; its row keeps the gutters) */
+.win.pb-reader { grid-template-columns: minmax(0, 1fr); padding: 0; }
+.reader-failed { margin: 0; padding: 30px 40px; color: var(--text-muted); }
 .panel.start { display: flex; }
 
 /* Settings › Malachite: how it works today, read only (not a well: nothing to type) */

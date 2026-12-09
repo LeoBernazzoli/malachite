@@ -293,12 +293,13 @@ function json(req: http.IncomingMessage): Promise<any> {
 }
 
 function file(res: http.ServerResponse, p: string) {
-  const rel = p === "/" ? "index.html" : decodeURIComponent(p).replace(/^\/+/, "");
+  // a folder's page: / is the app, /reader/ Malachite reader
+  const rel = `${decodeURIComponent(p).replace(/^\/+/, "")}${p.endsWith("/") ? "index.html" : ""}`;
   const abs = path.resolve(DIST, rel);
   if (!abs.startsWith(DIST + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile())
     return send(res, 404, refusal(say("malachite.msg.file-not-found", { path: rel })));
   // the page's first frame in the user's theme (a picked light or dark; system: the browser's own), before its script
-  if (rel === "index.html") {
+  if (rel === "index.html" || rel === "reader/index.html") {
     const t = settings().theme,
       html = fs.readFileSync(abs, "utf8");
     res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": "no-store" });
