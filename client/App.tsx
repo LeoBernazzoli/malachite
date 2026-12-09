@@ -14,8 +14,6 @@ import {
   examplePackage,
   formatBytes,
   HelpScope,
-  Key,
-  Menu,
   MenuBar,
   Notifications,
   Panel,
@@ -37,18 +35,14 @@ import {
 import {
   afterClose,
   DocStates,
-  Editor,
   editorOf,
   editorPatch,
   type EditorSettings,
-  EditorTabs,
-  markdown,
   openTab,
   orderTabs,
   reloadText,
 } from "@paperboatlab/ui/editor";
 import { type FileEntry, FileTree } from "@paperboatlab/ui/files";
-import { folderOf } from "@paperboatlab/ui/hub";
 import { NeedsNotice, useNeeds } from "@paperboatlab/ui/packages";
 import {
   baseName,
@@ -67,7 +61,6 @@ import {
   WorkspaceWell,
 } from "@paperboatlab/ui/workspace";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
 import { split } from "../shared/frontmatter.ts";
 import { LANGS } from "../shared/langs.ts";
 import type { MessageId } from "../shared/messages.ts";
@@ -90,14 +83,12 @@ import {
   type Workspace,
 } from "./api.ts";
 import { MENUS, type Mode, OWN, type Page } from "./commands.ts";
-import { createPath, missingIn, startable } from "./create.ts";
+import { missingIn, startable } from "./create.ts";
 import { CREDITS } from "./credits.ts";
-import { DiagramFile } from "./Diagram.tsx";
-import { BlockEditor } from "./editor/BlockEditor.tsx";
 import { useFileActions } from "./fileActions.ts";
 import { fileMenu } from "./fileMenu.ts";
 import { extOf, knowApps, ownerOf, type RegistryApp, TEXT } from "./files.tsx";
-import { FileView } from "./FileView.tsx";
+import { FilesPanel } from "./FilesPanel.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
 import { docsAt, HELP, news, toast } from "./help.ts";
 import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
@@ -105,26 +96,25 @@ import { HubDialogs } from "./HubDialogs.tsx";
 import { openFileAfter, packagesNews, sessionNews } from "./hubEvents.ts";
 import { opened, useHubFlow } from "./hubFlow.ts";
 import { type HubNeedRow, hubNeedRows, noticeWords } from "./hubNotice.ts";
-import { type CardActs, type CodeLook, NoteCell, PropsEditor } from "./Note.tsx";
+import { LinksPanel } from "./LinksPanel.tsx";
+import type { CardActs, CodeLook } from "./Note.tsx";
+import { NoteBay } from "./NoteBay.tsx";
 import { useNoteEditing } from "./noteEditing.tsx";
-import { NOTE_SIZES, noteSizeKeys } from "./noteSize.ts";
+import { noteSizeKeys } from "./noteSize.ts";
 import { OpenDialogs } from "./OpenDialogs.tsx";
 import { type HubPageActs, kitHub } from "./SettingsDialog.tsx";
-import { Ev, LinksCard, Runtimes } from "./Side.tsx";
+import { Ev, Runtimes } from "./Side.tsx";
 import { PageProvider, useDialogs } from "./state/context.tsx";
 import { NO_TEMPLATES, templateCount, type TemplateShelf } from "./templateWords.ts";
-import { HubTrash, kept } from "./Trash.tsx";
 import { useDraft } from "./useDraft.ts";
-import { valuesIn } from "./viewFiles.ts";
 import { ViewsPage } from "./ViewsPage.tsx";
+import { FILES_W, LINKS_W, NOTE_MIN, ROW_FIXED } from "./widths.ts";
 import { useWindowCommands } from "./windowCommands.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
 
 declare const __VERSION__: string, __COMMIT__: string; // scripts/build.ts
 
 /** A note is edited in Blocks; its Markdown, raw, only from Ctrl K › Edit source. */
-/** The fence languages a cell runs in, as the server reads them (its short names too). */
-const CELL_LANGS = Object.keys(LANGS);
 /** The NeedsNotice's one key: the open hub (its name the key's context). */
 const NEEDS = "hub";
 
@@ -132,16 +122,6 @@ const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 // the window's sketch for the Panels key's previews (64 × 44)
-// The note's minimum width: about 45 characters of its prose at the usual size, the shortest line that still reads as
-// a paragraph (app.css lays the note's foot on two rows there). In a narrower window Files and Links fold to their slim
-// bars (the kit's usePanelFit), the last opened kept while it fits, Files before Links when neither has been opened.
-// What the row takes besides: the rail (the kit's `rail`, a bar at the bottom below its RAIL_BREAK), the frame's
-// gutter after it, the bay's padding round the note.
-const NOTE_MIN = 360,
-  FILES_W = 262,
-  LINKS_W = 300,
-  GUTTER = 14,
-  ROW_FIXED = GUTTER + 2 * (GUTTER + 1);
 const LAYOUT = { l: [4, 4, 14, 36], m: [20, 4, 26, 36], r: [48, 4, 12, 36] } as const satisfies Record<
   string,
   [number, number, number, number]
@@ -193,7 +173,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setSearch,
     about,
     setAbout,
-    trashOpen,
     setTrashOpen,
     setDlg,
     setNotHub,
@@ -1312,442 +1291,112 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             )}
             {page === "notes" && (
               <div className="notes-page" data-help={HELP.notes}>
-                <Panel
-                  help={trashOpen ? HELP.trash : HELP.files}
-                  name={trashOpen ? "Trash" : "Files"}
-                  count={trashOpen ? (hub ? kept(hub.keep) : undefined) : `${shownItems.length}`}
-                  side="left"
-                  {...fit.panel("l")}
-                  icon="a-notes"
-                  width={FILES_W}
-                  tools={
-                    <>
-                      {!trashOpen && (
-                        <Key
-                          size="sm"
-                          kind="quiet"
-                          round
-                          icon="filter"
-                          label="Important files only"
-                          aria-pressed={!allFiles}
-                          onClick={() => setShownFiles(allFiles ? "important" : "all")}
-                        />
-                      )}
-                      {!trashOpen && !ro && (
-                        <>
-                          <Key
-                            size="sm"
-                            kind="quiet"
-                            round
-                            icon="new-file"
-                            label="New file (Ctrl N)"
-                            onClick={() => newNote("")}
-                          />
-                          <Key
-                            size="sm"
-                            kind="quiet"
-                            round
-                            icon="new-folder"
-                            label="New folder"
-                            onClick={() => actions.newFolder("")}
-                          />
-                        </>
-                      )}
-                      {!ro && (
-                        <Key
-                          size="sm"
-                          kind="quiet"
-                          round
-                          icon="trash"
-                          label={trashOpen ? "Back to the hub" : "Trash"}
-                          aria-pressed={trashOpen}
-                          onClick={() => setTrashOpen((o) => !o)}
-                        />
-                      )}
-                    </>
-                  }
-                >
-                  {trashOpen && !ro ? (
-                    <HubTrash
-                      version={trashVersion}
-                      fail={fail}
-                      onRestored={(p, was) => {
-                        reload();
-                        if (p !== was) show(toast("malachite.msg.restored-renamed", { was, path: p }));
-                      }}
-                    />
-                  ) : (
-                    fileTree
-                  )}
-                </Panel>
+                <FilesPanel
+                  {...{
+                    actions,
+                    allFiles,
+                    fail,
+                    fileTree,
+                    fit,
+                    hub,
+                    newNote,
+                    reload,
+                    ro,
+                    setShownFiles,
+                    show,
+                    shownItems,
+                    trashVersion,
+                  }}
+                />
 
-                <div className="bay">
-                  <section
-                    className="panel note"
-                    aria-label="Note"
-                    data-help={HELP.note}
-                    data-focus
-                    style={{ "--note-scale": noteSize.size } as React.CSSProperties}
-                  >
-                    <EditorTabs
-                      label="Open notes"
-                      current={current}
-                      onShow={glance}
-                      onClose={(p) => closeTabs([p])}
-                      menu={tabItems}
-                      onKeep={keep}
-                      onUnpin={(p) => setPinned((s) => new Set([...s].filter((x) => x !== p)))}
-                      tabs={strip.map((p) => ({
-                        id: p,
-                        label: baseName(p).replace(/\.md$/, ""),
-                        pinned: pinned.has(p),
-                        dirty: p === current && dirty,
-                        preview: p === preview,
-                      }))}
-                    />
-                    {current && (
-                      <div className="crumb">
-                        <span>
-                          {hub?.name} /{" "}
-                          {current
-                            .split("/")
-                            .slice(0, -1)
-                            .map((d) => `${d} / `)
-                            .join("")}
-                          <b>{baseName(current)}</b>
-                        </span>
-                        <span className="row-end">
-                          {(note || plain !== null) && (
-                            <span title={locked}>
-                              {ro
-                                ? "read-only"
-                                : unsaved
-                                  ? "not saved"
-                                  : dirty
-                                    ? "saving…"
-                                    : note?.sealed
-                                      ? "sealed"
-                                      : "saved"}
-                            </span>
-                          )}
-                          {note && !note.sealed && !ro && (
-                            <Key
-                              size="sm"
-                              icon="lock"
-                              onClick={() => actions.seal(note.path)}
-                              title="Seal: freeze the body and record its hash"
-                            >
-                              Seal…
-                            </Key>
-                          )}
-                        </span>
-                      </div>
-                    )}
-                    <div className="body">
-                      {!current && (
-                        <div className="empty">
-                          <AppMark app="malachite" size={72} idle label="" />
-                          {ro ? (
-                            <p>Open a note from the example.</p>
-                          ) : (
-                            <>
-                              <p>Open a note from the hub, or make one.</p>
-                              <Key kind="primary" icon="new-file" onClick={() => newNote("")}>
-                                New note
-                              </Key>
-                            </>
-                          )}
-                        </div>
-                      )}
-                      {note && mode === "blocks" && (
-                        <div
-                          className="edit blocks"
-                          onContextMenu={(e) => {
-                            // the note's own words (not a card, a cell or a picture in it): the Note menu, the caret where it was opened
-                            const t = e.target as HTMLElement;
-                            // (a sealed note or an example: the menu all the same, its inserts greyed with why, as 0.1.7's)
-                            const fixedNote = note.sealed || ro;
-                            if (!t.closest(".pm-doc") || (!fixedNote && t.closest('[contenteditable="false"]'))) return;
-                            e.preventDefault();
-                            if (!fixedNote) blocksApi.current?.caretAt(e.clientX, e.clientY);
-                            setCtx({ x: e.clientX, y: e.clientY, at: null });
-                          }}
-                        >
-                          {ctx && (
-                            <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}>
-                              <Menu label="Note" items={noteMenu(null)} onClose={() => setCtx(null)} />
-                            </div>
-                          )}
-                          <div className="livecol">
-                            <PropsEditor
-                              props={liveProps}
-                              sealed={note.sealed || ro}
-                              onChange={setProps}
-                              choices={(k) =>
-                                valuesIn(
-                                  items.filter((i) => i.type === "md"),
-                                  k,
-                                )
-                              }
-                              ask={(title, value, ok, run) =>
-                                setAsk({
-                                  help: HELP["property-value"],
-                                  title,
-                                  label: "Value",
-                                  value,
-                                  ok,
-                                  run: (v) => v.trim() && run(v.trim()),
-                                })
-                              }
-                            />
-                            <BlockEditor
-                              key={`${note.path}:${note.sealed}:${restored}`}
-                              path={note.path}
-                              states={docStates}
-                              onReady={(a) => {
-                                blocksApi.current = a;
-                                if (made.current?.path === note.path) {
-                                  const { release } = made.current;
-                                  made.current = null;
-                                  a.start();
-                                  release();
-                                }
-                              }}
-                              onRunAll={() => {
-                                if (note.cells.length && !note.sealed) runAll();
-                              }}
-                              say={(id, values) => show(toast(id, values))}
-                              palette={codePalette}
-                              text={draft.current?.path === note.path ? draft.current.text : note.text}
-                              readOnly={note.sealed || ro}
-                              ariaLabel={`${note.title}, the note`}
-                              onChange={(text) => typed(note.path, text)}
-                              links={{
-                                targets: () => embedTargets({ wiki: true, target: "", accept: null }),
-                                creatable: embedCreatable,
-                                create: embedCreate,
-                                look: linkLook,
-                                follow: followLink,
-                              }}
-                              embeds={{
-                                render: (e) => renderEmbed(e, blockRun),
-                                targets: embedTargets,
-                                creatable: embedCreatable,
-                                create: embedCreate,
-                                upload: dropBlocks,
-                                newDiagram: () => {
-                                  const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)),
-                                    dir = folderOf(note.path);
-                                  return linkPath(dir ? p.slice(dir.length + 1) : p);
-                                },
-                              }}
-                              cells={{
-                                langs: CELL_LANGS,
-                                names: installed,
-                                convert: mermaidToDrawing,
-                                render: (lang, code) => (
-                                  <NoteCell
-                                    lang={lang}
-                                    code={code}
-                                    note={note}
-                                    runs={runs}
-                                    look={look}
-                                    onStop={stopCell}
-                                    onRun={blockRun}
-                                  />
-                                ),
-                              }}
-                            />
-                          </div>
-                        </div>
-                      )}
-                      {note &&
-                        mode === "source" &&
-                        (() => {
-                          const editor = (
-                            <Editor
-                              key={`${note.path}:${note.sealed}:${mode}:${restored}`}
-                              path={`${note.path}#source`}
-                              states={docStates}
-                              value={draft.current?.path === note.path ? draft.current.text : note.text}
-                              language={markdown}
-                              settings={prose}
-                              appTheme={look.appTheme}
-                              readOnly={note.sealed || ro}
-                              ariaLabel={`${note.title}, Markdown`}
-                              keys={noteKeys}
-                              onChange={(text) => typed(note.path, text)}
-                              extra={noteExt}
-                              onView={(v) => {
-                                liveView.current = v;
-                              }}
-                            />
-                          );
-                          return (
-                            <div
-                              className={`edit ${mode}`}
-                              onContextMenu={(e) => {
-                                if ((e.target as HTMLElement).closest(".cm-editor")) {
-                                  e.preventDefault();
-                                  setCtx({
-                                    x: e.clientX,
-                                    y: e.clientY,
-                                    at: liveView.current?.posAtCoords({ x: e.clientX, y: e.clientY }) ?? null,
-                                  });
-                                }
-                              }}
-                            >
-                              {editor}
-                              {ctx && (
-                                <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}>
-                                  <Menu label="Note" items={noteMenu(ctx.at)} onClose={() => setCtx(null)} />
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      {current && t === "svg" && (
-                        <DiagramFile
-                          states={docStates}
-                          path={current}
-                          text={plain}
-                          readOnly={ro || own(current)}
-                          backup={keepBackup(current)}
-                          save={(d) => {
-                            const svg = toSvg(d);
-                            return api.save(current, svg).then(() => {
-                              setPlain(svg);
-                              show(toast("malachite.msg.drawing-saved", { path: current }));
-                            }, fail);
-                          }}
-                          plain={
-                            <FileView
-                              path={current}
-                              text={null}
-                              look={look}
-                              keys={fileKeys}
-                              onChange={() => {}}
-                              media={mediaFor}
-                              apps={apps}
-                              onApp={() => {}}
-                            />
-                          }
-                        />
-                      )}
-                      {current && t !== "md" && t !== "svg" && (
-                        <FileView
-                          states={docStates}
-                          onView={(v) => {
-                            plainView.current = v;
-                          }}
-                          path={current}
-                          text={plain}
-                          look={look}
-                          readOnly={ro || own(current)}
-                          keys={fileKeys}
-                          onChange={(text) => typed(current, text)}
-                          media={mediaFor}
-                          apps={apps}
-                          onApp={(app, copy) => openApp(app, current, copy)}
-                        />
-                      )}
-                    </div>
-                    {note && (
-                      <div className="efoot">
-                        <span>
-                          markdown · {note.body.split(/\s+/).filter(Boolean).length} words · {note.cells.length} cells
-                        </span>
-                        {mode === "source" && (
-                          <Key
-                            size="sm"
-                            kind="quiet"
-                            onClick={() => setMode("blocks")}
-                            title="Back to the note (Ctrl K › Back to the note)"
-                          >
-                            Back to the note
-                          </Key>
-                        )}
-                        <span className="efoot-end">
-                          <span className="note-size" role="group" aria-label="Note text size">
-                            <Key
-                              size="sm"
-                              kind="quiet"
-                              onClick={noteSize.smaller}
-                              disabled={noteSize.size === NOTE_SIZES[0]}
-                              title="Smaller note text (Ctrl -)"
-                              aria-label="Smaller note text"
-                            >
-                              −
-                            </Key>
-                            <button
-                              type="button"
-                              className="note-size-now"
-                              onClick={noteSize.usual}
-                              title="Note text at its usual size (Ctrl 0)"
-                            >
-                              {Math.round(noteSize.size * 100)} %
-                            </button>
-                            <Key
-                              size="sm"
-                              kind="quiet"
-                              onClick={noteSize.bigger}
-                              disabled={noteSize.size === NOTE_SIZES.at(-1)}
-                              title="Bigger note text (Ctrl =)"
-                              aria-label="Bigger note text"
-                            >
-                              +
-                            </Key>
-                          </span>
-                          <span>
-                            {links?.backlinks.length ?? 0} backlinks · {links?.links.length ?? 0} links
-                          </span>
-                        </span>
-                      </div>
-                    )}
-                  </section>
-                </div>
+                <NoteBay
+                  {...{
+                    actions,
+                    apps,
+                    blockRun,
+                    blocksApi,
+                    closeTabs,
+                    codePalette,
+                    ctx,
+                    current,
+                    dirty,
+                    docStates,
+                    draft,
+                    dropBlocks,
+                    embedCreatable,
+                    embedCreate,
+                    embedTargets,
+                    fail,
+                    fileKeys,
+                    followLink,
+                    glance,
+                    hub,
+                    installed,
+                    items,
+                    keep,
+                    keepBackup,
+                    linkLook,
+                    links,
+                    liveProps,
+                    liveView,
+                    locked,
+                    look,
+                    made,
+                    mediaFor,
+                    mermaidToDrawing,
+                    mode,
+                    newNote,
+                    note,
+                    noteExt,
+                    noteKeys,
+                    noteMenu,
+                    noteSize,
+                    openApp,
+                    own,
+                    pinned,
+                    plain,
+                    plainView,
+                    preview,
+                    prose,
+                    renderEmbed,
+                    restored,
+                    ro,
+                    runAll,
+                    runs,
+                    setCtx,
+                    setMode,
+                    setPinned,
+                    setPlain,
+                    setProps,
+                    show,
+                    stopCell,
+                    strip,
+                    t,
+                    tabItems,
+                    typed,
+                    unsaved,
+                  }}
+                />
 
-                <Panel
-                  help={HELP.links}
-                  name="Links"
-                  side="right"
-                  {...fit.panel("r")}
-                  icon="references"
-                  width={LINKS_W}
-                >
-                  <LinksCard
-                    links={links}
-                    self={current ?? ""}
-                    onOpen={glance}
-                    onCreate={(n) => onLink(createPath(n, true, current ?? ""), true)}
-                    onRestore={(v) =>
-                      current &&
-                      setAsk({
-                        help: HELP["restore-version"],
-                        title: `Restore ${baseName(current)} as it was ${v.time.slice(0, 16).replace("T", " ")}?`,
-                        note: "The current version stays in its versions; you can come back to it.",
-                        ok: "Restore",
-                        run: () =>
-                          api
-                            .restoreVersion(v.id, current)
-                            .then(() => api.note(current))
-                            .then((n) => {
-                              setNote(n);
-                              setFront(null);
-                              dropDraft();
-                              setRestored((k) => k + 1);
-                              reload();
-                              api.links(current).then(setLinks, () => {});
-                            }, fail),
-                      })
-                    }
-                    graph={
-                      current && t === "md" ? (
-                        <HubGraph focus={current} links={allLinks} items={items} local onOpen={glance} />
-                      ) : undefined
-                    }
-                  />
-                </Panel>
+                <LinksPanel
+                  {...{
+                    allLinks,
+                    current,
+                    dropDraft,
+                    fail,
+                    fit,
+                    glance,
+                    items,
+                    links,
+                    onLink,
+                    reload,
+                    setFront,
+                    setLinks,
+                    setNote,
+                    setRestored,
+                    t,
+                  }}
+                />
               </div>
             )}
             {page !== "notes" && (
