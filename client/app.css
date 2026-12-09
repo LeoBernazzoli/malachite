@@ -400,12 +400,10 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .dg-n .dg-port.off { visibility: hidden; }
 .dg-n .dg-port.connectingto, .dg-n .dg-port.valid { background: var(--accent); border-color: var(--accent); opacity: 1; }
 .dg-surf .react-flow__edge-path { stroke: var(--line-ink); stroke-width: 1.5; fill: none; }
-.dg-surf .react-flow__edge.selected .react-flow__edge-path { stroke: var(--accent); stroke-width: 2; }
 .dg-surf .react-flow__connectionline path, .dg-surf .react-flow__connection-path { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; fill: none; }
 .dg-surf marker path, #dg-ah path { fill: var(--line-ink); }
 .dg-el { position: absolute; font-size: 12px; color: var(--text-muted); background: color-mix(in srgb, var(--surface-sunken) 80%, transparent); padding: 0 3px; border-radius: 3px; pointer-events: all; white-space: nowrap; }
 .dg-el .dg-in { width: 90px; }
-.dg-surf .react-flow__selection, .dg-surf .react-flow__nodesselection-rect { background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px dashed var(--accent); }
 .dg-guide { position: absolute; pointer-events: none; background: var(--accent); }
 .dg-guide.v { top: -2000px; height: 4000px; width: 1px; }
 .dg-guide.h { left: -2000px; width: 4000px; height: 1px; }
