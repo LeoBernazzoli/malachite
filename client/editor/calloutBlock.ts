@@ -4,7 +4,7 @@
 import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { calloutKind } from "../calloutKinds.ts";
+import { calloutKind } from "../../shared/reader/callouts.ts";
 import { schema } from "./noteDocument.ts";
 
 export const MARKER = /^\[!([\w-]+)\]$/;

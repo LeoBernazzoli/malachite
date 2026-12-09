@@ -1,7 +1,7 @@
 // The callout kinds (client/calloutKinds.ts): aliases, any case, and a note for a kind it doesn't know.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CALLOUT_KINDS, calloutKind } from "../client/calloutKinds.ts";
+import { CALLOUT_KINDS, calloutKind } from "../shared/reader/callouts.ts";
 
 test("a callout's type names its kind, an alias too, in any case; an unknown one is a note", () => {
   assert.deepEqual(calloutKind("tip"), { kind: "tip", icon: "lightbulb", role: "accent" });

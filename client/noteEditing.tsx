@@ -17,7 +17,7 @@ import { embedViews } from "./embedViews.tsx";
 import { mediaOf, type RegistryApp } from "./files.tsx";
 import { FOCUSABLE } from "./FileView.tsx";
 import { toast } from "./help.ts";
-import { renderer } from "./markdownHtml.ts";
+import { renderer } from "../shared/reader/render.ts";
 import type { CardActs, CodeLook } from "./Note.tsx";
 import { tableEdit } from "./sourceTable.tsx";
 import { insertTable } from "./SourceTableBar.tsx";

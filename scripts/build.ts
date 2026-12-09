@@ -1,5 +1,7 @@
 // Builds the page into dist/: the bundle (esbuild), its fonts, the app mark's frames (AppMark loads them
-// beside the bundle) and index.html. `--watch` rebuilds on change.
+// beside the bundle) and index.html; and the note renderer (shared/reader/render.ts) for Node, dist/render.js, which
+// the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle. `--watch` rebuilds
+// on change.
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
@@ -57,7 +59,26 @@ const options: esbuild.BuildOptions = {
   logLevel: "warning",
   define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit), __DOCS__: JSON.stringify(docs) },
 };
+// the renderer as the server runs it: one ES module with everything in it, nothing of the page's (no DOM, no CSS)
+const render: esbuild.BuildOptions = {
+  entryPoints: [path.join(root, "shared/reader/render.ts")],
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  mainFields: ["module", "main"],
+  outfile: path.join(dist, "render.js"),
+  target: "es2022",
+  minify: !process.argv.includes("--watch"),
+  jsx: "automatic",
+  loader: { ".css": "empty", ".woff2": "empty", ".woff": "empty", ".ttf": "empty" },
+  logLevel: "warning",
+  define: { "process.env.NODE_ENV": JSON.stringify("production") },
+};
 if (process.argv.includes("--watch")) {
   await (await esbuild.context(options)).watch();
-  console.log("watching client/ → dist/");
-} else await esbuild.build(options);
+  await (await esbuild.context(render)).watch();
+  console.log("watching client/ and shared/ → dist/");
+} else {
+  await esbuild.build(options);
+  await esbuild.build(render);
+}

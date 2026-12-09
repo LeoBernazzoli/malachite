@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FlowFileGraph } from "@paperboatlab/ui/flowfile";
-import { blockOf, findPart, partName, trail, type SubsystemFile } from "../client/flow.ts";
+import { blockOf, findPart, partName, trail, type SubsystemFile } from "../shared/reader/flow.ts";
 
 // a recipe as a Step flow: start → a frame of two pours → a Shake subsystem (its two blocks inside) → a story; a monitor
 const g: FlowFileGraph = {

@@ -51,7 +51,7 @@ session and streams the output back as events.
 | `client/` | The page: the shell (`App.tsx`), its panels and cards, and helpers |
 | `client/editor/` | The note editor (ProseMirror) |
 | `client/state/` | The page's shared state: one reducer over its parts, each a pure module with its own test |
-| `shared/` | Code the page and the server both run as is: the message catalogue, front matter, cell languages, quick diagrams and starters |
+| `shared/` | Code the page and the server both run as is: the message catalogue, front matter, cell languages, quick diagrams and starters; `shared/reader/`, the one renderer of a note |
 | `bin/malachite` | The command: starts the server, or runs `server/cli.ts` for `hub` and `template` |
 | `scripts/` | Build, packaging, the docs export and the test sandbox ([scripts/README.md](scripts/README.md)) |
 | `test/` | `node --test` tests, one file per area; `test/roundtrip/` holds Markdown that must save byte for byte |
@@ -80,6 +80,7 @@ session and streams the output back as events.
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
 | `cli.ts` | `malachite hub …` (also `paperboat hub …`) and `malachite template …` |
 | `bytes.ts` | Byte sizes worded as the kit words them (the server can't load the kit) |
+| `reader.ts` | A note as Malachite reader's page: what the renderer needs from the hub (files, station packages, cells and their saved outputs, links), and the renderer itself from the build's bundle, `dist/render.js` |
 
 
 ## Shared modules
@@ -96,6 +97,18 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | `types.ts` | What the server sends the page: `Entry`, `Item`, `Cell`, `Run`, `Output`, `Trashed`, `StationInfo`, `Made` |
 | `diagram.ts` | A quick diagram's `.diagram.svg` file: read, write, routing, Mermaid conversion |
 | `starters.ts` | What a new file made from a link starts with |
+
+`shared/reader/` is the one renderer of a note, for the page's embedded notes and inline text and for Malachite
+reader's pages. It imports the kit (KaTeX, icons, FlowPreview's drawing), which the server can't load as source, so
+`scripts/build.ts` bundles it for Node into `dist/render.js` (the server's `reader.ts` imports that); it is the same
+in Node and in the page (`test/reader.test.ts`).
+
+| Module | Owns |
+| --- | --- |
+| `render.ts` | Markdown to HTML with `marked`: wikilinks, embeds, math (the kit's KaTeX), callouts, cells; raw HTML as text, links only to http(s), mailto or the hub |
+| `embeds.ts` | Every embed's static form, from what the hub gives (`ReaderHub`): a cell's code and saved output (no Run), a run card fresh, stale or never run, pictures, video and sound, a flow as the kit's `flowPreviewSvg`, a CSV's plot, a Modelica card, a note or its section, a quick diagram; a `.pbr` gets its form here later |
+| `plotSvg.ts` | A CSV's numeric columns as one SVG plot |
+| `content.ts`, `flow.ts`, `callouts.ts`, `paths.ts` | A note's section and headings, a CSV's rows, a Modelica file's classes; a flow's parts; the callout kinds; a link's path |
 ## Page modules
 
 | Module | Owns |
@@ -132,9 +145,8 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | `Side.tsx` | The Links card and the runtimes key |
 | `Graph.tsx`, `ViewsPage.tsx` + `viewFiles.ts`, `Trash.tsx` | The hub graph; board, list and timeline views over `views/*.toml`; the trash |
 | `files.tsx`, `fileMenu.ts`, `filesShown.ts`, `create.ts` | File types, icons and owning apps; the Files menu; Important or All files; where a link's new file goes |
-| `markdownHtml.ts`, `calloutKinds.ts` | Markdown to HTML with `marked` (wikilinks, embeds, math, callouts), for embedded notes and inline text |
-| `EmbedCards.tsx` + `embedContent.ts` | Embeds of a note's section, a CSV and a Modelica file |
-| `FlowCard.tsx` + `flow.ts` | Embeds of Simplicial flows, stations and subsystems, read-only |
+| `EmbedCards.tsx` | Embeds of a note's section (drawn by `shared/reader/render.ts`), a CSV and a Modelica file |
+| `FlowCard.tsx` | Embeds of Simplicial flows, stations and subsystems, read-only |
 | `Diagram.tsx` | The quick-diagram drawing surface (React Flow), embedded or opened on its own |
 | `Media.tsx` | Pictures, video and sound, with the kit's player and image editor |
 | `pipeTable.ts`, `SourceTableBar.tsx`, `sourceTable.tsx` | GFM tables: parse and write aligned; the grid and its toolbar; table editing in Source |
@@ -194,7 +206,7 @@ the same file (`test/roundtrip.test.ts`).
 | A new panel or dialog | Give it a help id in `client/help.ts` (`INTERFACE`), then `npm run docs:export` |
 | How a note's Markdown is read or written | `client/editor/noteDocument.ts`; add a case to `test/roundtrip/` |
 | A block kind in the editor | Its own module in `client/editor/`, registered in `blocks.ts` |
-| What an embed draws | `client/editor/embedBlock.ts` (where it sits), then `EmbedCards.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` |
+| What an embed draws | `client/editor/embedBlock.ts` (where it sits), then `EmbedCards.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` (the page), and its static form in `shared/reader/embeds.ts` (the reader) |
 | Front matter, links, tags, cells of a note | `server/note.ts`, `shared/frontmatter.ts`; the index in `server/noteIndex.ts` |
 | Hub settings (`hub.toml`) | `server/hub.ts`, and Settings › Hub in `SettingsDialog.tsx` and `hubPageActs.ts` |
 | How cells run | `server/sessions.ts`; the daemon side in `control.ts` and `runtime.ts` |

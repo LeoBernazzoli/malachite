@@ -24,8 +24,8 @@ import { MARKER, calloutOf, callouts, toggleFold } from "./calloutBlock.ts";
 import { codeHighlight, highlightKey } from "./highlight.ts";
 import { FindBar, findMarks } from "./find.tsx";
 import type { DocStates, EditorPalette } from "@paperboatlab/ui/editor";
-import { calloutKind } from "../calloutKinds.ts";
-import { icon } from "../markdownHtml.ts";
+import { calloutKind } from "../../shared/reader/callouts.ts";
+import { icon } from "../../shared/reader/render.ts";
 import {
   COPY_NONCE,
   isOwnCopy,

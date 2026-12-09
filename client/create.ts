@@ -1,25 +1,9 @@
 // A link to a file that isn't written yet: where Create puts it, and a note's links that could be
 // created (Note › Create all missing). The starters themselves are the server's (shared/starters.ts).
+import { createPath, decoded, dirOf } from "../shared/reader/paths.ts";
 import { startable } from "../shared/starters.ts";
 
-export { startable };
-/** A link's path decoded (`%20`, `%23` too); one that doesn't decode (a stray `%`: `results-50%.csv`) as written, never
- *  thrown (it blanked the page). Every link the page reads is decoded here. */
-export const decoded = (s: string) => {
-  try {
-    return decodeURIComponent(s);
-  } catch {
-    return s;
-  }
-};
-/** a/b/../c → a/c */
-const normal = (p: string) =>
-  p
-    .split("/")
-    .reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), [])
-    .join("/");
-const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "");
-
+export { createPath, decoded, startable };
 /** Where a Create “name” from an embed picker makes its file (as `![[name]]` finds it, `createPath`), or null: no
  *  name, one with # | [ ] ^ (a wikilink's syntax), a path that climbs above the hub's root (`..` is never clamped to
  *  it), or a file Malachite doesn't start. */
@@ -34,15 +18,6 @@ export function createIn(name: string, here: string): string | null {
   }
   const p = createPath(t, true, here);
   return p && startable(p) ? p : null;
-}
-
-/** Where a link from the note `here` makes its file: `[[name]]` a note beside it (`name.md`), `[[models/plant.jl]]`
- *  that path from the hub's root (as the hub resolves it first), `[text](path)` and `![](path)` the path from the note's folder. */
-export function createPath(target: string, wiki: boolean, here: string): string {
-  const t = target.trim().replace(/\\/g, "/");
-  if (!wiki) return normal(dirOf(here) + decoded(t));
-  const named = /\.\w+$/.test(t) ? t : `${t}.md`; // a type on its last name: \w never crosses a /
-  return normal(t.includes("/") ? named : dirOf(here) + named);
 }
 
 /** The links of a note's body that name no file yet and that Create can start, as the paths it would make (once

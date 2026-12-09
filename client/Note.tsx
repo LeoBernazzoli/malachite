@@ -5,7 +5,7 @@ import { Editor, julia, python, type EditorSettings } from "@paperboatlab/ui/edi
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useState } from "react";
 import type { Lang } from "../shared/langs.ts";
-import { webCellHash } from "../shared/cells.ts";
+import { cardState, webCellHash } from "../shared/cells.ts";
 import type { Cell, NoteData, Output, Props, Run } from "./api.ts";
 
 const PROPS: Record<string, [IconName, string]> = {
@@ -286,26 +286,6 @@ export function CellView({
 }
 
 const hhmm = (iso?: string) => (iso ? new Date(iso).toTimeString().slice(0, 5) : "");
-/** A run card's state: a run of its file as it is (fresh), of an older text of it (stale), none, or failed; `good`, under
- *  a failed or a running one, the last run that worked (the server keeps it). */
-export function cardState(
-  cell: Cell,
-  runs: Record<string, Run>,
-  saved: Record<string, Run>,
-): { run?: Run; good?: Run; state: "fresh" | "stale" | "never" | "error" | "busy" } {
-  const live = runs[cell.hash],
-    run = (live?.state === "skipped" && saved[cell.hash]) || live || saved[cell.hash]; // a Run all that skipped it: what it had
-  const mine = [...Object.values(runs), ...Object.values(saved)]
-    .filter((r) => r !== run && r.file === cell.file)
-    .sort((a, b) => (b.ran ?? "").localeCompare(a.ran ?? ""));
-  const good = mine.find((r) => r.state === "done");
-  if (run?.state === "running" || run?.state === "queued") return { run, good, state: "busy" };
-  if (run && run.state !== "skipped")
-    return run.state === "failed" ? { run, good, state: "error" } : { run, state: "fresh" };
-  const old = mine.find((r) => r.state === "done" || r.state === "failed");
-  return old ? { run: old, state: "stale" } : run ? { run, state: "never" } : { state: "never" };
-}
-
 export type CardActs = {
   run: (c: Cell) => void;
   stop: (c: Cell) => void;

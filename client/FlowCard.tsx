@@ -16,7 +16,7 @@ import { baseName } from "@paperboatlab/ui/workspace";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { api, type Station } from "./api.ts";
 import { FileGlyph } from "./files.tsx";
-import { blockOf, findPart, partName, trail, type SubsystemFile } from "./flow.ts";
+import { blockOf, findPart, partName, trail, type SubsystemFile } from "../shared/reader/flow.ts";
 
 export type FlowActs = {
   /** Simplicial, when it is installed: Open in it (an example: as the example), or in an example Copy to it too. */

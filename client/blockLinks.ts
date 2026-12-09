@@ -11,7 +11,7 @@ import { split } from "../shared/frontmatter.ts";
 import { api, type Item, type NoteData } from "./api.ts";
 import { createIn, createPath, startable } from "./create.ts";
 import type { Dropped, EmbedTarget } from "./editor/BlockEditor.tsx";
-import { headings } from "./embedContent.ts";
+import { headings } from "../shared/reader/content.ts";
 import { mediaOf } from "./files.tsx";
 import { toast } from "./help.ts";
 

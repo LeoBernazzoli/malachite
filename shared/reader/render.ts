@@ -1,0 +1,177 @@
+// One renderer for a note: its Markdown to HTML, the same in the page and in Node (Malachite reader's pages, the site
+// export: the build bundles it for Node into dist/). `marked`, plus wikilinks (`[[note]]`, `[[note|text]]`), embeds
+// (`![[file]]`, `![](file)`), math (`$…$`, `$$…$$`, the kit's KaTeX, as Blocks draws it) and callouts. Every embed
+// has a static form (embeds.ts) drawn from what the hub gives. A note is someone's text, maybe from a cloned hub: raw
+// HTML is shown as text and a link may only go to http(s), mailto or inside the hub (ARCHITECTURE.md rule 10).
+import { INLINE_MATH, loadMath, mathHtml } from "@paperboatlab/ui";
+import { mediaOf } from "@paperboatlab/ui/files";
+import { Marked, type Tokens } from "marked";
+import { LANGS } from "../langs.ts";
+import { startable } from "../starters.ts";
+import { calloutKind } from "./callouts.ts";
+import { cellHtml, embedHtml, esc, fileLink, icon, rawSrc, type ReaderHub, type Resolve } from "./embeds.ts";
+import { createPath, decoded, dirOf, normal } from "./paths.ts";
+
+export { EMBED_MAX, icon, type ReaderHub, type Resolve } from "./embeds.ts";
+
+/** KaTeX, loaded: until it resolves, math is drawn as its TeX. Await it once before the first page in Node. */
+export const ready = (): Promise<unknown> => loadMath();
+
+/** The files an embed draws as a card of its own (a flow, a note, a CSV, a Modelica file, a run card), from
+ *  `![[x]]` or `![](x)` alike. */
+const CARD = /\.(ps[fst]|md|csv|mo|jl|py)$/i;
+type Wiki = Tokens.Generic & { embed: boolean; target: string; part: string; label: string };
+type Math = Tokens.Generic & { tex: string };
+const INLINE = new RegExp(`^${INLINE_MATH.source}`);
+
+export type RenderOptions = {
+  /** A link to a file not written yet offers to create it (`data-wl` to where Create makes it); never in an example
+   *  or the reader. */
+  create?: boolean;
+  /** A note shown inside another (an embed): a picture still shows, any other embed is a link. */
+  flat?: boolean;
+};
+
+/** The renderer for the note at hub path `here`, with what the page knows of the hub (only `resolve` is needed). */
+export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: RenderOptions = {}) {
+  const hub: ReaderHub = typeof hubOrResolve === "function" ? { resolve: hubOrResolve } : hubOrResolve;
+  const { create = false, flat = false } = o;
+  const resolve = (l: string) => hub.resolve(l, here);
+  const dir = dirOf(here);
+  const src = hub.src ?? rawSrc;
+  // a file a link names that isn't written yet: Create makes it at `to` when it is one Malachite starts
+  const can = (to: string) => create && !!startable(to);
+  const missCard = (to: string, label: string) =>
+    can(to)
+      ? `<span class="embed-card miss" data-wl="${esc(to)}" title="Create ${esc(to)}"><b>${esc(label)}</b><small>not written yet · click to create ${esc(to)}</small></span>`
+      : `<span class="embed-card miss"><b>${esc(label)}</b><small>not written yet</small></span>`;
+  const missLink = (to: string, text: string) =>
+    `<a class="wl miss" data-wl="${esc(to)}" title="${can(to) ? `Not written yet: click to create ${esc(to)}` : "Not written yet"}">${text}</a>`;
+  // an embedded note's text: its own embeds are links (no note in a note in a note)
+  const nested = (md: string, at: string) => renderer(hub, at, { flat: true })(md);
+  /** An embed of hub file `p`: in a flat note, a picture or a link; else its static form. */
+  const embed = (p: string, part: string, alt: string, label: string) =>
+    flat
+      ? mediaOf(p) === "image"
+        ? `<img src="${esc(src(p))}" alt="${esc(alt)}">`
+        : fileLink(hub, p, esc(label))
+      : embedHtml(hub, p, part, alt, nested);
+  const m = new Marked({ gfm: true });
+  m.use({
+    extensions: [
+      {
+        name: "mathBlock",
+        level: "block",
+        start: (src: string) => src.match(/^\$\$/m)?.index,
+        tokenizer(src: string) {
+          const x = /^\$\$([\s\S]+?)\$\$[ \t]*(?:\n|$)/.exec(src);
+          if (x) return { type: "mathBlock", raw: x[0], tex: x[1].trim() } as Math;
+        },
+        renderer: (t) => `<div class="math-block">${mathHtml((t as Math).tex, true)}</div>`,
+      },
+      {
+        name: "math",
+        level: "inline",
+        start: (src: string) => src.match(/(?<![\\$])\$(?![\s$])/)?.index,
+        tokenizer(src: string) {
+          const x = INLINE.exec(src);
+          if (x) return { type: "math", raw: x[0], tex: x[1] } as Math;
+        },
+        renderer: (t) => mathHtml((t as Math).tex),
+      },
+      {
+        name: "wiki",
+        level: "inline",
+        start: (src: string) => src.match(/!?\[\[/)?.index,
+        tokenizer(src: string) {
+          const x = /^(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/.exec(src);
+          // `#part`: a heading, a flow's group; a link names it in its text (`x.psf › Spin`), an embed draws only it
+          if (!x) return;
+          const part = (x[3] ?? "").slice(1).trim();
+          return {
+            type: "wiki",
+            raw: x[0],
+            embed: x[1] === "!",
+            target: x[2].trim(),
+            part,
+            label: (x[4] ?? (part ? `${x[2].trim()} › ${part}` : x[2])).trim(),
+          } as Wiki;
+        },
+        renderer(t) {
+          const { embed: isEmbed, target, part, label } = t as Wiki;
+          const p = resolve(target);
+          if (!p) {
+            const to = createPath(target, true, here);
+            if (isEmbed) return missCard(to, target);
+            return missLink(can(to) ? to : target, esc(label));
+          }
+          if (isEmbed) return embed(p, part, label === target ? "" : label, label);
+          return fileLink(hub, p, esc(label));
+        },
+      },
+    ],
+    renderer: {
+      // a table's widths comment (pipeTable.ts) is not shown; any other HTML shows as text
+      html: (t: Tokens.HTML | Tokens.Tag) => (/^<!-- table widths: [\w ]+ -->\s*$/.test(t.text) ? "" : esc(t.text)),
+      // an embed's card is a block: a line that is only an embed is the card, not a paragraph round it, and a line
+      // with one among its words is a block too (a <div> can't sit in a <p>: a browser would cut the <p> there)
+      paragraph(t: Tokens.Paragraph) {
+        const inner = this.parser.parseInline(t.tokens);
+        if (!inner.includes("<div")) return false;
+        return t.tokens.filter((x) => !(x.type === "text" && !x.raw.trim())).length === 1
+          ? `${inner}\n`
+          : `<div class="para">${inner}</div>\n`;
+      },
+      // a cell (a fenced block in a runtime's language): its code and its saved output, no Run
+      code(t: Tokens.Code) {
+        const lang = LANGS[(t.lang ?? "").trim().split(/\s/)[0].toLowerCase()];
+        if (!lang || flat) return false;
+        return cellHtml(hub, lang, t.text);
+      },
+      // an Obsidian callout (`> [!tip]+ Title`): its kind's icon and colour (callouts.ts); `+` or `-` makes it
+      // fold (a <details>, open or closed), its title the key
+      blockquote(t: Tokens.Blockquote) {
+        const c = /^\[!([\w-]+)\]([+-]?)[ \t]*(.*)(?:\n|$)/.exec(t.text);
+        if (!c) return false;
+        const type = c[1].toLowerCase(),
+          k = calloutKind(type),
+          fold = c[2];
+        const title = m.parseInline(c[3].trim() || type[0].toUpperCase() + type.slice(1), { async: false });
+        const body = t.text.slice(c[0].length).trim()
+          ? `<div class="callout-body">${m.parse(t.text.slice(c[0].length), { async: false })}</div>`
+          : "";
+        const head = `${icon(k.icon, "callout-icon")}<span>${title}</span>`;
+        const attrs = `class="callout ${k.role}" data-callout="${esc(k.kind)}"`;
+        return fold
+          ? `<details ${attrs}${fold === "+" ? " open" : ""}><summary class="callout-title">${head}${icon("chevron-right", "callout-fold")}</summary>${body}</details>`
+          : `<div ${attrs}><div class="callout-title">${head}</div>${body}</div>`;
+      },
+      link(t: Tokens.Link) {
+        const text = this.parser.parseInline(t.tokens);
+        if (/^(https?:|mailto:)/i.test(t.href))
+          return `<a href="${esc(t.href)}" target="_blank" rel="noreferrer">${text}</a>`;
+        if (/^[a-z][\w+.-]*:/i.test(t.href)) return text; // javascript:, file:, …: not a link here
+        const to = normal(decoded(dir + t.href));
+        if (startable(to) && !resolve(to)) return missLink(to, text);
+        return fileLink(hub, resolve(to) ?? decoded(dir + t.href), text);
+      },
+      image(t: Tokens.Image) {
+        if (/^https?:/i.test(t.href)) return `<img src="${esc(t.href)}" alt="${esc(t.text)}">`;
+        if (/^[a-z][\w+.-]*:/i.test(t.href)) return esc(t.text);
+        const p = normal(decoded(dir + t.href));
+        const found = resolve(p);
+        if (startable(p) && !found) return missCard(p, t.text || p); // a diagram not drawn yet
+        if (flat || !(CARD.test(p) || mediaOf(p))) return `<img src="${esc(src(p))}" alt="${esc(t.text)}">`;
+        return embedHtml(hub, found ?? p, "", t.text, nested); // as Blocks draws ![](x.csv)
+      },
+    },
+  });
+  return Object.assign((md: string) => m.parse(md, { async: false }) as string, {
+    /** A line's Markdown (a table's cell, say). */
+    inline: (md: string) => m.parseInline(md, { async: false }) as string,
+  });
+}
+
+/** A note's body as HTML (its front matter left out by the caller): `renderer(hub, here, o)(body)`. */
+export const renderNote = (hub: ReaderHub, here: string, body: string, o: RenderOptions = {}) =>
+  renderer(hub, here, o)(body);

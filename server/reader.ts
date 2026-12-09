@@ -1,0 +1,80 @@
+// A note as Malachite reader's page, made by the server: what the renderer (shared/reader/render.ts) needs from the
+// hub, read from its files: a file's size and text, a station package, the note's cells and their saved outputs, its
+// links resolved as the index resolves them. The renderer itself is the build's bundle of it (dist/render.js): the
+// server keeps no runtime dependency, and the kit, marked and KaTeX are in that bundle.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import type { ReaderHub } from "../shared/reader/render.ts";
+import type { Hub } from "./hub.ts";
+import type { Index } from "./noteIndex.ts";
+import { parse } from "./note.ts";
+import type { Sessions } from "./sessions.ts";
+import { stationInfo } from "./station.ts";
+
+type Render = typeof import("../shared/reader/render.ts");
+export const RENDER_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "render.js");
+let loaded: Promise<Render> | null = null;
+
+/** The renderer, loaded once from the build, KaTeX ready. */
+export function renderModule(file = RENDER_JS): Promise<Render> {
+  loaded ??= (async () => {
+    if (!fs.existsSync(file)) throw new Error(`${file} is missing: npm run build makes it`);
+    const m: Render = await import(pathToFileURL(file).href);
+    await m.ready();
+    return m;
+  })().catch((e) => {
+    loaded = null;
+    throw e;
+  });
+  return loaded;
+}
+
+/** Types an embed reads as text (the rest are pictures, video, sound, or named only). */
+const TEXT = /\.(md|csv|tsv|txt|mo|psf|pss|json|toml|jl|py)$/i;
+
+/** What the renderer is given of the hub for the note `rel`: its files, read only when an embed asks for them. */
+export function readerHub(
+  o: { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> },
+  rel: string,
+): { hub: ReaderHub; title: string; body: string } {
+  const { hub, index, sessions } = o;
+  const n = parse(hub.read(rel), path.basename(rel, ".md"));
+  const id = typeof n.props.id === "string" ? n.props.id : rel;
+  return {
+    title: n.title,
+    body: n.body,
+    hub: {
+      resolve: (link, from) => index.resolve(link, from ?? rel),
+      file: (p) => {
+        try {
+          const abs = hub.resolve(p),
+            st = fs.statSync(abs);
+          if (!st.isFile()) return undefined;
+          return st.size <= 1 << 20 && TEXT.test(p) ? { size: st.size, text: hub.read(p) } : { size: st.size };
+        } catch {
+          return undefined;
+        }
+      },
+      station: (p) => {
+        try {
+          return stationInfo(hub.resolve(p));
+        } catch {
+          return undefined;
+        }
+      },
+      cells: sessions.cells(rel, n),
+      outputs: sessions.outputs(id),
+    },
+  };
+}
+
+/** The note `rel` as the reader shows it: its title and its body's HTML. */
+export async function readerPage(
+  o: { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> },
+  rel: string,
+): Promise<{ title: string; html: string }> {
+  const r = await renderModule(),
+    { hub, title, body } = readerHub(o, rel);
+  return { title, html: r.renderNote(hub, rel, body) };
+}
