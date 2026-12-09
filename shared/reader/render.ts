@@ -39,6 +39,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   const resolve = (l: string) => hub.resolve(l, here);
   const dir = dirOf(here);
   const src = hub.src ?? rawSrc;
+  const miss = (target: string, kind: "link" | "embed" | "guide") => hub.miss?.({ from: here, target, kind });
   // a file a link names that isn't written yet: Create makes it at `to` when it is one Malachite starts
   const can = (to: string) => create && !!startable(to);
   const missCard = (to: string, label: string) =>
@@ -101,6 +102,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
           const { embed: isEmbed, target, part, label } = t as Wiki;
           const p = resolve(target);
           if (!p) {
+            miss(target, isEmbed ? "embed" : "link");
             const to = createPath(target, true, here);
             if (isEmbed) return missCard(to, target);
             return missLink(can(to) ? to : target, esc(label));
@@ -150,8 +152,11 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         const text = this.parser.parseInline(t.tokens);
         if (/^(https?:|mailto:)/i.test(t.href))
           return `<a href="${esc(t.href)}" target="_blank" rel="noreferrer">${text}</a>`;
+        if (/^pb:/i.test(t.href)) miss(t.href, "guide"); // another guide's page: step 11.5 resolves it
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return text; // javascript:, file:, …: not a link here
         const to = normal(decoded(dir + t.href));
+        const file = t.href.replace(/[#?].*$/s, ""); // a heading or a query after the file: the file is checked
+        if (file && !resolve(normal(decoded(dir + file)))) miss(t.href, "link");
         if (startable(to) && !resolve(to)) return missLink(to, text);
         return fileLink(hub, resolve(to) ?? decoded(dir + t.href), text);
       },
@@ -160,6 +165,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return esc(t.text);
         const p = normal(decoded(dir + t.href));
         const found = resolve(p);
+        if (!found) miss(t.href, "embed");
         if (startable(p) && !found) return missCard(p, t.text || p); // a diagram not drawn yet
         if (flat || !(CARD.test(p) || mediaOf(p))) return `<img src="${esc(src(p))}" alt="${esc(t.text)}">`;
         return embedHtml(hub, found ?? p, "", t.text, nested); // as Blocks draws ![](x.csv)

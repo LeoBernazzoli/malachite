@@ -393,6 +393,11 @@
       "title": "{name} is an example: copy it to change it"
     },
     {
+      "id": "malachite.msg.hub-read-only",
+      "kind": "message",
+      "title": "{name} is opened to be read: nothing in it changes"
+    },
+    {
       "id": "malachite.msg.example-needs-package",
       "kind": "message",
       "title": "{error}"

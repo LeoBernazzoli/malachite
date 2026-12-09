@@ -28,8 +28,9 @@ Launcher's Hubs page does the same, one to one. Picking the hub to work in is th
      - A hub's versions, newest first: the whole hub, or one file or folder
    * - ``hub restore <hub> <version> [<path>]``
      - Bring back a version; the current one is kept too
-   * - ``hub site <hub> <folder> [--json]``
-     - Export a hub as a site: a folder of pages any static server shows (:doc:`reader`)
+   * - ``hub site <hub> <folder> [--check] [--json]``
+     - Export a hub (a known one, or any folder) as a site: a folder of pages any static server shows;
+       ``--check`` fails on broken links and contents (:doc:`reader`)
    * - ``hub trust <hub>``
      - Trust a hub: its own packages install when it opens, without asking
    * - ``hub untrust <hub>``

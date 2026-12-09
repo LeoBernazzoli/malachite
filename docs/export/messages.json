@@ -410,6 +410,17 @@
       "fix": "Copy it (the banner's Copy) and change the copy."
     },
     {
+      "id": "malachite.msg.hub-read-only",
+      "level": "error",
+      "from": "server",
+      "title": "{name} is opened to be read: nothing in it changes",
+      "params": {
+        "name": "the hub"
+      },
+      "meaning": "paperboat hub site reads a hub without writing to it, so a checkout exports as it is, even read-only and on a machine that doesn't know it.",
+      "fix": "Open the hub in Malachite to change it."
+    },
+    {
       "id": "malachite.msg.example-needs-package",
       "level": "error",
       "from": "server",

@@ -93,6 +93,43 @@ gathers them into ``reader/help.json`` for F1:
 
 An id alone points at the page; ``id#heading`` at one of its sections.
 
+Exporting docs from a checkout
+------------------------------
+
+An app's docs are a hub: its repository's ``docs/``. ``paperboat hub site`` (or ``malachite hub site``,
+without the Paperboat CLI) exports it straight from a checkout, for a CI job or a release build:
+
+.. code-block:: console
+
+   $ malachite hub site docs/ _site/ --check
+   error: stations/index.md:12: [[placing]]: no such note
+   warning: export/help-ids.json: help kit.msg.saved: no page documents it (the platform's guide documents the kit's messages)
+   exported Rig guide: 17 pages to _site/
+   the check: 1 error, 1 warning
+
+The hub is a folder, or the name or id of a hub this computer knows (a folder is taken first). The export
+only reads it: nothing is written in the hub (no ``.malachite/`` made, no log, no outputs) or in
+``$PAPERBOAT_HOME`` (no list of hubs, no history, no remembered folder), so it works on a read-only
+checkout, on a computer with no Paperboat home and no daemon.
+
+``--check`` is the docs' warnings-as-errors. It lists every problem, then exits with 1 when one of them is
+an error (the export is written all the same). ``--json`` gives them as ``problems``, each with its
+``level``, ``kind``, ``note``, ``line`` when known, and ``message``. It fails on:
+
+- a link or an embed that names no file of the hub (``[[placing]]``, ``![[rig.png]]``, ``[text](ports.md)``,
+  ``![](images/rig.png)``); a link's ``#heading`` is not checked;
+- the contents: a toctree line naming no note, a note in two toctrees, an index listing one of its own
+  parents, no start note;
+- a help id of the hub's ``export/help-ids.json`` (the app's committed ``docs/export/``) that no page
+  documents, a page naming an id the file lacks, and an ``id#heading`` whose page has no such heading. A
+  ``kit.msg.*`` id no page documents is a warning: the platform's guide documents the kit's messages. A
+  hub with no ``export/help-ids.json`` skips these;
+- a note or a folder at the hub's root named ``help`` or ``reader``: those are the export's own.
+
+It warns of a note in no toctree (an Other page, allowed, listed apart or hidden as the hub says), of a
+link into another guide (``[text](pb:simplicial/blocks)``: it isn't checked without that guide's export),
+and of a ``kit.msg.*`` id no page documents.
+
 Exporting a note as HTML
 ------------------------
 

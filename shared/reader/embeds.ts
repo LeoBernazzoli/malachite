@@ -36,6 +36,9 @@ export type ReaderHub = {
   href?: (path: string) => string | undefined;
   /** The app that opens a file of another kind (`Simplicial`), installed or not. */
   owner?: (path: string) => string | undefined;
+  /** Told of each link or embed in the note `from` that names no file of the hub (`kind` "link" or "embed"), and of
+   *  each link into another guide (`pb:`, "guide"): the site export's `--check`. */
+  miss?: (m: { from: string; target: string; kind: "link" | "embed" | "guide" }) => void;
 };
 
 /** What an embed reads: as the page's cards, a bigger file is named, never read into the note. */

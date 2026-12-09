@@ -298,10 +298,32 @@ export class Hub {
   /** Where Malachite keeps the hub's own state: `.malachite/` in the hub; an example's outside it, in
    *  `<home>/cache/malachite/examples/<its id>/`. */
   readonly state: string;
+  /** Opened only to be read (`paperboat hub site` on a checkout, maybe one this machine doesn't know): its settings
+   *  read as they are, never written nor upgraded, nothing logged, every change refused. Nothing is written in the hub
+   *  or in `$PAPERBOAT_HOME`. */
+  readonly readOnly: boolean;
   onEvent: (e: Event) => void = () => {};
 
-  constructor(root: string) {
+  constructor(root: string, o: { readOnly?: boolean } = {}) {
     this.root = fs.realpathSync(root);
+    this.readOnly = !!o.readOnly;
+    if (this.readOnly) {
+      this.example = null; // not asked: asking may run paperboat
+      this.state = path.join(this.root, ".malachite");
+      const c = peek(this.root) ?? { schema: SCHEMA };
+      if (c.schema > SCHEMA)
+        throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
+      this.conf = {
+        id: c.id || `h_${createHash("sha256").update(this.root).digest("hex").slice(0, 12)}`,
+        name: c.name || path.basename(this.root),
+        schema: SCHEMA,
+        author: c.author || "", // os.userInfo() throws for a CI user with no passwd entry
+        created: c.created || "",
+        keep: (KEEP as readonly string[]).includes(c.keep as string) ? (c.keep as HubConfig["keep"]) : "always",
+        ignore: c.ignore ?? ".malachite/out/ out/ *.tmp",
+      };
+      return;
+    }
     this.example = exampleAt(this.root);
     this.state = this.example
       ? path.join(
@@ -453,6 +475,7 @@ export class Hub {
   /** Refuses a change to an example (403): it is read as it is; its banner's Copy makes one to change. And one in
    *  or into `.malachite/` (All files shows it): moving or deleting hub.toml would give the hub a new id. */
   writable(...rels: string[]) {
+    if (this.readOnly) throw new HubError(say("malachite.msg.hub-read-only", { name: this.name }), 403);
     if (this.example) throw new HubError(say("malachite.msg.example-read-only", { name: this.name }), 403);
     for (const r of rels)
       if (Hub.own(this.rel(this.real(this.resolve(r)))))
@@ -901,6 +924,7 @@ export class Hub {
   /** The append-only activity log: a file per machine and month, so two machines never write the same file
    *  (a sync client would keep one and make a conflict copy of the other). */
   log(action: string, target?: string, details?: Record<string, unknown>) {
+    if (this.readOnly) return;
     const e: Event = {
       time: new Date().toISOString(),
       actor: this.author,

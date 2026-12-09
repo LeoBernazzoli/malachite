@@ -1,0 +1,167 @@
+// The site export's check (`paperboat hub site … --check`): the docs' warnings-as-errors, what Sphinx's -W,
+// pbcheck.py and --check-links failed before the docs moved to hubs. Every problem is listed, an error or a warning:
+// - a link or an embed in a page that names no file of the hub (the renderer says which, as it draws the page);
+// - the contents' checks (shared/reader/contents.ts): a toctree line naming no note, a note in two toctrees, a cycle,
+//   no start note; a note of a folder in no toctree only warns (it is an Other page, which the owner allows);
+// - the help ids: one of the hub's `export/help-ids.json` (the app's committed docs/export/) that no page documents
+//   (a `kit.msg.*` id only warns: the platform's guide documents the kit's messages), one a page names that the file
+//   lacks, one whose `id#heading` names a heading its page hasn't;
+// - a note or folder at the hub's root named `help` or `reader`: the export's own folders;
+// - a link into another guide (`pb:`) warns: step 11.5 resolves and checks them against the other guides' exports.
+import fs from "node:fs";
+import { pageId, slug } from "../shared/reader/book.ts";
+import { problemText, type Contents } from "../shared/reader/contents.ts";
+import type { Hub } from "./hub.ts";
+import { parse } from "./note.ts";
+
+export type SiteProblem = {
+  level: "error" | "warning";
+  kind: string;
+  /** The note it is in (a hub path), or the file or folder it is about. */
+  note?: string;
+  /** Its line in the note's file (from 0), when the check knows it. */
+  line?: number;
+  message: string;
+};
+
+/** What the renderer said of a page's links (`ReaderHub.miss`). */
+export type Miss = { from: string; target: string; kind: "link" | "embed" | "guide" };
+
+/** Where the hub lists the app's help ids: the app's docs/export/help-ids.json, the hub being its docs/. */
+export const HELP_IDS = "export/help-ids.json";
+
+/** Each help id a page claims in its front matter (`help:`, an id or `id#heading`), in order, with its note. */
+export function helpClaims(hub: Hub, pages: string[]): { id: string; note: string; heading?: string }[] {
+  const out: { id: string; note: string; heading?: string }[] = [];
+  for (const rel of pages) {
+    let help: unknown;
+    try {
+      help = parse(hub.read(rel)).props.help;
+    } catch {
+      continue;
+    }
+    for (const h of Array.isArray(help) ? help : typeof help === "string" ? [help] : []) {
+      if (typeof h !== "string" || !h.trim()) continue;
+      const [id, heading] = h.trim().split(/#(.*)/s);
+      out.push({ id: id.trim(), note: rel, ...(heading?.trim() ? { heading: heading.trim() } : {}) });
+    }
+  }
+  return out;
+}
+
+/** The ids of the hub's help-ids.json; null when the hub has none (a hub that isn't an app's docs). */
+function helpIdsFile(hub: Hub): { ids: string[] } | { bad: string } | null {
+  let text: string;
+  try {
+    text = fs.readFileSync(hub.resolve(HELP_IDS), "utf8");
+  } catch {
+    return null;
+  }
+  try {
+    const j = JSON.parse(text);
+    if (!Array.isArray(j?.ids)) return { bad: "it has no ids list" };
+    return { ids: j.ids.map((x: { id?: unknown }) => x?.id).filter((x: unknown) => typeof x === "string") };
+  } catch (e) {
+    return { bad: (e as Error).message };
+  }
+}
+
+/** Every problem of an export: `pages` the exported notes, `misses` what the renderer said of their links, `headings`
+ *  each page's heading ids. Errors first, then warnings, each in the order found. */
+export function checkSite(o: {
+  hub: Hub;
+  files: string[]; // every file of the hub's index, as hub paths
+  contents: Contents;
+  pages: string[];
+  misses: Miss[];
+  headings: Map<string, Set<string>>;
+}): SiteProblem[] {
+  const out: SiteProblem[] = [];
+  const err = (p: Omit<SiteProblem, "level">) => out.push({ level: "error", ...p });
+  const warn = (p: Omit<SiteProblem, "level">) => out.push({ level: "warning", ...p });
+
+  // the export's own folders, at the root
+  const taken = new Set<string>();
+  for (const f of o.files) {
+    const m = /^(help|reader)(\.md$|\/)/i.exec(f);
+    if (!m) continue;
+    const what = m[2] === "/" ? `${m[1]}/` : f;
+    if (taken.has(what)) continue;
+    taken.add(what);
+    err({
+      kind: "export-folder",
+      note: what,
+      message: `${what} at the hub's root: the export writes its own ${m[1].toLowerCase()}/ there; rename it`,
+    });
+  }
+
+  // links and embeds to nothing; links into other guides
+  const said = new Set<string>();
+  for (const m of o.misses) {
+    const key = `${m.kind}\0${m.from}\0${m.target}`;
+    if (said.has(key)) continue;
+    said.add(key);
+    if (m.kind === "guide")
+      warn({
+        kind: "guide-link",
+        note: m.from,
+        message: `${m.target}: a link into another guide, not checked without that guide's export`,
+      });
+    else
+      err({
+        kind: m.kind === "embed" ? "embed-to-nothing" : "link-to-nothing",
+        note: m.from,
+        message: `${m.target}: ${m.kind === "embed" ? "an embed of" : "a link to"} no file of the hub`,
+      });
+  }
+
+  // the contents (a problem's line is in the note's body: made the file's)
+  const above = (note: string) => {
+    try {
+      const text = o.hub.read(note);
+      return text.slice(0, text.length - parse(text).body.length).split("\n").length - 1;
+    } catch {
+      return 0;
+    }
+  };
+  for (const p of o.contents.problems)
+    (p.kind === "not-listed" ? warn : err)({
+      kind: p.kind,
+      note: p.note,
+      ...("line" in p ? { line: p.line + above(p.note) } : {}),
+      message: problemText(p),
+    });
+
+  // the help ids
+  const claims = helpClaims(o.hub, o.pages);
+  for (const c of claims)
+    if (c.heading && !o.headings.get(c.note)?.has(slug(c.heading)))
+      err({
+        kind: "help-heading",
+        note: c.note,
+        message: `help ${c.id}#${c.heading}: ${pageId(c.note)} has no heading “${c.heading}”`,
+      });
+  const file = helpIdsFile(o.hub);
+  if (file && "bad" in file) err({ kind: "help-ids-file", note: HELP_IDS, message: `${HELP_IDS}: ${file.bad}` });
+  else if (file) {
+    const listed = new Set(file.ids),
+      claimed = new Set(claims.map((c) => c.id));
+    for (const c of claims)
+      if (!listed.has(c.id))
+        err({ kind: "help-id-unknown", note: c.note, message: `help ${c.id}: ${HELP_IDS} has no such id` });
+    for (const id of file.ids) {
+      if (claimed.has(id)) continue;
+      const kit = id.startsWith("kit.msg.");
+      (kit ? warn : err)({
+        kind: "help-id-undocumented",
+        note: HELP_IDS,
+        message: `help ${id}: no page documents it${kit ? " (the platform's guide documents the kit's messages)" : ""}`,
+      });
+    }
+  }
+  return [...out.filter((p) => p.level === "error"), ...out.filter((p) => p.level === "warning")];
+}
+
+/** A problem as the CLI says it: `error: stations/index.md:7: …`. */
+export const problemLine = (p: SiteProblem) =>
+  `${p.level}: ${p.note ? `${p.note}${p.line !== undefined ? `:${p.line + 1}` : ""}: ` : ""}${p.message}`;

@@ -11,6 +11,7 @@ import { moveTrust, trust, untrust } from "./trust.ts";
 import { say } from "../shared/messages.ts";
 import * as templates from "./templates.ts";
 import { siteOf } from "./site.ts";
+import { problemLine } from "./siteCheck.ts";
 
 const PLACES: Record<Place, string> = {
   local: "Local",
@@ -95,6 +96,8 @@ function template(verb: string, rest: string[], json: boolean, flag: (name: stri
 export function run(argv: string[]): number | Promise<number> {
   const json = argv.includes("--json");
   const args = argv.filter((a) => a !== "--json");
+  const check = args.includes("--check");
+  if (check) args.splice(args.indexOf("--check"), 1);
   const flag = (name: string) => {
     const i = args.indexOf(name);
     return i >= 0 ? args.splice(i, 2)[1] : undefined;
@@ -296,15 +299,35 @@ export function run(argv: string[]): number | Promise<number> {
       return 0;
     }
     case "site": {
-      // the hub as a folder of pages (server/site.ts), as Ctrl K › Export hub as a site… writes it
-      const h = find(need(0, "hub")),
+      // the hub as a folder of pages (server/site.ts), as Ctrl K › Export hub as a site… writes it. The hub is a
+      // folder (a checkout's docs/, known here or not) or a hub this machine knows, by its name or id; `--check`
+      // fails on what siteCheck.ts lists
+      const word = need(0, "hub"),
         to = path.resolve(need(1, "folder"));
-      if (h.missing) throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: tilde(h.path) }));
-      return siteOf(h.path, to).then((r) => {
-        out(r, () =>
-          console.log(`exported ${h.name}: ${r.pages} page${r.pages === 1 ? "" : "s"} to ${tilde(r.folder)}`),
-        );
-        return 0;
+      let root: string, name: string;
+      if (fs.statSync(word, { throwIfNoEntry: false })?.isDirectory())
+        (root = path.resolve(word)), (name = peek(root)?.name || path.basename(root));
+      else {
+        const h = find(word);
+        if (h.missing)
+          throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: tilde(h.path) }));
+        (root = h.path), (name = h.name);
+      }
+      return siteOf(root, to).then((r) => {
+        const errors = r.problems.filter((p) => p.level === "error").length,
+          warnings = r.problems.length - errors;
+        const { problems, ...done } = r;
+        out(check ? r : done, () => {
+          if (check) for (const p of problems) console.error(problemLine(p));
+          console.log(`exported ${name}: ${r.pages} page${r.pages === 1 ? "" : "s"} to ${tilde(r.folder)}`);
+          if (check)
+            console.log(
+              errors || warnings
+                ? `the check: ${errors} error${errors === 1 ? "" : "s"}, ${warnings} warning${warnings === 1 ? "" : "s"}`
+                : "the check: no problems",
+            );
+        });
+        return check && errors ? 1 : 0;
       });
     }
     case "remove": {

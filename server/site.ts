@@ -17,11 +17,11 @@ import { bookContents, pageId, slug, withHeadingIds } from "../shared/reader/boo
 import { neighbours, type Contents, type Entry } from "../shared/reader/contents.ts";
 import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
-import { parse } from "./note.ts";
 import { Index } from "./noteIndex.ts";
 import { readerContents, readerPage, readerSearch } from "./reader.ts";
 import { readerConf } from "./readerConf.ts";
 import { Sessions } from "./sessions.ts";
+import { checkSite, helpClaims, type Miss, type SiteProblem } from "./siteCheck.ts";
 
 /** The build's script and styles for an export (stage 7's site entry): copied as they are. */
 export const SITE_DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "site");
@@ -34,7 +34,8 @@ type Source = {
   index: Pick<Index, "resolve" | "items" | "list">;
   sessions: Pick<Sessions, "cells" | "outputs">;
 };
-export type Exported = { folder: string; pages: number; files: string[] };
+/** `problems`: what `--check` fails on and warns of (siteCheck.ts), found as the pages are made. */
+export type Exported = { folder: string; pages: number; files: string[]; problems: SiteProblem[] };
 
 /** A hub path as a relative URL from the page at `from` (both hub paths): each name encoded, `../` to climb. */
 export function relUrl(from: string, to: string): string {
@@ -203,6 +204,8 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
     written.add(rel);
   };
   const shown = new Set<string>(); // the hub files the pages show
+  const misses: Miss[] = [],
+    headings = new Map<string, Set<string>>();
   const ok = (p: string) => !p.split("/").some((s) => s.startsWith(".")); // never a dot folder's file
 
   // the hub's icon, as the bar shows it
@@ -221,7 +224,10 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
         if (ok(p)) shown.add(p);
         return relUrl(out, p);
       },
+      miss: (m) => misses.push(m),
     });
+    const body = withHeadingIds(page.html);
+    headings.set(rel, new Set(body.headings.map((h) => h.id)));
     const { prev, next } = neighbours(c, rel),
       at = c.order.indexOf(rel);
     const near = (p?: string) => (p ? { path: p, title: titles.get(p) ?? p } : undefined);
@@ -232,7 +238,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
         title: page.title,
         name,
         icon,
-        body: withHeadingIds(page.html).html,
+        body: body.html,
         contents: contentsHtml(c, rel, other),
         prev: near(prev),
         next: near(next),
@@ -284,33 +290,32 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST): P
     path.join(folder, MARK),
     `${JSON.stringify({ schema: MARK_SCHEMA, hub: hub.id, files }, null, 2)}\n`,
   );
-  return { folder, pages: pages.length, files };
+  const problems = checkSite({
+    hub,
+    files: index.list().map((i) => i.path),
+    contents: c,
+    pages,
+    misses,
+    headings,
+  });
+  return { folder, pages: pages.length, files, problems };
 }
 
 /** help.json's ids: each shown note's front matter `help:` (an id, or `id#heading` for a section) to its page and
  *  heading id. The first note to claim an id keeps it. */
 export function helpIds(hub: Hub, pages: string[]): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const rel of pages) {
-    let help: unknown;
-    try {
-      help = parse(hub.read(rel)).props.help;
-    } catch {
-      continue;
-    }
-    for (const h of Array.isArray(help) ? help : typeof help === "string" ? [help] : []) {
-      if (typeof h !== "string" || !h.trim()) continue;
-      const [id, heading] = h.trim().split(/#(.*)/s);
-      if (!(id in out)) out[id] = heading?.trim() ? `${pageId(rel)}#${slug(heading.trim())}` : pageId(rel);
-    }
-  }
+  for (const c of helpClaims(hub, pages))
+    if (!(c.id in out)) out[c.id] = c.heading ? `${pageId(c.note)}#${slug(c.heading)}` : pageId(c.note);
   return out;
 }
 
 /** `paperboat hub site <hub> <folder>`: the hub at `root` exported without a window or a server. Its index is built
- *  as the server builds it; no session starts (a cell shows its saved output). */
+ *  as the server builds it; no session starts (a cell shows its saved output). The hub is opened read-only: nothing
+ *  is written in it or in `$PAPERBOAT_HOME`, so a fresh checkout exports as it is, read-only or not, known here or
+ *  not. */
 export function siteOf(root: string, folder: string, dist = SITE_DIST): Promise<Exported> {
-  const hub = new Hub(root),
+  const hub = new Hub(root, { readOnly: true }),
     index = new Index(hub);
   index.build();
   const sessions = new Sessions(
