@@ -1,9 +1,11 @@
 // reader.js on a site export (client/reader/site.tsx): the <malachite-reader> element on a website's page (two on one
 // page; `chapter`, `title` and `icon`; a host stylesheet that must not reach in; links within it and out of it), the
-// iframe fallback (`?embed`, its keys, the message to the window around it, `?embed&bare`), and an exported page of its
-// own moving between pages without a reload. The export is a fixture in the shape server/site.ts writes (contents.json,
-// search.json, a page per note with its note in <article class="doc reader-doc">), served by a static server with
-// dist/site/ copied in; and a hub exported by server/site.ts, read by the same reader. Needs the built page and a Chrome, as keys.test.ts.
+// iframe fallback (`?embed`, its keys, the message to the window around it, `?embed&bare`), an exported page of its
+// own moving between pages without a reload, and a docs site (stage 11.9): two versions of a guide and another guide,
+// the version picker, the Unreleased banner (also without script), the guides, and search across guides. The export is
+// a fixture in the shape server/site.ts writes (contents.json, search.json, a page per note with its note in
+// <article class="doc reader-doc">), served by a static server with dist/site/ copied in; and hubs exported by
+// server/site.ts, read by the same reader. Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -11,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
 import { type Browser, chromium, type Page } from "playwright-core";
-import { CONTENTS_SCHEMA, SEARCH_SCHEMA, withHeadingIds } from "../shared/reader/book.ts";
+import { CONTENTS_SCHEMA, SEARCH_SCHEMA, VERSIONS_SCHEMA, withHeadingIds } from "../shared/reader/book.ts";
 import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
 import { Index } from "../server/noteIndex.ts";
@@ -379,4 +381,178 @@ test("a hub exported by the site export: the reader over its pages, its contents
   await doc.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor();
   assert.equal(page.url(), `${url}exported/stations/wiring.html`);
   assert.deepEqual(failures(page), []);
+});
+
+/** A hub of `notes` at `dir/<name>`, opened as the site export opens it. */
+function hubOf(name: string, id: string, notes: Record<string, string>) {
+  const root = makeHub(path.join(dir, name), { id, name });
+  for (const [p, t] of Object.entries(notes)) {
+    fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true });
+    fs.writeFileSync(path.join(root, p), t);
+  }
+  const h = new Hub(root),
+    index = new Index(h);
+  index.build();
+  const sessions = new Sessions(
+    h,
+    new Control(path.join(dir, `${name}.sock`), false),
+    () => {},
+    (l, f) => index.resolve(l, f),
+  );
+  return { hub: h, index, sessions };
+}
+
+test("a docs site: two versions of a guide and another guide, the picker, the banner, search across guides", {
+  skip: skipped,
+  timeout: 120_000,
+}, async () => {
+  // the rig guide as 0.4.0 and next, the plots guide as 0.3.0, under /docs/ as the website lays them out, with the
+  // site's list of versions and its merged search
+  const rig = hubOf("rig-hub", "h_rigdocs", {
+    ".malachite/reader.toml": 'title = "Rig guide"\n',
+    "index.md": "# Rig guide\n\nRead this first.\n\n```toctree\n[[getting-started]]\n[[stations/wiring]]\n```\n",
+    "getting-started.md": "# Getting started\n\n## Install\n\nInstall it.\n",
+    "stations/wiring.md": "# Wiring a station\n\n## Ports\n\nA port takes one flange coupling.\n",
+  });
+  const plots = hubOf("plots-hub", "h_plotsdocs", {
+    ".malachite/reader.toml": 'title = "Plots guide"\n',
+    "index.md": "# Plots guide\n\nPlots of a run.\n\n```toctree\n[[axes]]\n```\n",
+    "axes.md": "# Axes\n\n## Flange plots\n\nA flange's force against time.\n",
+  });
+  const docs = path.join(dir, "docs"),
+    keys = { site: "../../versions.json", search: "../../_hub/search.json" };
+  const dist = fileURLToPath(SITE);
+  await exportSite(rig, path.join(docs, "rig/0.4.0"), dist, { version: "0.4.0", ...keys });
+  await exportSite(rig, path.join(docs, "rig/next"), dist, { unreleased: true, ...keys });
+  await exportSite(plots, path.join(docs, "plots/0.3.0"), dist, { version: "0.3.0", ...keys });
+  fs.writeFileSync(
+    path.join(docs, "versions.json"),
+    JSON.stringify({
+      schema: VERSIONS_SCHEMA,
+      guides: [
+        {
+          id: "rig",
+          name: "Rig guide",
+          versions: [
+            { id: "next", unreleased: true, url: "rig/next/" },
+            { id: "0.4.0", note: "newest", url: "rig/0.4.0/" },
+          ],
+        },
+        { id: "plots", name: "Plots guide", versions: [{ id: "0.3.0", url: "plots/0.3.0/" }] },
+      ],
+    }),
+  );
+  // the merge, as the website writes it: each guide's search.json, its pages' guide added and their url the site's
+  const merged = [
+    ["rig", "rig/0.4.0"],
+    ["plots", "plots/0.3.0"],
+  ].flatMap(([guide, at]) =>
+    JSON.parse(fs.readFileSync(path.join(docs, at, "reader/search.json"), "utf8")).pages.map((p: { url: string }) => ({
+      ...p,
+      guide,
+      url: `../${at}/${p.url}`,
+    })),
+  );
+  fs.mkdirSync(path.join(docs, "_hub"));
+  fs.writeFileSync(path.join(docs, "_hub/search.json"), JSON.stringify({ schema: SEARCH_SCHEMA, pages: merged }));
+
+  const page = await opened(1400, 900);
+  const doc = page.locator(".reader-doc");
+  const version = page.locator(".pb-reader-bar .pb-reader-version");
+  const banner = page.locator(".pb-reader .pb-reader-unreleased");
+  const menu = (name: string) => page.locator(".pick-menu .menu-item", { hasText: name });
+
+  // next: the version key says so, the Unreleased line under the bar, its key to the released docs by name
+  await page.goto(`${url}docs/rig/next/stations/wiring.html`);
+  await doc.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor({ timeout: 15_000 });
+  await version.locator(".pick-label", { hasText: "next" }).waitFor();
+  await banner.waitFor();
+  assert.match(await banner.innerText(), /Unreleased\.\s*These docs follow Rig guide's main branch/);
+  await page.getByText("next · page 3 of 3").waitFor();
+  await shoot(page, "reader-docs-next");
+  await banner.getByRole("button", { name: "The released docs (0.4.0)" }).click();
+
+  // the same page in 0.4.0: no line, the foot names it
+  await page.waitForURL(`${url}docs/rig/0.4.0/stations/wiring.html`);
+  await doc.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor({ timeout: 15_000 });
+  await page.getByText("0.4.0 · page 3 of 3").waitFor();
+  assert.equal(await banner.count(), 0);
+  // the picker: next first, in the accent, the newest release checked; next is the same page there
+  await version.click();
+  assert.deepEqual(await page.locator(".pick-menu .menu-item").allTextContents(), ["nextunreleased", "0.4.0newest"]);
+  await shoot(page, "reader-docs-versions");
+  await menu("next").click();
+  await page.waitForURL(`${url}docs/rig/next/stations/wiring.html`);
+  await banner.waitFor({ timeout: 15_000 });
+
+  // search across guides: this guide's results first, then the plots guide's, which link out
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("flange");
+  const heads = page.locator(".search-group");
+  await heads.filter({ hasText: "Plots guide" }).waitFor();
+  assert.deepEqual(
+    (await heads.allTextContents()).map((t) => t.trim()),
+    ["Rig guide · In the textnext", "Plots guide0.3.0"],
+  );
+  await shoot(page, "reader-docs-search");
+  // This guide leaves the others out
+  await page.keyboard.press("Tab");
+  await heads.filter({ hasText: "Plots guide" }).waitFor({ state: "detached" });
+  await page.keyboard.press("Tab");
+  await page.getByText("Axes").click();
+  await page.waitForURL(`${url}docs/plots/0.3.0/axes.html#flange-plots`);
+  await doc.getByRole("heading", { name: "Axes", level: 1 }).waitFor({ timeout: 15_000 });
+
+  // the guides: the lockup opens them; the rig guide's newest release
+  await page.locator(".pb-reader-guides").click();
+  await menu("Rig guide").click();
+  await page.waitForURL(`${url}docs/rig/0.4.0/`);
+  await doc.getByRole("heading", { name: "Rig guide", level: 1 }).waitFor({ timeout: 15_000 });
+  assert.deepEqual(failures(page), []);
+
+  // the element and ?embed take the same keys: a release shown as unreleased; the bare page shows the line too
+  fs.writeFileSync(
+    path.join(dir, "docs-host.html"),
+    `<!doctype html><html><head><meta charset="utf-8"><script type="module" src="/docs/rig/0.4.0/reader.js"></script></head>
+<body style="margin:0"><malachite-reader id="r" src="/docs/rig/0.4.0/" unreleased style="height:600px"></malachite-reader>
+<malachite-reader id="v" src="/guide/" version="0.5.0" unreleased style="height:600px"></malachite-reader>
+<iframe id="bare" src="/docs/rig/next/getting-started.html?embed&bare" style="width:420px;height:600px;border:0"></iframe></body></html>`,
+  );
+  const host = await opened(1400, 1300);
+  await host.goto(`${url}docs-host.html`);
+  const el = host.locator("#r");
+  await el.locator(".pb-reader-unreleased").waitFor({ timeout: 15_000 });
+  await el.getByText("0.4.0 · page 1 of 3").waitFor();
+  // an export the site doesn't list: the version the key says, and the released docs at the guide's own address
+  const v = host.locator("#v");
+  await v.locator(".pb-reader-bar .pb-reader-version .pick-label", { hasText: "0.5.0" }).waitFor();
+  await v
+    .locator(".pb-reader-unreleased")
+    .getByRole("button", { name: "The released docs (newest release)" })
+    .waitFor();
+  const bare = host.frameLocator("#bare");
+  await bare.locator(".reader-doc").getByRole("heading", { name: "Getting started", level: 1 }).waitFor();
+  await bare.locator(".pb-reader-unreleased").waitFor();
+  assert.equal(await bare.locator(".pb-reader-bar").count(), 0);
+  assert.deepEqual(failures(host), []);
+
+  // read without script: the line is there all the same, on the example banner's token, its key to the guide's address
+  const still = await (
+    await browser.newContext({ viewport: { width: 1200, height: 800 }, javaScriptEnabled: false })
+  ).newPage();
+  await still.goto(`${url}docs/rig/next/stations/wiring.html`);
+  const line = still.locator(".site-unreleased");
+  assert.match(await line.innerText(), /Unreleased\.\s*These docs follow Rig guide's main branch/);
+  const look = await line.evaluate((e) => {
+    const s = getComputedStyle(e);
+    return { radius: s.borderTopLeftRadius, border: s.borderTopStyle, display: s.display };
+  });
+  assert.deepEqual([look.border, look.display], ["solid", "flex"], "the example banner's line");
+  assert.notEqual(look.radius, "0px");
+  assert.equal(
+    await line.getByRole("link", { name: "The released docs" }).evaluate((a: HTMLAnchorElement) => a.href),
+    `${url}docs/rig/`,
+  );
+  assert.ok(await still.getByText("next · page 3 of 3").isVisible());
+  await shoot(still, "reader-docs-noscript");
 });

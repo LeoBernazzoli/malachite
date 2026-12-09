@@ -179,9 +179,9 @@ The hub read as a book, on the kit's reader frame (`@paperboatlab/ui/reader`), b
 | `ReaderApp.tsx` | The contents (stage 8's, in the kit's shape by `shared/reader/book.ts`), the page shown and its address, links in it, search (Ctrl K) over titles, headings and words, the theme from the settings |
 | `search.ts` | Search's items, for Read mode and a site export alike: titles and headings, then the pages' words |
 | `site.tsx` | `reader.js`, a site export's script (its own build entry, `dist/site/`: `reader.js`, `reader.css`, and `reader/` with the fonts and Malachite's mark): defines `<malachite-reader>`, and on an exported page draws the reader over it (`?embed` in a frame, `?embed&bare` the page alone) |
-| `SiteReader.tsx` | The reader over an export's files (`reader/contents.json`, `reader/search.json`, each page's `<article class="doc reader-doc">`): the page shown, links within it and out of it, search, the address (an exported page's), the message to the window around a frame (`malachite-reader:page`) |
-| `element.ts` | `<malachite-reader>`: its attributes (`src`, `page`, `title`, `icon`, `chapter`), a shadow root with reader.css made a shadow root's and its fonts on the host page, the theme from the system |
-| `siteModel.ts` | The pure half: `?embed`'s keys, a page's file and the page a URL is, the contents cut to a chapter, `shadowCss` |
+| `SiteReader.tsx` | The reader over an export's files (`reader/contents.json`, `reader/search.json`, each page's `<article class="doc reader-doc">`): the page shown, links within it and out of it, search, the address (an exported page's), the message to the window around a frame (`malachite-reader:page`); a docs build's guides and versions (the site's list) in the kit's bar, the Unreleased banner, and search across guides (the site's merged search), whose results link out |
+| `element.ts` | `<malachite-reader>`: its attributes (`src`, `page`, `title`, `icon`, `chapter`, and a docs build's `version`, `unreleased`, `site`, `search`), a shadow root with reader.css made a shadow root's and its fonts on the host page, the theme from the system |
+| `siteModel.ts` | The pure half: `?embed`'s keys, a page's file and the page a URL is, the contents cut to a chapter, `shadowCss`; a docs build's (`buildOf`), the site's guides and versions as the kit's `docs` takes them (`siteDocs`), other guides' results in the site's merged search (`otherHits`) |
 
 ### The note editor (`client/editor/`)
 

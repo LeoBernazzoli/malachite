@@ -3,13 +3,32 @@
 // (its note in `<article class="doc reader-doc">`). It draws an exported page (moving between pages without a reload),
 // that page with `?embed` (filling an iframe, telling the window around it each page it shows) or `?embed&bare` (F1's
 // docs panel: the page alone, no bar, contents, On this page or foot), and the <malachite-reader> element (element.ts).
-import { Search } from "@paperboatlab/ui";
-import { placeOf, Reader, ReaderPage, type ReaderHeading } from "@paperboatlab/ui/reader";
+// A docs build (stage 11.9) adds the kit's docs frame: the guides and the version from the site's list, the Unreleased
+// banner on a next build, and search across guides from the site's merged search, whose results link out.
+import {
+  type GuideHit,
+  placeOf,
+  Reader,
+  type ReaderDocs,
+  ReaderPage,
+  type ReaderHeading,
+  ReaderSearch,
+  UnreleasedBanner,
+} from "@paperboatlab/ui/reader";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import type { BookContents, SearchPage } from "../../shared/reader/book.ts";
+import type { BookContents, SearchPage, SiteVersions } from "../../shared/reader/book.ts";
 import { HELP } from "../help.ts";
 import { inTextItems, searchItems } from "./search.ts";
-import { chapterContents, contentsPages, type EmbedOptions, pageFile, pageOfUrl } from "./siteModel.ts";
+import {
+  buildOf,
+  chapterContents,
+  contentsPages,
+  type EmbedOptions,
+  otherHits,
+  pageFile,
+  pageOfUrl,
+  siteDocs,
+} from "./siteModel.ts";
 
 /** The message an embedded page posts to the window around it on every page it shows (the kit's READER_PAGE). */
 export const READER_PAGE = "malachite-reader:page";
@@ -64,6 +83,15 @@ export function readPage(doc: Document, url: string, root: string, id: string): 
   return { id, title, html: article.innerHTML, headings };
 }
 
+/** A JSON file of the site's (its versions, its merged search), or null when it can't be read. */
+const fetchJson = async <T,>(url: string): Promise<T | null> => {
+  try {
+    return JSON.parse(await fetchText(url)) as T;
+  } catch {
+    return null;
+  }
+};
+
 /** A page of the export, fetched. */
 async function fetchPage(root: string, id: string): Promise<SitePage> {
   const url = new URL(pageFile(id), root).href;
@@ -108,6 +136,24 @@ export function SiteReader({
   const [searching, setSearching] = useState(false);
   const [words, setWords] = useState<SearchPage[] | null>(null);
   const box = useRef<HTMLDivElement>(null);
+
+  // a docs build: its version, the site's guides and versions (read once), the site's merged search (read on search)
+  const build = useMemo(() => buildOf(file, opts, root), [file, opts, root]);
+  const [list, setList] = useState<SiteVersions | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (build.site) void fetchJson<SiteVersions>(build.site).then((l) => live && setList(l));
+    return () => {
+      live = false;
+    };
+  }, [build.site]);
+  const site = useMemo(() => siteDocs(build, list, build.site, root), [build, list, root]);
+  const [merged, setMerged] = useState<SearchPage[] | null>(null);
+  // out of this export: the exported page's window goes there; the element and a frame open a new tab
+  const leave = useCallback(
+    (url: string) => (mode === "page" && !opts.embed ? location.assign(url) : window.open(url, "_blank", "noreferrer")),
+    [mode, opts.embed],
+  );
 
   // the element's width (an exported page measures the window)
   const [width, setWidth] = useState<number | undefined>(host?.clientWidth || undefined);
@@ -190,8 +236,41 @@ export function SiteReader({
         () => setWords([]),
       );
   }, [searching, words, root, pages]);
+  useEffect(() => {
+    if (searching && build.search && !merged)
+      void fetchJson<{ pages: SearchPage[] }>(build.search).then((m) =>
+        setMerged(Array.isArray(m?.pages) ? m.pages : []),
+      );
+  }, [searching, build.search, merged]);
   const items = useMemo(() => searchItems(words, go), [words, go]);
   const inText = useCallback((q: string) => inTextItems(words, q, go), [words, go]);
+  const others = useCallback(
+    (q: string): GuideHit[] =>
+      otherHits(merged, q, build.search ?? root, root, site?.guide).map((h) => ({ ...h, run: () => leave(h.url) })),
+    [merged, build.search, root, site, leave],
+  );
+
+  // the kit's docs: picking a guide goes to its start page; a version, to this page in it (its start page when it has
+  // no such page: an older site may not)
+  const docs = useMemo((): ReaderDocs | undefined => {
+    if (!site) return undefined;
+    return {
+      guides: site.guides,
+      guide: site.guide,
+      onGuide: (id) => site.guideUrl[id] && id !== site.guide && leave(site.guideUrl[id]),
+      versions: site.versions,
+      version: site.version,
+      onVersion: (id) => {
+        const to = site.versionUrl[id];
+        if (!to || id === site.version) return;
+        const there = new URL(pageFile(shown), to).href;
+        void fetch(there, { method: "HEAD" }).then(
+          (r) => leave(r.ok ? there : to),
+          () => leave(to),
+        );
+      },
+    };
+  }, [site, shown, leave]);
 
   // a link to one of the export's pages moves the reader there; any other opens a new tab (readPage marked them)
   const click = (e: MouseEvent) => {
@@ -214,7 +293,11 @@ export function SiteReader({
     <div className="mr-root" ref={box}>
       {opts.bare ? (
         // F1's docs panel: the page alone, its crumbs and previous and next; the panel's own head and foot say the rest
-        <div className="win frame pb-reader pb-reader-bare mr-bare" data-help={HELP.reader}>
+        <div
+          className={`win frame pb-reader pb-reader-bare mr-bare${docs && build.unreleased ? " has-banner" : ""}`}
+          data-help={HELP.reader}
+        >
+          {docs && <UnreleasedBanner docs={docs} name={own ?? contents.root.title} />}
           <div className="pb-reader-row">
             <div className="bay">
               <ReaderPage
@@ -245,14 +328,18 @@ export function SiteReader({
           keysOn={mode === "element" ? "frame" : "window"}
           width={width}
           help={HELP.reader}
+          docs={docs}
         >
           {note}
         </Reader>
       )}
       {searching && (
-        <Search
+        <ReaderSearch
+          docs={docs}
+          name={site?.guides.find((g) => g.id === site.guide)?.name ?? name}
           items={items}
-          extra={inText}
+          inText={inText}
+          others={build.search ? others : undefined}
           placeholder={`Search ${name}`}
           empty={words ? "No page matches" : "Reading the pages…"}
           onClose={() => setSearching(false)}

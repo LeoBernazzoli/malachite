@@ -1,17 +1,28 @@
 // reader.js's pure half (client/reader/siteModel.ts): `?embed`'s keys, a page's file and the page a URL is, the
-// contents cut to one chapter, and reader.css made a shadow root's.
+// contents cut to one chapter, reader.css made a shadow root's, and a docs build's: its version under the embed's keys,
+// the site's guides and versions, and the site's merged search.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  buildOf,
   chapterContents,
   contentsPages,
   embedOptions,
+  otherHits,
   pageFile,
   pageOfUrl,
+  RELEASED,
   rootOf,
   shadowCss,
+  siteDocs,
 } from "../client/reader/siteModel.ts";
-import type { ReaderContents } from "../shared/reader/book.ts";
+import {
+  type BookContents,
+  CONTENTS_SCHEMA,
+  type ReaderContents,
+  type SiteVersions,
+  VERSIONS_SCHEMA,
+} from "../shared/reader/book.ts";
 
 const ROOT = "https://docs.example.org/simplicial/guide/";
 
@@ -32,6 +43,17 @@ test("?embed's keys: embed, bare, title, icon, chapter", () => {
   });
   assert.equal(embedOptions("?embed&bare").bare, true);
   assert.equal(embedOptions("?embed&title=%20").title, undefined, "an empty title is reader.toml's");
+  assert.deepEqual(embedOptions("?embed&version=0.4.0&unreleased&site=/v.json&search=s.json"), {
+    embed: true,
+    bare: false,
+    title: undefined,
+    icon: undefined,
+    chapter: undefined,
+    version: "0.4.0",
+    unreleased: true,
+    site: "/v.json",
+    search: "s.json",
+  });
 });
 
 test("a page's file, and the page a URL is", () => {
@@ -123,4 +145,162 @@ test("reader.css in a shadow root: :root, html and body are the host; fonts go t
     ".y{mask:url(https://docs.example.org/guide/icons/a.svg)}",
   ])
     assert.ok(shadow.includes(want), `${want} in\n${shadow}`);
+});
+
+const FILE = (o: Partial<BookContents> = {}): BookContents => ({
+  schema: CONTENTS_SCHEMA,
+  contents: { root: { id: "index", title: "Rig guide" } },
+  ...o,
+});
+
+test("a docs build: the export's own, under the embed's keys, its addresses whole", () => {
+  assert.deepEqual(buildOf(FILE(), {}, ROOT), {});
+  assert.deepEqual(
+    buildOf(FILE({ version: "0.4.0", site: "../versions.json", search: "/_hub/search.json" }), {}, ROOT),
+    {
+      version: "0.4.0",
+      site: "https://docs.example.org/simplicial/versions.json",
+      search: "https://docs.example.org/_hub/search.json",
+    },
+  );
+  assert.deepEqual(buildOf(FILE({ unreleased: true }), {}, ROOT), { version: "next", unreleased: true });
+  assert.deepEqual(
+    buildOf(
+      FILE({ version: "0.4.0", site: "v.json" }),
+      { version: "0.5.0", unreleased: true, site: "https://x.org/v.json" },
+      ROOT,
+    ),
+    { version: "0.5.0", unreleased: true, site: "https://x.org/v.json" },
+  );
+});
+
+const SITE = "https://docs.example.org/versions.json";
+const LIST: SiteVersions = {
+  schema: VERSIONS_SCHEMA,
+  guides: [
+    {
+      id: "simplicial",
+      name: "Simplicial",
+      versions: [
+        { id: "next", unreleased: true, url: "simplicial/next/" },
+        { id: "0.4.0", note: "newest", url: "simplicial/guide/" },
+        { id: "0.3.1", note: "older site", url: "https://docs.example.org/simplicial/0.3.1/" },
+      ],
+    },
+    {
+      id: "julix",
+      name: "Julix",
+      versions: [
+        { id: "next", unreleased: true, url: "julix/next/" },
+        { id: "0.3.0", url: "julix/0.3.0/" },
+      ],
+    },
+    { id: "develop", name: "Developers", app: "paperboat", icon: "dev.png", versions: [{ id: "0.1.0", url: "dev/" }] },
+  ],
+};
+
+test("the site's guides and versions: this export found by its folder, each guide at the version it links to", () => {
+  const d = siteDocs({ version: "0.4.0" }, LIST, SITE, ROOT)!;
+  assert.equal(d.guide, "simplicial");
+  assert.equal(d.version, "0.4.0");
+  assert.deepEqual(d.versions, [
+    { id: "next", unreleased: true },
+    { id: "0.4.0", note: "newest" },
+    { id: "0.3.1", note: "older site" },
+  ]);
+  assert.deepEqual(d.guides, [
+    { id: "simplicial", name: "Simplicial", version: "0.4.0" },
+    { id: "julix", name: "Julix", version: "0.3.0" },
+    { id: "develop", name: "Developers", app: "paperboat", icon: "https://docs.example.org/dev.png", version: "0.1.0" },
+  ]);
+  assert.equal(d.versionUrl.next, "https://docs.example.org/simplicial/next/");
+  assert.equal(d.versionUrl["0.3.1"], "https://docs.example.org/simplicial/0.3.1/");
+  assert.equal(d.guideUrl.julix, "https://docs.example.org/julix/0.3.0/");
+
+  // from a next build, a guide links to its next when it has one
+  const n = siteDocs({ version: "next", unreleased: true }, LIST, SITE, "https://docs.example.org/simplicial/next/")!;
+  assert.equal(n.version, "next");
+  assert.equal(n.guideUrl.julix, "https://docs.example.org/julix/next/");
+  assert.equal(n.guideUrl.develop, "https://docs.example.org/dev/");
+  assert.equal(n.guides[1].version, "next");
+});
+
+test("without the site's list, or not in it: the build's version alone, a next build's released docs above it", () => {
+  assert.equal(siteDocs({}, null, undefined, ROOT), null, "nothing to show");
+  assert.deepEqual(siteDocs({ version: "0.4.0" }, null, undefined, ROOT), {
+    guides: [],
+    versions: [{ id: "0.4.0" }],
+    version: "0.4.0",
+    versionUrl: { "0.4.0": ROOT },
+    guideUrl: {},
+  });
+  const n = siteDocs({ version: "next", unreleased: true }, LIST, SITE, "https://elsewhere.org/rig/next/")!;
+  assert.equal(n.guide, undefined, "not in the list");
+  assert.equal(n.guides.length, 3, "the guides still listed");
+  assert.deepEqual(n.versions, [{ id: "next", unreleased: true }, RELEASED]);
+  assert.equal(n.versionUrl.released, "https://elsewhere.org/rig/");
+});
+
+test("search across guides: other guides' pages holding the words, this guide's and this export's left out", () => {
+  const SEARCH = "https://docs.example.org/_hub/search.json";
+  const pages = [
+    {
+      guide: "simplicial",
+      version: "0.4.0",
+      page: "a",
+      title: "Wiring",
+      headings: [],
+      text: "wire it",
+      url: "../simplicial/guide/a.html",
+    },
+    {
+      guide: "julix",
+      version: "0.3.0",
+      page: "wire",
+      title: "Wires in Julix",
+      headings: [],
+      text: "",
+      url: "../julix/0.3.0/wire.html",
+    },
+    {
+      guide: "julix",
+      version: "0.3.0",
+      page: "plots",
+      title: "Plots",
+      headings: ["Wiring a plot"],
+      text: "",
+      url: "../julix/0.3.0/plots.html",
+    },
+    { guide: "develop", page: "x", title: "Building", headings: [], text: "Each wire of the build is a step." },
+    { page: "nobody", title: "Wire", headings: [], text: "" },
+  ];
+  assert.deepEqual(otherHits(pages, "w", SEARCH, ROOT), [], "two letters at least");
+  assert.deepEqual(otherHits(pages, "WIR", SEARCH, ROOT, "simplicial"), [
+    {
+      guide: "julix",
+      id: "0.3.0:wire",
+      label: "Wires in Julix",
+      detail: undefined,
+      url: "https://docs.example.org/julix/0.3.0/wire.html",
+    },
+    {
+      guide: "julix",
+      id: "0.3.0:plots",
+      label: "Plots",
+      detail: "Wiring a plot",
+      url: "https://docs.example.org/julix/0.3.0/plots.html#wiring-a-plot",
+    },
+    {
+      guide: "develop",
+      id: ":x",
+      label: "Building",
+      detail: "…Each wire of the build is a step.…",
+      url: "https://docs.example.org/_hub/x.html",
+    },
+  ]);
+  // with no guide of its own (not in the site's list), its own pages are still left out by their folder
+  assert.deepEqual(
+    otherHits(pages, "wir", SEARCH, ROOT).map((h) => h.id),
+    ["0.3.0:wire", "0.3.0:plots", ":x"],
+  );
 });

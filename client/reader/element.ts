@@ -5,7 +5,8 @@
 //   <malachite-reader src="/simplicial/guide/" page="stations/wiring" style="height:100vh"></malachite-reader>
 //
 // `src` is the export's folder, `page` a page without `.html` (the start note when absent), `title` and `icon` override
-// reader.toml's for this site, `chapter` limits the contents to one chapter's folder. It draws in a shadow root, so the
+// reader.toml's for this site, `chapter` limits the contents to one chapter's folder; `version`, `unreleased`, `site`
+// and `search` override the export's own (a docs build's version, the site's versions and merged search). It draws in a shadow root, so the
 // page's styles neither reach in nor leak out: reader.css (beside reader.js) is fetched and made a shadow root's
 // (siteModel's shadowCss), its fonts declared on the page's document, as a shadow root can't. The page sets its size.
 // Light or dark follows the system. Links to the export's pages move within it; any other opens a new tab.
@@ -51,7 +52,7 @@ function styles(): Promise<CSSStyleSheet> {
 const DARK = "(prefers-color-scheme: dark)";
 
 export class MalachiteReaderElement extends HTMLElement {
-  static observedAttributes = ["src", "page", "title", "icon", "chapter"];
+  static observedAttributes = ["src", "page", "title", "icon", "chapter", "version", "unreleased", "site", "search"];
   #shadow: ShadowRoot;
   #mount: HTMLDivElement;
   #root: Root | null = null;
@@ -103,13 +104,24 @@ export class MalachiteReaderElement extends HTMLElement {
     if (!src) return;
     const root = new URL(src.endsWith("/") ? src : `${src}/`, document.baseURI).href;
     const page = this.getAttribute("page")?.replace(/\.html$/i, "") || null;
-    const icon = this.getAttribute("icon");
+    // addresses relative to the website's page
+    const whole = (name: string) => {
+      const v = this.getAttribute(name)?.trim();
+      return v ? new URL(v, document.baseURI).href : undefined;
+    };
+    const version = this.getAttribute("version")?.trim(),
+      site = whole("site"),
+      search = whole("search");
     const opts = {
       embed: true,
       bare: false,
       title: this.#title,
-      icon: icon ? new URL(icon, document.baseURI).href : undefined,
+      icon: whole("icon"),
       chapter: this.getAttribute("chapter") || undefined,
+      ...(version ? { version } : {}),
+      ...(this.hasAttribute("unreleased") ? { unreleased: true } : {}),
+      ...(site ? { site } : {}),
+      ...(search ? { search } : {}),
     };
     const key = JSON.stringify([root, page, opts]);
     if (key === this.#drawn) return;

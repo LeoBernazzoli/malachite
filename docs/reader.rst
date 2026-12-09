@@ -263,6 +263,17 @@ to the export's folder) and, in a docs build, its ``version``. A merged file has
 guides' files, adding each page's ``guide`` and making its ``url`` the page's on the site (relative to the merged
 file, or whole).
 
+On each page, ``reader.js`` reads the site's list and draws the guides and the version in the reader's own bar: the
+guide's mark and name open the guides, each with the version it links to (its newest release; from a next build its
+next, when it has one), and the version key after them opens this guide's versions, the one shown checked. Picking a
+version goes to the same page in it (its start page when it has no such page); picking a guide goes to its start
+page. The reader finds its own guide and version in the list by its folder's address; an export the list doesn't name
+shows its own version alone, and a next build's key to the released docs goes to the guide's own address, as without
+script. **Search** (Ctrl K) is one list: this guide's results first, then each other guide's from the site's merged
+search, under the guide's mark and version, in the list's order; the scopes All guides and This guide (Tab) choose. A
+result in another guide goes to its page (at the heading found), in the same window, or in a new tab from an element
+or a frame.
+
 The site's list of versions (``malachite-reader-versions/1``) names each guide and its versions, each at its address
 (relative to the file, or whole), next first, then the releases newest first, then older sites (a Sphinx build still
 listed):
@@ -321,6 +332,10 @@ Ctrl B (the contents) work while the focus is inside it, so two readers can sit 
    picture's address, relative to your page.
 ``chapter``
    Limits the contents to one chapter's folder (``chapter="stations"``): that folder's index note and its pages.
+``version``, ``unreleased``, ``site``, ``search``
+   The export's own, for this site (Versions and search across guides, above): the version shown, ``unreleased`` (no
+   value) for the Unreleased banner, and the addresses of the site's list of versions and merged search, relative to
+   your page.
 
 Where your page can't run a script, an ``iframe`` of an exported page with ``?embed`` draws the same reader filling
 the frame:
@@ -329,7 +344,8 @@ the frame:
 
    <iframe src="/simplicial/guide/stations/wiring.html?embed&chapter=stations" style="width:100%;height:100vh;border:0"></iframe>
 
-``title``, ``icon`` (relative to the export's folder) and ``chapter`` are query keys there. ``?embed&bare`` shows the
+``title``, ``icon``, ``chapter``, ``version``, ``unreleased``, ``site`` and ``search`` are query keys there (the
+addresses relative to the export's folder). ``?embed&bare`` shows the
 page alone, without the bar, the contents, On this page or the foot (an app's F1 docs panel shows the docs this way).
 On every page it shows, an embedded page tells the window around it: it posts
 ``{ type: "malachite-reader:page", page: "stations/wiring" }``.

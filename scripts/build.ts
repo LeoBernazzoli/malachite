@@ -105,12 +105,13 @@ const note: esbuild.BuildOptions = {
 };
 // reader.js, the script of a site export, and its reader.css (client/reader/site.tsx): one file each, the fonts and
 // Malachite's mark in reader/ beside them, as the export takes dist/site/ (server/site.ts)
-// (the bar's still mark only: the reader's lockup doesn't fold)
-fs.mkdirSync(path.join(dist, "site", "reader", "marks", "malachite"), { recursive: true });
-fs.copyFileSync(
-  path.join(dist, "marks", "malachite", "rest.webp"),
-  path.join(dist, "site", "reader", "marks", "malachite", "rest.webp"),
-);
+// (the bar's still mark only: the reader's lockup doesn't fold), and every app's, for a docs site's guides (GuideMark)
+const marks = path.join(root, "node_modules/@paperboatlab/ui/src/marks");
+for (const app of fs.readdirSync(marks)) {
+  if (!fs.existsSync(path.join(marks, app, "rest.webp"))) continue;
+  fs.mkdirSync(path.join(dist, "site", "reader", "marks", app), { recursive: true });
+  fs.copyFileSync(path.join(marks, app, "rest.webp"), path.join(dist, "site", "reader", "marks", app, "rest.webp"));
+}
 const site: esbuild.BuildOptions = {
   ...options,
   entryPoints: { reader: path.join(root, "client/reader/site.tsx") },

@@ -27,7 +27,8 @@ function PageReader(props: ComponentProps<typeof SiteReader>) {
 async function drawPage(up: string) {
   const root = rootOf(location.href, up);
   const opts = embedOptions(location.search);
-  if (opts.icon) opts.icon = new URL(opts.icon, root).href;
+  // the addresses among ?embed's keys are relative to the export's folder
+  for (const k of ["icon", "site", "search"] as const) if (opts[k]) opts[k] = new URL(opts[k], root).href;
   let file: Awaited<ReturnType<typeof loadContents>>;
   try {
     file = await loadContents(root);
