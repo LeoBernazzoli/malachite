@@ -50,6 +50,7 @@ session and streams the output back as events.
 | `server/` | The app server, and the `malachite hub …` and `malachite template …` commands |
 | `client/` | The page: the shell (`App.tsx`), its panels and cards, and helpers |
 | `client/editor/` | The note editor (ProseMirror) |
+| `client/state/` | The page's shared state: one reducer over its parts, each a pure module with its own test |
 | `shared/` | Code the page and the server both run as is: the message catalogue, front matter, cell languages, quick diagrams and starters |
 | `bin/malachite` | The command: starts the server, or runs `server/cli.ts` for `hub` and `template` |
 | `scripts/` | Build, packaging, the docs export and the test sandbox ([scripts/README.md](scripts/README.md)) |
@@ -101,6 +102,7 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | --- | --- |
 | `main.tsx` | Loads the styles and the settings, then mounts `App` |
 | `App.tsx` | The shell: the bar and menu bar, the rail (Notes, Views, Graph, Log), the cards and tabs, the Start page, dialogs, autosave, and the note in one of two modes: Blocks (`editor/BlockEditor.tsx`) or Source (the kit's CodeMirror editor, from Ctrl K › Edit source) |
+| `state/` | The page's shared state: one reducer (`page.ts`) over its parts, given by one context (`context.tsx`: `PageProvider` around the window, `usePage()` inside). Each part is a pure module with its own test: `dialogs.ts` (each dialog and what it holds; `useDialogs()` gives them with their setters) |
 | `blockLinks.ts` | What Blocks asks about links and embeds: the embed pickers' offers, files dropped or pasted in, Create for an embed not written yet, where a link goes, Convert to a drawing |
 | `embedViews.tsx` | How an embed in a note is drawn: media, a flow, a note's section, a CSV or Modelica card, a run card, a diagram or a new one's surface, a card that creates a missing file |
 | `hubEvents.ts` | What the server's events mean, pure: when a change on disk shows the open file again, what a package change offers, a session's start toast |

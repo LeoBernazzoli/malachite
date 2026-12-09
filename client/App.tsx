@@ -43,7 +43,6 @@ import {
   useToasts,
   useBarFit,
   writeStored,
-  type Ask,
   type Command,
   type Example,
   type MenuEntry,
@@ -116,7 +115,7 @@ import { MakePackage } from "./MakePackage.tsx";
 import { RemoveHub } from "./RemoveHub.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 import { NO_TEMPLATES, templateAskNote, templateCount, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
-import { clashToast, failedToast, installedToast, unreadToast, type Brought } from "./hubAsk.ts";
+import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
 import { hubNeedRows, noticeWords, type HubNeedRow } from "./hubNotice.ts";
 import { NeedsNotice, useNeeds } from "@paperboatlab/ui/packages";
 import { useScreenshot } from "@paperboatlab/ui/annotate";
@@ -142,6 +141,7 @@ import {
   type Props,
   type Run,
 } from "./api.ts";
+import { PageProvider, useDialogs } from "./state/context.tsx";
 import { fileMenu, type FileActions } from "./fileMenu.ts";
 import { TEXT, knowApps, mediaOf, ownerOf, extOf, type RegistryApp } from "./files.tsx";
 import { NoteCell, PropsEditor, type CardActs, type CodeLook } from "./Note.tsx";
@@ -193,7 +193,15 @@ const LAYOUT = { l: [4, 4, 14, 36], m: [20, 4, 26, 36], r: [48, 4, 12, 36] } as 
   [number, number, number, number]
 >;
 
-export function App({ settings: loaded }: { settings: LoadedSettings }) {
+export function App({ settings }: { settings: LoadedSettings }) {
+  return (
+    <PageProvider>
+      <Window settings={settings} />
+    </PageProvider>
+  );
+}
+
+function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // every app's settings ($PAPERBOAT_HOME/settings.json through the kit's schema), live: a change anywhere shows here
   const [shared, set] = useSettings(settingsIO, loaded);
   // Blocks, the one-mode editor in the making, only when Settings › Malachite › Preview asks for it
@@ -225,15 +233,42 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     }),
     [editor, noteSize.size],
   );
+  // the window's dialogs (client/state/dialogs.ts)
+  const {
+    settings,
+    setSettings,
+    search,
+    setSearch,
+    about,
+    setAbout,
+    trashOpen,
+    setTrashOpen,
+    dlg,
+    setDlg,
+    notHub,
+    setNotHub,
+    unsaved,
+    setUnsaved,
+    ask,
+    setAsk,
+    picking,
+    setPicking,
+    hubAsk,
+    setHubAsk,
+    making,
+    setMaking,
+    removing,
+    setRemoving,
+    switcher,
+    setSwitcher,
+    offer,
+    setOffer,
+  } = useDialogs();
   const [ws, setWs] = useState<Workspace | null | undefined>(undefined); // undefined: not asked yet; null: the Start page
   const [home, setHome] = useState<string>();
   const [recent, setRecent] = useState<RecentEntry[]>([]); // $PAPERBOAT_HOME/recent.json, every app's
-  const [dlg, setDlg] = useState<"" | "connect" | "open" | "save" | "folder" | "file" | "copy">("");
-  const [notHub, setNotHub] = useState<{ name: string; path: string } | null>(null);
-  const [unsaved, setUnsaved] = useState<{ closing?: string; then: () => void } | null>(null);
   const [hub, setHub] = useState<HubConf | null>(null);
   const [hubs, setHubs] = useState<KnownHub[]>([]);
-  const [settings, setSettings] = useState<string | null>(null); // the page Settings is open on
   const [restored, setRestored] = useState(0);
   const [apps, setApps] = useState<RegistryApp[]>([]); // installed beside Malachite: they open their own files
   const [tree, setTree] = useState<Entry[]>([]);
@@ -266,8 +301,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     fixed: ROW_FIXED,
     rail: wide ? 208 : 52,
   });
-  const [trashOpen, setTrashOpen] = useState(false),
-    [trashVersion, setTrashVersion] = useState(0);
+  const [trashVersion, setTrashVersion] = useState(0);
   // the open tabs, kept per hub (read when the hub opens)
   const [tabs, setTabs] = useState<string[]>([]);
   const [current, setCurrent] = useState<string | null>(null);
@@ -302,24 +336,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const [peekVersion, setPeekVersion] = useState(0);
   const [log, setLog] = useState<LogEvent[]>([]);
-  const [search, setSearch] = useState(false);
   const [examples, setExamples] = useState<Example[]>([]);
-  // the offer to install the package of an example you don't have: which, and what the package adds
-  const [offer, setOffer] = useState<{
-    id: string;
-    name: string;
-    pkg: string;
-    version?: string;
-    index?: string;
-    adds?: OfferedAddon[];
-  } | null>(null);
-  const [ask, setAsk] = useState<Ask | null>(null);
   // New note from a template: the installed templates (yours, in every hub), asked again as the window
   // comes back (a package installed from the Launcher brings some) and as the picker opens
   const [shelf, setShelf] = useState<TemplateShelf[]>([]);
-  const [picking, setPicking] = useState(false);
   const loadShelf = useCallback(() => api.templates().then(setShelf, () => setShelf([])), []);
-  const [about, setAbout] = useState<{ format?: number; paperboat?: string | null } | null>(null);
   const notes = useToasts();
   const opener = useOpening(); // a hub on its way: Start, the well and Open a hub say so
   const { toasts, show, dismiss, fail, copy } = notes;
@@ -346,9 +367,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     show,
     asking: !!unsaved,
   });
-  const [hubAsk, setHubAsk] = useState<HubPackages | null>(null);
-  const [making, setMaking] = useState<{ paths?: string[] } | null>(null); // Make a package…
-  const [removing, setRemoving] = useState<{ id: string; name: string; brought: Brought } | null>(null); // Remove from the list, and what only it brought  // a hub that isn't yours asks before its own packages install
   // its NeedsNotice: the hub's needs, each with its install; hidden until it opens again.
   // The kit's useNeeds holds them: one key, the open hub; each install's work on its row (installing,
   // done, refused in the kit's words, Details the whole), then the hub checked again
@@ -1051,7 +1069,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     setHideL(false);
     focusFiles();
   };
-  const [switcher, setSwitcher] = useState<SwitchItem[] | null>(null);
   const openSwitcher = () => {
     if (ws)
       void api
