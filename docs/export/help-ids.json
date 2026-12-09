@@ -908,6 +908,21 @@
       "title": "{page} is not a page of the reader"
     },
     {
+      "id": "malachite.msg.site-in-hub",
+      "kind": "message",
+      "title": "{folder} is inside {hub}: export the site to a folder outside the hub"
+    },
+    {
+      "id": "malachite.msg.site-not-empty",
+      "kind": "message",
+      "title": "{folder} holds files no export made"
+    },
+    {
+      "id": "malachite.msg.site-exported",
+      "kind": "message",
+      "title": "Exported the hub as a site"
+    },
+    {
       "id": "malachite.msg.hub-id-differs",
       "kind": "message",
       "title": "{path} is not {name} (its id differs)"

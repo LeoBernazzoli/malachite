@@ -1,0 +1,318 @@
+// The site export: the hub as a folder of pages any static server shows (Ctrl K › Export hub as a site…,
+// `paperboat hub site`). One page per note the reader shows, at its hub path with `.md` made `.html`, whole HTML that
+// reads without script (the contents as a list, previous and next as links); the files the pages show, at their hub
+// paths; the reader's script and styles (dist/site/, the build's: reader.js, reader.css, reader/fonts/), which add
+// search, folding, the narrow fit and moving between pages without a reload; reader/contents.json, reader/search.json
+// and reader/help.json; reader/icon.<type>, the hub's icon. Links are relative, so any path serves it. Nothing else of
+// the hub goes out: no `.malachite/`, no note the reader doesn't show, no file no page shows. `.malachite-site` says
+// the folder is an export and lists what it wrote, so the next export may replace it; a folder in the hub, or one
+// holding files no export made, is refused.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { say } from "../shared/messages.ts";
+import { bookContents, pageId, slug, withHeadingIds } from "../shared/reader/book.ts";
+import { neighbours, type Contents, type Entry } from "../shared/reader/contents.ts";
+import { Control } from "./control.ts";
+import { Hub, HubError } from "./hub.ts";
+import { parse } from "./note.ts";
+import { Index } from "./noteIndex.ts";
+import { readerContents, readerPage, readerSearch } from "./reader.ts";
+import { readerConf } from "./readerConf.ts";
+import { Sessions } from "./sessions.ts";
+
+/** The build's script and styles for an export (stage 7's site entry): copied as they are. */
+export const SITE_DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "site");
+export const MARK = ".malachite-site";
+export const HELP_SCHEMA = "malachite-reader-help/1";
+const MARK_SCHEMA = "malachite-site/1";
+
+type Source = {
+  hub: Hub;
+  index: Pick<Index, "resolve" | "items" | "list">;
+  sessions: Pick<Sessions, "cells" | "outputs">;
+};
+export type Exported = { folder: string; pages: number; files: string[] };
+
+/** A hub path as a relative URL from the page at `from` (both hub paths): each name encoded, `../` to climb. */
+export function relUrl(from: string, to: string): string {
+  return path.posix.relative(path.posix.dirname(from), to).split("/").map(encodeURIComponent).join("/");
+}
+const htmlOf = (p: string) => `${pageId(p)}.html`;
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Why `folder` can't take an export of `hub`, or null: in the hub, or holding files no export made. */
+export function refusal(hub: Hub, folder: string): ReturnType<typeof say> | null {
+  const rel = path.relative(hub.root, folder);
+  if (!rel || (!rel.startsWith("..") && !path.isAbsolute(rel)))
+    return say("malachite.msg.site-in-hub", { folder, hub: hub.name });
+  let names: string[] = [];
+  try {
+    if (!fs.statSync(folder).isDirectory()) return say("malachite.msg.site-not-empty", { folder });
+    names = fs.readdirSync(folder);
+  } catch {
+    return null; // not there yet: made
+  }
+  return names.length && !names.includes(MARK) ? say("malachite.msg.site-not-empty", { folder }) : null;
+}
+
+/** What the last export in `folder` wrote (its mark's list); the folder's files when the mark has none. */
+function lastExport(folder: string): string[] {
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(folder, MARK), "utf8"));
+    if (Array.isArray(m.files)) return m.files.filter((f: unknown) => typeof f === "string");
+  } catch {
+    /* a mark with no list: the folder is all the export's */
+  }
+  return fs.readdirSync(folder, { recursive: true, encoding: "utf8" }).map((f) => f.split(path.sep).join("/"));
+}
+
+/** Removes the last export's files from `folder`, and the folders they leave empty. */
+function clear(folder: string) {
+  if (!fs.existsSync(path.join(folder, MARK))) return;
+  const dirs = new Set<string>();
+  for (const f of lastExport(folder)) {
+    const abs = path.resolve(folder, f);
+    if (!abs.startsWith(folder + path.sep)) continue; // a list that names a file outside: never
+    fs.rmSync(abs, { force: true, recursive: false });
+    for (let d = path.dirname(abs); d.startsWith(folder + path.sep); d = path.dirname(d)) dirs.add(d);
+  }
+  for (const d of [...dirs].sort((a, b) => b.length - a.length))
+    try {
+      fs.rmdirSync(d);
+    } catch {
+      /* not empty: something of yours */
+    }
+  fs.rmSync(path.join(folder, MARK), { force: true });
+}
+
+/** The contents as a nested list of links, for the page read without script. */
+function contentsHtml(c: Contents, here: string, other: { path: string; title: string }[]): string {
+  const link = (p: string, title: string, number = "") =>
+    `<a href="${esc(relUrl(here, htmlOf(p)))}"${p === here ? ' aria-current="page"' : ""}>${number ? `<span class="n">${esc(number)}</span> ` : ""}${esc(title)}</a>`;
+  const rows = (es: Entry[]): string =>
+    es.length
+      ? `<ol>${es.map((e) => `<li>${link(e.path, e.title, e.number.join("."))}${rows(e.children)}</li>`).join("")}</ol>`
+      : "";
+  const start = c.start ? `<ol><li>${link(c.start.path, c.start.title)}</li></ol>` : "";
+  const others = other.length
+    ? `<h2>Other pages</h2><ul>${other.map((n) => `<li>${link(n.path, n.title)}</li>`).join("")}</ul>`
+    : "";
+  return `<nav class="site-contents" aria-label="Contents">${start}${rows(c.tree)}${others}</nav>`;
+}
+
+/** A page of the export: whole HTML, read without script; reader.js, when it runs, takes it from there. */
+function pageHtml(o: {
+  rel: string;
+  title: string;
+  name: string;
+  icon?: string;
+  body: string;
+  contents: string;
+  prev?: { path: string; title: string };
+  next?: { path: string; title: string };
+  number: number;
+  of: number;
+}): string {
+  const root = "../".repeat(o.rel.split("/").length - 1),
+    id = pageId(o.rel);
+  const pn = (n: { path: string; title: string } | undefined, rel: "prev" | "next", word: string) =>
+    n ? `<a rel="${rel}" href="${esc(relUrl(o.rel, htmlOf(n.path)))}"><small>${word}</small> ${esc(n.title)}</a>` : "";
+  return `<!doctype html>
+<html lang="en" data-app="malachite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="malachite-reader" content="${root}">
+<title>${esc(o.title)} · ${esc(o.name)}</title>
+${o.icon ? `<link rel="icon" href="${esc(root + o.icon)}">\n` : ""}<link rel="stylesheet" href="${root}reader.css">
+<style>${STATIC_CSS}</style>
+<script type="module" src="${root}reader.js"></script>
+</head>
+<body>
+<div class="site">
+<header class="site-bar"><a href="${root}index.html">${o.icon ? `<img src="${esc(root + o.icon)}" alt="" width="24" height="24">` : ""}${esc(o.name)}</a></header>
+${o.contents}
+<main class="site-page">
+<article class="doc reader-doc" data-page="${esc(id)}">
+${o.body}
+</article>
+${o.prev || o.next ? `<nav class="site-pn" aria-label="Previous and next">${pn(o.prev, "prev", "Previous")}${pn(o.next, "next", "Next")}</nav>\n` : ""}<footer class="site-foot"><span>${esc(o.rel)}</span>${o.number ? `<span>page ${o.number} of ${o.of}</span>` : ""}</footer>
+</main>
+</div>
+</body>
+</html>
+`;
+}
+
+/** The frame of a page read without script (reader.js draws the reader over it): the contents beside the page. */
+const STATIC_CSS =
+  ".site{display:grid;grid-template-columns:minmax(12rem,18rem) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 2rem;max-width:72rem;margin:0 auto;padding:1rem}" +
+  ".site-bar{grid-column:1/-1;padding:.5rem 0 1rem}.site-bar a{display:inline-flex;gap:.5rem;align-items:center;font-weight:600;color:inherit;text-decoration:none}" +
+  ".site-contents ol,.site-contents ul{list-style:none;margin:0;padding-left:1rem}.site-contents>ol{padding-left:0}" +
+  ".site-contents a{display:block;padding:.15rem 0;color:inherit}.site-contents a[aria-current]{font-weight:600}" +
+  ".site-contents h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;margin:1rem 0 .25rem}" +
+  ".site-pn{display:flex;justify-content:space-between;gap:1rem;margin:2rem 0 1rem}.site-pn a[rel=next]{margin-left:auto;text-align:right}" +
+  ".site-foot{display:flex;justify-content:space-between;font-size:.8rem;opacity:.7}" +
+  "@media (max-width:640px){.site{grid-template-columns:1fr}}";
+
+const README = `This folder is a Malachite hub exported as a site: one page per note, and the files they show.
+
+Serve it with any static server, from any path, for example:
+
+  python3 -m http.server --directory . 8000
+
+then open http://localhost:8000/. Each page reads without script; reader.js adds search, folding and moving between
+pages without a reload. Opening the pages from file:// shows them, but search needs a server.
+
+Exported again, the folder is replaced (.malachite-site lists what the export wrote).
+`;
+
+/** Exports the hub to `folder` (absolute): the pages, their files, the reader's script and its data. */
+export async function exportSite(o: Source, folder: string, dist = SITE_DIST): Promise<Exported> {
+  const { hub, index } = o;
+  folder = path.resolve(folder);
+  const no = refusal(hub, folder);
+  if (no) throw new HubError(no, 409);
+  fs.mkdirSync(folder, { recursive: true });
+  clear(folder);
+
+  const conf = readerConf(
+    hub,
+    index.list().map((i) => i.path),
+  );
+  const c = readerContents({ hub, index }, conf.start || undefined);
+  const other = conf.other_pages === "listed" ? c.other : [];
+  const pages = [...c.order, ...other.map((n) => n.path)];
+  const titles = new Map<string, string>(other.map((n) => [n.path, n.title]));
+  const walk = (es: Entry[]) => es.forEach((e) => (titles.set(e.path, e.title), walk(e.children)));
+  if (c.start) titles.set(c.start.path, c.start.title);
+  walk(c.tree);
+
+  const written = new Set<string>();
+  const write = (rel: string, data: string | Buffer) => {
+    const abs = path.join(folder, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, data);
+    written.add(rel);
+  };
+  const shown = new Set<string>(); // the hub files the pages show
+  const ok = (p: string) => !p.split("/").some((s) => s.startsWith(".")); // never a dot folder's file
+
+  // the hub's icon, as the bar shows it
+  let icon: string | undefined;
+  if (conf.icon) {
+    icon = `reader/icon${path.extname(conf.icon).toLowerCase()}`;
+    write(icon, fs.readFileSync(hub.resolve(conf.icon)));
+  }
+  const name = conf.own ? conf.title : hub.name;
+
+  for (const rel of pages) {
+    const out = htmlOf(rel);
+    const page = await readerPage(o, rel, {
+      href: (p) => (pages.includes(p) ? relUrl(out, htmlOf(p)) : undefined),
+      src: (p) => {
+        if (ok(p)) shown.add(p);
+        return relUrl(out, p);
+      },
+    });
+    const { prev, next } = neighbours(c, rel),
+      at = c.order.indexOf(rel);
+    const near = (p?: string) => (p ? { path: p, title: titles.get(p) ?? p } : undefined);
+    write(
+      out,
+      pageHtml({
+        rel: out,
+        title: page.title,
+        name,
+        icon,
+        body: withHeadingIds(page.html).html,
+        contents: contentsHtml(c, rel, other),
+        prev: near(prev),
+        next: near(next),
+        number: at + 1,
+        of: c.order.length,
+      }),
+    );
+  }
+  // the start note is the folder's index.html; with another start (or none), index.html goes to it
+  if (!written.has("index.html")) {
+    const first = pages[0];
+    write(
+      "index.html",
+      first
+        ? `<!doctype html>\n<meta charset="utf-8">\n<meta http-equiv="refresh" content="0; url=${esc(relUrl("index.html", htmlOf(first)))}">\n<title>${esc(name)}</title>\n<a href="${esc(relUrl("index.html", htmlOf(first)))}">${esc(titles.get(first) ?? first)}</a>\n`
+        : `<!doctype html>\n<meta charset="utf-8">\n<title>${esc(name)}</title>\n<p>${esc(name)} has no pages yet.</p>\n`,
+    );
+  }
+
+  for (const p of shown)
+    try {
+      const abs = hub.resolve(p);
+      if (fs.statSync(abs).isFile() && !written.has(p)) write(p, fs.readFileSync(abs));
+    } catch {
+      /* not in the hub: the page names it, nothing to copy */
+    }
+
+  // the reader's data
+  const book = bookContents(c, {
+    hub: hub.name,
+    title: conf.own ? conf.title : undefined,
+    icon,
+    other: conf.other_pages,
+  });
+  write("reader/contents.json", `${JSON.stringify(book, null, 2)}\n`);
+  write("reader/search.json", `${JSON.stringify(readerSearch(o, pages), null, 2)}\n`);
+  write("reader/help.json", `${JSON.stringify({ schema: HELP_SCHEMA, help: helpIds(hub, pages) }, null, 2)}\n`);
+
+  // the reader's script, styles and fonts, as the build made them
+  if (fs.existsSync(dist))
+    for (const f of fs.readdirSync(dist, { recursive: true, encoding: "utf8" })) {
+      const abs = path.join(dist, f),
+        rel = f.split(path.sep).join("/");
+      if (fs.statSync(abs).isFile() && !rel.endsWith(".map")) write(rel, fs.readFileSync(abs));
+    }
+  write("README.txt", README);
+  const files = [...written].sort();
+  fs.writeFileSync(
+    path.join(folder, MARK),
+    `${JSON.stringify({ schema: MARK_SCHEMA, hub: hub.id, files }, null, 2)}\n`,
+  );
+  return { folder, pages: pages.length, files };
+}
+
+/** help.json's ids: each shown note's front matter `help:` (an id, or `id#heading` for a section) to its page and
+ *  heading id. The first note to claim an id keeps it. */
+export function helpIds(hub: Hub, pages: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const rel of pages) {
+    let help: unknown;
+    try {
+      help = parse(hub.read(rel)).props.help;
+    } catch {
+      continue;
+    }
+    for (const h of Array.isArray(help) ? help : typeof help === "string" ? [help] : []) {
+      if (typeof h !== "string" || !h.trim()) continue;
+      const [id, heading] = h.trim().split(/#(.*)/s);
+      if (!(id in out)) out[id] = heading?.trim() ? `${pageId(rel)}#${slug(heading.trim())}` : pageId(rel);
+    }
+  }
+  return out;
+}
+
+/** `paperboat hub site <hub> <folder>`: the hub at `root` exported without a window or a server. Its index is built
+ *  as the server builds it; no session starts (a cell shows its saved output). */
+export function siteOf(root: string, folder: string, dist = SITE_DIST): Promise<Exported> {
+  const hub = new Hub(root),
+    index = new Index(hub);
+  index.build();
+  const sessions = new Sessions(
+    hub,
+    new Control(path.join(hub.state, "no-daemon.sock"), false),
+    () => {},
+    (l, from) => index.resolve(l, from),
+  );
+  return exportSite({ hub, index, sessions }, folder, dist);
+}

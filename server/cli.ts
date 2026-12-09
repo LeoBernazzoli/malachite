@@ -10,6 +10,7 @@ import { defaultFolder, find, forget, infos, remember, tilde, type HubInfo, type
 import { moveTrust, trust, untrust } from "./trust.ts";
 import { say } from "../shared/messages.ts";
 import * as templates from "./templates.ts";
+import { siteOf } from "./site.ts";
 
 const PLACES: Record<Place, string> = {
   local: "Local",
@@ -91,7 +92,7 @@ function template(verb: string, rest: string[], json: boolean, flag: (name: stri
   }
 }
 
-export function run(argv: string[]): number {
+export function run(argv: string[]): number | Promise<number> {
   const json = argv.includes("--json");
   const args = argv.filter((a) => a !== "--json");
   const flag = (name: string) => {
@@ -294,6 +295,18 @@ export function run(argv: string[]): number {
       );
       return 0;
     }
+    case "site": {
+      // the hub as a folder of pages (server/site.ts), as Ctrl K › Export hub as a site… writes it
+      const h = find(need(0, "hub")),
+        to = path.resolve(need(1, "folder"));
+      if (h.missing) throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: tilde(h.path) }));
+      return siteOf(h.path, to).then((r) => {
+        out(r, () =>
+          console.log(`exported ${h.name}: ${r.pages} page${r.pages === 1 ? "" : "s"} to ${tilde(r.folder)}`),
+        );
+        return 0;
+      });
+    }
     case "remove": {
       const h = find(need(0, "hub"));
       forget(h.id);
@@ -307,12 +320,15 @@ export function run(argv: string[]): number {
 }
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
-  try {
-    process.exit(run(process.argv.slice(2)));
-  } catch (e) {
+  const failed = (e: unknown) => {
     console.error(
       `${process.argv[2] === "template" ? "malachite template" : "paperboat hub"}: ${(e as Error).message}`,
     );
     process.exit(e instanceof HubError ? 2 : 1);
+  };
+  try {
+    Promise.resolve(run(process.argv.slice(2))).then((code) => process.exit(code), failed);
+  } catch (e) {
+    failed(e);
   }
 }

@@ -71,6 +71,13 @@ desc = "Bring back a version; the current one is kept too"
 group = "Hubs"
 
 [[command]]
+id = "hub.site"
+name = "hub site"
+args = "<hub> <folder> [--json]"
+desc = "Export a hub as a site: a folder of pages any static server shows"
+group = "Hubs"
+
+[[command]]
 id = "hub.trust"
 name = "hub trust"
 args = "<hub>"

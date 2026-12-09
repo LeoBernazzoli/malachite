@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { SEARCH_SCHEMA, searchPage, type SearchPage } from "../shared/reader/book.ts";
 import { contents, type Contents } from "../shared/reader/contents.ts";
 import type { ReaderHub } from "../shared/reader/render.ts";
 import type { Hub } from "./hub.ts";
@@ -99,4 +100,25 @@ export function readerContents(o: { hub: Hub; index: Pick<Index, "resolve" | "it
     resolve: (l, from) => o.index.resolve(l, from),
     start,
   });
+}
+
+/** search.json's pages: each of `pages` (hub paths) with its title, headings and words. */
+export function readerSearch(
+  o: { hub: Hub; index: Pick<Index, "items"> },
+  pages: string[],
+): {
+  schema: typeof SEARCH_SCHEMA;
+  pages: SearchPage[];
+} {
+  return {
+    schema: SEARCH_SCHEMA,
+    pages: pages.flatMap((rel) => {
+      try {
+        const n = parse(o.hub.read(rel));
+        return [searchPage(rel, o.index.items.get(rel)?.title ?? n.title, n.body)];
+      } catch {
+        return [];
+      }
+    }),
+  };
 }

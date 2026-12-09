@@ -3,11 +3,10 @@
 // builds them and the editor's Contents card checks them, from the settings' `start`; a page, rendered, its headings
 // given ids; and every page's words for search (search.json's).
 import { HubError } from "../hub.ts";
-import { parse } from "../note.ts";
-import { readerContents, readerPage } from "../reader.ts";
+import { readerContents, readerPage, readerSearch } from "../reader.ts";
 import { readerConf } from "../readerConf.ts";
 import { say } from "../../shared/messages.ts";
-import { pageId, pagePath, SEARCH_SCHEMA, searchPage, shownPages, withHeadingIds } from "../../shared/reader/book.ts";
+import { pageId, pagePath, shownPages, withHeadingIds } from "../../shared/reader/book.ts";
 import type { HubCtx, Routes } from "./context.ts";
 
 const notes = (index: HubCtx["index"]) => index.list().map((i) => i.path);
@@ -34,15 +33,5 @@ export const readerRoutes: Routes<HubCtx> = {
     });
     return { id, path: rel, title: page.title, ...withHeadingIds(page.html) };
   },
-  "GET /api/reader/search": async (ctx) => ({
-    schema: SEARCH_SCHEMA,
-    pages: shown(ctx).flatMap((rel) => {
-      try {
-        const n = parse(ctx.hub.read(rel));
-        return [searchPage(rel, ctx.index.items.get(rel)?.title ?? n.title, n.body)];
-      } catch {
-        return [];
-      }
-    }),
-  }),
+  "GET /api/reader/search": async (ctx) => readerSearch(ctx, shown(ctx)),
 };

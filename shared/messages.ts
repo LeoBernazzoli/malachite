@@ -1342,6 +1342,39 @@ export const MESSAGES = msg([
       "Malachite reader shows the notes in the hub's contents, and the notes in no toctree unless the hub hides them; this one is neither, or no longer there.",
     fix: "Pick a page from the contents, or set Settings › Hub › Reader › Other pages to Listed.",
   },
+  // ── the site export (Ctrl K › Export hub as a site…, paperboat hub site) ──
+  {
+    id: "malachite.msg.site-in-hub",
+    level: "error",
+    from: "server",
+    title: "{folder} is inside {hub}: export the site to a folder outside the hub",
+    params: { folder: "the folder asked for", hub: "the hub" },
+    meaning:
+      "The site export writes a folder of pages from the hub; written inside the hub, its pages would become the hub's files.",
+    fix: "Pick a folder outside the hub, for example ~/Sites/<hub>.",
+  },
+  {
+    id: "malachite.msg.site-not-empty",
+    level: "error",
+    from: "server",
+    title: "{folder} holds files no export made",
+    detail: "the site export replaces only a folder it made itself",
+    params: { folder: "the folder asked for" },
+    meaning:
+      "An export replaces what is in its folder. A folder it made has a .malachite-site file; this one doesn't, so its files could be yours.",
+    fix: "Pick an empty folder, or a new one.",
+  },
+  {
+    id: "malachite.msg.site-exported",
+    level: "done",
+    from: "page",
+    title: "Exported the hub as a site",
+    detail: "{pages} pages to {folder}",
+    params: { pages: "how many pages", folder: "the folder" },
+    meaning:
+      "The hub is a folder of pages now, which any static server shows; the next export goes to the same folder.",
+    fix: "Open in browser shows it; Show folder opens the folder.",
+  },
   {
     id: "malachite.msg.hub-id-differs",
     level: "error",

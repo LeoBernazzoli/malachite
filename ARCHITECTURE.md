@@ -81,6 +81,7 @@ session and streams the output back as events.
 | `readerConf.ts` | How Malachite reader shows the hub, `.malachite/reader.toml`: its four keys read with their defaults and why one is wrong (a picture's size for the icon), a key changed in its place |
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
 | `cli.ts` | `malachite hub …` (also `paperboat hub …`) and `malachite template …` |
+| `site.ts` | The site export (`paperboat hub site`, Ctrl K › Export hub as a site…): one page per note the reader shows, whole HTML that reads without script, the files they show, `reader/contents.json`, `search.json` and `help.json`, the build's `dist/site/` (the reader's script) copied in, and `.malachite-site`, which lets the next export replace it |
 | `bytes.ts` | Byte sizes worded as the kit words them (the server can't load the kit) |
 | `reader.ts` | A note as Malachite reader's page: what the renderer needs from the hub (files, station packages, cells and their saved outputs, links), and the renderer itself from the build's bundle, `dist/render.js`; the hub's contents (`readerContents`) |
 

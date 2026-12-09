@@ -46,3 +46,45 @@ them.
 
 **A narrow window**: On this page goes first; then the contents fold to a slim bar at the left, and a
 click on it, the Contents key or Ctrl B lays them over the page until you pick a page (or press Esc).
+
+Exporting the hub as a site
+---------------------------
+
+``paperboat hub site <hub> <folder>`` writes the hub as a folder of pages that any static server shows,
+from any path (a release build or a docs site makes it this way, without a window):
+
+.. code-block:: text
+
+   <folder>/
+     index.html                  the start note
+     getting-started.html        one page per note, at its hub path, .md made .html
+     stations/wiring.html
+     glossary.html               an Other page (left out when Other pages are Hidden)
+     stations/images/rig.png     each file a page shows (pictures, video, sound, diagrams), at its hub path
+     reader.js, reader.css       the reader: search, folding, the narrow fit, moving between pages
+     reader/contents.json        the contents, the title and the icon
+     reader/search.json          each page's title, headings and words, for search
+     reader/help.json            help ids to a page and a heading, from the notes' front matter
+     reader/fonts/, reader/icon.png
+     README.txt                  how to serve it
+     .malachite-site             says the folder is an export, so the next one may replace it
+
+Each page is whole HTML that reads without script: the contents as a list of links, previous and next
+as links, a cell as its code and its saved output. Links are relative. Nothing else of the hub goes
+out: no ``.malachite/``, no note the reader doesn't show, no file no page shows (a link to such a file
+is its text only).
+
+The folder must be outside the hub, and empty or an earlier export: an export replaces what the last
+one wrote there and keeps any file you added beside it (a ``CNAME``, say), and it refuses a folder with
+files no export made.
+
+**Help ids.** A note says which of the app's help ids it documents in its front matter, and the export
+gathers them into ``reader/help.json`` for F1:
+
+.. code-block:: yaml
+
+   ---
+   help: [simplicial.panel.flow, "simplicial.dialog.run#Running a flow"]
+   ---
+
+An id alone points at the page; ``id#heading`` at one of its sections.
