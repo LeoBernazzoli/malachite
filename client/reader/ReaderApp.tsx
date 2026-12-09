@@ -2,13 +2,14 @@
 // reader frame (@paperboatlab/ui/reader). Read-only by construction: it asks only the reader's GET routes (and
 // /api/settings and /api/raw, also GETs), and follows the hub live through the server's events. Search (Ctrl K) goes
 // over the pages' titles, headings and words; a link to a page moves within the reader, one to another file opens it.
-import { Search, type SearchItem, useScale, useTheme, type Scale, type Theme } from "@paperboatlab/ui";
+import { Search, useScale, useTheme, type Scale, type Theme } from "@paperboatlab/ui";
 import { Reader, type ReaderHeading } from "@paperboatlab/ui/reader";
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { bookContents, type BookContents, type SearchPage } from "../../shared/reader/book.ts";
 import type { Contents } from "../../shared/reader/contents.ts";
 import type { ReaderConf } from "../../shared/types.ts";
 import { HELP } from "../help.ts";
+import { inTextItems, searchItems } from "./search.ts";
 
 type Book = BookContents & { hub: string };
 type Page = { id: string; path: string; title: string; html: string; headings: ReaderHeading[] };
@@ -133,41 +134,9 @@ export function ReaderApp() {
     }
   };
 
-  const items = useMemo<SearchItem[]>(
-    () =>
-      (words ?? []).flatMap((p) => [
-        { id: p.page, label: p.title, group: "Pages", icon: "file" as const, run: () => go(p.page) },
-        ...p.headings.map((h, i) => ({
-          id: `${p.page}#${i}`,
-          label: h,
-          group: "Headings",
-          detail: p.title,
-          run: () => go(p.page),
-        })),
-      ]),
-    [words, go],
-  );
+  const items = useMemo(() => searchItems(words, go), [words, go]);
   // the pages whose words hold what is typed, after the titles and headings that match it
-  const inText = useCallback(
-    (q: string): SearchItem[] => {
-      const t = q.trim().toLowerCase();
-      if (t.length < 2 || !words) return [];
-      return words
-        .filter((p) => p.text.toLowerCase().includes(t))
-        .slice(0, 12)
-        .map((p) => {
-          const at = p.text.toLowerCase().indexOf(t);
-          return {
-            id: `${p.page}:text`,
-            label: p.title,
-            group: "In the text",
-            detail: `…${p.text.slice(Math.max(0, at - 30), at + t.length + 40)}…`,
-            run: () => go(p.page),
-          };
-        });
-    },
-    [words, go],
-  );
+  const inText = useCallback((q: string) => inTextItems(words, q, go), [words, go]);
 
   // a page's #heading (a link to it, or the address) scrolled to once the page is drawn
   useEffect(() => {

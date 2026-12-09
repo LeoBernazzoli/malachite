@@ -1,0 +1,382 @@
+// reader.js on a site export (client/reader/site.tsx): the <malachite-reader> element on a website's page (two on one
+// page; `chapter`, `title` and `icon`; a host stylesheet that must not reach in; links within it and out of it), the
+// iframe fallback (`?embed`, its keys, the message to the window around it, `?embed&bare`), and an exported page of its
+// own moving between pages without a reload. The export is a fixture in the shape server/site.ts writes (contents.json,
+// search.json, a page per note with its note in <article class="doc reader-doc">), served by a static server with
+// dist/site/ copied in; and a hub exported by server/site.ts, read by the same reader. Needs the built page and a Chrome, as keys.test.ts.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { after, before, test } from "node:test";
+import { type Browser, chromium, type Page } from "playwright-core";
+import { CONTENTS_SCHEMA, SEARCH_SCHEMA, withHeadingIds } from "../shared/reader/book.ts";
+import { Control } from "../server/control.ts";
+import { Hub } from "../server/hub.ts";
+import { Index } from "../server/noteIndex.ts";
+import { Sessions } from "../server/sessions.ts";
+import { exportSite } from "../server/site.ts";
+import { chrome, makeHub, skip, tempDir } from "./browser.ts";
+import { shoot } from "./shots.ts";
+
+const SITE = new URL("../dist/site/", import.meta.url);
+const skipped = skip || (!fs.existsSync(new URL("reader.js", SITE)) && "no dist/site/ (npm run build)");
+
+/** The fixture's pages: id, title, the note's HTML as the renderer gives it. */
+const PAGES: Record<string, string> = {
+  index: '<h1>Rig guide</h1><p>Read this first. Then <a href="getting-started.html">get started</a>.</p>',
+  "getting-started":
+    '<h1>Getting started</h1><h2>Install</h2><p>Install it.</p><h2>First run</h2><p>See <a href="stations/wiring.html#ports">the ports</a> and <a href="https://example.org/">the vendor</a>.</p>',
+  "stations/index": '<h1>Stations</h1><p>A station is one rig.</p><p><img src="images/rig.png" alt="rig"></p>',
+  "stations/placing": "<h1>Placing blocks</h1><p>Drag a block in.</p>",
+  "stations/wiring": `<h1>Wiring a station</h1><h2>Ports</h2><p>A port takes one flange coupling.</p>${"<p>A long section, for a heading to scroll to.</p>".repeat(40)}<h2>Wires</h2><p>Back to <a href="placing.html">placing</a>.</p>${"<p>More.</p>".repeat(40)}`,
+  glossary: "<h1>Glossary</h1><p>Port: where a wire goes.</p>",
+};
+const TITLES: Record<string, string> = {
+  index: "Rig guide",
+  "getting-started": "Getting started",
+  "stations/index": "Stations",
+  "stations/placing": "Placing blocks",
+  "stations/wiring": "Wiring a station",
+  glossary: "Glossary",
+};
+const CONTENTS = {
+  schema: CONTENTS_SCHEMA,
+  contents: {
+    root: {
+      id: "index",
+      title: "Rig guide",
+      path: "index.md",
+      kids: [
+        { id: "getting-started", title: "Getting started", path: "getting-started.md", number: "1" },
+        {
+          id: "stations/index",
+          title: "Stations",
+          path: "stations/index.md",
+          number: "2",
+          kids: [
+            { id: "stations/placing", title: "Placing blocks", path: "stations/placing.md", number: "2.1" },
+            { id: "stations/wiring", title: "Wiring a station", path: "stations/wiring.md", number: "2.2" },
+          ],
+        },
+      ],
+    },
+    other: [{ id: "glossary", title: "Glossary", path: "glossary.md" }],
+  },
+};
+// a 1×1 PNG, the page's picture and the embed's own icon
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+/** The fixture export under `dir/guide/`, reader.js and its files copied in, and the host pages beside it. */
+function writeSite(dir: string) {
+  const g = path.join(dir, "guide");
+  fs.cpSync(SITE, g, { recursive: true });
+  const put = (p: string, body: string | Buffer) => {
+    fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
+    fs.writeFileSync(path.join(dir, p), body);
+  };
+  for (const [id, note] of Object.entries(PAGES)) {
+    const up = "../".repeat(id.split("/").length - 1);
+    put(
+      `guide/${id}.html`,
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="malachite-reader" content="${up}">` +
+        `<title>${TITLES[id]} · Rig guide</title><link rel="stylesheet" href="${up}reader.css">` +
+        `<script type="module" src="${up}reader.js"></script></head><body>` +
+        `<article class="doc reader-doc" data-page="${id}">${withHeadingIds(note).html}</article></body></html>`,
+    );
+  }
+  put("guide/stations/images/rig.png", PNG);
+  put("guide/reader/contents.json", JSON.stringify(CONTENTS));
+  put(
+    "guide/reader/search.json",
+    JSON.stringify({
+      schema: SEARCH_SCHEMA,
+      pages: Object.entries(PAGES).map(([page, html]) => ({
+        page,
+        title: TITLES[page],
+        headings: [...html.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1]),
+        text: html.replace(/<[^>]*>/g, " "),
+      })),
+    }),
+  );
+  put("logo.png", PNG);
+  // a website's page: two readers, and a stylesheet of its own that must not reach into them
+  put(
+    "two.html",
+    `<!doctype html><html><head><meta charset="utf-8"><title>Host</title>
+<style>* { color: rgb(255, 0, 0) !important; font-family: serif !important; } h1 { display: none; } .pb-reader-bar { display: none; }
+body { margin: 0; display: grid; grid-template-columns: 1fr 1fr; }</style>
+<script type="module" src="/guide/reader.js"></script></head><body>
+<malachite-reader id="a" src="/guide/" page="getting-started" style="height:100vh"></malachite-reader>
+<malachite-reader id="b" src="guide" chapter="stations" title="Rig docs" icon="logo.png" style="height:100vh"></malachite-reader>
+</body></html>`,
+  );
+  put(
+    "frame.html",
+    `<!doctype html><html><head><meta charset="utf-8"><title>Frame</title></head><body style="margin:0">
+<script>window.heard = []; addEventListener("message", (e) => window.heard.push(e.data));</script>
+<iframe id="f" src="/guide/stations/wiring.html?embed&chapter=stations&title=Rig%20docs" style="width:1100px;height:700px;border:0"></iframe>
+<iframe id="bare" src="/guide/stations/wiring.html?embed&bare#wires" style="width:420px;height:600px;border:0"></iframe>
+</body></html>`,
+  );
+}
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".ttf": "font/ttf",
+};
+
+let dir = "",
+  server: http.Server,
+  url = "",
+  browser: Browser;
+before(async () => {
+  if (skipped) return;
+  dir = tempDir("malachite-site-");
+  writeSite(dir);
+  server = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+    if (p.endsWith("/")) p += "index.html";
+    const file = path.join(dir, path.normalize(p));
+    if (!file.startsWith(dir) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" });
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  browser = await chromium.launch({ executablePath: chrome });
+});
+after(async () => {
+  if (skipped) return;
+  await browser.close();
+  server.closeAllConnections();
+  await new Promise((r) => server.close(r));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const opened = async (width = 1600, height = 900): Promise<Page> => {
+  const page = await (await browser.newContext({ viewport: { width, height } })).newPage();
+  const failed: string[] = [];
+  page.on("pageerror", (e) => failed.push(String(e)));
+  page.on("response", (r) => r.status() >= 400 && failed.push(`${r.status()} ${r.url()}`));
+  Object.assign(page, { failed });
+  return page;
+};
+const failures = (page: Page) => (page as Page & { failed: string[] }).failed;
+
+test("<malachite-reader>: two on a page, chapter, title and icon, the host's styles kept out", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const page = await opened();
+  await page.goto(`${url}two.html`);
+  const a = page.locator("#a"),
+    b = page.locator("#b");
+  const docA = a.locator(".reader-doc"),
+    docB = b.locator(".reader-doc");
+  await docA.getByRole("heading", { name: "Getting started", level: 1 }).waitFor({ timeout: 15_000 });
+  await docB.getByRole("heading", { name: "Stations", level: 1 }).waitFor();
+
+  // A: the default bar, Malachite reader with the guide's name in the well; the whole contents
+  assert.match(await a.locator(".pb-reader-lockup").innerText(), /^Malachite\s*reader$/);
+  assert.equal(await a.locator(".ws-well .nm").innerText(), "Rig guide");
+  assert.match(
+    await a.getByRole("navigation", { name: "Contents" }).innerText(),
+    /^Introduction\s*Getting started\s*1\s*Stations\s*2\s*Other pages\s*Glossary$/i,
+  );
+  // its mark loads from beside reader.js, not beside the host page
+  const mark = a.locator(".pb-reader-lockup img.app-mark");
+  assert.match((await mark.getAttribute("src")) ?? "", /\/guide\/reader\/marks\/malachite\//);
+  assert.ok(await mark.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), "the mark loads");
+
+  // B: its own title and icon (the title attribute kept, not left as the host's tooltip), only the Stations chapter
+  assert.equal(await b.locator(".pb-reader-title").innerText(), "Rig docs");
+  assert.equal(await b.locator("img.pb-reader-icon").getAttribute("src"), `${url}logo.png`);
+  assert.equal(await page.locator("#b").getAttribute("title"), null);
+  assert.equal(await b.locator(".ws-well").count(), 0);
+  const tocB = await b.getByRole("navigation", { name: "Contents" }).innerText();
+  assert.match(tocB, /Placing blocks/);
+  assert.doesNotMatch(tocB, /Getting started|Glossary/);
+
+  // the host's stylesheet doesn't reach in: the bar shows, h1 shows, the note's ink isn't red, nor its face serif
+  assert.ok(await a.locator(".pb-reader-bar").isVisible());
+  const look = await docA
+    .locator("h1")
+    .evaluate((h) => ({ color: getComputedStyle(h).color, font: getComputedStyle(h).fontFamily }));
+  assert.notEqual(look.color, "rgb(255, 0, 0)");
+  assert.doesNotMatch(look.font, /^serif$/);
+  assert.match(look.font, /Funnel Display/);
+  // the fonts are declared on the host's document (a shadow root's @font-face isn't loaded), once for both
+  assert.equal(await page.locator("style[data-malachite-reader-fonts]").count(), 1);
+  assert.ok(await page.evaluate(() => document.fonts.check('16px "Funnel Display"')));
+  // and nothing of the reader's leaks out
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgba(0, 0, 0, 0)");
+
+  // a link to a page moves within the element; the host page stays where it is; a link out opens a new tab
+  const at = page.url();
+  assert.equal(await docA.getByRole("link", { name: "the vendor" }).getAttribute("target"), "_blank");
+  await docA.getByRole("link", { name: "the ports" }).click();
+  await docA.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor();
+  assert.equal(page.url(), at);
+  await a.getByText("page 5 of 5").waitFor();
+  // previous and next, within the element
+  await a.getByRole("navigation", { name: "Previous and next" }).locator("button.pv").click();
+  await docA.getByRole("heading", { name: "Placing blocks", level: 1 }).waitFor();
+  await shoot(page, "reader-element");
+  // B didn't move
+  await docB.getByRole("heading", { name: "Stations", level: 1 }).waitFor();
+  // its picture, from the export's folder
+  assert.equal(await docB.locator("img").getAttribute("src"), `${url}guide/stations/images/rig.png`);
+
+  // Ctrl B in A folds A's contents, not B's
+  await docA.locator("h1").click();
+  await page.keyboard.press("Control+b");
+  await a.locator(".pb-reader-contents.hidden").waitFor();
+  assert.equal(await b.locator(".pb-reader-contents.hidden").count(), 0);
+
+  // search (Ctrl K) in A, over the words of the pages
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("flange");
+  await a.getByText(/one flange coupling/).waitFor();
+  await page.keyboard.press("Enter");
+  await docA.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor();
+  assert.deepEqual(failures(page), []);
+});
+
+test("the iframe fallback: ?embed with its keys, the message out, and ?embed&bare", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const page = await opened(1600, 1400);
+  await page.goto(`${url}frame.html`);
+  const f = page.frameLocator("#f");
+  await f
+    .locator(".reader-doc")
+    .getByRole("heading", { name: "Wiring a station", level: 1 })
+    .waitFor({ timeout: 15_000 });
+  // the same reader, filling the frame: the bar with the query's title, the contents cut to the chapter
+  assert.equal(await f.locator(".pb-reader-title").innerText(), "Rig docs");
+  assert.doesNotMatch(await f.getByRole("navigation", { name: "Contents" }).innerText(), /Getting started/);
+  const box = await f.locator(".pb-reader").boundingBox();
+  assert.deepEqual([box?.x, box?.y, box?.width, box?.height], [0, 0, 1100, 700], "edge to edge");
+  // the window around it hears each page it shows
+  await page.waitForFunction(() => (window as unknown as { heard: unknown[] }).heard.length > 0);
+  await f.locator(".reader-doc").getByRole("link", { name: "placing" }).click();
+  await f.locator(".reader-doc").getByRole("heading", { name: "Placing blocks", level: 1 }).waitFor();
+  await page.waitForFunction(() =>
+    (window as unknown as { heard: { type: string; page: string }[] }).heard.some(
+      (m) => m.type === "malachite-reader:page" && m.page === "stations/placing",
+    ),
+  );
+  await shoot(page, "reader-embed");
+  // its address keeps the keys
+  const src = await page.locator("#f").evaluate((i: HTMLIFrameElement) => i.contentWindow?.location.href);
+  assert.match(src ?? "", /\/guide\/stations\/placing\.html\?embed&chapter=stations&title=Rig%20docs$/);
+
+  // bare: the page alone, no bar, contents, On this page or foot; its crumbs and previous and next stay
+  const bare = page.frameLocator("#bare");
+  await bare.locator(".reader-doc").getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor();
+  assert.equal(await bare.locator(".pb-reader-bar").count(), 0);
+  assert.equal(await bare.getByRole("navigation", { name: "Contents" }).count(), 0);
+  assert.equal(await bare.locator(".pb-reader-onpage").count(), 0);
+  assert.equal(await bare.locator(".pb-reader-foot").count(), 0);
+  assert.equal(await bare.getByRole("navigation", { name: "Previous and next" }).count(), 1);
+  // at its heading
+  const top = await bare.locator("#wires").evaluate((h) => {
+    const body = h.closest(".pb-reader-body") as HTMLElement;
+    return h.getBoundingClientRect().top - body.getBoundingClientRect().top;
+  });
+  assert.ok(top < 60, `#wires at the top (${top})`);
+  assert.deepEqual(failures(page), []);
+});
+
+test("an exported page: the reader over it, moving between pages without a reload, Back", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const page = await opened(1400, 900);
+  await page.goto(`${url}guide/index.html`);
+  const doc = page.locator(".reader-doc");
+  await page.getByRole("navigation", { name: "Contents" }).waitFor({ timeout: 15_000 });
+  await doc.getByRole("heading", { name: "Rig guide", level: 1 }).waitFor();
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+  await doc.getByRole("link", { name: "get started" }).click();
+  await doc.getByRole("heading", { name: "Getting started", level: 1 }).waitFor();
+  assert.equal(page.url(), `${url}guide/getting-started.html`);
+  await page.getByRole("navigation", { name: "Previous and next" }).locator("button.nx").click();
+  await doc.getByRole("heading", { name: "Stations", level: 1 }).waitFor();
+  assert.equal(page.url(), `${url}guide/stations/index.html`);
+  assert.equal(await doc.locator("img").getAttribute("src"), `${url}guide/stations/images/rig.png`);
+  await page.goBack();
+  await doc.getByRole("heading", { name: "Getting started", level: 1 }).waitFor();
+  assert.equal(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed), true, "no reload");
+  assert.equal(await page.title(), "Getting started · Malachite reader");
+  // opened at a page in a folder, the reader finds the export's root
+  await page.goto(`${url}guide/stations/wiring.html`);
+  await doc.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor();
+  await page.getByText("page 5 of 5").waitFor();
+  assert.deepEqual(failures(page), []);
+});
+
+test("a hub exported by the site export: the reader over its pages, its contents, a link, the hub's bar", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const hub = makeHub(path.join(dir, "hub"), { id: "h_sitereader", name: "Rig hub" });
+  const notes: Record<string, string> = {
+    ".malachite/reader.toml": 'title = "Rig handbook"\n',
+    "index.md": "# Rig guide\n\nRead this first.\n\n```toctree\n[[getting-started]]\n[[stations/index]]\n```\n",
+    "getting-started.md": "# Getting started\n\n## Install\n\nSee [[stations/wiring|the wiring]].\n",
+    "stations/index.md": "# Stations\n\nA station is one rig.\n\n```toctree\n[[wiring]]\n```\n",
+    "stations/wiring.md": "# Wiring a station\n\n## Ports\n\nA port takes one flange coupling.\n",
+    "glossary.md": "# Glossary\n\nPort: where a wire goes.\n",
+  };
+  for (const [p, t] of Object.entries(notes)) {
+    fs.mkdirSync(path.dirname(path.join(hub, p)), { recursive: true });
+    fs.writeFileSync(path.join(hub, p), t);
+  }
+  const h = new Hub(hub),
+    index = new Index(h);
+  index.build();
+  const sessions = new Sessions(
+    h,
+    new Control(path.join(dir, "none.sock"), false),
+    () => {},
+    (l, f) => index.resolve(l, f),
+  );
+  await exportSite({ hub: h, index, sessions }, path.join(dir, "exported"), fileURLToPath(SITE));
+
+  const page = await opened(1400, 900);
+  await page.goto(`${url}exported/stations/wiring.html`);
+  const doc = page.locator(".reader-doc");
+  const toc = page.getByRole("navigation", { name: "Contents" });
+  await toc.waitFor({ timeout: 15_000 });
+  await doc.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor();
+  assert.equal(await page.locator(".pb-reader-title").innerText(), "Rig handbook");
+  assert.match(
+    await toc.innerText(),
+    /^Introduction\s*Getting started\s*1\s*Stations\s*2\s*Wiring a station\s*2\.1\s*Other pages\s*Glossary$/i,
+  );
+  await page.getByText("page 4 of 4").waitFor();
+  await toc.getByText("Getting started").click();
+  await doc.getByRole("heading", { name: "Getting started", level: 1 }).waitFor();
+  assert.equal(page.url(), `${url}exported/getting-started.html`);
+  await doc.getByRole("link", { name: "the wiring" }).click();
+  await doc.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor();
+  assert.equal(page.url(), `${url}exported/stations/wiring.html`);
+  assert.deepEqual(failures(page), []);
+});

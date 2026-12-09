@@ -245,8 +245,8 @@ test("paperboat hub site gives the same folder", { skip }, async () => {
   assert.equal(JSON.parse(r.stdout).pages, 6);
   const direct = path.join(tmp, "site");
   await exportSite(open(root), direct, path.join(tmp, "no-dist"));
-  // the same pages and data (the build's reader.js, when there is one, is in the CLI's only)
-  const pagesOf = (d: string) => filesIn(d).filter((f) => !READER.includes(f) && !f.startsWith("reader/fonts/"));
+  // the same pages and data (the build's reader.js, its fonts and mark, when there is one, are in the CLI's only)
+  const pagesOf = (d: string) => filesIn(d).filter((f) => !READER.includes(f) && !/^reader\/(fonts|marks)\//.test(f));
   assert.deepEqual(
     pagesOf(viaCli).filter((f) => f !== MARK),
     pagesOf(direct).filter((f) => f !== MARK),

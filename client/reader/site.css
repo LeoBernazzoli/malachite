@@ -1,0 +1,4 @@
+/* reader.js's own rules (client/reader/site.tsx): the reader fills an exported page, the iframe of `?embed` or the
+   element, edge to edge; `?embed&bare` is the page alone, for F1's docs panel, with the gutter all round. */
+.mr-root { height: 100%; }
+.mr-bare .pb-reader-row { padding-left: var(--gutter); }

@@ -105,3 +105,47 @@ is its text only (the other note doesn't go with it); a link to the web stays a 
 (a long video) is left out of the page.
 
 In a Paperboat window it asks where to save the page; in a browser it downloads it.
+
+On a website
+------------
+
+A hub exported as a site (Ctrl K › Export hub as a site) is a folder of pages that read without script, and its
+``reader.js`` draws the reader over them: the contents, search, the narrow fit, and moving between pages without a
+reload. To show the reader inside a page of your own website, load ``reader.js`` from the export's folder and put a
+``<malachite-reader>`` element where it goes:
+
+.. code-block:: html
+
+   <script type="module" src="/simplicial/guide/reader.js"></script>
+   <malachite-reader src="/simplicial/guide/" page="stations/wiring" style="height:100vh"></malachite-reader>
+
+The element draws the whole reader, with the hub's bar, filling its box edge to edge; your page sets its size (640 px
+tall unless it says). It draws in a shadow root, so your page's styles don't reach into it and its styles don't leak
+out; only its fonts are declared on your page, as a shadow root can't declare them. Light or dark follows the system.
+A link to one of the hub's pages moves within the element; any other link opens in a new tab. Ctrl K (search) and
+Ctrl B (the contents) work while the focus is inside it, so two readers can sit on one page.
+
+``src``
+   The export's folder.
+``page``
+   The page shown first: a note's path in the hub without ``.md`` (``stations/wiring``); the start note when absent.
+``title``, ``icon``
+   The bar's title and icon for this site, in place of the hub's (Settings › Hub › Reader). ``icon`` is a square
+   picture's address, relative to your page.
+``chapter``
+   Limits the contents to one chapter's folder (``chapter="stations"``): that folder's index note and its pages.
+
+Where your page can't run a script, an ``iframe`` of an exported page with ``?embed`` draws the same reader filling
+the frame:
+
+.. code-block:: html
+
+   <iframe src="/simplicial/guide/stations/wiring.html?embed&chapter=stations" style="width:100%;height:100vh;border:0"></iframe>
+
+``title``, ``icon`` (relative to the export's folder) and ``chapter`` are query keys there. ``?embed&bare`` shows the
+page alone, without the bar, the contents, On this page or the foot (an app's F1 docs panel shows the docs this way).
+On every page it shows, an embedded page tells the window around it: it posts
+``{ type: "malachite-reader:page", page: "stations/wiring" }``.
+
+When the export is served from another origin than your page, its server must allow your page to read it (CORS:
+``Access-Control-Allow-Origin``) for the element; the iframe needs nothing.

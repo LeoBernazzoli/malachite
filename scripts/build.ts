@@ -1,4 +1,5 @@
-// Builds the page into dist/: the bundle (esbuild) and Malachite reader's (dist/reader/), its fonts, the app mark's frames (AppMark loads them
+// Builds the page into dist/: the bundle (esbuild), Malachite reader's (dist/reader/) and a site export's script
+// (dist/site/reader.js), its fonts, the app mark's frames (AppMark loads them
 // beside the bundle) and index.html; and the note renderer (shared/reader/render.ts) for Node, dist/render.js, which
 // the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle; and a note's
 // styles with their fonts inside, dist/note.css, for Export note as HTML. `--watch` rebuilds
@@ -102,13 +103,30 @@ const note: esbuild.BuildOptions = {
   loader: { ".woff2": "dataurl", ".woff": "empty", ".ttf": "empty" },
   logLevel: "warning",
 };
+// reader.js, the script of a site export, and its reader.css (client/reader/site.tsx): one file each, the fonts and
+// Malachite's mark in reader/ beside them, as the export takes dist/site/ (server/site.ts)
+// (the bar's still mark only: the reader's lockup doesn't fold)
+fs.mkdirSync(path.join(dist, "site", "reader", "marks", "malachite"), { recursive: true });
+fs.copyFileSync(
+  path.join(dist, "marks", "malachite", "rest.webp"),
+  path.join(dist, "site", "reader", "marks", "malachite", "rest.webp"),
+);
+const site: esbuild.BuildOptions = {
+  ...options,
+  entryPoints: { reader: path.join(root, "client/reader/site.tsx") },
+  outdir: path.join(dist, "site"),
+  assetNames: "reader/fonts/[name]-[hash]",
+  sourcemap: false,
+};
 if (process.argv.includes("--watch")) {
   await (await esbuild.context(options)).watch();
   await (await esbuild.context(render)).watch();
   await (await esbuild.context(note)).watch();
+  await (await esbuild.context(site)).watch();
   console.log("watching client/ and shared/ → dist/");
 } else {
   await esbuild.build(options);
   await esbuild.build(render);
   await esbuild.build(note);
+  await esbuild.build(site);
 }
