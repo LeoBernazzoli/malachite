@@ -56,16 +56,25 @@ test("a given map (--guides): its base URL for the guide it names; the others as
   assert.ok(!knownGuide("toString", g), "an object's own keys only");
 });
 
-test("the guides file: a JSON object of https base URLs, else refused with why", () => {
+test("the guides file: each guide's https base URL and its export, else refused with why", () => {
   const dir = tempDir("malachite-guides-");
   const file = (name: string, text: string) => {
     fs.writeFileSync(path.join(dir, name), text);
     return path.join(dir, name);
   };
-  assert.deepEqual(readGuides(undefined), { unreleased: false });
-  assert.deepEqual(readGuides(file("good.json", '{"paperboat":"https://example.org/p/0.4/"}'), true), {
-    urls: { paperboat: "https://example.org/p/0.4/" },
+  assert.deepEqual(readGuides(undefined), { unreleased: false, exports: {} });
+  const good = file(
+    "good.json",
+    JSON.stringify({
+      paperboat: "https://example.org/p/0.4/",
+      julix: { url: "https://example.org/j/", export: "out/julix" },
+      develop: { export: "/srv/develop" },
+    }),
+  );
+  assert.deepEqual(readGuides(good, true), {
+    urls: { paperboat: "https://example.org/p/0.4/", julix: "https://example.org/j/" },
     unreleased: true,
+    exports: { julix: path.join(dir, "out/julix"), develop: "/srv/develop" }, // relative to the file
   });
   const refused = (f: string, why: RegExp) =>
     assert.throws(
@@ -78,6 +87,9 @@ test("the guides file: a JSON object of https base URLs, else refused with why",
   refused(file("http.json", '{"paperboat":"http://example.org/"}'), /paperboat: its base URL must be an https/);
   refused(file("js.json", '{"paperboat":"javascript:alert(1)"}'), /must be an https/);
   refused(file("name.json", '{"Paper Boat":"https://example.org/"}'), /Paper Boat: a guide's name/);
+  refused(file("empty.json", '{"julix":{}}'), /julix: give its base URL, or/);
+  refused(file("num.json", '{"julix":4}'), /julix: give its base URL, or/);
+  refused(file("export.json", '{"julix":{"export":3}}'), /julix: its export must be a folder/);
 });
 
 test("the editor keeps a pb: link as written and shows its address; any other scheme still isn't a link", () => {

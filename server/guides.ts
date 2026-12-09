@@ -1,14 +1,22 @@
 // The site export's guides (`paperboat hub site … --guides <file> [--unreleased]`): where each guide of the docs site
-// is for this build, so a `pb:` link goes there (shared/reader/guides.ts). The website writes the file, a JSON object
-// of each guide to its base URL: `{ "paperboat": "https://paperboatlab.org/docs/paperboat/0.4/" }`.
+// is for this build, so a `pb:` link goes there (shared/reader/guides.ts), and where its export is on this computer,
+// so `--check` can look at the page and the heading a link names. The website writes the file, a JSON object of each
+// guide to its base URL, or to `{ "url": …, "export": … }` with its exported folder (relative to the file):
+//   { "paperboat": "https://paperboatlab.org/docs/paperboat/0.4/",
+//     "simplicial": { "url": "https://paperboatlab.org/docs/simplicial/0.9/", "export": "out/simplicial" } }
 import fs from "node:fs";
-import { say } from "../shared/messages.ts";
+import path from "node:path";
+import { CONTENTS_SCHEMA, SEARCH_SCHEMA, slug } from "../shared/reader/book.ts";
 import type { Guides } from "../shared/reader/guides.ts";
+import { say } from "../shared/messages.ts";
 import { HubError } from "./hub.ts";
 
-/** The guides file at `file` read, with `unreleased` (a next build: a guide it doesn't name is its `next/`). */
-export function readGuides(file: string | undefined, unreleased = false): Guides {
-  if (!file) return { unreleased };
+/** The guides of a build: their base URLs, and the exports `--check` reads (absolute folders), by guide. */
+export type SiteGuides = Guides & { exports?: Record<string, string> };
+
+/** The guides file at `file` read, with `unreleased` (a next build: a guide it gives no URL is its `next/`). */
+export function readGuides(file: string | undefined, unreleased = false): SiteGuides {
+  if (!file) return { unreleased, exports: {} };
   const bad = (why: string) => new HubError(say("malachite.msg.site-guides-bad", { file, why }));
   let j: unknown;
   try {
@@ -17,12 +25,84 @@ export function readGuides(file: string | undefined, unreleased = false): Guides
     throw bad((e as NodeJS.ErrnoException).code === "ENOENT" ? "no such file" : (e as Error).message);
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) throw bad("it isn't a JSON object of guides");
-  const urls: Record<string, string> = {};
-  for (const [guide, url] of Object.entries(j)) {
+  const urls: Record<string, string> = {},
+    exports: Record<string, string> = {};
+  for (const [guide, v] of Object.entries(j)) {
     if (!/^[a-z][a-z\d-]*$/.test(guide)) throw bad(`${guide}: a guide's name is lower case letters, digits and -`);
-    if (typeof url !== "string" || !/^https:\/\/[^/\s]+/i.test(url))
-      throw bad(`${guide}: its base URL must be an https address`);
-    urls[guide] = url;
+    const o: { url?: unknown; export?: unknown } =
+      typeof v === "string" ? { url: v } : v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    if (o.url === undefined && o.export === undefined)
+      throw bad(`${guide}: give its base URL, or { "url": …, "export": … }`);
+    if (o.url !== undefined) {
+      if (typeof o.url !== "string" || !/^https:\/\/[^/\s]+/i.test(o.url))
+        throw bad(`${guide}: its base URL must be an https address`);
+      urls[guide] = o.url;
+    }
+    if (o.export !== undefined) {
+      if (typeof o.export !== "string" || !o.export.trim()) throw bad(`${guide}: its export must be a folder`);
+      exports[guide] = path.resolve(path.dirname(file), o.export);
+    }
   }
-  return { urls, unreleased };
+  return { urls, unreleased, exports };
+}
+
+/** What a guide's export says it has: its pages (by id, "" its start) and each page's heading ids. */
+export type GuideExport = { pages: Set<string>; headings: Map<string, Set<string>> };
+
+/** A guide's export at `folder` read (its reader/contents.json and reader/search.json, and the headings its
+ *  reader/help.json names), or why it can't be. */
+export function readExport(folder: string): GuideExport | { bad: string } {
+  const json = (name: string, schema: string) => {
+    const f = path.join(folder, "reader", name);
+    let j: { schema?: unknown };
+    try {
+      j = JSON.parse(fs.readFileSync(f, "utf8"));
+    } catch (e) {
+      throw new Error(
+        `reader/${name}: ${(e as NodeJS.ErrnoException).code === "ENOENT" ? "not there" : (e as Error).message}`,
+      );
+    }
+    if (j?.schema !== schema) throw new Error(`reader/${name}: not ${schema}`);
+    return j;
+  };
+  try {
+    type Entry = { id?: unknown; kids?: Entry[] };
+    const contents = json("contents.json", CONTENTS_SCHEMA) as { contents?: { root?: Entry; other?: Entry[] } };
+    const search = json("search.json", SEARCH_SCHEMA) as { pages?: { page?: unknown; headings?: unknown }[] };
+    const pages = new Set<string>([""]),
+      headings = new Map<string, Set<string>>();
+    const walk = (e: Entry | undefined) => {
+      if (!e) return;
+      if (typeof e.id === "string") pages.add(e.id);
+      for (const k of Array.isArray(e.kids) ? e.kids : []) walk(k);
+    };
+    walk(contents.contents?.root);
+    for (const e of Array.isArray(contents.contents?.other) ? contents.contents.other : []) walk(e);
+    for (const p of Array.isArray(search.pages) ? search.pages : []) {
+      if (typeof p?.page !== "string") continue;
+      pages.add(p.page);
+      // each heading's id as the export gives it (book.ts withHeadingIds): its slug, a second one -2
+      const ids = new Set<string>();
+      for (const h of Array.isArray(p.headings) ? p.headings : []) {
+        if (typeof h !== "string") continue;
+        let id = slug(h);
+        for (let n = 2; ids.has(id); n++) id = `${slug(h)}-${n}`;
+        ids.add(id);
+      }
+      headings.set(p.page, ids);
+    }
+    // a reference block's message sections: their heading's id is the help id, as help.json says (optional)
+    try {
+      const help = JSON.parse(fs.readFileSync(path.join(folder, "reader", "help.json"), "utf8"))?.help;
+      for (const at of help && typeof help === "object" ? Object.values(help) : []) {
+        const [page, heading] = typeof at === "string" ? at.split(/#(.*)/s) : [];
+        if (page !== undefined && heading) headings.get(page)?.add(heading);
+      }
+    } catch {
+      /* no help.json: the headings search.json gives */
+    }
+    return { pages, headings };
+  } catch (e) {
+    return { bad: (e as Error).message };
+  }
 }

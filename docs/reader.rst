@@ -143,11 +143,13 @@ an error (the export is written all the same). ``--json`` gives them as ``proble
 - a help id that isn't one (``<app>.<kind>.<name>``: letters, digits and ``-`` between the dots), as it names a file,
   ``help/<id>.html``;
 - a note or a folder at the hub's root named ``help`` or ``reader``: those are the export's own;
+- a link into another guide (``pb:``) to a guide the site hasn't, and, with that guide's export given, to a
+  page or a heading it hasn't (Links between guides, below);
 - a picture named ``…-light`` without its ``…-dark`` twin beside it, or the reverse (``shots/run-light.webp``,
   ``shots/run-dark.webp``), and a picture in the hub's ``shots/`` folder that no page shows.
 
 It warns of a note in no toctree (an Other page, allowed, listed apart or hidden as the hub says), of a
-link into another guide (``[text](pb:simplicial/blocks)``: it isn't checked without that guide's export),
+link into another guide whose export isn't given (``[text](pb:simplicial/blocks)``: see Links between guides),
 and of a ``kit.msg.*`` id no page documents.
 
 Links between guides
@@ -180,6 +182,18 @@ draw it as a web link to that page, and a click opens it in the browser:
 .. code-block:: console
 
    $ malachite hub site docs/ _site/ --unreleased --guides guides.json --check
+
+**Checking them.** ``--check`` fails on a link to a guide the site hasn't (nor the guides file). A guide's
+value in the guides file may also give its exported folder (relative to the file), ``{ "url": …, "export":
+"out/simplicial" }``: the check then reads that export's ``reader/contents.json``, ``reader/search.json`` and
+``reader/help.json`` (a message section's heading) and fails on a link to a page it hasn't, or to a heading
+that page hasn't. A link into a guide whose export
+isn't given is a warning: it isn't checked.
+
+.. code-block:: json
+
+   { "paperboat": { "url": "https://paperboatlab.org/docs/paperboat/0.4/", "export": "out/paperboat" },
+     "simplicial": { "export": "out/simplicial" } }
 
 Exporting a note as HTML
 ------------------------

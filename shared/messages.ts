@@ -1381,7 +1381,7 @@ export const MESSAGES = msg([
     title: "--guides {file}: {why}",
     params: { file: "the guides file given", why: "what is wrong with it" },
     meaning:
-      "The guides file maps each guide to its base URL for this build, an https address; this one can't be read so.",
+      'The guides file maps each guide to its base URL for this build (an https address), or to { "url": …, "export": … } with that guide\'s exported folder for --check; this one can\'t be read so.',
     fix: 'Give a JSON object such as { "paperboat": "https://paperboatlab.org/docs/paperboat/0.4/" }.',
   },
   {

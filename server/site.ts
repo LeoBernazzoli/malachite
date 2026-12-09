@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { PAGE_ROUTE, servePage } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
 import { bookContents, pageId, pagePath, slug, withHeadingIds } from "../shared/reader/book.ts";
-import { guideBase, PLATFORM, type Guides } from "../shared/reader/guides.ts";
+import { guideBase, PLATFORM } from "../shared/reader/guides.ts";
 import { neighbours, type Contents, type Entry } from "../shared/reader/contents.ts";
 import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
@@ -23,6 +23,7 @@ import { Index } from "./noteIndex.ts";
 import { readerContents, readerPage, readerSearch } from "./reader.ts";
 import { readerConf } from "./readerConf.ts";
 import { Sessions } from "./sessions.ts";
+import type { SiteGuides } from "./guides.ts";
 import {
   checkSite,
   HELP_NAME,
@@ -189,8 +190,8 @@ pages without a reload. Opening the pages from file:// shows them, but search ne
 Exported again, the folder is replaced (.malachite-site lists what the export wrote).
 `;
 
-/** How an export is built: where the other guides are, for a `pb:` link (`--guides`, `--unreleased`). */
-export type SiteOptions = { guides?: Guides };
+/** How an export is built: where the other guides are, for a `pb:` link and its check (`--guides`, `--unreleased`). */
+export type SiteOptions = { guides?: SiteGuides };
 
 /** Exports the hub to `folder` (absolute): the pages, their files, the reader's script and its data. */
 export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so: SiteOptions = {}): Promise<Exported> {
@@ -322,6 +323,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     misses,
     headings,
     shown,
+    guides: so.guides,
   });
   return { folder, pages: pages.length, files, problems };
 }

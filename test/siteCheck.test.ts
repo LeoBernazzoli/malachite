@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { readGuides } from "../server/guides.ts";
 import { Hub, type HubError } from "../server/hub.ts";
 import { RENDER_JS } from "../server/reader.ts";
 import { MARK, siteOf } from "../server/site.ts";
@@ -300,4 +301,116 @@ test("--check: the clean hub passes; each problem's hub fails with its message",
       `${f.name}: ${cli.stderr}`,
     );
   }
+});
+
+/** Two other guides, exported: what `pb:` links are checked against (`--guides` with each one's export). */
+const PLATFORM: Record<string, string> = {
+  "index.md": "# Paperboat\n\n```toctree\n[[reference/interface]]\n```\n",
+  "reference/interface.md": "# The interface\n\n## The bar\n\nIt holds the menus.\n\n## Panels\n\n### The bar\n",
+};
+const TOOLKIT: Record<string, string> = {
+  "index.md": "# Simplicial\n\n```toctree\n[[blocks]]\n```\n",
+  "blocks.md": "# Blocks\n\n## Ports and wires\n",
+  "glossary.md": "# Glossary\n\n## Station\n", // an Other page: in the export, so a link to it is good
+};
+
+test("--check with the guides' exports: a good link, a missing page, a missing heading, an unknown guide", {
+  skip,
+}, async () => {
+  const tmp = tempDir("malachite-guides-check-");
+  await siteOf(write(path.join(tmp, "paperboat"), PLATFORM), path.join(tmp, "out/paperboat"), "/no-dist");
+  await siteOf(write(path.join(tmp, "simplicial"), TOOLKIT), path.join(tmp, "out/simplicial"), "/no-dist");
+  const guidesFile = write(path.join(tmp, "site"), {
+    "guides.json": JSON.stringify({
+      paperboat: { url: "https://paperboatlab.org/docs/paperboat/0.4/", export: "../out/paperboat" },
+      simplicial: { export: "../out/simplicial" },
+    }),
+  });
+  const guides = readGuides(path.join(guidesFile, "guides.json"), true);
+  // a message section of a reference block: its heading's id is its help id, which help.json names
+  const help = path.join(tmp, "out/paperboat/reader/help.json");
+  const h = JSON.parse(fs.readFileSync(help, "utf8"));
+  h.help["kit.msg.saved"] = "reference/interface#kit.msg.saved";
+  fs.writeFileSync(help, JSON.stringify(h));
+  const page = (links: string) =>
+    `---\nhelp: rig.panel.wires\n---\n# Wiring a station\n\n![[stations/images/rig.png]]\n\n${links}\n`;
+  const run = async (name: string, links: string) => {
+    const root = write(write(path.join(tmp, name), DOCS), { "stations/wiring.md": page(links) });
+    const r = await siteOf(root, path.join(tmp, `${name}-site`), "/no-dist", { guides });
+    return { root, html: fs.readFileSync(path.join(tmp, `${name}-site`, "stations/wiring.html"), "utf8"), r };
+  };
+
+  // good: a page and its heading (a second "The bar" is the-bar-2), a guide's start, an Other page, a page alone, a
+  // message section
+  const good = await run(
+    "good",
+    "[the bar](pb:paperboat/reference/interface#the-bar), [the panels' bar](pb:paperboat/reference/interface#the-bar-2), [the guide](pb:simplicial), [stations](pb:simplicial/glossary#station), [blocks](pb:simplicial/blocks), [saved](pb:paperboat/reference/interface#kit.msg.saved)",
+  );
+  assert.deepEqual(good.r.problems, []);
+  assert.match(
+    good.html,
+    /href="https:\/\/paperboatlab\.org\/docs\/paperboat\/0\.4\/reference\/interface\.html#the-bar"/,
+  );
+  assert.match(good.html, /href="https:\/\/paperboatlab\.org\/docs\/simplicial\/next\/blocks\.html"/, "--unreleased");
+
+  const bad: [string, string, string, RegExp][] = [
+    [
+      "page",
+      "[x](pb:simplicial/wires)",
+      "guide-page",
+      /^error: stations\/wiring\.md: pb:simplicial\/wires: the simplicial guide has no page wires$/,
+    ],
+    [
+      "heading",
+      "[x](pb:paperboat/reference/interface#the-menus)",
+      "guide-heading",
+      /^error: stations\/wiring\.md: pb:paperboat\/reference\/interface#the-menus: paperboat's page reference\/interface has no heading #the-menus$/,
+    ],
+    [
+      "unknown",
+      "[x](pb:sails/rigging)",
+      "guide-unknown",
+      /^error: stations\/wiring\.md: pb:sails\/rigging: no guide sails on the site$/,
+    ],
+    [
+      "malformed",
+      "[x](pb:/rigging)",
+      "guide-link-bad",
+      /^error: stations\/wiring\.md: pb:\/rigging: not a link into a guide/,
+    ],
+  ];
+  const bin = path.join(import.meta.dirname, "..", "bin", "malachite");
+  for (const [name, links, kind, says] of bad) {
+    const { root, r } = await run(name, links);
+    assert.deepEqual(
+      r.problems.map((p: SiteProblem) => [p.level, p.kind]),
+      [["error", kind]],
+      `${name}: ${JSON.stringify(r.problems)}`,
+    );
+    // the CLI, given the guides file: says it and fails
+    const cli = spawnSync(
+      bin,
+      ["hub", "site", root, path.join(tmp, `cli-${name}`), "--check", "--guides", path.join(guidesFile, "guides.json")],
+      { env: { ...process.env, HOME: tmp, PAPERBOAT_HOME: path.join(tmp, "home") }, encoding: "utf8" },
+    );
+    assert.equal(cli.status, 1, `${name}: ${cli.stderr}`);
+    assert.ok(
+      cli.stderr.split("\n").some((l) => says.test(l)),
+      `${name}: ${cli.stderr}`,
+    );
+  }
+
+  // an export that isn't one: said once, its links not checked further
+  const broken = readGuides(
+    write(path.join(tmp, "broken"), { "guides.json": JSON.stringify({ simplicial: { export: "nowhere" } }) }) +
+      "/guides.json",
+  );
+  const root = write(write(path.join(tmp, "broken-hub"), DOCS), {
+    "stations/wiring.md": page("[a](pb:simplicial/blocks) [b](pb:simplicial/wires)"),
+  });
+  const r = await siteOf(root, path.join(tmp, "broken-site"), "/no-dist", { guides: broken });
+  assert.deepEqual(
+    r.problems.map((p: SiteProblem) => [p.kind, p.message]),
+    [["guide-export", "the simplicial guide's export can't be read: reader/contents.json: not there"]],
+  );
 });

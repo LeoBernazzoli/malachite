@@ -9,7 +9,8 @@
 //   help/<id>.html);
 // - a note or folder at the hub's root named `help` or `reader`: the export's own folders;
 // - a `reference` block naming no kind, a file the hub hasn't, or a file of another schema (the renderer says which);
-// - a link into another guide (`pb:`) warns: step 11.5 resolves and checks them against the other guides' exports;
+// - a link into another guide (`pb:<guide>/<page>#<heading>`): a guide the site hasn't (nor `--guides`) fails; with
+//   that guide's export given (`--guides`, server/guides.ts), a page or a heading it hasn't fails; without, it warns;
 // - pictures, as pbcheck.py checked screenshots: a `-light` picture without its `-dark` twin, or the reverse
 //   (shared/reader/pairs.ts), and a picture in the hub's `shots/` folder that no page shows.
 import fs from "node:fs";
@@ -17,6 +18,8 @@ import path from "node:path";
 import { pageId, slug } from "../shared/reader/book.ts";
 import { problemText, type Contents } from "../shared/reader/contents.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
+import { guideLink, knownGuide } from "../shared/reader/guides.ts";
+import { readExport, type GuideExport, type SiteGuides } from "./guides.ts";
 import type { Hub } from "./hub.ts";
 import { parse } from "./note.ts";
 import { TYPES } from "./responses.ts";
@@ -106,6 +109,8 @@ export function checkSite(o: {
   shown: Set<string>;
   /** The help ids of the pages' reference blocks' message sections. */
   sections?: Section[];
+  /** The other guides, and their exports to check `pb:` links against (`--guides`). */
+  guides?: SiteGuides;
 }): SiteProblem[] {
   const out: SiteProblem[] = [];
   const err = (p: Omit<SiteProblem, "level">) => out.push({ level: "error", ...p });
@@ -126,6 +131,44 @@ export function checkSite(o: {
     });
   }
 
+  // links into other guides: to a guide the site has, and with its export given, to a page and a heading it has
+  const exports = new Map<string, GuideExport | { bad: string }>();
+  const guide = (m: Miss) => {
+    const l = guideLink(m.target);
+    const at = { note: m.from };
+    if (!l)
+      return err({
+        kind: "guide-link-bad",
+        ...at,
+        message: `${m.target}: not a link into a guide (pb:<guide>/<page>)`,
+      });
+    if (!knownGuide(l.guide, o.guides))
+      return err({ kind: "guide-unknown", ...at, message: `${m.target}: no guide ${l.guide} on the site` });
+    const folder = o.guides?.exports?.[l.guide];
+    if (!folder)
+      return warn({
+        kind: "guide-link",
+        ...at,
+        message: `${m.target}: a link into another guide, not checked without that guide's export`,
+      });
+    if (!exports.has(l.guide)) {
+      const x = readExport(folder);
+      exports.set(l.guide, x);
+      if ("bad" in x)
+        err({ kind: "guide-export", note: folder, message: `the ${l.guide} guide's export can't be read: ${x.bad}` });
+    }
+    const x = exports.get(l.guide)!;
+    if ("bad" in x) return;
+    if (!x.pages.has(l.page))
+      return err({ kind: "guide-page", ...at, message: `${m.target}: the ${l.guide} guide has no page ${l.page}` });
+    if (l.heading && !x.headings.get(l.page)?.has(l.heading))
+      err({
+        kind: "guide-heading",
+        ...at,
+        message: `${m.target}: ${l.guide}'s page ${l.page || "(its start)"} has no heading #${l.heading}`,
+      });
+  };
+
   // links and embeds to nothing; links into other guides
   const said = new Set<string>();
   for (const m of o.misses) {
@@ -133,12 +176,7 @@ export function checkSite(o: {
     if (said.has(key)) continue;
     said.add(key);
     if (m.kind === "reference") err({ kind: "reference", note: m.from, message: `${m.target}: ${m.why}` });
-    else if (m.kind === "guide")
-      warn({
-        kind: "guide-link",
-        note: m.from,
-        message: `${m.target}: a link into another guide, not checked without that guide's export`,
-      });
+    else if (m.kind === "guide") guide(m);
     else
       err({
         kind: m.kind === "embed" ? "embed-to-nothing" : "link-to-nothing",
