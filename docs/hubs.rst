@@ -9,12 +9,15 @@ example stays read-only, to cells too (:doc:`cells`, Where a cell's files go).
 The hub's settings
 ------------------
 
+.. help-id:: malachite.dialog.rename-hub
+
 ``.malachite/hub.toml`` holds the settings that travel with the hub: ``id`` (how it is found again
 after a rename or a move), ``name``, ``schema``, ``author``, ``created``, ``keep`` and ``ignore`` (what
 is never versioned, nor shown in the file tree, the index, search or the graph: Git's patterns, such as
 ``stations/*/build/`` for a build folder). Change them in Settings › Hub or with ``paperboat hub config``; don't edit the
 file by hand. A ``hub.toml`` at the hub's root (schema 1) moves into ``.malachite/`` when the hub
-opens.
+opens. Renaming the hub in Settings › Hub (or ``paperboat hub rename``) changes the name every app shows; the
+folder keeps its name.
 
 **out/ is not versioned.** A new hub's ``ignore`` is ``.malachite/out/ out/ *.tmp``: an ``out/`` folder
 anywhere in the hub (where Articula and Julix export an FMU, a linear model, a gain) holds generated
@@ -29,8 +32,8 @@ deleted while no Malachite has the hub open (``serving.pid`` tells ``hub move`` 
 How Malachite reader shows the hub
 ----------------------------------
 
-``.malachite/reader.toml`` says how Malachite reader shows the hub, as a book: in Read mode, in a site
-exported from it and in an embed of that site. It belongs to the hub as ``hub.toml`` does: it travels
+From 0.4.0, ``.malachite/reader.toml`` says how Malachite reader shows the hub, as a book: in the reader's window
+(Ctrl K › Open in reader), in a site exported from it and in an embed of that site (:doc:`reader`). It belongs to the hub as ``hub.toml`` does: it travels
 with the hub, is versioned, is kept when you copy an example, and All files shows it. Every key is
 optional, and a hub without the file reads with the defaults:
 
@@ -122,6 +125,9 @@ in the bar's hub menu and in ``paperboat hub list``.
 
 A hub's packages
 ----------------
+
+.. help-id:: malachite.panel.hub-needs malachite.dialog.hub-question malachite.dialog.make-package
+   malachite.dialog.remove-hub
 
 ``.malachite/hub.toml [packages]`` lists the packages a hub relies on:
 

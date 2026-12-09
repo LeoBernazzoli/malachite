@@ -29,10 +29,10 @@ Launcher's Hubs page does the same, one to one. Picking the hub to work in is th
    * - ``hub restore <hub> <version> [<path>]``
      - Bring back a version; the current one is kept too
    * - ``hub site <hub> <folder> [--check] [--json] [--guides <file>] [--unreleased] [--version <v>] [--site <url>] [--search <url>]``
-     - Export a hub (a known one, or any folder) as a site: a folder of pages any static server shows;
-       ``--check`` fails on broken links and contents; ``--guides`` and ``--unreleased`` say where ``pb:``
+     - Export a hub as a site: a folder of pages any static server shows (:doc:`reader`). From the next
+       release: a hub that is any folder, and ``--check`` fails on broken links and contents; ``--guides`` and ``--unreleased`` say where ``pb:``
        links to other guides go; ``--version``, ``--unreleased``, ``--site`` and ``--search`` say what a docs build
-       is (:doc:`reader`)
+       is
    * - ``hub trust <hub>``
      - Trust a hub: its own packages install when it opens, without asking
    * - ``hub untrust <hub>``
@@ -48,6 +48,16 @@ any other hub asks first. Trust is kept in your settings, ``$PAPERBOAT_HOME/trus
 never in the hub, so a hub can't trust itself. It is the hub's folder (as it really is, links resolved) and its id
 together: a ``hub.toml`` can claim any id, and a copy of a trusted hub in another folder isn't trusted. ``hub move``
 takes the trust with the hub, ``hub remove`` forgets it, and ``hub list --json`` and ``hub show`` say it.
+
+Keys and commands in the window
+-------------------------------
+
+Malachite's own keys and the commands of its menus and of :kbd:`Ctrl K`, as this version has them. From 0.4.0, Ctrl K also
+has **Open in reader**, **Export hub as a site…** and **Export note as HTML…** (:doc:`reader`).
+
+.. pb-reference:: keys
+
+.. pb-reference:: commands
 
 Templates
 ---------

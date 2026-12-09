@@ -12,6 +12,27 @@ and Python runtimes too.
 
 A folder named on the command line opens as a hub: its settings are written on first open.
 
+Start
+-----
+
+.. help-id:: malachite.page.start malachite.dialog.connect-hub malachite.dialog.new-hub malachite.dialog.not-a-hub
+   malachite.dialog.typed-path
+
+Without a folder, Malachite opens on the **Start** page: Open a hub… (the hubs this machine knows),
+New hub…, Open folder… and Open file…, and the hubs and notes you opened last. Malachite works in hubs
+only: a plain folder asks whether to make it a hub (its files stay where they are) or to open one of
+your hubs. A note opened from outside the hub switches to the hub it lies in.
+
+**Open a hub…** (File, or the hub's menu in the bar) lists the hubs this machine knows, with **New hub…**. **New
+hub…** asks a name, makes the hub in ``~/Documents/paperboat`` (as Settings › Malachite › New hubs says) and works in
+it. In a Paperboat window, Open folder… and Open file… open the system's dialog; in a browser they take
+a typed path.
+
+Examples
+--------
+
+.. help-id:: malachite.panel.example-banner malachite.dialog.example-offer
+
 To try it on an example hub, press Ctrl K and pick **Open example: Tank Lab** (or run
 ``paperboat example open malachite/tank-lab``): it opens where it is, in a new window, with a line at the
 top saying it is an example. An example is read-only: its notes don't take typing, and nothing saves,
@@ -28,13 +49,10 @@ of packages you don't have yet are listed after the rest, under **Examples in pa
 (``paperboat example list --app malachite --index``; it needs Paperboat 0.5.0 or later). Opening one says what its
 package adds and offers **Install and open**: the package installs for you, then the example opens.
 
-Without a folder, Malachite opens on the **Start** page: Open a hub… (the hubs this machine knows),
-New hub…, Open folder… and Open file…, and the hubs and notes you opened last. Malachite works in hubs
-only: a plain folder asks whether to make it a hub (its files stay where they are) or to open one of
-your hubs. A note opened from outside the hub switches to the hub it lies in.
-
 The window
 ----------
+
+.. help-id:: malachite.panel.rail
 
 The bar holds the menus (File, Edit, View, Note, Help; every item is in the command search too, Ctrl K)
 and, after them, the hub you work in: its menu switches to another hub, makes a new one or closes this
@@ -47,11 +65,15 @@ one you opened last kept while it fits. A folded panel opened again (its slim ba
 lies over the note without squeezing it; :kbd:`Escape` or a click in the note folds it again. Widen the window and
 the panels come back as you left them.
 
+The rail, at the window's left edge, has Malachite's pages: **Notes** (:kbd:`Alt 1`), **Views** (:kbd:`Alt 2`),
+**Graph** (:kbd:`Alt 3`) and **Log** (:kbd:`Alt 4`) (:doc:`notes`), and at its foot **Search** (:kbd:`Ctrl K`),
+**Settings** (:kbd:`Ctrl ,`) and **Help** (About Malachite).
+
 When the bar's keys no longer fit (it is measured, not set at a fixed width), they show their icons only: **New note**
 loses its label, the hub's well shows its glyph, and each key names itself and its keys in a tooltip when the pointer
 rests on it. The menus become one **Menu** key, each menu a submenu of it; :kbd:`Alt` alone or :kbd:`F10` opens it,
 its first item focused. Still short of room, the word *Malachite* goes too and Malachite's mark stays. In a window wide
-enough for the full bar nothing changes. The keys:
+enough for the full bar nothing changes. From 0.4.0 the bar fits at every interface scale, Compact included. The keys:
 
 .. list-table::
    :header-rows: 1
@@ -81,8 +103,14 @@ enough for the full bar nothing changes. The keys:
        script in Julix
    * - Ctrl K
      - Search the hub, run a command or open an example (on Start too)
+   * - Ctrl F
+     - Find and replace… in the note
+   * - Alt 1, Alt 2, Alt 3, Alt 4
+     - The pages: Notes, Views, Graph, Log
    * - Ctrl B, Ctrl Alt B
      - Show or hide the files and the links
+   * - Ctrl =, Ctrl -, Ctrl 0
+     - The note's text bigger, smaller, at its usual size (Notes › Text size)
    * - Alt, F10
      - Open the Menu key, in a bar too narrow for the menus (Alt pressed and released alone)
    * - Ctrl Shift F
@@ -100,9 +128,10 @@ enough for the full bar nothing changes. The keys:
      - Settings
    * - Ctrl /
      - Keyboard shortcuts: every key, in Settings › Shortcuts
+   * - F1
+     - Malachite's docs: on a panel, a page or a dialog, its section here (Help, below). From 0.4.0
 
-In a browser, Open folder… and Open file… take a typed path; in a Paperboat window they open the
-system's dialog.
+Every key and every command, as this release has them, are in :doc:`commands` (Keys and commands in the window).
 
 **Screenshots** (from 0.4.0). **View › Screenshot and annotate…** (:kbd:`Alt S`, or :kbd:`Ctrl K`)
 takes a screenshot of the window, a panel or a region, light, dark or both, to mark up in the annotate window and copy
@@ -122,19 +151,60 @@ The capture dialog, the tools and their keys, Retake and the scene file are the 
 `Take and annotate a screenshot <https://paperboatlab.org/paperboat/dev/user/screenshots.html>`_ in Paperboat's user
 manual.
 
-**When Malachite stops.** A window whose Malachite stopped (``paperboat app stop malachite``, or its session ended)
+Search
+~~~~~~
+
+.. help-id:: malachite.dialog.search
+
+**Search** (:kbd:`Ctrl K`, or the rail's Search) finds the hub's notes and files and runs any command of the menus,
+each with its keys; its scopes are All, Notes, Files and Commands. **Open example: <name>** opens an example
+(Examples, above). On Start, with no hub open, it runs a command or opens an example.
+
+Opening and saving
+~~~~~~~~~~~~~~~~~~
+
+.. help-id:: malachite.dialog.open-from-hub malachite.dialog.save-to-hub malachite.dialog.unsaved
+   malachite.dialog.choose-folder
+
+**Open file…** (:kbd:`Ctrl O`) lists the hub's notes to pick one, and **Save as…** (:kbd:`Ctrl Shift S`) asks a name
+and a folder in the hub. A note saves itself as you type; closing the file, or switching or closing the hub, while
+what you typed isn't saved yet asks first: **Save**, **Don't save** or **Cancel**. Where Malachite asks for a folder
+(Make a package's Where, Export hub as a site), a Paperboat window opens the system's dialog and a browser takes a
+typed path.
+
+Switch app
+~~~~~~~~~~
+
+.. help-id:: malachite.dialog.app-switcher
+
+**Switch app…** (:kbd:`Alt A`, View) lists the Paperboat apps running on this hub and its recent files: an app goes to
+its window, and a file opens in the app that opens it (in Malachite when none does). :kbd:`Alt Left` goes back to the
+app a morph came from.
+
+When Malachite stops
+~~~~~~~~~~~~~~~~~~~~
+
+.. help-id:: malachite.dialog.server-gone
+
+A window whose Malachite stopped (``paperboat app stop malachite``, or its session ended)
 and that nothing answers for any more, or whose address another server answers now (Malachite started again, or
 another Paperboat's), says so at once with a card, *Malachite stopped*. The other server knows nothing of the hub the
 window shows, so the window doesn't carry on: while the card shows, no key, menu, search or click of the window runs.
 The card has two keys only, **Reload** (the page as the server then serves it) and, in a Paperboat window, **Close
 window**; :kbd:`Escape` doesn't close it. Reload once Malachite runs again.
 
+Settings
+~~~~~~~~
+
+.. help-id:: malachite.dialog.settings
+
 Settings (File › Settings…, the rail's Settings, Ctrl ,) is one window with a page per subject:
 General (the theme, Light, Dark or System, and the interface scale, Compact (75 %), Default or Large (125 %), which sizes text, icons and keys alike;
 both apply to every Paperboat app; View › Theme sets the theme too), Malachite (how notes open and where cells run), Editor (the code's colours, font,
 size, tabs, wrapping, completion and lint, for notes, cells and other files; a note's text always
-wraps; Preview tabs, on by default (Notes › Tabs and previews); and the Keys, Standard, Vim or Helix), Hub (the open hub's name, author, history and folder; with no hub open, Connect to a hub…)
-and Shortcuts.
+wraps; Preview tabs, on by default (Notes › Tabs and previews); and the Keys, Standard, Vim or Helix), Hub (the open
+hub's name, author, history and folder, its packages and, from 0.4.0, how Malachite reader shows it: :doc:`hubs`;
+with no hub open, Connect to a hub…) and Shortcuts.
 
 Settings are kept in Paperboat's ``settings.json`` (Hubs › What every app shares),
 so every Malachite window has them, whatever its port, and keeps them after a restart. The Editor page
@@ -144,11 +214,40 @@ saves the note (in an example it says the example is read-only), and Malachite's
 mode: :kbd:`Ctrl S` saves, :kbd:`Ctrl Enter` runs the cell the cursor is in and
 :kbd:`Ctrl Shift Enter` runs all the note's cells.
 
-**The Files panel.** Its head has keys for New file, New folder and the trash (the hub's trash, listed in the
-panel). A right click on a file or folder, or the Edit menu for the open file, renames it, moves it to the trash
-or copies its link or path; a drag moves it. Each of these is a step that :kbd:`Ctrl Z` in Files takes back
+Help
+~~~~
+
+.. help-id:: malachite.dialog.about
+
+From 0.4.0, :kbd:`F1` (**Help › Malachite docs**) opens these docs at the version running: with the focus in a panel,
+a page or a dialog, at the section about it; elsewhere at the start. A notification's **Learn more** opens its entry
+in :doc:`messages`. **Help › About Malachite** (the rail's Help) shows Malachite's version, the hub format, the
+Paperboat it runs on and the credits; Help also has **Report an issue…** and **Keyboard shortcuts** (:kbd:`Ctrl /`).
+
+The Files panel
+~~~~~~~~~~~~~~~
+
+.. help-id:: malachite.panel.files malachite.dialog.new-file malachite.dialog.new-folder malachite.dialog.rename
+   malachite.dialog.move-folder
+
+Its head has keys for New file, New folder and the trash (the hub's trash, listed in the
+panel). **New file…** asks a name and a type (a note, or a file another app opens); **New folder** asks a name. A
+right click on a file or folder, or the Edit menu for the open file, renames it, moves it to the trash
+or copies its link or path; a drag moves it (a folder of over 100 files asks first). Each of these is a step that
+:kbd:`Ctrl Z` in Files takes back
 (Notes › Undo and redo). A right click on a file or folder, or on a tab, also has **Make a package from these…**: the
-file, or the folder's files, made into a package (Hubs › A hub's packages).
+file, or the folder's files, made into a package (Hubs › A hub's packages). **Reveal in file manager** shows the file
+in the system's file manager.
+
+**Reveal in Files** (from 0.4.0), on a tab's menu, shows the tab's file in the tree: the Files panel opens (in a
+narrow window, a folded panel opens over the note), the folders down to the file unfold, and the file is selected and
+scrolled to.
+
+**Web pages** (from 0.4.0). An ``.html`` or ``.htm`` file opens as its source, with a line above it, *This is a web
+page.*, and **Open in browser**; the file's menu in Files has **Open in browser** too. The browser gets the page from
+Malachite's own server, so the pictures, styles and scripts beside it in the hub load as they would on a site. The page
+runs sandboxed, apart from Malachite, and only files of the hub are served, never ``.malachite/`` or another hidden
+name.
 
 **Important files and All files.** The Files panel shows your own files: notes, scripts, data, figures
 and models. Its filter key (or View › Show all files, or Ctrl K) shows the rest too: the hub's settings

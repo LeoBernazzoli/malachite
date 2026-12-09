@@ -17,3 +17,4 @@ scripts.
    history
    reader
    commands
+   messages
