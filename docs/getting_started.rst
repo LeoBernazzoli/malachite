@@ -93,7 +93,7 @@ enough for the full bar nothing changes. The keys:
    * - Alt A
      - Switch app…: the apps running on this hub, and its recent files
    * - :kbd:`Alt S`
-     - Screenshot and annotate… (View; :kbd:`Option S` on a Mac): see Screenshots, below. From the release after 0.3.0
+     - Screenshot and annotate… (View; :kbd:`Option S` on a Mac): see Screenshots, below. From 0.4.0
    * - Alt Left
      - Back to the app a morph came from (also the mouse's back button)
    * - Ctrl ,
@@ -104,7 +104,7 @@ enough for the full bar nothing changes. The keys:
 In a browser, Open folder… and Open file… take a typed path; in a Paperboat window they open the
 system's dialog.
 
-**Screenshots** (from the release after 0.3.0). **View › Screenshot and annotate…** (:kbd:`Alt S`, or :kbd:`Ctrl K`)
+**Screenshots** (from 0.4.0). **View › Screenshot and annotate…** (:kbd:`Alt S`, or :kbd:`Ctrl K`)
 takes a screenshot of the window, a panel or a region, light, dark or both, to mark up in the annotate window and copy
 (**Copy**, :kbd:`Ctrl C`) or save (**Save…**, :kbd:`Ctrl S`). **View** also has **Screenshot the window to the
 clipboard** and **Retake the last screenshot**. In a browser, it asks to share the tab at each capture; in a Paperboat
