@@ -15,17 +15,15 @@ import { bodyHash, parse } from "./note.ts";
 import { NoSession, Sessions } from "./sessions.ts";
 import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
-import { Hub, HubError, SCHEMA, exampleAbove, launched, type HubKey } from "./hub.ts";
+import { Hub, HubError, SCHEMA, exampleAbove, launched } from "./hub.ts";
 import {
   addRecent,
-  conflictsIn,
   defaultFolder,
   dropRecent,
   forget,
   hubAbove,
   infos,
   known,
-  placeOf,
   recent,
   readConfigFile,
   remember,
@@ -33,13 +31,14 @@ import {
   tilde,
   watchSettings,
 } from "./hubs.ts";
-import { answer, askAgain, broughtBy, needsOf, openHub, ownFolder, removeBrought } from "./hubPackages.ts";
-import { isTrusted, trust, untrust } from "./trust.ts";
+import { broughtBy, removeBrought } from "./hubPackages.ts";
+import { untrust } from "./trust.ts";
 import * as templates from "./templates.ts";
 import { say } from "../shared/messages.ts";
 import { refusal, send, stream, TYPES } from "./responses.ts";
 import { ANSWERED, type Ctx, type Handler, type HubCtx, type Open, Reply, type Workspace } from "./routes/context.ts";
 import { cellRoutes } from "./routes/cellRoutes.ts";
+import { hubRoutes } from "./routes/hubRoutes.ts";
 import { exampleRoutes } from "./routes/exampleRoutes.ts";
 import { makeRoutes } from "./routes/makeRoutes.ts";
 import { copyFolder, paperboat, registryApps } from "./paperboatCli.ts";
@@ -48,7 +47,7 @@ export const DEFAULT_PORT = 30474; // Malachite's home port (paperboat/apps.toml
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 /** The API, by `"METHOD /path"`: what works without a hub, and what works in the open one. */
 const WITHOUT_HUB = new Map(Object.entries<Handler<Ctx>>({ ...exampleRoutes }));
-const IN_HUB = new Map(Object.entries<Handler<HubCtx>>({ ...cellRoutes, ...makeRoutes }));
+const IN_HUB = new Map(Object.entries<Handler<HubCtx>>({ ...cellRoutes, ...makeRoutes, ...hubRoutes }));
 const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk image
 
 export type { Workspace };
@@ -374,137 +373,10 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           return send(res, 200, await paperboat(["session", "list"], undefined, 10_000).catch(() => [])); // what runs now: Switch app… (paperboat-ui#129)
       }
       const open = need();
-      const { hub, history, index, sessions, saveSoon, holdSave } = open;
-      const hubInfo = () => ({
-        ...hub.conf,
-        root: hub.root,
-        shown: tilde(hub.root),
-        place: placeOf(hub.root),
-        conflicts: conflictsIn(hub.root),
-        ...(hub.example ? { example: hub.example } : {}),
-      });
+      const { hub, history, index, sessions, holdSave } = open;
       const inHub = IN_HUB.get(route);
       if (inHub) return respond(res, await inHub({ ...c, ...open }));
       switch (route) {
-        case "GET /api/hub":
-          return send(res, 200, hubInfo());
-        case "POST /api/hub/config": {
-          const key = String(body.key) as HubKey,
-            was = hub.conf.ignore;
-          hub.set(key, String(body.value ?? ""));
-          history.excludes();
-          saveSoon();
-          if (hub.conf.ignore !== was) {
-            index.build();
-            emit({ type: "files", changed: [] });
-          } // the tree and index as ignore now says (the page reloads them)
-          return send(res, 200, hubInfo());
-        }
-        // the hub's packages as it opens (paperboat#259, malachite#204: hubPackages.ts); an example installs nothing
-        case "POST /api/hub/packages/open": {
-          if (hub.example)
-            return send(res, 200, {
-              hub: hub.conf.name,
-              author: hub.conf.author,
-              trusted: false,
-              installed: [],
-              failed: [],
-              ask: [],
-              clash: [],
-              notice: [],
-            });
-          return send(res, 200, await openHub(hub.root, (a) => paperboat(a, undefined, 30 * 60_000)));
-        }
-        case "POST /api/hub/packages/check": {
-          // the NeedsNotice's rows again, after its installs; Settings › Hub › Packages
-          if (hub.example) return send(res, 200, { notice: [], trusted: false });
-          const id = hub.conf.id;
-          return send(res, 200, {
-            notice: await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000)),
-            trusted: !!id && isTrusted(id, hub.root),
-          });
-        }
-        case "POST /api/hub/trust": {
-          // Trust this hub (Settings › Hub › Packages): kept in your settings, never in the hub
-          hub.writable();
-          const id = hub.conf.id;
-          if (!id) throw new HubError(say("malachite.msg.hub-no-id", { hub: hub.name }), 409);
-          if (body.trusted === true) trust(id, hub.root);
-          else untrust(hub.root, id);
-          return send(res, 200, { trusted: isTrusted(id, hub.root) });
-        }
-        case "POST /api/hub/packages/answer": {
-          hub.writable();
-          const list = (x: unknown) => (Array.isArray(x) ? x : []);
-          return send(
-            res,
-            200,
-            await answer(hub.root, (a) => paperboat(a, undefined, 30 * 60_000), {
-              install: list(body.install).map(String),
-              trust: body.trust === true,
-              asked: list(body.asked).map((x: any) => ({ name: String(x?.name), version: String(x?.version) })),
-            }),
-          );
-        }
-        case "POST /api/hub/packages/ask": {
-          // Install all's hub packages in a hub you don't trust: the question again
-          hub.writable();
-          const names = Array.isArray(body.packages) ? body.packages.map(String) : [];
-          return send(res, 200, await askAgain(hub.root, (a) => paperboat(a, undefined, 60_000), names));
-        }
-        case "POST /api/hub/packages/install": {
-          // the NeedsNotice's Install: the hub's own from its folder, else from an index
-          hub.writable();
-          const name = String(body.package ?? ""),
-            version = String(body.version ?? ""),
-            from = typeof body.path === "string" ? body.path : "";
-          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name) || (!from && !/^[0-9A-Za-z.+-]{1,64}$/.test(version)))
-            throw new HubError(say("malachite.msg.not-a-package", { spec: `${name}@${version}` }), 400);
-          // the row's path as the CLI says it (absolute), or one relative to the hub: inside the hub with links followed
-          const folder = from ? ownFolder(hub.root, from) : null;
-          if (from && !folder) throw new HubError(say("malachite.msg.package-not-in-folder", { path: from }), 400);
-          // the hub's own in a hub you don't trust: the question again (a toolkit unticked), never a straight install
-          if (folder) {
-            const again = await askAgain(hub.root, (a) => paperboat(a, undefined, 60_000), [name]);
-            if (!again.trusted) return send(res, 200, { ask: again });
-          }
-          const args = folder
-            ? ["package", "install", "--from", folder, "--hub", hub.root]
-            : ["package", "install", `${name}@${version}`];
-          return send(res, 200, await paperboat(args, undefined, 30 * 60_000));
-        }
-        // Settings › Hub › Packages, Add to this hub… and × (malachite#204): the packages you have; one added goes in
-        // hub.toml [packages] at ^ the version you have; × takes an entry off, never uninstalling (the Launcher's Packages page)
-        case "GET /api/packages/installed": {
-          const all: { name?: unknown; version?: unknown }[] = await paperboat(["package", "list"], undefined, 60_000);
-          return send(
-            res,
-            200,
-            (Array.isArray(all) ? all : [])
-              .map((p) => ({ name: String(p.name ?? ""), version: String(p.version ?? "") }))
-              .filter((p) => p.name),
-          );
-        }
-        case "POST /api/hub/packages/add":
-        case "POST /api/hub/packages/takeoff": {
-          const name = String(body.package ?? "");
-          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name))
-            throw new HubError(say("malachite.msg.package-name", { name }), 400);
-          if (route.endsWith("/add")) {
-            const all: { name?: unknown; version?: unknown }[] = await paperboat(
-              ["package", "list"],
-              undefined,
-              60_000,
-            );
-            const have = (Array.isArray(all) ? all : []).find((p) => p.name === name);
-            if (!have) throw new HubError(say("malachite.msg.package-not-yours", { name }), 404);
-            if (name in hub.packages())
-              throw new HubError(say("malachite.msg.package-in-hub", { name, hub: hub.name }), 409);
-            hub.setPackage(name, JSON.stringify(`^${String(have.version)}`));
-          } else if (!hub.setPackage(name, null))
-            throw new HubError(say("malachite.msg.package-not-in-hub", { name, hub: hub.name }), 404);
-          return send(res, 200, { notice: await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000)) });
-        }
         case "GET /api/versions":
           return send(res, 200, {
             ok: history.ok,
