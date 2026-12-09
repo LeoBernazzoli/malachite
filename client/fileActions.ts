@@ -6,13 +6,13 @@ import { folderOf } from "@paperboatlab/ui/hub";
 import { openInItem } from "@paperboatlab/ui/workspace";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import { api, type Entry, fileOps, type Item, type Workspace } from "./api.ts";
-import type { Mode, Page } from "./commands.ts";
+import type { Mode } from "./commands.ts";
 import { newFilePath, newFileTypes } from "./create.ts";
 import { type FileActions, fileMenu } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import type { Link } from "./Graph.tsx";
 import { HELP, toast } from "./help.ts";
-import { useDialogs } from "./state/context.tsx";
+import { useDialogs, useLayout } from "./state/context.tsx";
 import { templateAskNote, type TemplateRow } from "./templateWords.ts";
 import type { Draft } from "./useDraft.ts";
 
@@ -41,9 +41,6 @@ export type FileActionsOf = {
   preview: string | null;
   reload: () => void;
   setCurrent: Dispatch<SetStateAction<string | null>>;
-  setHideL: Dispatch<SetStateAction<boolean>>;
-  setHideR: Dispatch<SetStateAction<boolean>>;
-  setPage: Dispatch<SetStateAction<Page>>;
   setPinned: Dispatch<SetStateAction<ReadonlySet<string>>>;
   setRevealed: Dispatch<SetStateAction<string | null>>;
   setTabs: Dispatch<SetStateAction<string[]>>;
@@ -81,9 +78,6 @@ export function useFileActions(o: FileActionsOf) {
     preview,
     reload,
     setCurrent,
-    setHideL,
-    setHideR,
-    setPage,
     setPinned,
     setRevealed,
     setTabs,
@@ -94,6 +88,7 @@ export function useFileActions(o: FileActionsOf) {
     ws,
     wsId,
   } = o;
+  const { setPage, setHideL, setHideR } = useLayout();
   const { setTrashOpen, setAsk, setPicking, setMaking } = useDialogs();
 
   // undo in Files: a rename or move, Move to trash and a new file, note or folder are steps of the

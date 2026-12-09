@@ -96,7 +96,7 @@ import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
 import type { HubPageActs } from "./SettingsDialog.tsx";
 import { StartPage } from "./StartPage.tsx";
-import { PageProvider, useDialogs } from "./state/context.tsx";
+import { PageProvider, useDialogs, useLayout } from "./state/context.tsx";
 import type { TemplateShelf } from "./templateWords.ts";
 import { TopBar } from "./TopBar.tsx";
 import { useDraft } from "./useDraft.ts";
@@ -116,7 +116,7 @@ const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) =>
 
 export function App({ settings }: { settings: LoadedSettings }) {
   return (
-    <PageProvider>
+    <PageProvider kept={keptLayout}>
       <Window settings={settings} />
     </PageProvider>
   );
@@ -179,12 +179,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [apps, setApps] = useState<RegistryApp[]>([]); // installed beside Malachite: they open their own files
   const [tree, setTree] = useState<Entry[]>([]);
   const [items, setItems] = useState<Item[]>([]);
-  const [page, setPage] = useState<Page>("notes");
-  const [wide, setWide] = useState(() => readStored("malachite.rail.wide", isBool) ?? false);
+  // the page shown, the rail's width and the panels hidden (client/state/layout.ts)
+  const { page, setPage, wide, setWide, hideL, setHideL, hideR, setHideR } = useLayout();
   // Files and Links shown or hidden, kept as the other apps keep theirs: a page loaded again (a reload, Back through a
   // morph) has them as they were, so focus mode, kept too, still holds
-  const [hideL, setHideL] = useState(() => readStored("malachite.panels", isPanels)?.l ?? false);
-  const [hideR, setHideR] = useState(() => readStored("malachite.panels", isPanels)?.r ?? false);
   useEffect(() => {
     writeStored("malachite.panels", { l: hideL, r: hideR });
   }, [hideL, hideR]);
@@ -711,9 +709,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     preview,
     reload,
     setCurrent,
-    setHideL,
-    setHideR,
-    setPage,
     setPinned,
     setRevealed,
     setTabs,
@@ -983,15 +978,12 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     openFolder,
     openSwitcher,
     own,
-    page,
     preview,
     recentItems,
     ro,
     runAll,
     setEditor,
-    setHideL,
     setMode,
-    setPage,
     setShownFiles,
     setTrashVersion,
     shelf,
@@ -1131,7 +1123,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             notes,
             openFolder,
             opener,
-            page,
             peekVersion,
             recentItems,
             ro,
@@ -1330,9 +1321,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
               </div>
             )}
             {page !== "notes" && (
-              <OtherPages
-                {...{ allLinks, current, fail, glance, items, log, mdCount, page, ro, setPage, show, wsId }}
-              />
+              <OtherPages {...{ allLinks, current, fail, glance, items, log, mdCount, ro, show, wsId }} />
             )}
           </main>
         )}
@@ -1407,6 +1396,12 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     </DocsScope>
   );
 }
+
+/** The rail's width and the panels as the window kept them (client/state/layout.ts). */
+const keptLayout = () => ({
+  wide: readStored("malachite.rail.wide", isBool),
+  panels: readStored("malachite.panels", isPanels),
+});
 
 const isPanels = (v: unknown): v is { l: boolean; r: boolean } =>
   !!v &&

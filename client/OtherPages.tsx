@@ -1,12 +1,10 @@
 // The pages besides the notes, as the rail picks them: the hub's graph, its log and its views.
 import { Panel, type useToasts } from "@paperboatlab/ui";
-import type { Dispatch, SetStateAction } from "react";
 import type { Item, LogEvent } from "./api.ts";
-import type { Page } from "./commands.ts";
 import { HubGraph, type Link } from "./Graph.tsx";
 import { HELP } from "./help.ts";
 import { Ev } from "./Side.tsx";
-import { useDialogs } from "./state/context.tsx";
+import { useDialogs, useLayout } from "./state/context.tsx";
 import { ViewsPage } from "./ViewsPage.tsx";
 
 export type OtherPagesProps = {
@@ -17,15 +15,14 @@ export type OtherPagesProps = {
   items: Item[];
   log: LogEvent[];
   mdCount: number;
-  page: Page;
   ro: boolean;
-  setPage: Dispatch<SetStateAction<Page>>;
   show: ReturnType<typeof useToasts>["show"];
   wsId: string | null;
 };
 
 export function OtherPages(o: OtherPagesProps) {
-  const { allLinks, current, fail, glance, items, log, mdCount, page, ro, setPage, show, wsId } = o;
+  const { allLinks, current, fail, glance, items, log, mdCount, ro, show, wsId } = o;
+  const { page, setPage } = useLayout();
   const { setAsk } = useDialogs();
   return (
     <div className="bay">

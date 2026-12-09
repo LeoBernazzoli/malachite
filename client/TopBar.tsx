@@ -13,10 +13,10 @@ import {
 } from "@paperboatlab/ui";
 import { type useOpening, WorkspaceWell } from "@paperboatlab/ui/workspace";
 import type { KnownHub, Workspace } from "./api.ts";
-import { MENUS, type Page } from "./commands.ts";
+import { MENUS } from "./commands.ts";
 import { kitHub } from "./SettingsDialog.tsx";
 import { Runtimes } from "./Side.tsx";
-import { useDialogs } from "./state/context.tsx";
+import { useDialogs, useLayout } from "./state/context.tsx";
 import { NO_TEMPLATES, templateCount, type TemplateShelf } from "./templateWords.ts";
 
 // the window's sketch for the Panels key's previews (64 × 44)
@@ -39,7 +39,6 @@ export type TopBarProps = {
   notes: ReturnType<typeof useToasts>;
   openFolder: () => void;
   opener: ReturnType<typeof useOpening>;
-  page: Page;
   peekVersion: number;
   recentItems: MenuEntry[];
   ro: boolean;
@@ -64,7 +63,6 @@ export function TopBar(o: TopBarProps) {
     notes,
     openFolder,
     opener,
-    page,
     peekVersion,
     recentItems,
     ro,
@@ -73,6 +71,7 @@ export function TopBar(o: TopBarProps) {
     switchHub,
     ws,
   } = o;
+  const { page } = useLayout();
   const { setDlg } = useDialogs();
   return (
     <header ref={bar} className="bar">

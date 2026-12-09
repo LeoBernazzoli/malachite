@@ -46,7 +46,7 @@ export type DialogsView = {
 };
 
 /** What a dialog holds, or how from what it held (as React's setters take it). */
-type Holds<V> = V | ((was: V) => V);
+export type Holds<V> = V | ((was: V) => V);
 
 /** One action for every dialog: shown with what it holds, or shut (null, false or ""). */
 export type DialogsAction = {

@@ -24,12 +24,12 @@ import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { type Dispatch, type RefObject, type SetStateAction, useEffect } from "react";
 import { api, type HubConf, type Item, type NoteData, type Workspace } from "./api.ts";
-import { malachiteCommands, MENUS, type Mode, type Page } from "./commands.ts";
+import { malachiteCommands, MENUS, type Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import type { FileActions } from "./fileMenu.ts";
 import { f1Key, HELP, openDocs, toast } from "./help.ts";
 import { screenshotSave } from "./screenshot.ts";
-import { useDialogs } from "./state/context.tsx";
+import { useDialogs, useLayout } from "./state/context.tsx";
 import type { PackageOffer } from "./state/dialogs.ts";
 import { NO_TEMPLATES, type TemplateShelf } from "./templateWords.ts";
 
@@ -70,15 +70,12 @@ export type WindowCommandsOf = {
   openFolder: () => void;
   openSwitcher: () => void;
   own: (p?: string | null) => boolean;
-  page: Page;
   preview: string | null;
   recentItems: MenuEntry[];
   ro: boolean;
   runAll: () => Promise<void>;
   setEditor: (next: EditorSettings) => void;
-  setHideL: Dispatch<SetStateAction<boolean>>;
   setMode: Dispatch<SetStateAction<Mode>>;
-  setPage: Dispatch<SetStateAction<Page>>;
   setShownFiles: (v: "important" | "all") => void;
   setTrashVersion: Dispatch<SetStateAction<number>>;
   shelf: TemplateShelf[];
@@ -128,15 +125,12 @@ export function useWindowCommands(o: WindowCommandsOf) {
     openFolder,
     openSwitcher,
     own,
-    page,
     preview,
     recentItems,
     ro,
     runAll,
     setEditor,
-    setHideL,
     setMode,
-    setPage,
     setShownFiles,
     setTrashVersion,
     shelf,
@@ -147,6 +141,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
     undoWords,
     ws,
   } = o;
+  const { page, setPage, setHideL } = useLayout();
   const { setSettings, setSearch, setTrashOpen, setDlg, setAsk, setMaking } = useDialogs();
   // Screenshot and annotate (Alt S, the kit's): Save puts the files into the hub's screenshots/, over the ones
   // there (they go to the trash); none in an example
