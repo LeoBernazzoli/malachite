@@ -107,6 +107,7 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | `embedViews.tsx` | How an embed in a note is drawn: media, a flow, a note's section, a CSV or Modelica card, a run card, a diagram or a new one's surface, a card that creates a missing file |
 | `hubEvents.ts` | What the server's events mean, pure: when a change on disk shows the open file again, what a package change offers, a session's start toast |
 | `useDraft.ts` | Autosave: what is typed and not yet saved, saved 700 ms after the last key, on Ctrl S and before what needs the file as typed |
+| `WindowDialogs.tsx`, `OpenDialogs.tsx`, `HubDialogs.tsx` | The window's dialogs (Switch app, Ctrl K, an example's offer, Settings), the workflow's (Connect, Open and Save as over a hub, a typed path, Copy to, not a hub, Unsaved, a question, New note from a template) and a hub's (Make a package, Remove a hub, its packages' question); each reads its state from `useDialogs()` |
 | `SettingsDialog.tsx` | The Settings dialog's pages (General, Malachite, Editor, Hub, Shortcuts); what they change stays with `App` |
 | `api.ts` | The server's API, typed, and the event stream |
 | `commands.ts` | The command registry (`malachiteCommands`): menu bar, Ctrl K and keyboard shortcuts all read it |

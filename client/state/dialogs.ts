@@ -11,7 +11,7 @@ import type { Brought } from "../hubAsk.ts";
 export type OpenAsk = "" | "connect" | "open" | "save" | "folder" | "file" | "copy";
 
 /** The offer to install the package of an example you don't have: which, and what the package adds. */
-export type ExampleOffer = {
+export type PackageOffer = {
   id: string;
   name: string;
   pkg: string;
@@ -42,7 +42,7 @@ export type DialogsView = {
   removing: { id: string; name: string; brought: Brought } | null;
   /** Switch app (Alt A): this hub's apps and recent files. */
   switcher: SwitchItem[] | null;
-  offer: ExampleOffer | null;
+  offer: PackageOffer | null;
 };
 
 /** What a dialog holds, or how from what it held (as React's setters take it). */

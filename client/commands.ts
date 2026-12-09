@@ -14,6 +14,8 @@ import { editorKeyCommands, keepCommand, type EditorSettings } from "@paperboatl
 import { fileMenu, hubCommands, type Workspace } from "@paperboatlab/ui/workspace";
 
 export type Page = "notes" | "views" | "graph" | "log";
+/** The note's mode: Blocks, or Source (its Markdown in the kit's editor). */
+export type Mode = "blocks" | "source";
 /** The menu bar: File, Edit, View, Malachite's own Note, Help. */
 export const MENUS: CommandMenu[] = [
   { id: "file", label: "File" },

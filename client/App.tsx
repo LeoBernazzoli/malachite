@@ -7,10 +7,8 @@
 import {
   About,
   AppMark,
-  AskDialog,
   DocsScope,
   ExampleBanner,
-  ExampleOffer,
   EXAMPLES_TO_INSTALL,
   EXAMPLES_TO_INSTALL_LABEL,
   HelpScope,
@@ -28,7 +26,6 @@ import {
   Panel,
   PanelsKey,
   Rail,
-  Search,
   SplitKey,
   Toasts,
   WindowKeys,
@@ -73,11 +70,9 @@ import {
   type FileEntry,
   type FileStep,
 } from "@paperboatlab/ui/files";
-import { ConnectHub, OpenFile, SaveFile, folderOf } from "@paperboatlab/ui/hub";
+import { folderOf } from "@paperboatlab/ui/hub";
 import {
-  AppSwitcher,
   Morph,
-  NotAHub,
   ServerGone,
   useSettings,
   Start,
@@ -87,8 +82,6 @@ import {
   switchItems,
   type SwitchItem,
   type LoadedSettings,
-  TypedPath,
-  Unsaved,
   WorkspaceWell,
   baseName,
   recentFor,
@@ -102,18 +95,14 @@ import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cellAt, webCellHash } from "../shared/cells.ts";
 import { join, patch, split } from "../shared/frontmatter.ts";
-import { HubQuestion } from "./HubQuestion.tsx";
-import { MENUS, OWN, malachiteCommands, type Page } from "./commands.ts";
+import { MENUS, OWN, malachiteCommands, type Mode, type Page } from "./commands.ts";
 import { HELP, docsAt, f1Key, news, openDocs, toast } from "./help.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
 import { useDraft } from "./useDraft.ts";
 import { embedViews } from "./embedViews.tsx";
 import { blockLinks } from "./blockLinks.ts";
 import { openFileAfter, packagesNews, sessionNews } from "./hubEvents.ts";
-import { SettingsDialog, kitHub, type HubPageActs } from "./SettingsDialog.tsx";
-import { MakePackage } from "./MakePackage.tsx";
-import { RemoveHub } from "./RemoveHub.tsx";
-import { TemplatePicker } from "./TemplatePicker.tsx";
+import { kitHub, type HubPageActs } from "./SettingsDialog.tsx";
 import { NO_TEMPLATES, templateAskNote, templateCount, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
 import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
 import { hubNeedRows, noticeWords, type HubNeedRow } from "./hubNotice.ts";
@@ -162,11 +151,13 @@ import { DiagramFile } from "./Diagram.tsx";
 import { LANGS } from "../shared/langs.ts";
 import { CREDITS } from "./credits.ts";
 import { backupPath, diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
+import { HubDialogs } from "./HubDialogs.tsx";
+import { OpenDialogs } from "./OpenDialogs.tsx";
+import { WindowDialogs } from "./WindowDialogs.tsx";
 
 declare const __VERSION__: string, __COMMIT__: string; // scripts/build.ts
 
 /** A note is edited in Blocks; its Markdown, raw, only from Ctrl K › Edit source. */
-type Mode = "blocks" | "source";
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
 const CELL_LANGS = Object.keys(LANGS);
 /** The NeedsNotice's one key: the open hub (its name the key's context). */
@@ -235,31 +226,21 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   );
   // the window's dialogs (client/state/dialogs.ts)
   const {
-    settings,
     setSettings,
-    search,
     setSearch,
     about,
     setAbout,
     trashOpen,
     setTrashOpen,
-    dlg,
     setDlg,
-    notHub,
     setNotHub,
     unsaved,
     setUnsaved,
-    ask,
     setAsk,
-    picking,
     setPicking,
-    hubAsk,
     setHubAsk,
-    making,
     setMaking,
-    removing,
     setRemoving,
-    switcher,
     setSwitcher,
     offer,
     setOffer,
@@ -2675,230 +2656,49 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           </main>
         )}
 
-        {switcher && (
-          <HelpScope id={HELP["app-switcher"]}>
-            <AppSwitcher
-              items={switcher}
-              example={!!example}
-              labels={Object.fromEntries(apps.map((a) => [a.name, a.label]))}
-              onClose={() => setSwitcher(null)}
-              onApp={(it) => {
-                setSwitcher(null);
-                void switchTo(it);
-              }}
-              onFile={(p) => {
-                setSwitcher(null);
-                const app = appFor(p);
-                if (app) void openApp(app.name, p, false);
-                else open(p);
-              }}
-            />
-          </HelpScope>
-        )}
-        {search && (
-          <HelpScope id={HELP.search}>
-            <Search
-              items={searchItems()}
-              footer={exampleFooter}
-              scopes={["All", "Notes", "Files", "Commands"]}
-              placeholder={
-                ws ? `Search ${hub?.name ?? "the hub"} or run a command` : "Run a command or open an example"
-              }
-              onClose={() => setSearch(false)}
-            />
-          </HelpScope>
-        )}
-        {offer && (
-          <HelpScope id={HELP["example-offer"]}>
-            <ExampleOffer
-              name={offer.name}
-              pkg={offer.pkg}
-              version={offer.version}
-              index={offer.index}
-              adds={offer.adds}
-              onInstall={() => installAndOpen(offer)}
-              onClose={() => setOffer(null)}
-            />
-          </HelpScope>
-        )}
-        {settings && (
-          <HelpScope id={HELP.settings}>
-            <SettingsDialog
-              key={settings}
-              page={settings}
-              onClose={() => setSettings(null)}
-              shared={shared}
-              set={set}
-              editor={editor}
-              setEditor={setEditor}
-              commands={commands}
-              hub={hub}
-              locked={locked}
-              on={hubPageActs}
-            />
-          </HelpScope>
-        )}
-        {dlg === "connect" && (
-          <HelpScope id={HELP["connect-hub"]}>
-            <ConnectHub
-              app="Malachite"
-              hubOnly
-              hubs={hubs.map(kitHub)}
-              opening={opener.opening}
-              onConnect={switchHub}
-              onNew={newHub}
-              onClose={() => setDlg("")}
-            />
-          </HelpScope>
-        )}
-        {dlg === "open" && ws && (
-          <HelpScope id={HELP["open-from-hub"]}>
-            <OpenFile
-              what="a note"
-              types={["md"]}
-              kinds="Notes"
-              hub={kitHub(
-                hubs.find((h) => h.id === ws.hub) ?? { id: ws.hub, name: ws.name, shown: ws.root, place: "local" },
-              )}
-              list={async () => entries}
-              describe={describe}
-              onOpen={(p) => {
-                setDlg("");
-                open(p);
-              }}
-              onClose={() => setDlg("")}
-            />
-          </HelpScope>
-        )}
-        {dlg === "save" && ws && current && (
-          <HelpScope id={HELP["save-to-hub"]}>
-            <SaveFile
-              what={extOf(current) === "md" ? "the note" : "the file"}
-              types={[extOf(current)]}
-              name={baseName(current).replace(/\.[^.]+$/, "")}
-              hub={kitHub(
-                hubs.find((h) => h.id === ws.hub) ?? { id: ws.hub, name: ws.name, shown: ws.root, place: "local" },
-              )}
-              list={async () => entries}
-              onSave={saveAs}
-              onClose={() => setDlg("")}
-            />
-          </HelpScope>
-        )}
-        {(dlg === "folder" || dlg === "file") && (
-          <HelpScope id={HELP["typed-path"]}>
-            <TypedPath
-              title={dlg === "folder" ? "Open folder" : "Open a local file"}
-              what={dlg}
-              onOpen={(p) => openPath(p)}
-              onClose={() => setDlg("")}
-            />
-          </HelpScope>
-        )}
-        {dlg === "copy" && (
-          <HelpScope id={HELP["typed-path"]}>
-            <TypedPath
-              title="Copy the example to a folder"
-              onOpen={(p) => {
-                setDlg("");
-                copyExample(p);
-              }}
-              onClose={() => setDlg("")}
-            />
-          </HelpScope>
-        )}
-        {notHub && (
-          <HelpScope id={HELP["not-a-hub"]}>
-            <NotAHub
-              name={notHub.name}
-              onMake={() => {
-                openPath(notHub.path, true);
-                setNotHub(null);
-              }}
-              onOpenHub={() => {
-                setNotHub(null);
-                setDlg("connect");
-              }}
-              onClose={() => setNotHub(null)}
-            />
-          </HelpScope>
-        )}
-        {unsaved && current && (
-          <HelpScope id={HELP.unsaved}>
-            <Unsaved
-              name={baseName(current)}
-              closing={unsaved.closing}
-              onSave={() => {
-                const then = unsaved.then;
-                setUnsaved(null);
-                flush.current().then(() => {
-                  dropDraft();
-                  then();
-                });
-              }}
-              onDiscard={() => {
-                const then = unsaved.then;
-                setUnsaved(null);
-                dropDraft();
-                then();
-              }}
-              onClose={() => setUnsaved(null)}
-            />
-          </HelpScope>
-        )}
-        {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
-        {picking && (
-          <HelpScope id={HELP["template-picker"]}>
-            <TemplatePicker shelf={shelf} onNext={nameFromTemplate} onClose={() => setPicking(false)} />
-          </HelpScope>
-        )}
-        {making && hub && (
-          <HelpScope id={HELP["make-package"]}>
-            <MakePackage
-              hub={hub.name}
-              root={hub.root}
-              paths={making.paths}
-              show={show}
-              apps={{ malachite: "Malachite", ...Object.fromEntries(apps.map((a) => [a.name, a.label])) }}
-              onClose={() => setMaking(null)}
-              onFail={fail}
-              pickFolder={pickFolder}
-              onMade={(m) => {
-                if (m.installed) void loadShelf();
-              }}
-            />
-          </HelpScope>
-        )}
-        {removing && (
-          <HelpScope id={HELP["remove-hub"]}>
-            <RemoveHub
-              hub={removing.name}
-              brought={removing.brought}
-              onClose={() => setRemoving(null)}
-              onRemove={(packages) => {
-                const r = removing;
-                setRemoving(null);
-                api.hubForget(r.id, packages).then((d) => {
-                  d.removed.forEach((n) => show(toast("malachite.msg.package-removed", { name: n, hub: r.name })));
-                  d.failed.forEach((f) =>
-                    show(toast("malachite.msg.package-not-removed", { name: f.name, error: f.why })),
-                  );
-                  api.hubs().then(setHubs);
-                }, fail);
-              }}
-            />
-          </HelpScope>
-        )}
-        {hubAsk && (
-          <HelpScope id={HELP["hub-question"]}>
-            <HubQuestion
-              hub={hubAsk.hub}
-              author={hubAsk.author}
-              ask={hubAsk.ask}
-              onAnswer={(install, trust) => answerHub(hubAsk, install, trust)}
-            />
-          </HelpScope>
-        )}
+        <WindowDialogs
+          {...{
+            appFor,
+            apps,
+            commands,
+            editor,
+            example,
+            exampleFooter,
+            hub,
+            hubPageActs,
+            installAndOpen,
+            locked,
+            open,
+            openApp,
+            searchItems,
+            set,
+            setEditor,
+            shared,
+            switchTo,
+            ws,
+          }}
+        />
+        <OpenDialogs
+          {...{
+            copyExample,
+            current,
+            describe,
+            dropDraft,
+            entries,
+            flush,
+            hubs,
+            nameFromTemplate,
+            newHub,
+            open,
+            openPath,
+            opener,
+            saveAs,
+            shelf,
+            switchHub,
+            ws,
+          }}
+        />
+        <HubDialogs {...{ answerHub, apps, fail, hub, loadShelf, pickFolder, setHubs, show }} />
         {about && (
           <HelpScope id={HELP.about}>
             <About
