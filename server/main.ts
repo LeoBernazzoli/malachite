@@ -4,47 +4,30 @@
 // and answers only requests addressed to it (Host) from its own page (Origin), so a web page elsewhere
 // can't drive it.
 import fs from "node:fs";
-import os from "node:os";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { serverHello } from "@paperboatlab/ui/app-server";
-import { Control, ControlError, paperboatVersion } from "./control.ts";
+import { Control, ControlError } from "./control.ts";
 import { Index } from "./index.ts";
 import { NoSession, Sessions } from "./sessions.ts";
 import { History } from "./history.ts";
-import { Hub, HubError, SCHEMA, exampleAbove, launched } from "./hub.ts";
-import {
-  addRecent,
-  defaultFolder,
-  dropRecent,
-  forget,
-  hubAbove,
-  infos,
-  known,
-  recent,
-  readConfigFile,
-  remember,
-  settings,
-  tilde,
-  watchSettings,
-} from "./hubs.ts";
-import { broughtBy, removeBrought } from "./hubPackages.ts";
-import { untrust } from "./trust.ts";
+import { Hub, HubError, launched } from "./hub.ts";
+import { addRecent, hubAbove, remember, settings, watchSettings } from "./hubs.ts";
 import { say } from "../shared/messages.ts";
 import { refusal, send, stream, TYPES } from "./responses.ts";
 import { ANSWERED, type Ctx, type Handler, type HubCtx, type Open, Reply, type Workspace } from "./routes/context.ts";
 import { cellRoutes } from "./routes/cellRoutes.ts";
+import { workspaceRoutes } from "./routes/workspaceRoutes.ts";
 import { fileRoutes } from "./routes/fileRoutes.ts";
 import { hubRoutes } from "./routes/hubRoutes.ts";
 import { exampleRoutes } from "./routes/exampleRoutes.ts";
 import { makeRoutes } from "./routes/makeRoutes.ts";
-import { paperboat, registryApps } from "./paperboatCli.ts";
 
 export const DEFAULT_PORT = 30474; // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 /** The API, by `"METHOD /path"`: what works without a hub, and what works in the open one. */
-const WITHOUT_HUB = new Map(Object.entries<Handler<Ctx>>({ ...exampleRoutes }));
+const WITHOUT_HUB = new Map(Object.entries<Handler<Ctx>>({ ...workspaceRoutes, ...exampleRoutes }));
 const IN_HUB = new Map(Object.entries<Handler<HubCtx>>({ ...cellRoutes, ...makeRoutes, ...hubRoutes, ...fileRoutes }));
 const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk image
 
@@ -229,7 +212,6 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
       }
       const body = req.method === "GET" ? {} : await json(req);
       const route = `${req.method} ${url.pathname}`;
-      // what works without a hub: the workspace, the hubs, the shared store, About, the examples; the rest needs one
       const c: Ctx = {
         body,
         url,
@@ -247,129 +229,9 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         madeFolder,
         real,
       };
+      // what works without a hub: the workspace, the hubs, the shared store, About, the examples; the rest needs one
       const free = WITHOUT_HUB.get(route);
       if (free) return respond(res, await free(c));
-      switch (route) {
-        case "GET /api/workspace":
-          return send(res, 200, {
-            workspace: workspace(),
-            home: os.homedir(),
-            ...(ask && { notHub: { name: path.basename(ask), path: ask } }),
-          });
-        // { id }: a known hub; { path }: a folder or a file (its hub), { path, make: true }: a plain folder made a hub; {}: close
-        case "POST /api/workspace": {
-          if (typeof body.id === "string") {
-            const h = infos().find((x) => x.id === body.id);
-            if (!h) throw new HubError(say("malachite.msg.no-such-hub"), 404);
-            if (h.missing)
-              throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: h.shown }), 410);
-            switchTo(h.path);
-            return send(res, 200, { workspace: workspace() });
-          }
-          if (typeof body.path !== "string") {
-            switchTo(null);
-            return send(res, 200, { workspace: null });
-          }
-          const typed = body.path.trim();
-          if (!/^(\/|~(\/|$)|[A-Za-z]:[\\/])/.test(typed)) throw new HubError(say("malachite.msg.whole-path"));
-          const abs = path.resolve(typed.replace(/^~(?=$|[\\/])/, os.homedir()));
-          if (!fs.existsSync(abs)) {
-            dropRecent({ kind: "hub", path: abs });
-            dropRecent({ kind: "file", path: abs });
-            throw new HubError(say("malachite.msg.path-not-there", { path: tilde(abs) }), 404);
-          }
-          const isFile = fs.statSync(abs).isFile(),
-            folder = isFile ? path.dirname(abs) : abs;
-          const inExample = exampleAbove(folder);
-          if (!hubAbove(folder) && body.make === true && inExample)
-            throw new HubError(
-              say("malachite.msg.folder-in-example", { name: path.basename(folder), example: inExample.id }),
-              403,
-            );
-          const root = hubAbove(folder) ?? (body.make === true ? folder : null);
-          // Malachite works in hubs only: a plain folder asks to become one (the page's NotAHub)
-          if (!root)
-            return send(res, 409, {
-              ...refusal(say("malachite.msg.folder-not-a-hub", { name: path.basename(folder) })),
-              notHub: { name: path.basename(folder), path: folder },
-            });
-          switchTo(root);
-          const open = isFile
-            ? path.relative(cur!.hub.root, fs.realpathSync(abs)).split(path.sep).join("/")
-            : undefined;
-          if (open) addRecent({ kind: "file", path: path.join(cur!.hub.root, open), hub: cur!.hub.id });
-          return send(res, 200, { workspace: workspace(), open });
-        }
-        case "GET /api/hubs":
-          return send(res, 200, infos());
-        // removing a hub from the list (malachite#204): what only it brought is offered first; the removal forgets it,
-        // takes back its trust (as `malachite hub remove` does), and removes the packages ticked
-        case "POST /api/hubs/brought": {
-          const id = String(body.id),
-            k = known().find((h) => h.id === id);
-          return send(
-            res,
-            200,
-            k ? await broughtBy(id, k.path, (a) => paperboat(a, undefined, 60_000)) : { remove: [], stays: [] },
-          );
-        }
-        case "POST /api/hubs/remove": {
-          const id = String(body.id),
-            k = known().find((h) => h.id === id);
-          const names = Array.isArray(body.packages) ? body.packages.map(String) : [];
-          const done =
-            k && names.length
-              ? await removeBrought(id, k.path, (a) => paperboat(a, undefined, 30 * 60_000), names)
-              : { removed: [], failed: [] };
-          forget(id);
-          if (k) untrust(k.path, id);
-          return send(res, 200, done);
-        }
-        case "POST /api/hubs/new": {
-          // New hub…: in ~/Documents/paperboat/<name>, and Malachite works in it
-          const name = String(body.name ?? "").trim();
-          const dir = defaultFolder(name);
-          if (fs.existsSync(dir)) throw new HubError(say("malachite.msg.hub-folder-exists", { path: dir }), 409);
-          fs.mkdirSync(dir, { recursive: true });
-          switchTo(dir);
-          return send(res, 200, { workspace: workspace() });
-        }
-        case "GET /api/recent":
-          return send(res, 200, { version: 1, recent: recent() });
-        case "POST /api/recent": {
-          // a file the page opened, in the open hub
-          const { hub } = need();
-          addRecent({ kind: "file", path: hub.resolve(String(body.path)), hub: hub.id });
-          return send(res, 200, {});
-        }
-        case "POST /api/recent/clear": {
-          dropRecent();
-          return send(res, 200, {});
-        }
-        case "GET /api/settings":
-          return send(res, 200, settings());
-        // a patch, the keys that changed: `paperboat settings set` merges it under the lock every app's writes share
-        // (another app's keys stay; last writer wins per key); the kit's schema checks the values as the page reads them
-        case "PUT /api/settings": {
-          if (!body || typeof body !== "object" || Array.isArray(body))
-            throw new HubError(say("malachite.msg.bad-request", { why: "a patch: the settings that changed" }));
-          return send(res, 200, await paperboat(["settings", "set"], JSON.stringify(body), 10_000));
-        }
-        case "GET /api/config":
-          return send(res, 200, readConfigFile()); // malachite.toml: the editor settings and Files' choice as kept before settings.json, read once to move them
-        // About: the hub format and Paperboat's version (null: not installed); never starts paperboatd
-        case "GET /api/about":
-          return send(res, 200, { format: SCHEMA, paperboat: await paperboatVersion() });
-        case "POST /api/launcher": {
-          // Manage runtimes… (paperboat#69); Show in Packages (a package made, malachite#204)
-          await paperboat(["launcher", "--page", body.page === "packages" ? "packages" : "runtimes"]);
-          return send(res, 200, {});
-        }
-        case "GET /api/apps":
-          return send(res, 200, await registryApps().catch(() => []));
-        case "GET /api/sessions":
-          return send(res, 200, await paperboat(["session", "list"], undefined, 10_000).catch(() => [])); // what runs now: Switch app… (paperboat-ui#129)
-      }
       const open = need(),
         inHub = IN_HUB.get(route);
       if (inHub) return respond(res, await inHub({ ...c, ...open }));
