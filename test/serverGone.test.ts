@@ -7,9 +7,9 @@ import fs from "node:fs";
 import { test } from "node:test";
 import path from "node:path";
 import os from "node:os";
-import { chromium } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 async function hello(base: string): Promise<unknown> {
   const stop = new AbortController(),
@@ -67,46 +67,21 @@ test("a folder is shown in the file manager by the kit's reveal, without the ses
   assert.doesNotMatch(main, /xdg-open/);
 });
 
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
-
 test("in the page: its server stopped, nothing on the port: the card at once, and no command behind it (QA N2, K1)", {
   skip,
   timeout: 120_000,
 }, async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-gone-"))),
+  const dir = tempDir("mlc-gone-"),
     hub = path.join(dir, "hub"),
     bin = path.join(dir, "paperboat");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_gonetest"\nname = "gone"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "motor.md"), "# Motor notes\n\nThe rack.\n");
   fs.writeFileSync(bin, "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home");
-  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { server, browser, url, close } = await startApp(hub, { tmp: dir, bin });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await page.getByRole("treeitem", { name: /^motor\.md/ }).click();
     await page.locator(".pm-doc p", { hasText: "The rack." }).click();
     await page.locator(".pm-doc.ProseMirror-focused").waitFor({ timeout: 5000 });
@@ -131,11 +106,6 @@ test("in the page: its server stopped, nothing on the port: the card at once, an
     );
     assert.deepEqual(await card.getByRole("button").allTextContents(), ["Reload"]);
   } finally {
-    await browser.close();
-    server.closeAllConnections();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(dir, { recursive: true, force: true });
+    await close();
   }
 });

@@ -8,26 +8,10 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-import { Control } from "../server/control.ts";
 import { formatBytes } from "../server/bytes.ts";
-import { serve } from "../server/main.ts";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(path.join(root, "dist/index.html"));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
 
 test("the server's formatBytes is the kit's: decimal SI, one decimal under ten (paperboat-ui test/format.test.ts)", () => {
   // the kit's own cases, word for word
@@ -77,21 +61,16 @@ test("Open file…'s preview gives a note's size in the kit's steps: 20 kB, not 
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-sizes-")));
+  const tmp = tempDir("mlc-sizes-");
   const hub = path.join(tmp, "hub");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite/hub.toml"), 'id = "h_sizestest"\nname = "sizes"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "big.md"), `# Big\n\n${"x".repeat(20e3 - 8)}\n`);
   assert.equal(fs.statSync(path.join(hub, "big.md")).size, 20e3);
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, sock: path.join(tmp, "control.sock") });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await page
       .getByRole("treeitem", { name: /big\.md/ })
       .first()
@@ -105,12 +84,7 @@ test("Open file…'s preview gives a note's size in the kit's steps: 20 kB, not 
     await prev.getByText(/changed/).waitFor();
     assert.match(await prev.innerText(), /changed .+ · 20 kB$/m);
   } finally {
-    await browser.close();
-    server.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 

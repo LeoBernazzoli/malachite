@@ -4,28 +4,11 @@
 // page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots, light and dark.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import type { Page } from "playwright-core";
 import { findTables, parseTable } from "../client/table.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 const TABLE = `| Step | Valve | Level (cm) |
 | ---- | :---: | ---------: |
@@ -52,7 +35,7 @@ test("a table in its source: the toolbar, Tab and Enter keep it an aligned GFM t
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-table-")));
+  const tmp = tempDir("malachite-table-");
   const hub = path.join(tmp, "hub"),
     conf = path.join(tmp, "config"),
     shots = process.env.PB_SHOTS;
@@ -74,18 +57,7 @@ test("a table in its source: the toolbar, Tab and Enter keep it an aligned GFM t
     { mode: 0o755 },
   );
 
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = conf;
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
-  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  const { browser, url, close } = await startApp(hub, { tmp, config: conf, bin });
   const file = path.join(hub, "tank.md"),
     read = () => fs.readFileSync(file, "utf8");
   const saved = (ok: (t: ReturnType<typeof tableIn>) => boolean, what: string) =>
@@ -190,12 +162,7 @@ test("a table in its source: the toolbar, Tab and Enter keep it an aligned GFM t
     await shoot(three, "example");
     assert.equal(fs.readFileSync(path.join(ex, "tank.md"), "utf8"), NOTE, "the example as it was");
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 

@@ -4,29 +4,11 @@
 // Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
 import { shoot } from "./shots.ts";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
 import { isTrusted } from "../server/trust.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 /** A stand-in CLI: the hub wants optimization (an index's, missing until installed) and mytools (its own, installed). */
 function cli(tmp: string, hub: string): string {
@@ -63,7 +45,7 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
   skip,
   timeout: 60_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-hubset-")));
+  const tmp = tempDir("malachite-hubset-");
   const hub = path.join(tmp, "hub");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.mkdirSync(path.join(hub, "packages", "mytools"), { recursive: true });
@@ -73,20 +55,10 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
     'id = "h_hubset"\nname = "Pump study"\nschema = 3\n\n[packages]\noptimization = "^0.2"\nmytools = { path = "packages/mytools" }\n',
   );
 
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = cli(tmp, hub);
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, bin: cli(tmp, hub) });
   try {
     const page = await (await browser.newContext()).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await page.getByRole("note", { name: /needs 2 packages/ }).waitFor({ timeout: 10_000 }); // the hub is open
     await page.keyboard.press("Control+,");
     await page
@@ -162,11 +134,6 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
       await new Promise((r) => setTimeout(r, 100));
     assert.equal(fs.readFileSync(path.join(tmp, "installed-removed"), "utf8"), "mytools");
   } finally {
-    await browser.close();
-    server.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });

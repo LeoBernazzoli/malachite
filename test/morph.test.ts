@@ -5,34 +5,16 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
-import { Control } from "../server/control.ts";
 import { launched } from "../server/hub.ts";
-import { serve } from "../server/main.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 test("Open in Julix morphs the page into Julix at the file, after a save; a failed save stays", {
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-morph-")));
+  const tmp = tempDir("mlc-morph-");
   const hub = path.join(tmp, "hub"),
     bin = path.join(tmp, "paperboat"),
     jl = path.join(hub, "fit.jl");
@@ -49,19 +31,9 @@ test("Open in Julix morphs the page into Julix at the file, after a save; a fail
     `#!/bin/sh\ncase "$1 $2" in\n  "app list") echo '[{"name":"julix","label":"Julix","installed":{},"opens":["jl"]}]';;\n  "app open") echo '{"url":"${there}"}';;\n  *) echo '[]';;\nesac\n`,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, bin, sock: path.join(tmp, "control.sock") });
   try {
-    const here = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const here = url;
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
     page.on("dialog", (d) => void d.accept()); // the unsaved page's leave prompt, were it asked
     await page.goto(here);
@@ -111,13 +83,8 @@ test("Open in Julix morphs the page into Julix at the file, after a save; a fail
     await item.click();
     await page.waitForURL((u) => u.href.startsWith(`${there}/?open=fit.jl&morph=`), { timeout: 15_000 });
   } finally {
-    await browser.close();
-    server.close();
+    await close();
     julix.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
@@ -125,7 +92,7 @@ test("in an example: Open in Julix is there and morphs; the CLI opens Julix on t
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-morph-ex-")));
+  const tmp = tempDir("mlc-morph-ex-");
   const ex = path.join(tmp, "hubs", "lab"),
     bin = path.join(tmp, "paperboat"),
     asked = path.join(tmp, "asked");
@@ -142,20 +109,10 @@ test("in an example: Open in Julix is there and morphs; the CLI opens Julix on t
     `#!/bin/sh\necho "$@" >> ${asked}\ncase "$1 $2" in\n  "app list") echo '[{"name":"julix","label":"Julix","installed":{},"opens":["jl"]}]';;\n  "app open") echo '{"url":"${there}"}';;\n  *) echo '[]';;\nesac\n`,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = bin;
   launched(ex, { PAPERBOAT_EXAMPLE: "hubs/lab" }); // `paperboat example open hubs/lab` started this server
-  const { server } = serve(ex, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(ex, { tmp, bin, sock: path.join(tmp, "control.sock") });
   try {
-    const here = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const here = url;
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
     await page.goto(here);
     await page
@@ -173,12 +130,7 @@ test("in an example: Open in Julix is there and morphs; the CLI opens Julix on t
     );
   } finally {
     launched(null);
-    await browser.close();
-    server.close();
+    await close();
     julix.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

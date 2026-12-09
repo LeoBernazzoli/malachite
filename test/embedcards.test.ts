@@ -3,27 +3,10 @@
 // screenshots, light and dark.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import type { Page } from "playwright-core";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 const FILES: Record<string, string> = {
   "a.md":
@@ -43,7 +26,7 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-embeds-")));
+  const tmp = tempDir("mlc-embeds-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     bin = path.join(tmp, "paperboat");
@@ -59,24 +42,14 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
     `#!/bin/sh\ncase "$1 $2" in\n  "app list") echo '[{"name":"articula","label":"Articula","installed":true,"opens":["mo","fmu"]}]';;\n  *) echo '[]';;\nesac\n`,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, bin, sock: path.join(tmp, "control.sock") });
   try {
     const page: Page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
     const raws: string[] = []; // every file the page fetched
     page.on("request", (r) => {
       if (r.url().includes("/api/raw")) raws.push(decodeURIComponent(r.url()));
     });
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await page.getByRole("treeitem", { name: /^a\.md/ }).click();
     await page.locator(".pm-doc > h1", { hasText: "Report" }).waitFor();
     const card = (name: string) => page.getByRole("group", { name: `Embed ${name}`, exact: true });
@@ -163,11 +136,6 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
           await p.screenshot({ path: path.join(shots, `embeds-failed-${i}.png`) }).catch(() => {});
     throw e;
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });

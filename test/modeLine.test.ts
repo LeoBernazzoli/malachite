@@ -4,29 +4,11 @@
 // Chromium: set CHROME, or have one where Linux keeps it. Skipped without either.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import type { Page } from "playwright-core";
 import { standInCli } from "./standIn.ts";
-
-// the browser itself, not a wrapper script that outlives close() (Fedora's /usr/bin/chromium-browser)
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 const lines = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => `Line ${from + i} of the note.\n`).join("\n");
@@ -36,7 +18,7 @@ test("a long note: the mode line stays at the pane's bottom while editing mid-no
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-modeline-")));
+  const tmp = tempDir("malachite-modeline-");
   const hub = path.join(tmp, "hub"),
     conf = path.join(tmp, "config");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
@@ -46,20 +28,10 @@ test("a long note: the mode line stays at the pane's bottom while editing mid-no
   fs.mkdirSync(path.join(tmp, "home"), { recursive: true });
   fs.writeFileSync(path.join(tmp, "home", "settings.json"), '{"version": 1, "editor.keymap": "vim"}');
 
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = conf;
-  process.env.PAPERBOAT_BIN = standInCli(tmp);
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, config: conf, bin: standInCli(tmp) });
   try {
     const page: Page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await page.getByRole("treeitem", { name: /^long/ }).first().click();
 
     // the note's source (Ctrl K › Edit source): Vim's mode line held at the pane's bottom
@@ -135,11 +107,6 @@ test("a long note: the mode line stays at the pane's bottom while editing mid-no
       assert.deepEqual(after.scroll, mid.scroll, say("no scroll left behind", after));
     }
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });

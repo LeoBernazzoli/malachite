@@ -1,0 +1,77 @@
+// What the browser tests share: the Chrome to drive, why a test is skipped without one, a temporary folder, and the
+// app itself (the server on a free port, its environment kept inside the test's folder, and a browser).
+// A browser test needs the built page (npm run build) and a Chrome or Chromium: set CHROME, or have one where Linux
+// keeps it. Without either it is skipped.
+import fs from "node:fs";
+import type http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { type Browser, chromium } from "playwright-core";
+import { Control } from "../server/control.ts";
+import { serve } from "../server/main.ts";
+
+// the browser itself, not a wrapper script that outlives close() (Fedora's /usr/bin/chromium-browser)
+export const chrome = [
+  process.env.CHROME,
+  "/usr/bin/google-chrome",
+  "/usr/lib64/chromium-browser/chromium-browser",
+  "/usr/lib/chromium/chromium",
+  "/usr/bin/chromium",
+].find((p) => p && fs.existsSync(p));
+const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
+
+/** Why a browser test can't run here, or false when it can: the `skip` option of `test`. */
+export const skip =
+  process.platform !== "linux"
+    ? "Linux only"
+    : !built
+      ? "no dist/ (npm run build)"
+      : !chrome && "no Chrome (set CHROME)";
+
+/** The window keys of a Paperboat window, for `addInitScript`: the page then draws its own minimise, maximise and close. */
+export const PAPERBOAT_WINDOW = `window.paperboatWindow = { platform: "linux", minimize() {}, toggleMaximize() {}, close() {}, setZoom() {}, onMaximized(fn) { fn(false); return () => {}; } };`;
+
+/** A new empty folder under the system's temporary folder, by its real path (the server compares real paths). */
+export const tempDir = (prefix: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+
+export interface App {
+  server: http.Server;
+  browser: Browser;
+  /** The page's address, ending in "/". */
+  url: string;
+  /** Closes the browser and the server, puts the environment back and deletes `tmp`. */
+  close(): Promise<void>;
+}
+
+/** Malachite's server on `hub` (null: no hub) and a browser to drive it. Paperboat's home and the settings folder are
+ *  `tmp/home` and `tmp/config` unless given, `bin` is the paperboat CLI it runs, and `sock` the daemon's socket
+ *  (`tmp/none.sock`, where nothing answers, unless given). */
+export async function startApp(
+  hub: string | null,
+  o: { tmp: string; home?: string; config?: string; bin?: string; sock?: string; ask?: string },
+): Promise<App> {
+  const set: Record<string, string> = {
+    PAPERBOAT_HOME: o.home ?? path.join(o.tmp, "home"),
+    XDG_CONFIG_HOME: o.config ?? path.join(o.tmp, "config"),
+    ...(o.bin && { PAPERBOAT_BIN: o.bin }),
+  };
+  const before = Object.fromEntries(Object.keys(set).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, set);
+  const { server } = serve(hub, 0, new Control(o.sock ?? path.join(o.tmp, "none.sock"), false), o.ask);
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  return {
+    server,
+    browser,
+    url: `http://127.0.0.1:${(server.address() as { port: number }).port}/`,
+    async close() {
+      await browser.close();
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+      for (const [k, v] of Object.entries(before))
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      fs.rmSync(o.tmp, { recursive: true, force: true, maxRetries: 5 }); // the server may still be writing in the hub
+    },
+  };
+}

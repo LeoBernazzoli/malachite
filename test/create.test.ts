@@ -5,19 +5,17 @@
 // Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { createPath, createIn, decoded, missingIn, newFilePath, newFileTypes } from "../client/create.ts";
 import { fromSvg, toSvg } from "../server/diagram.ts";
-import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
-import { serve } from "../server/main.ts";
 import { split } from "../server/note.ts";
 import { starter } from "../server/starters.ts";
+import { skip, startApp, tempDir } from "./browser.ts";
 
-const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-create-")));
+const tmp = () => tempDir("mlc-create-");
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
@@ -159,20 +157,6 @@ test("the hub creates a linked file at its path, folders and all; refuses one th
   assert.ok(!fs.existsSync(path.join(hub.root, "models")));
 });
 
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
 const NOTE =
   "# Draft\n\nThe plan: [[pump check]], the model below, [the data](data/run.csv), [the 50 % run](results-50%.csv) and the loop:\n\n![[models/plant.jl]]\n\n![loop](diagrams/loop.diagram.svg)\n\n[[sheet.xlsx]]\n";
 
@@ -196,20 +180,9 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
     `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(dir, "examples") }])}'\n`,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home");
-  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp: dir, bin });
   const has = (p: string) => fs.existsSync(path.join(hub, p));
   try {
-    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     const open = async (): Promise<Page> => {
       const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
       await page.goto(url);
@@ -314,12 +287,7 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
           await p.screenshot({ path: path.join(shots, `create-failed-${i}.png`) }).catch(() => {});
     throw e;
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(dir, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -370,21 +338,11 @@ test("in the page: New file lets you pick a type, Malachite's or an installed ap
     `#!/bin/sh\ncase "$1 $2" in\n  "app list") echo '${JSON.stringify(apps)}' ;;\n  *) echo '[]' ;;\nesac\n`,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home");
-  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp: dir, bin });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
     const apps = page.waitForResponse((r) => r.url().endsWith("/api/apps")); // New file offers what it says
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await apps;
     await page.getByRole("treeitem", { name: /^a\.md/ }).waitFor();
     const make = async (name: string, type: string) => {
@@ -421,12 +379,7 @@ test("in the page: New file lets you pick a type, Malachite's or an installed ap
       assert.fail(`typed into the title: ${JSON.stringify(pump())}`),
     );
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(dir, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -442,17 +395,7 @@ test("in the page: keys typed at once after New note's Enter go into the new not
     "motor.md": "# Motor notes\n\nThe rack.\n",
   });
   fs.writeFileSync(bin, "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home");
-  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp: dir, bin });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
     // a busy machine: the new note comes a while after Enter (QA saw ~150 ms; here 600)
@@ -460,7 +403,7 @@ test("in the page: keys typed at once after New note's Enter go into the new not
       await new Promise((r) => setTimeout(r, 600));
       await route.continue();
     });
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await page.getByRole("treeitem", { name: /^motor\.md/ }).click();
     await page.locator(".pm-doc p", { hasText: "The rack." }).click();
     await page.locator(".pm-doc.ProseMirror-focused").waitFor({ timeout: 5000 });
@@ -483,11 +426,6 @@ test("in the page: keys typed at once after New note's Enter go into the new not
       "nothing went into the note before",
     );
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(dir, { recursive: true, force: true });
+    await close();
   }
 });

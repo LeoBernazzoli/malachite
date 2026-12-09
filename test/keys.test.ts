@@ -5,29 +5,11 @@
 // keeps it. Skipped without either.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import type { Page } from "playwright-core";
 import { standInCli } from "./standIn.ts";
-
-// the browser itself, not a wrapper script that outlives close() (Fedora's /usr/bin/chromium-browser)
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 const NOTE = "x\n\n```python\n6 * 7\n```\n";
 
@@ -35,7 +17,7 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-keys-")));
+  const tmp = tempDir("malachite-keys-");
   const hub = path.join(tmp, "hub"),
     conf = path.join(tmp, "config");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
@@ -51,17 +33,7 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
   fs.writeFileSync(path.join(ex, ".malachite", "hub.toml"), 'id = "h_keysexample"\nname = "lab"\nschema = 3\n');
   fs.writeFileSync(path.join(ex, "a.md"), NOTE);
 
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = conf;
-  process.env.PAPERBOAT_BIN = cli;
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, config: conf, bin: cli });
   try {
     const file = path.join(tmp, "home", "settings.json"),
       toml = path.join(conf, "paperboat", "malachite.toml");
@@ -72,7 +44,6 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
         return undefined;
       }
     };
-    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     const open = async (): Promise<Page> => {
       // a window of its own (no storage shared with the others)
       const page = await (await browser.newContext()).newPage();
@@ -200,12 +171,7 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
     assert.match(await status(five), /NORMAL/);
     assert.equal(keymap(), "vim");
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 

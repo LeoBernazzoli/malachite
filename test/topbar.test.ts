@@ -5,29 +5,11 @@
 // keeps it. Skipped without either. PB_SHOTS=<dir> saves the screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import type { Page } from "playwright-core";
 import { standInCli } from "./standIn.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
-const WINDOW = `window.paperboatWindow = { platform: "linux", minimize() {}, toggleMaximize() {}, close() {}, setZoom() {}, onMaximized(fn) { fn(false); return () => {}; } };`;
+import { PAPERBOAT_WINDOW, skip, startApp, tempDir } from "./browser.ts";
 
 /** The bar's keys in view past its inner edge (the window keys over their room), and how far the bar takes the page past the window. */
 const measure = (page: Page) =>
@@ -61,7 +43,7 @@ test("narrow windows: the bar's keys show their icons only and every one is in t
   skip,
   timeout: 180_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-topbar-")));
+  const tmp = tempDir("malachite-topbar-");
   const hub = path.join(tmp, "Lab notebook");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(
@@ -70,22 +52,12 @@ test("narrow windows: the bar's keys show their icons only and every one is in t
   );
   fs.writeFileSync(path.join(hub, "a.md"), "# A note\n\nSome text.\n\n[[b]]\n");
   fs.writeFileSync(path.join(hub, "b.md"), "b links to [[a]]\n");
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = standInCli(tmp);
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, bin: standInCli(tmp) });
   try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 640 }, colorScheme: "light" });
-    await ctx.addInitScript(WINDOW);
+    await ctx.addInitScript(PAPERBOAT_WINDOW);
     const page = await ctx.newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await page.getByRole("treeitem", { name: /^a/ }).first().click();
     await page.locator(".pm-doc").waitFor();
     await page.evaluate(() => document.fonts.ready);
@@ -138,11 +110,6 @@ test("narrow windows: the bar's keys show their icons only and every one is in t
     assert.deepEqual(await measure(page), { past: [], over: 0, fit: "" });
     assert.ok(await page.locator(".win > .bar .split-key > .key").getByText("New note").isVisible());
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });

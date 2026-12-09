@@ -4,28 +4,12 @@
 // as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { shoot } from "./shots.ts";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import { skip, startApp, tempDir } from "./browser.ts";
 
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
@@ -44,7 +28,7 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
   skip,
   timeout: 120_000,
 }, async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-undo-"))),
+  const dir = tempDir("mlc-undo-"),
     hub = path.join(dir, "hub"),
     shots = process.env.PB_SHOTS;
   write(hub, {
@@ -53,18 +37,13 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     "b.md": "# Beta\n\nother\n",
     "fit.jl": "x = 1\n",
   });
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home");
-  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
-  const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp: dir });
   const read = (p: string) => fs.readFileSync(path.join(hub, p), "utf8");
   try {
     const page: Page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     const doc = page.locator(".pm-doc");
     const show = async (name: string, ready: string) => {
       await page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}`) }).click();
@@ -154,11 +133,7 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
         for (const p of c.pages()) await p.screenshot({ path: path.join(shots, "undo-failed.png") }).catch(() => {});
     throw e;
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    await close();
   }
 });
 
@@ -166,7 +141,7 @@ test("another hub in the window keeps nothing of the last one's: Ctrl Z in a not
   skip,
   timeout: 120_000,
 }, async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-undo2-"))),
+  const dir = tempDir("mlc-undo2-"),
     one = path.join(dir, "one"),
     two = path.join(dir, "two");
   write(one, {
@@ -177,13 +152,7 @@ test("another hub in the window keeps nothing of the last one's: Ctrl Z in a not
     ".malachite/hub.toml": 'id = "h_undotwo"\nname = "two"\nschema = 3\n',
     "a.md": "# Alpha\n\nfrom hub two\n",
   });
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home");
-  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
-  const { server } = serve(one, 0, new Control(path.join(dir, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(one, { tmp: dir });
   const read = (root: string) => fs.readFileSync(path.join(root, "a.md"), "utf8");
   try {
     const page: Page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
@@ -210,10 +179,6 @@ test("another hub in the window keeps nothing of the last one's: Ctrl Z in a not
     assert.equal(read(two), "# Alpha\n\nfrom hub two\n");
     assert.match(read(one), /from hub one typed/);
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    await close();
   }
 });

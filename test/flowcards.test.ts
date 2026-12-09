@@ -6,28 +6,11 @@
 // PB_SHOTS=<dir> keeps screenshots, light and dark.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import type { Page } from "playwright-core";
 import { zip } from "./fakes.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 const write = (root: string, files: Record<string, string | Buffer>) => {
   for (const [f, text] of Object.entries(files)) {
@@ -117,7 +100,7 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-flows-")));
+  const tmp = tempDir("mlc-flows-");
   const hub = path.join(tmp, "hub"),
     shots = process.env.PB_SHOTS,
     bin = path.join(tmp, "paperboat");
@@ -138,19 +121,8 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     { mode: 0o755 },
   );
 
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, bin, sock: path.join(tmp, "control.sock") });
   try {
-    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     const raws: string[] = []; // every file the pages fetched
     const open = async (): Promise<Page> => {
       const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
@@ -327,11 +299,6 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
           await p.screenshot({ path: path.join(shots, `flowcards-failed-${i}.png`) }).catch(() => {});
     throw e;
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });

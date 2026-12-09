@@ -4,27 +4,11 @@
 // and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import type { Page } from "playwright-core";
+import { skip, startApp, tempDir } from "./browser.ts";
 
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
@@ -43,7 +27,7 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
   skip,
   timeout: 120_000,
 }, async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-fundo-"))),
+  const dir = tempDir("mlc-fundo-"),
     hub = path.join(dir, "hub"),
     shots = process.env.PB_SHOTS;
   write(hub, {
@@ -53,18 +37,13 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
     "fit.jl": "x = 1\n",
     "models/keep.md": "# Keep\n",
   });
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home");
-  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
-  const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp: dir });
   const there = (p: string) => fs.existsSync(path.join(hub, p));
   try {
     const page: Page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     const row = (name: string) => page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}`) });
     const toast = (text: string | RegExp) => page.getByText(text).first().waitFor({ timeout: 6000 });
     const inTree = async (name: string) => {
@@ -137,11 +116,7 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
           await p.screenshot({ path: path.join(shots, "file-undo-failed.png") }).catch(() => {});
     throw e;
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    await close();
   }
 });
 
@@ -149,7 +124,7 @@ test("what is typed goes with a move or Move to trash, never back to the old pat
   skip,
   timeout: 120_000,
 }, async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-fundo2-"))),
+  const dir = tempDir("mlc-fundo2-"),
     hub = path.join(dir, "hub");
   const big = Object.fromEntries(
     Array.from({ length: 101 }, (_, i) => [`big/f${String(i).padStart(3, "0")}.md`, `# F${i}\n`]),
@@ -160,17 +135,12 @@ test("what is typed goes with a move or Move to trash, never back to the old pat
     "dest/keep.md": "# Keep\n",
     ...big,
   });
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-  process.env.PAPERBOAT_HOME = path.join(dir, "home");
-  process.env.XDG_CONFIG_HOME = path.join(dir, "config");
-  const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp: dir });
   const there = (p: string) => fs.existsSync(path.join(hub, p));
   const read = (p: string) => fs.readFileSync(path.join(hub, p), "utf8");
   try {
     const page: Page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     const row = (name: string) => page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}`) });
     const doc = page.locator(".pm-doc");
 
@@ -225,10 +195,6 @@ test("what is typed goes with a move or Move to trash, never back to the old pat
     await page.getByRole("dialog").getByRole("button", { name: "Move", exact: true }).click();
     await waitFor(() => there("dest/big/f100.md") && !there("big"));
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    await close();
   }
 });

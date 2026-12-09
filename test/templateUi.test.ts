@@ -6,34 +6,16 @@
 // built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
 import { shoot } from "./shots.ts";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 test("New note from a template: greyed with why when there are none; the picker, its look, Next…, the note made", {
   skip,
   timeout: 60_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-tplui-")));
+  const tmp = tempDir("malachite-tplui-");
   const hub = path.join(tmp, "hub"),
     home = path.join(tmp, "home");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
@@ -51,20 +33,9 @@ else console.log("[]");
 `,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = home;
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, home, bin });
   try {
     const page = await (await browser.newContext()).newPage();
-    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     await page.goto(url);
 
     // none installed: the item stays, greyed, and says why
@@ -162,11 +133,6 @@ else console.log("[]");
     assert.doesNotMatch(text, /n_template/);
     await page.getByRole("heading", { name: "Pump 3 at 40 %" }).first().waitFor({ timeout: 10_000 });
   } finally {
-    await browser.close();
-    server.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });

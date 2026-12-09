@@ -9,28 +9,11 @@
 // it. Focus mode still folds both; wide again, both are docked. PB_SHOTS=<dir> saves the screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import type { Page } from "playwright-core";
 import { standInCli } from "./standIn.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 const NOTE_MIN = 360; // the note's minimum (App.tsx NOTE_MIN)
 type Rect = { x: number; y: number; w: number; h: number };
@@ -47,7 +30,7 @@ test("below 860 px the note column spans the window and the rail is a bar at the
   skip,
   timeout: 180_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-narrow-")));
+  const tmp = tempDir("malachite-narrow-");
   const hub = path.join(tmp, "hub");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_narrowtest"\nname = "narrow"\nschema = 3\n');
@@ -56,20 +39,10 @@ test("below 860 px the note column spans the window and the rail is a bar at the
     "# A note\n\nSome text that wraps across the column. ".repeat(4) + "\n\n[[b]]\n",
   );
   fs.writeFileSync(path.join(hub, "b.md"), "b links to [[a]]\n");
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = standInCli(tmp);
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, bin: standInCli(tmp) });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await page.getByRole("treeitem", { name: /^a/ }).first().click();
     await page.locator(".pm-doc").waitFor();
     const shot = async (name: string) => {
@@ -145,12 +118,7 @@ test("below 860 px the note column spans the window and the rail is a bar at the
       await settle();
     }
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 
@@ -195,7 +163,7 @@ test("a narrow window: Files and Links fold so the note keeps its width, and not
   skip,
   timeout: 240_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-fit-")));
+  const tmp = tempDir("malachite-fit-");
   const hub = path.join(tmp, "hub");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_fittest"\nname = "fit"\nschema = 3\n');
@@ -206,20 +174,10 @@ test("a narrow window: Files and Links fold so the note keeps its width, and not
       "\n\nSee [[spring]].\n",
   );
   fs.writeFileSync(path.join(hub, "spring.md"), "spring links to [[pendulum]]\n");
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = standInCli(tmp);
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, bin: standInCli(tmp) });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await page
       .getByRole("treeitem", { name: /^pendulum/ })
       .first()
@@ -319,11 +277,6 @@ test("a narrow window: Files and Links fold so the note keeps its width, and not
     f = await cards(page);
     assert.ok(!slim(f.files) && !slim(f.links), `wide again, Files and Links docked (${JSON.stringify(f)})`);
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });

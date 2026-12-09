@@ -170,6 +170,9 @@ Build, run and test commands are in the [README](README.md). A few more things t
   `paperboatd` and Paperboat home ([scripts/README.md](scripts/README.md)); `test/e2e.test.ts` runs a real cell
   when `paperboatd` is on `PATH` or `$PAPERBOATD` is set, and a few tests need a
   [paperboat-examples](https://github.com/paperboatlab/paperboat-examples) checkout in `$PAPERBOAT_EXAMPLES_DIR`.
+- A browser test takes its setup from `test/browser.ts`: `skip` without a Chrome or a build, `tempDir` for
+  its files, and `startApp` for the server and the browser, which `close()` undoes. The fake
+  `paperboatd` and session runtime are in `test/fakes.ts`, a stand-in `paperboat` CLI in `test/standIn.ts`.
 - CI (`.github/workflows/ci.yml`) runs the typecheck, `npm run docs:export -- --check`, the build, the tests, and
   packs and starts the release tarball. A change to commands, messages or help ids fails CI until
   `npm run docs:export` is run and its output committed.

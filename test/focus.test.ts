@@ -5,28 +5,11 @@
 // it. Skipped without either.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium, type Page } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
+import type { Page } from "playwright-core";
 import { standInCli } from "./standIn.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 type Box = { name: string; cls: string; x: number; y: number; w: number; h: number };
 const boxes = (page: Page) =>
@@ -48,22 +31,12 @@ test("Ctrl Shift F in a note: Files and Links collapse, and come back as they we
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-focus-")));
+  const tmp = tempDir("malachite-focus-");
   const hub = path.join(tmp, "hub");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_focustest"\nname = "focus"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "a.md"), "x\n\n```python\n6 * 7\n```\n");
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = standInCli(tmp);
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, bin: standInCli(tmp) });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 860 } })).newPage();
     // every request that does something (any but a read), whatever command sent it
@@ -71,7 +44,7 @@ test("Ctrl Shift F in a note: Files and Links collapse, and come back as they we
     page.on("request", (q) => {
       if (q.method() !== "GET") sent.push(`${q.method()} ${new URL(q.url()).pathname}`);
     });
-    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.goto(url);
     await page.getByRole("treeitem", { name: /^a/ }).first().click();
     await page.locator(".pm-doc").waitFor();
     // a layout of the user's own: Links hidden (Ctrl Alt B)
@@ -171,12 +144,7 @@ test("Ctrl Shift F in a note: Files and Links collapse, and come back as they we
       );
     }
   } finally {
-    await browser.close();
-    await new Promise((r) => server.close(r));
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    await close();
   }
 });
 

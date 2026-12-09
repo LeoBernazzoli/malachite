@@ -4,33 +4,15 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
-import { Control } from "../server/control.ts";
-import { serve } from "../server/main.ts";
-
-const chrome = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/lib64/chromium-browser/chromium-browser",
-  "/usr/lib/chromium/chromium",
-  "/usr/bin/chromium",
-].find((p) => p && fs.existsSync(p));
-const built = fs.existsSync(new URL("../dist/index.html", import.meta.url));
-const skip =
-  process.platform !== "linux"
-    ? "Linux only"
-    : !built
-      ? "no dist/ (npm run build)"
-      : !chrome && "no Chrome (set CHROME)";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 test("the Files key shows and focuses the hub's tree; Alt A switches to the app running on the hub", {
   skip,
   timeout: 120_000,
 }, async () => {
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-hubfiles-")));
+  const tmp = tempDir("mlc-hubfiles-");
   const hub = path.join(tmp, "hub"),
     bin = path.join(tmp, "paperboat");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
@@ -47,19 +29,9 @@ test("the Files key shows and focuses the hub's tree; Alt A switches to the app 
       `  "session list") echo '[{"id":"julix-1","app":"julix","url":"${there}/","project":"${hub}","started":1}]';;\n  *) echo '[]';;\nesac\n`,
     { mode: 0o755 },
   );
-  const env = {
-    PAPERBOAT_HOME: process.env.PAPERBOAT_HOME,
-    XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
-    PAPERBOAT_BIN: process.env.PAPERBOAT_BIN,
-  };
-  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
-  process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
-  process.env.PAPERBOAT_BIN = bin;
-  const { server } = serve(hub, 0, new Control(path.join(tmp, "control.sock"), false));
-  await new Promise((r) => server.once("listening", r));
-  const browser = await chromium.launch({ executablePath: chrome });
+  const { browser, url, close } = await startApp(hub, { tmp, bin, sock: path.join(tmp, "control.sock") });
   try {
-    const here = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const here = url;
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
     await page.goto(here);
     await page
@@ -87,12 +59,7 @@ test("the Files key shows and focuses the hub's tree; Alt A switches to the app 
     await page.waitForURL((u) => u.href.startsWith(`${there}/?morph=julix&back=`), { timeout: 15_000 });
     assert.equal(JSON.parse(new URL(page.url()).searchParams.get("back")!).app, "malachite");
   } finally {
-    await browser.close();
-    server.close();
+    await close();
     julix.close();
-    for (const [k, v] of Object.entries(env))
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
