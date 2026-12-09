@@ -1,0 +1,97 @@
+name: Malachite hub site
+description: >-
+  Export a docs hub (a repository's docs/) as a site with `malachite hub site <hub> <out> --check`, failing on what the
+  check finds, and upload the export as an artifact. The app's CI swaps its Sphinx docs job for it; its release exports
+  its docs hub with it (docs/reader.rst, In CI and releases).
+
+inputs:
+  malachite:
+    description: >-
+      The Malachite that exports: a release tag (`v0.5.0`), its tarball downloaded from paperboatlab/malachite's
+      releases, or the folder of a built checkout (`npm ci && npm run build`), as malachite's own CI runs it.
+    required: true
+  hub:
+    description: The docs hub, a folder of the caller's checkout.
+    default: docs
+  out:
+    description: >-
+      The folder the export is written to: new, empty, or an export's own (the export empties it first; any other
+      folder is refused). Default `$RUNNER_TEMP/hub-site`.
+    default: ""
+  check:
+    description: "`true` fails the step on an error the check finds (the docs' warnings-as-errors); `false` only lists them."
+    default: "true"
+  version:
+    description: The version this build is (`0.5.0`, or `next` for main), passed as `--version` when set.
+    default: ""
+  unreleased:
+    description: "`true` for a build of what isn't released (main): `--unreleased`."
+    default: "false"
+  guides:
+    description: The guides file (each guide's base URL, or its export, for this build), passed as `--guides` when set.
+    default: ""
+  site:
+    description: The site's versions (for the version picker), passed as `--site` when set.
+    default: ""
+  search:
+    description: The site's merged search, passed as `--search` when set.
+    default: ""
+  artifact:
+    description: The name of the uploaded artifact; empty uploads nothing.
+    default: hub-site
+
+outputs:
+  folder:
+    description: The folder the export was written to.
+    value: ${{ steps.site.outputs.folder }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: 22 }   # node >= 22.18 runs Malachite's TypeScript as it is (package.json's engines)
+    - id: site
+      shell: bash
+      env:
+        MALACHITE: ${{ inputs.malachite }}
+        HUB: ${{ inputs.hub }}
+        OUT: ${{ inputs.out }}
+        CHECK: ${{ inputs.check }}
+        VERSION: ${{ inputs.version }}
+        UNRELEASED: ${{ inputs.unreleased }}
+        GUIDES: ${{ inputs.guides }}
+        SITE: ${{ inputs.site }}
+        SEARCH: ${{ inputs.search }}
+      run: |
+        set -euo pipefail
+        case $MALACHITE in
+          v[0-9]*)  # a release: its tarball (scripts/pack.sh), one top folder malachite-<version>/
+            dir=$RUNNER_TEMP/malachite-release
+            rm -rf "$dir" && mkdir -p "$dir"
+            curl -fsSL --retry 3 "https://github.com/paperboatlab/malachite/releases/download/$MALACHITE/malachite-${MALACHITE#v}.tar.gz" |
+              tar -xz -C "$dir"
+            bin=$dir/malachite-${MALACHITE#v}/bin/malachite ;;
+          *)
+            bin=$(realpath "$MALACHITE")/bin/malachite
+            [ -f "$(dirname "$bin")/../dist/render.js" ] || { echo "::error::$MALACHITE has no dist/render.js: build it first (npm ci && npm run build)"; exit 1; } ;;
+        esac
+        [ -x "$bin" ] || { echo "::error::no Malachite at $bin (a release tag v<version>, or a built checkout's folder)"; exit 1; }
+        out=${OUT:-$RUNNER_TEMP/hub-site}
+        args=(hub site "$HUB" "$out")
+        [ "${CHECK:-}" = true ] && args+=(--check)
+        [ -n "${VERSION:-}" ] && args+=(--version "${VERSION:-}")
+        [ "${UNRELEASED:-}" = true ] && args+=(--unreleased)
+        [ -n "${GUIDES:-}" ] && args+=(--guides "${GUIDES:-}")
+        [ -n "${SITE:-}" ] && args+=(--site "${SITE:-}")
+        [ -n "${SEARCH:-}" ] && args+=(--search "${SEARCH:-}")
+        echo "folder=$(realpath -m "$out")" >> "$GITHUB_OUTPUT"
+        echo "malachite ${args[*]}"
+        # each problem also as an annotation on its note (siteCheck.ts's problemLine: `<level>: [<note>[:<line>]: ]<message>`)
+        h=${HUB%/}
+        "$bin" "${args[@]}" 2> >(sed -E \
+          -e "s#^(error|warning): ([^:]+\.[A-Za-z]+):([0-9]+): (.*)#&\n::\1 file=$h/\2,line=\3::\4#;t" \
+          -e "s#^(error|warning): ([^:]+\.[A-Za-z]+): (.*)#&\n::\1 file=$h/\2::\3#;t" \
+          -e "s#^(error|warning): (.*)#&\n::\1::\2#" >&2)
+    - if: inputs.artifact != ''
+      uses: actions/upload-artifact@v4
+      with: { name: "${{ inputs.artifact }}", path: "${{ steps.site.outputs.folder }}", if-no-files-found: error, include-hidden-files: true }  # .malachite-site: the export's mark

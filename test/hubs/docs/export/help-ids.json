@@ -1,0 +1,22 @@
+{
+  "schema": "paperboat-help-ids/1",
+  "app": "rig",
+  "version": "0.1.0",
+  "ids": [
+    {
+      "id": "rig.page.start",
+      "kind": "page",
+      "title": "rig.page.start"
+    },
+    {
+      "id": "rig.dialog.run",
+      "kind": "page",
+      "title": "rig.dialog.run"
+    },
+    {
+      "id": "rig.panel.wires",
+      "kind": "page",
+      "title": "rig.panel.wires"
+    }
+  ]
+}

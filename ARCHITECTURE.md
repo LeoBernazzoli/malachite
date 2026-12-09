@@ -55,7 +55,7 @@ session and streams the output back as events.
 | `shared/` | Code the page and the server both run as is: the message catalogue, front matter, cell languages, quick diagrams and starters; `shared/reader/`, the one renderer of a note |
 | `bin/malachite` | The command: starts the server, or runs `server/cli.ts` for `hub` and `template` |
 | `scripts/` | Build, packaging, the docs export and the test sandbox ([scripts/README.md](scripts/README.md)) |
-| `test/` | `node --test` tests, one file per area; `test/roundtrip/` holds Markdown that must save byte for byte |
+| `test/` | `node --test` tests, one file per area; `test/roundtrip/` holds Markdown that must save byte for byte, `test/hubs/` the fixture docs hubs CI exports with the docs action |
 | `docs/` | The user docs (reStructuredText); `docs/export/` is generated from the code |
 | `commands.toml`, `addons.toml` | What Malachite adds to the `paperboat` CLI (`paperboat hub …`) and the add-on kind `template` |
 
@@ -258,7 +258,9 @@ Build, run and test commands are in the [README](README.md). A few more things t
   for what the page saves. The fake `paperboatd` and session runtime are in `test/fakes.ts`, a stand-in `paperboat`
   CLI in `test/standIn.ts`.
 - CI (`.github/workflows/ci.yml`) runs the typecheck, `npm run docs:export -- --check`, the build, the tests, and
-  packs and starts the release tarball. A change to commands, messages or help ids fails CI until
+  packs and starts the release tarball; its `hub-site` job runs the docs action the apps use
+  (`.github/actions/hub-site`, `docs/reader.rst`) at the pull request's build on the fixture hubs `test/hubs/docs`
+  (clean) and `test/hubs/docs-broken` (must fail). A change to commands, messages or help ids fails CI until
   `npm run docs:export` is run and its output committed.
 - The page opens a file from a link: `/?open=<path in the hub>`, with `&mode=source` for its Markdown.
 - Docs fixes for a released version go on the `release` branch, which the site publishes; docs for what is only on

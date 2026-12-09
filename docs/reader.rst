@@ -152,6 +152,44 @@ It warns of a note in no toctree (an Other page, allowed, listed apart or hidden
 link into another guide whose export isn't given (``[text](pb:simplicial/blocks)``: see Links between guides),
 and of a ``kit.msg.*`` id no page documents.
 
+In CI and releases
+~~~~~~~~~~~~~~~~~~
+
+An app's CI checks its docs, and its release exports them, with Malachite's docs action,
+``paperboatlab/malachite/.github/actions/hub-site``. It needs no Paperboat, no daemon and no window: it
+fetches the Malachite release you pin, runs ``malachite hub site <hub> <out> --check`` on your checkout, fails
+the step on an error the check finds (each problem also an annotation on its note), and uploads the export as an
+artifact:
+
+.. code-block:: yaml
+
+   docs:
+     runs-on: ubuntu-24.04
+     steps:
+       - uses: actions/checkout@v4
+       - uses: paperboatlab/malachite/.github/actions/hub-site@v0.5.0
+         with:
+           malachite: v0.5.0       # the Malachite release that exports
+           hub: docs               # the default
+           version: next           # this build's version
+           unreleased: true        # main's build
+           artifact: docs          # the default is hub-site; empty uploads nothing
+
+Its inputs:
+
+- ``malachite`` (needed): a release tag, whose ``malachite-<version>.tar.gz`` it downloads, or the folder of a built
+  checkout (``npm ci && npm run build``), as Malachite's own CI runs it.
+- ``hub``: the docs hub, a folder of your checkout (``docs`` by default). ``out``: where the export goes
+  (``$RUNNER_TEMP/hub-site`` by default); the step's output ``folder`` names it.
+- ``check``: ``true`` by default; ``false`` exports without the check.
+- ``version``, ``unreleased``, ``guides``, ``site`` and ``search``: passed on as ``--version``, ``--unreleased``,
+  ``--guides``, ``--site`` and ``--search`` when set (a Malachite release that has them).
+- ``artifact``: the uploaded artifact's name, ``hub-site`` by default; empty uploads nothing.
+
+Pin the action and the release together, the action at the release's tag, and set only the inputs that release
+takes. Malachite's CI runs the action at each pull request's own build on a fixture hub,
+``test/hubs/docs``, and on ``test/hubs/docs-broken``, whose broken link must fail it.
+
 Links between guides
 --------------------
 

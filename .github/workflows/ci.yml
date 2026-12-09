@@ -40,3 +40,33 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
       - run: scripts/sandbox.sh -- scripts/pack-check.sh "$(scripts/pack.sh "$RUNNER_TEMP/pack")"
+
+  # the docs action the apps' CI and releases run (.github/actions/hub-site, docs/reader.rst In CI and releases), at
+  # this pull request's own build: the clean fixture hub exports, checked, and uploads; the broken one fails the step
+  hub-site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build
+      - id: clean
+        uses: ./.github/actions/hub-site
+        with: { malachite: ., hub: test/hubs/docs, artifact: hub-site-fixture }
+      - uses: actions/download-artifact@v4
+        with: { name: hub-site-fixture, path: "${{ runner.temp }}/uploaded" }
+      - name: The upload is the export
+        run: |
+          for f in index.html getting-started.html stations/wiring.html reader/contents.json reader/help.json help/rig.panel.wires.html; do
+            [ -f "$RUNNER_TEMP/uploaded/$f" ] || { echo "::error::the uploaded export has no $f"; exit 1; }
+          done
+          diff -r "${{ steps.clean.outputs.folder }}" "$RUNNER_TEMP/uploaded"
+      # its error is meant: it shows as an annotation on test/hubs/docs-broken/index.md
+      - id: broken
+        continue-on-error: true
+        uses: ./.github/actions/hub-site
+        with: { malachite: ., hub: test/hubs/docs-broken, out: "${{ runner.temp }}/broken", artifact: "" }
+      - name: The broken fixture failed its check
+        if: steps.broken.outcome != 'failure'
+        run: echo "::error::the action passed test/hubs/docs-broken, whose index.md links a note it hasn't"; exit 1
