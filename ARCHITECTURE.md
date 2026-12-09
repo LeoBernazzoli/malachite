@@ -61,7 +61,8 @@ output back as events.
 
 | Module | Owns |
 | --- | --- |
-| `main.ts` | `serve`: the HTTP server, every `/api/…` route (one `switch` on `"METHOD /path"`), `/events` (SSE), uploads, the Host and Origin check, and switching the open hub (`POST /api/workspace`) |
+| `main.ts` | `serve`: the HTTP server, the Host and Origin check, `/events` (SSE), uploads, switching the open hub, and finding a request's route: in a table of `routes/`, else in its `switch` on `"METHOD /path"` |
+| `routes/` | `/api/…` routes as tables of `"METHOD /path"` to a handler, one per area: `cellRoutes.ts` (run, clear, interrupt, restart, ask); `context.ts` is what a handler is given and returns |
 | `paperboatCli.ts` | The `paperboat` CLI as the server runs it (`--json`), and the checks that keep what the page sends from reaching it as an option |
 | `responses.ts` | Writing a response: JSON, a refusal, a file's bytes with ranges |
 | `hub.ts` | `Hub`: one hub's settings (`.malachite/hub.toml`), `resolve` (every path from the page), read and write, create, rename and move, trash, seal, the activity log (`.malachite/log/<machine>/YYYY-MM.jsonl`), important files (`NOT_IMPORTANT`), and examples opened read-only (`exampleAt`, `detach`) |
@@ -163,7 +164,7 @@ the same file (`test/roundtrip.test.ts`).
 
 | To change… | Look in |
 | --- | --- |
-| An API route | `server/main.ts` (the `switch` in `serve`), its type in `shared/types.ts` or `client/api.ts`, its call in `App.tsx` or the component |
+| An API route | its area's table in `server/routes/` (or the `switch` in `serve`, for an area not moved yet), its type in `shared/types.ts` or `client/api.ts`, its call in `App.tsx` or the component |
 | A menu item, a Ctrl K command or a shortcut | `client/commands.ts`, then `npm run docs:export` |
 | A toast or a server refusal's words | `shared/messages.ts`, then `npm run docs:export` |
 | A new panel or dialog | Give it a help id in `client/help.ts` (`INTERFACE`), then `npm run docs:export` |

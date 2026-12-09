@@ -11,11 +11,11 @@ import { fileURLToPath } from "node:url";
 import { reveal, serverHello } from "@paperboatlab/ui/app-server";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Index } from "./index.ts";
-import { bodyHash, parse, type Lang } from "./note.ts";
+import { bodyHash, parse } from "./note.ts";
 import { NoSession, Sessions } from "./sessions.ts";
 import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
-import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
+import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type HubKey } from "./hub.ts";
 import {
   addRecent,
   conflictsIn,
@@ -39,24 +39,18 @@ import * as templates from "./templates.ts";
 import { installMade, make, makeDry, makeFiles } from "./make.ts";
 import { say } from "../shared/messages.ts";
 import { refusal, send, stream, TYPES } from "./responses.ts";
+import { ANSWERED, type Ctx, type Handler, type HubCtx, type Open, Reply, type Workspace } from "./routes/context.ts";
+import { cellRoutes } from "./routes/cellRoutes.ts";
 import { copyFolder, exampleId, examples, folderArg, packageName, paperboat, registryApps } from "./paperboatCli.ts";
 
 export const DEFAULT_PORT = 30474; // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
+/** The API, by `"METHOD /path"`: what works without a hub, and what works in the open one. */
+const WITHOUT_HUB = new Map(Object.entries<Handler<Ctx>>({}));
+const IN_HUB = new Map(Object.entries<Handler<HubCtx>>({ ...cellRoutes }));
 const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk image
 
-/** What is open: one hub with its history, index and sessions; `close` ends them (and saves the history). */
-type Open = {
-  hub: Hub;
-  history: History;
-  index: Index;
-  sessions: Sessions;
-  saveSoon: () => void;
-  holdSave: () => void;
-  close: () => void;
-};
-/** What the page works in (the kit's `Workspace`): Malachite works in hubs only; null is the Start page. */
-export type Workspace = { kind: "hub"; root: string; name: string; hub: string; example?: Example } | null;
+export type { Workspace };
 
 /** `ask`: a plain folder the page offers to make a hub (NotAHub) instead of making it one unasked. */
 export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new Control(), ask?: string) {
@@ -237,7 +231,26 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
       }
       const body = req.method === "GET" ? {} : await json(req);
       const route = `${req.method} ${url.pathname}`;
-      // what works without a hub: the workspace, the hubs, the shared store, About
+      // what works without a hub: the workspace, the hubs, the shared store, About, the examples; the rest needs one
+      const c: Ctx = {
+        body,
+        url,
+        q,
+        req,
+        res,
+        route,
+        emit,
+        workspace,
+        switchTo,
+        need,
+        current: () => cur,
+        ask,
+        madeHere,
+        madeFolder,
+        real,
+      };
+      const free = WITHOUT_HUB.get(route);
+      if (free) return respond(res, await free(c));
       switch (route) {
         case "GET /api/workspace":
           return send(res, 200, {
@@ -409,7 +422,8 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           return send(res, 200, { ...copy, session: await paperboat(["app", "open", "malachite", copy.path]) });
         }
       }
-      const { hub, history, index, sessions, saveSoon, holdSave } = need();
+      const open = need();
+      const { hub, history, index, sessions, saveSoon, holdSave } = open;
       const hubInfo = () => ({
         ...hub.conf,
         root: hub.root,
@@ -418,6 +432,8 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         conflicts: conflictsIn(hub.root),
         ...(hub.example ? { example: hub.example } : {}),
       });
+      const inHub = IN_HUB.get(route);
+      if (inHub) return respond(res, await inHub({ ...c, ...open }));
       switch (route) {
         case "GET /api/hub":
           return send(res, 200, hubInfo());
@@ -801,26 +817,6 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
             .map((e) => e.path);
           return send(res, 200, { ...info, flows });
         }
-        case "POST /api/run":
-          return send(res, 200, sessions.run(String(body.path), String(body.hash)));
-        case "POST /api/clear": {
-          // a run card's Clear output; an example's is in its state folder, as its runs are
-          const p = String(body.path),
-            n = parse(hub.read(p), path.basename(p, ".md"));
-          if (n.props.sealed) throw new HubError(say("malachite.msg.sealed-cards", { path: p }), 409);
-          sessions.clear(typeof n.props.id === "string" ? n.props.id : p, String(body.file));
-          return send(res, 200, {});
-        }
-        case "POST /api/run-all":
-          return send(res, 200, sessions.runAll(String(body.path)));
-        case "POST /api/interrupt":
-          return send(res, 200, await sessions.interrupt(lang(body.lang)));
-        case "POST /api/restart":
-          return send(res, 200, sessions.restart(lang(body.lang)));
-        case "GET /api/runtimes":
-          return send(res, 200, await sessions.peek());
-        case "POST /api/ask":
-          return send(res, 200, await sessions.ask(lang(body.lang), String(body.op), body.args ?? {}));
         default:
           return send(res, 404, refusal(say("malachite.msg.bad-request", { why: `no ${route}` })));
       }
@@ -852,11 +848,6 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
     workspace,
   };
 }
-
-const lang = (l: unknown): Lang => {
-  if (l === "julia" || l === "python") return l;
-  throw new HubError(say("malachite.msg.bad-request", { why: "lang is julia or python" }));
-};
 
 function json(req: http.IncomingMessage): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -893,6 +884,13 @@ function file(res: http.ServerResponse, p: string) {
     return res.end(t === "light" || t === "dark" ? html.replace(/<html\b/, `<html data-theme="${t}"`) : html);
   }
   stream(res, abs, { "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream" });
+}
+
+/** A route's result as the response: its JSON (200 unless a `Reply` says otherwise), or nothing when the route has
+ *  answered itself. */
+function respond(res: http.ServerResponse, out: unknown) {
+  if (out === ANSWERED) return;
+  return out instanceof Reply ? send(res, out.status, out.body) : send(res, 200, out);
 }
 
 /** A file written from the request's bytes: to a temporary name, then renamed, so a cut-off upload leaves
