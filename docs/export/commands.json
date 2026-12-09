@@ -535,6 +535,16 @@
       "from": "kit"
     },
     {
+      "id": "note.runCell",
+      "label": "Run the cell at the caret",
+      "menu": [
+        "Note"
+      ],
+      "keys": [
+        "Ctrl Enter"
+      ]
+    },
+    {
       "id": "screenshot.annotate",
       "label": "Screenshot and annotate…",
       "menu": [
@@ -562,16 +572,6 @@
       ],
       "keys": [],
       "from": "kit"
-    },
-    {
-      "id": "note.runCell",
-      "label": "Run the cell at the caret",
-      "menu": [
-        "Note"
-      ],
-      "keys": [
-        "Ctrl Enter"
-      ]
     }
   ]
 }

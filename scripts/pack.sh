@@ -16,6 +16,8 @@ kit=$top/node_modules/@paperboatlab/ui
 mkdir -p "$kit/src"
 cp node_modules/@paperboatlab/ui/{package.json,LICENSE} "$kit/"
 cp node_modules/@paperboatlab/ui/src/{trash-server,app-server,messages-server}.{js,d.ts} "$kit/src/"
+mkdir -p "$kit/src/annotate"
+cp node_modules/@paperboatlab/ui/src/annotate/shotRule.{js,d.ts} "$kit/src/annotate/"  # app-server's screenshot rule (writeShots)
 for m in $(grep -hE '^(import|export|\}).* from "[^"]+";?$|import\("[^"]+"\)' server/*.ts | grep -oE '"[^"]+"' | tr -d '"' | grep -v -e '^node:' -e '^\.' | sort -u); do
   (cd "$top/server" && node --input-type=module -e "await import('$m')") >&2 || { echo "pack.sh: the server imports $m, which the tarball lacks" >&2; exit 1; }
 done

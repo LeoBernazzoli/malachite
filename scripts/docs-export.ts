@@ -12,7 +12,6 @@ const root = path.join(import.meta.dirname, "..");
 const entry = `
 import { KIT_MESSAGES } from "@paperboatlab/ui";
 import { docsExport } from "@paperboatlab/ui/export";
-import { screenshotCommands } from "@paperboatlab/ui/annotate";
 import { DEFAULT_EDITOR_SETTINGS } from "@paperboatlab/ui/editor";
 import { EDITOR_KEYS, MENUS, malachiteCommands } from "./client/commands.ts";
 import { APP, INTERFACE } from "./client/help.ts";
@@ -29,7 +28,7 @@ const commands = malachiteCommands({
     { id: "jl", label: "Insert Julia cell", run: none }, { id: "py", label: "Insert Python cell", run: none },
     { id: "table", label: "Insert table", run: none }, { id: "diagram", label: "Insert diagram", run: none },
   ], on,
-}).concat(screenshotCommands({ onAnnotate: none, onCopy: none, onRetake: none })); // the kit's, as App.tsx adds them
+}); // docsExport adds the kit's own (Screenshot and annotate's), as App.tsx gets them
 export const files = docsExport({ app: APP, version, commands: [...commands, ...EDITOR_KEYS], menus: MENUS, ids: [...INTERFACE],
   messages: [...MESSAGES], kitMessages: KIT_MESSAGES, pages: { malachite: "Malachite" } });
 `;
