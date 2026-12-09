@@ -1,6 +1,6 @@
 // The file menu (REBRAND "File menu"), given to the kit's FileTree: the same groups in the same order in
 // every app; Malachite's own group under its name; the owner's group for the other apps' files, greyed
-// with why while they aren't installed. No entry: the tree's empty space (new things at the root).
+// with why: run there (Open in), or not installed yet. No entry: the tree's empty space (new things at the root).
 import type { MenuEntry, MenuItem } from "@paperboatlab/ui";
 import type { FileEntry } from "@paperboatlab/ui/files";
 import { ownerOf, extOf } from "./files.tsx";
@@ -81,8 +81,9 @@ export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false):
       {
         id: "app",
         label: owner === "Simplicial" ? "Run the station" : owner === "Julix" ? "Run all cells" : "Simulate",
+        // Malachite can't have another app run a file: greyed, saying where it runs (Morph QA N3), or why not yet
         disabled: true,
-        why: `${owner} isn't installed yet`,
+        why: a.openIn(e.path) ? `${owner} runs it: Open in ${owner} first` : `${owner} isn't installed yet`,
         run: () => {},
       },
     );
