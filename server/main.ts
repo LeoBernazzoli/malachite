@@ -15,7 +15,7 @@ import { bodyHash, parse } from "./note.ts";
 import { NoSession, Sessions } from "./sessions.ts";
 import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
-import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type HubKey } from "./hub.ts";
+import { Hub, HubError, SCHEMA, exampleAbove, launched, type HubKey } from "./hub.ts";
 import {
   addRecent,
   conflictsIn,
@@ -40,13 +40,14 @@ import { say } from "../shared/messages.ts";
 import { refusal, send, stream, TYPES } from "./responses.ts";
 import { ANSWERED, type Ctx, type Handler, type HubCtx, type Open, Reply, type Workspace } from "./routes/context.ts";
 import { cellRoutes } from "./routes/cellRoutes.ts";
+import { exampleRoutes } from "./routes/exampleRoutes.ts";
 import { makeRoutes } from "./routes/makeRoutes.ts";
-import { copyFolder, exampleId, examples, folderArg, packageName, paperboat, registryApps } from "./paperboatCli.ts";
+import { copyFolder, paperboat, registryApps } from "./paperboatCli.ts";
 
 export const DEFAULT_PORT = 30474; // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 /** The API, by `"METHOD /path"`: what works without a hub, and what works in the open one. */
-const WITHOUT_HUB = new Map(Object.entries<Handler<Ctx>>({}));
+const WITHOUT_HUB = new Map(Object.entries<Handler<Ctx>>({ ...exampleRoutes }));
 const IN_HUB = new Map(Object.entries<Handler<HubCtx>>({ ...cellRoutes, ...makeRoutes }));
 const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk image
 
@@ -371,56 +372,6 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           return send(res, 200, await registryApps().catch(() => []));
         case "GET /api/sessions":
           return send(res, 200, await paperboat(["session", "list"], undefined, 10_000).catch(() => [])); // what runs now: Switch app… (paperboat-ui#129)
-        // Ctrl+K's Open example: <name> (paperboat#72, #75): none without the CLI. It opens where it is (the
-        // examples checkout or GitHub's cache) in a new window, whose banner offers to copy it to `to`: the page's
-        // (an example's window passes its own on, null: none), else the open hub's parent folder, where the
-        // user keeps hubs (into the hub itself would nest one hub in another)
-        // The examples of packages you don't have come too (--index, paperboat#296; a paperboat without it: the rest).
-        // Opening one answers 409 with the install the CLI says; /plan says what that install would add (its dry run)
-        // and /install installs it for you (as the Launcher would), then lists the examples again.
-        case "GET /api/examples":
-          return send(res, 200, await examples());
-        case "POST /api/examples/open": {
-          const to = "to" in body ? body.to : cur && !cur.hub.example && path.dirname(cur.hub.root); // never into the examples' folder
-          try {
-            return send(
-              res,
-              200,
-              await paperboat(["example", "open", exampleId(body.id), ...(to == null ? [] : ["--to", folderArg(to)])]),
-            );
-          } catch (e) {
-            const install = (e as { extra?: { install?: unknown } }).extra?.install;
-            if (install && typeof install === "object")
-              return send(res, 409, {
-                ...refusal(say("malachite.msg.example-needs-package", { error: (e as Error).message })),
-                install,
-              });
-            throw e;
-          }
-        }
-        case "POST /api/examples/plan":
-          return send(
-            res,
-            200,
-            await paperboat(["package", "install", packageName(body.package), "--dry-run"], undefined, 120_000),
-          );
-        case "POST /api/examples/install": {
-          const name = packageName(body.package),
-            version = String(body.version ?? "");
-          if (version && !/^[0-9A-Za-z.+-]{1,64}$/.test(version))
-            throw new HubError(say("malachite.msg.not-a-version", { version }), 400);
-          await paperboat(["package", "install", version ? `${name}@${version}` : name], undefined, 30 * 60_000);
-          return send(res, 200, await examples());
-        }
-        // the banner's Copy: into <to>/<its folder>, made a hub of its own, then opened in a new window
-        case "POST /api/examples/copy": {
-          const to = folderArg(body.to),
-            within = exampleAbove(to);
-          if (within) throw new HubError(say("malachite.msg.not-into-example", { example: within.id }));
-          const copy = await paperboat(["example", "copy", exampleId(body.id), "--to", to]);
-          detach(copy.path);
-          return send(res, 200, { ...copy, session: await paperboat(["app", "open", "malachite", copy.path]) });
-        }
       }
       const open = need();
       const { hub, history, index, sessions, saveSoon, holdSave } = open;
