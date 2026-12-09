@@ -65,7 +65,10 @@ function lastExport(folder: string): string[] {
   } catch {
     /* a mark with no list: the folder is all the export's */
   }
-  return fs.readdirSync(folder, { recursive: true, encoding: "utf8" }).map((f) => f.split(path.sep).join("/"));
+  return fs
+    .readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((f) => !fs.statSync(path.join(folder, f)).isDirectory())
+    .map((f) => f.split(path.sep).join("/"));
 }
 
 /** Removes the last export's files from `folder`, and the folders they leave empty. */

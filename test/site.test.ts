@@ -223,6 +223,11 @@ test("the folder: never in the hub, never one with files no export made; the las
   await exportSite(o, out, path.join(tmp, "no-dist"));
   assert.ok(!fs.existsSync(path.join(out, "glossary.html")), "a page gone from the hub is gone from the export");
   assert.equal(fs.readFileSync(path.join(out, "CNAME"), "utf8"), "docs.example.org");
+  // a mark with no list (an older or damaged one): the folder is all the export's, replaced whole
+  fs.writeFileSync(path.join(out, MARK), "");
+  await exportSite(o, out, path.join(tmp, "no-dist"));
+  assert.ok(!fs.existsSync(path.join(out, "CNAME")));
+  assert.ok(fs.existsSync(path.join(out, "stations/wiring.html")));
 });
 
 test("paperboat hub site gives the same folder", { skip }, async () => {
