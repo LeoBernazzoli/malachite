@@ -5,6 +5,13 @@ A note is a Markdown file. Notes link with ``[[name]]`` and carry their properti
 
 .. note:: Not written yet: links and backlinks, properties, tags, the canvas, sealing a note.
 
+Blocks and Edit source
+----------------------
+
+A note opens in Blocks: drawn as it reads and edited in place, with no Markdown syntax showing. **View › Edit
+source** (also in :kbd:`Ctrl K`) shows its Markdown as text, and **Back to the note** returns to Blocks. Settings ›
+Malachite › Notes says so.
+
 Undo and redo
 -------------
 

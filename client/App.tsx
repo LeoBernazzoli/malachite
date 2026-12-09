@@ -3194,8 +3194,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     <>
                       <AppSettings app="malachite" settings={shared} set={set} />
                       <SettingsSection title="Notes">
-                        <SettingRow label="A note opens in" hint="Read and Edit are in the note's foot and in View">
-                          <span className="set-fact">Live</span>
+                        <SettingRow
+                          label="A note opens in"
+                          hint="Its Markdown is in View › Edit source, also in Ctrl K"
+                        >
+                          <span className="set-fact">Blocks</span>
                         </SettingRow>
                         <SettingRow
                           label="Lines"

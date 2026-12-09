@@ -61,6 +61,16 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
     await page.goto(url);
     await page.getByRole("note", { name: /needs 2 packages/ }).waitFor({ timeout: 10_000 }); // the hub is open
     await page.keyboard.press("Control+,");
+    // Settings › Malachite says the mode a note opens in, by its name today
+    await page
+      .getByRole("button", { name: "Malachite", exact: true })
+      .or(page.getByRole("tab", { name: "Malachite" }))
+      .first()
+      .click();
+    const opensIn = page.locator(".set-row").filter({ has: page.getByText("A note opens in", { exact: true }) });
+    await opensIn.waitFor({ timeout: 10_000 });
+    assert.match(await opensIn.innerText(), /Blocks/);
+    assert.doesNotMatch(await opensIn.innerText(), /\bLive\b|\bRead\b/);
     await page
       .getByRole("button", { name: "Hub", exact: true })
       .or(page.getByRole("tab", { name: "Hub" }))

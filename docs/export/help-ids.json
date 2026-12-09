@@ -835,12 +835,12 @@
     {
       "id": "malachite.msg.cloud-hub-new",
       "kind": "message",
-      "title": "Google Drive hubs come with Malachite's Drive sync (paperboat#16); make it here and move it later"
+      "title": "Google Drive hubs come with Malachite's Drive sync; make it here and move it later"
     },
     {
       "id": "malachite.msg.cloud-hub-move",
       "kind": "message",
-      "title": "Google Drive hubs come with Malachite's Drive sync (paperboat#16)"
+      "title": "Google Drive hubs come with Malachite's Drive sync"
     },
     {
       "id": "malachite.msg.hub-already",

@@ -1414,7 +1414,7 @@
       "id": "malachite.msg.cloud-hub-new",
       "level": "error",
       "from": "server",
-      "title": "Google Drive hubs come with Malachite's Drive sync (paperboat#16); make it here and move it later",
+      "title": "Google Drive hubs come with Malachite's Drive sync; make it here and move it later",
       "meaning": "A hub on Google Drive through Paperboat's own sync isn't there yet.",
       "fix": "Make the hub on this computer; move it once the sync comes (or put it in a folder your Drive app syncs)."
     },
@@ -1422,7 +1422,7 @@
       "id": "malachite.msg.cloud-hub-move",
       "level": "error",
       "from": "server",
-      "title": "Google Drive hubs come with Malachite's Drive sync (paperboat#16)",
+      "title": "Google Drive hubs come with Malachite's Drive sync",
       "meaning": "Moving a hub to Google Drive through Paperboat's own sync isn't there yet.",
       "fix": "Move it into a folder your Drive app syncs instead."
     },
