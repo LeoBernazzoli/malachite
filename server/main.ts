@@ -36,18 +36,18 @@ import {
 import { answer, askAgain, broughtBy, needsOf, openHub, ownFolder, removeBrought } from "./hubPackages.ts";
 import { isTrusted, trust, untrust } from "./trust.ts";
 import * as templates from "./templates.ts";
-import { installMade, make, makeDry, makeFiles } from "./make.ts";
 import { say } from "../shared/messages.ts";
 import { refusal, send, stream, TYPES } from "./responses.ts";
 import { ANSWERED, type Ctx, type Handler, type HubCtx, type Open, Reply, type Workspace } from "./routes/context.ts";
 import { cellRoutes } from "./routes/cellRoutes.ts";
+import { makeRoutes } from "./routes/makeRoutes.ts";
 import { copyFolder, exampleId, examples, folderArg, packageName, paperboat, registryApps } from "./paperboatCli.ts";
 
 export const DEFAULT_PORT = 30474; // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 /** The API, by `"METHOD /path"`: what works without a hub, and what works in the open one. */
 const WITHOUT_HUB = new Map(Object.entries<Handler<Ctx>>({}));
-const IN_HUB = new Map(Object.entries<Handler<HubCtx>>({ ...cellRoutes }));
+const IN_HUB = new Map(Object.entries<Handler<HubCtx>>({ ...cellRoutes, ...makeRoutes }));
 const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk image
 
 export type { Workspace };
@@ -553,65 +553,6 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           } else if (!hub.setPackage(name, null))
             throw new HubError(say("malachite.msg.package-not-in-hub", { name, hub: hub.name }), 404);
           return send(res, 200, { notice: await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000)) });
-        }
-        // Make a package (malachite#204, #226; server/make.ts): the files something takes, the dry run (the kit's MakePackage
-        // words it), the make, its install
-        case "POST /api/make/files": {
-          // the asked ones (a note, or a folder's files), else the hub's; each inside the hub, else refused
-          const asked: string[] | undefined = Array.isArray(body.paths) ? body.paths.map(String) : undefined;
-          const files = new Set<string>(),
-            list: string[] = [];
-          for (const p of asked ?? [""]) {
-            const at = hub.resolve(p);
-            if (p && !fs.statSync(at, { throwIfNoEntry: false })?.isDirectory()) {
-              files.add(p);
-              list.push(p);
-            } else list.push(...hub.files(p).map((f) => f.path));
-          }
-          return send(res, 200, await makeFiles((a) => paperboat(a, undefined, 60_000), [...new Set(list)], files));
-        }
-        case "POST /api/make/dry":
-        case "POST /api/make": {
-          const name = String(body.name ?? ""),
-            files: string[] = Array.isArray(body.files) ? body.files.map(String) : [];
-          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name))
-            throw new HubError(say("malachite.msg.package-name", { name }), 400);
-          if (!files.length) throw new HubError(say("malachite.msg.no-files-to-make"), 400);
-          const abs = files.map((f) => hub.resolve(f));
-          const run = (a: string[]) => paperboat(a, undefined, route === "POST /api/make" ? 30 * 60_000 : 60_000);
-          if (route === "POST /api/make/dry") return send(res, 200, await makeDry(run, hub.root, name, abs));
-          const licence = String(body.licence ?? "");
-          if (!/^[A-Za-z0-9.+-]{1,64}( (AND|OR|WITH) [A-Za-z0-9.+-]{1,64}){0,7}$/.test(licence))
-            throw new HubError(say("malachite.msg.not-a-licence", { licence }), 400);
-          const inHub = body.where === "hub",
-            folder = typeof body.folder === "string" ? body.folder : "";
-          if (inHub) hub.writable();
-          else if (!path.isAbsolute(folder) || !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory())
-            throw new HubError(say("malachite.msg.which-folder"), 400);
-          const made = await make(run, {
-            name,
-            files: abs,
-            licence,
-            ...(inHub ? { hub: { root: hub.root, name: hub.name } } : { folder }),
-          });
-          madeHere.add(real(made.folder));
-          return send(res, 200, made);
-        }
-        case "POST /api/make/install": {
-          // Install it for me now: a folder this server made, from the hub when it is in it
-          const from = madeFolder(String(body.folder ?? ""));
-          const inHub = from.startsWith(`${path.join(real(hub.root), "packages")}${path.sep}`) ? hub.root : null; // --hub takes only the hub's packages/
-          const installed = await installMade((a) => paperboat(a, undefined, 30 * 60_000), from, inHub);
-          return send(res, 200, { installed });
-        }
-        case "POST /api/make/pack": {
-          // Save as .pbpkg… (`package pack`): the made package's folder, into a folder
-          const folder = madeFolder(String(body.folder ?? "")),
-            to = String(body.to ?? "");
-          for (const f of [folder, to])
-            if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory())
-              throw new HubError(say("malachite.msg.not-a-folder", { path: f }), 400);
-          return send(res, 200, await paperboat(["package", "pack", folder, "--to", to], undefined, 5 * 60_000));
         }
         case "GET /api/versions":
           return send(res, 200, {
