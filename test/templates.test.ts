@@ -74,7 +74,7 @@ test("a note from a template: its properties and body, the note's own id and tit
   const { Hub } = await import("../server/hub.ts");
   const { Control } = await import("../server/control.ts");
   const { serve } = await import("../server/main.ts");
-  const { split } = await import("../server/frontmatter.ts");
+  const { split } = await import("../shared/frontmatter.ts");
   const src = path.join(home, "src", "labnotes");
   fs.mkdirSync(src, { recursive: true });
   fs.writeFileSync(

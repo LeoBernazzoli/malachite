@@ -260,7 +260,7 @@ export const api = {
   station: (p: string) => call<Station>("GET", `/api/station?path=${q(p)}`),
   /** Writes the file; `mtime` is the one it has now (its watcher event says the same). */
   save: (p: string, text: string) => call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, { text }),
-  /** A file a link names, not written yet, from its starter (server/starters.ts). */
+  /** A file a link names, not written yet, from its starter (shared/starters.ts). */
   createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
   create: (dir: string, title: string, kind = "note") =>
     call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, kind }),

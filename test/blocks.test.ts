@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
-import { fromSvg, toSvg } from "../server/diagram.ts";
+import { fromSvg, toSvg } from "../shared/diagram.ts";
 import { chrome, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 const NOTE =

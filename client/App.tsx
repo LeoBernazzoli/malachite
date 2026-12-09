@@ -112,7 +112,7 @@ import {
 } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { join, patch, split } from "../server/frontmatter.ts";
+import { join, patch, split } from "../shared/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { EDITOR_KEYS, MENUS, OWN, malachiteCommands, type Page } from "./commands.ts";
 import { HELP, docsAt, f1Key, news, openDocs, toast } from "./help.ts";
@@ -165,11 +165,11 @@ import { insertTable } from "./TableGrid.tsx";
 import { BlockEditor, type BlockApi, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
-import { LANGS } from "../server/langs.ts";
+import { LANGS } from "../shared/langs.ts";
 import { CsvEmbed, CsvPlot, ModelicaEmbed, NoteEmbed } from "./Embeds.tsx";
 import { CREDITS } from "./credits.ts";
 import { FlowCard } from "./FlowCard.tsx";
-import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg } from "../server/diagram.ts";
+import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg } from "../shared/diagram.ts";
 
 declare const __VERSION__: string, __COMMIT__: string; // scripts/build.ts
 
@@ -972,7 +972,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     undoWords = editUndoLabels(fileSteps); // "Undo move of fit.jl", "Undo typing"
 
   // New file: a note (its title, id and author), or a file of Malachite's or an installed app's types, started as
-  // its kind starts (server/starters.ts); never a Simplicial flow or station (newFileTypes)
+  // its kind starts (shared/starters.ts); never a Simplicial flow or station (newFileTypes)
   // the note New note or a template just made: once its editor is ready, the caret goes to its title (QA M-N1: the
   // focus was left on the page, and what the user typed next went nowhere). What is typed from the name's Enter until
   // then is held (the kit's holdKeys) and typed there: meanwhile the old note's editor has the focus back, and keys

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cellHash, join, parse, split, withFiles } from "../server/note.ts";
-import { patch } from "../server/frontmatter.ts";
+import { patch } from "../shared/frontmatter.ts";
 
 test("front matter round-trips: scalars, lists, quotes", () => {
   const props = { id: "n_1", title: "Step: 5 cm", tags: ["tank", "step"], author: "cyyth" };

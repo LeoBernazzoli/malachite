@@ -9,10 +9,10 @@ import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { createPath, createIn, decoded, missingIn, newFilePath, newFileTypes } from "../client/create.ts";
-import { fromSvg, toSvg } from "../server/diagram.ts";
+import { fromSvg, toSvg } from "../shared/diagram.ts";
 import { Hub } from "../server/hub.ts";
 import { split } from "../server/note.ts";
-import { starter } from "../server/starters.ts";
+import { starter } from "../shared/starters.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
 
 const tmp = () => tempDir("mlc-create-");

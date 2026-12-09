@@ -15,7 +15,7 @@ import {
   schema as base,
 } from "prosemirror-markdown";
 import { tableNodes } from "prosemirror-tables";
-import { split } from "../../server/frontmatter.ts";
+import { split } from "../../shared/frontmatter.ts";
 import { formatTable, type Align, type Table } from "../table.ts";
 /** The comment after a table that keeps its columns' widths (Live's grid, table.ts WIDTHS). */
 const TABLE_WIDTHS = /^<!-- table widths: ([\w ]+) -->$/;

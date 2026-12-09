@@ -47,10 +47,10 @@ output back as events.
 
 | Path | What it holds |
 | --- | --- |
-| `server/` | The app server, the `malachite hub …` and `malachite template …` commands, and pure modules the page imports too |
+| `server/` | The app server, and the `malachite hub …` and `malachite template …` commands |
 | `client/` | The page: the shell (`App.tsx`), its panels and cards, and helpers |
 | `client/editor/` | The note editor (ProseMirror) |
-| `shared/` | Code the page and the server both run as is: the message catalogue |
+| `shared/` | Code the page and the server both run as is: the message catalogue, front matter, cell languages, quick diagrams and starters |
 | `bin/malachite` | The command: starts the server, or runs `server/cli.ts` for `hub` and `template` |
 | `scripts/` | Build, packaging, the docs export and the test sandbox ([scripts/README.md](scripts/README.md)) |
 | `test/` | `node --test` tests, one file per area; `test/roundtrip/` holds Markdown that must save byte for byte |
@@ -70,15 +70,25 @@ output back as events.
 | `control.ts`, `runtime.ts` | `Control`: the connection to `paperboatd`, which owns the leases. `Runtime`: the framed client of one session's socket |
 | `packages.ts` | Installs the Julia packages a hub's `Manifest.toml` records before its first Julia session |
 | `changes.ts` | Turns `paperboatd`'s package changes into the page's toast |
-| `note.ts`, `frontmatter.ts`, `langs.ts` | A note's parts: front matter (a YAML subset), title, tags, links, cells and run cards; the cell languages. Pure; the page imports them |
-| `diagram.ts` | A quick diagram's `.diagram.svg` file: read, write, routing, Mermaid conversion. Pure; the page imports it |
-| `starters.ts` | What a new file made from a link starts with |
+| `note.ts` | A note's parts: title, tags, links, cells and run cards, and its front matter (`shared/frontmatter.ts`) |
 | `station.ts` | Reads a Simplicial station package (`.pst`, a zip) for its embed |
 | `trust.ts`, `hubPackages.ts`, `hubToml.ts` | Trusted hubs; a hub's packages as it opens; `hub.toml [packages]` edited as text |
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
 | `cli.ts` | `malachite hub …` (also `paperboat hub …`) and `malachite template …` |
 | `bytes.ts` | Byte sizes worded as the kit words them (the server can't load the kit) |
 
+
+## Shared modules
+
+Pure modules in `shared/`: the server imports them, and esbuild bundles them into the page.
+
+| Module | Owns |
+| --- | --- |
+| `messages.ts` | The message catalogue: every toast and refusal, with its id, meaning and fix |
+| `frontmatter.ts` | A note's front matter, a YAML subset: `split`, `join`, `patch` |
+| `langs.ts` | The cell languages (`Lang`) and the fence names that mean each one (`LANGS`) |
+| `diagram.ts` | A quick diagram's `.diagram.svg` file: read, write, routing, Mermaid conversion |
+| `starters.ts` | What a new file made from a link starts with |
 ## Page modules
 
 | Module | Owns |
@@ -137,7 +147,7 @@ the same file (`test/roundtrip.test.ts`).
 6. **Malachite runs no code itself.** Cells run in runtimes leased from `paperboatd`; the server only speaks the
    protocols.
 7. **Other apps' files are shown, not changed.** An embed of a flow, a station or a Modelica file reads it to draw
-   it; Malachite writes such a file only as a new file's starter (`starters.ts`). Opening one goes to its app.
+   it; Malachite writes such a file only as a new file's starter (`shared/starters.ts`). Opening one goes to its app.
 8. **Local only.** The server listens on 127.0.0.1 and answers only its own Host and Origin.
 9. **One hub at a time, only hubs.** Switching closes the old hub's sessions and saves its history. A plain folder
    becomes a hub before Malachite works in it.
@@ -155,7 +165,7 @@ the same file (`test/roundtrip.test.ts`).
 | How a note's Markdown is read or written | `client/editor/markdown.ts`; add a case to `test/roundtrip/` |
 | A block kind in the editor | Its own module in `client/editor/`, registered in `blocks.ts` |
 | What an embed draws | `client/editor/embed.ts` (where it sits), then `Embeds.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` |
-| Front matter, links, tags, cells of a note | `server/note.ts`, `server/frontmatter.ts`; the index in `server/index.ts` |
+| Front matter, links, tags, cells of a note | `server/note.ts`, `shared/frontmatter.ts`; the index in `server/index.ts` |
 | Hub settings (`hub.toml`) | `server/hub.ts`, and Settings › Hub in `App.tsx` |
 | How cells run | `server/sessions.ts`; the daemon side in `control.ts` and `runtime.ts` |
 | Versions and Restore | `server/history.ts` |

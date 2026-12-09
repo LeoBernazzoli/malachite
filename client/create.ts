@@ -1,6 +1,6 @@
 // A link to a file that isn't written yet (malachite#98): where Create puts it, and a note's links that could be
-// created (Note › Create all missing). The starters themselves are the server's (server/starters.ts).
-import { startable } from "../server/starters.ts";
+// created (Note › Create all missing). The starters themselves are the server's (shared/starters.ts).
+import { startable } from "../shared/starters.ts";
 
 export { startable };
 /** A link's path decoded (`%20`, `%23` too); one that doesn't decode (a stray `%`: `results-50%.csv`) as written, never

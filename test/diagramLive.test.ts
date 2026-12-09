@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { fromSvg, toSvg } from "../server/diagram.ts";
+import { fromSvg, toSvg } from "../shared/diagram.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
 
 const MERMAID =

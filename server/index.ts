@@ -22,7 +22,7 @@ export type Item = {
   labels?: string[]; // a .diagram.svg's: the text of its shapes and arrows (malachite#45)
 };
 
-/** A .diagram.svg's labels, from its metadata (Malachite's own format, server/diagram.ts); none from any other SVG. */
+/** A .diagram.svg's labels, from its metadata (Malachite's own format, shared/diagram.ts); none from any other SVG. */
 export function diagramLabels(svg: string): string[] {
   const m = /<metadata id="malachite-diagram">([\s\S]*?)<\/metadata>/.exec(svg);
   let j: unknown;

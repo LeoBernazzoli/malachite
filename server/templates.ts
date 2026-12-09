@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { HubError, NOTE_OWN, paperboatHome } from "./hub.ts";
-import { split } from "./frontmatter.ts";
+import { split } from "../shared/frontmatter.ts";
 import { say } from "../shared/messages.ts";
 
 export const templatesDir = () => path.join(paperboatHome(), "templates");

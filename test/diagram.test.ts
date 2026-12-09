@@ -3,7 +3,7 @@
 // converted; the next free name beside the note.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { align, diagramPath, distribute, fromMermaid, fromSvg, toSvg, type Diagram } from "../server/diagram.ts";
+import { align, diagramPath, distribute, fromMermaid, fromSvg, toSvg, type Diagram } from "../shared/diagram.ts";
 
 const D: Diagram = {
   shapes: [
@@ -114,7 +114,7 @@ test("the next free name, beside the note", () => {
 
 test("a note named with spaces, parentheses, % or other letters gets an image line every reader parses", async () => {
   const { marked } = await import("marked");
-  const { linkPath, backupPath } = await import("../server/diagram.ts");
+  const { linkPath, backupPath } = await import("../shared/diagram.ts");
   // the kit's Live embed line (livePreview.ts EMBED_MD), which draws the picture in Live
   const EMBED_MD = /^\s*!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)\s*$/;
   for (const note of [
@@ -184,7 +184,7 @@ test("a file from someone else: impossible numbers clamped, self, dangling and r
 });
 
 test("a file with too many shapes: the first 5000 read, marked to open view-only; a huge one is still written without a stack overflow", async () => {
-  const { MAX_SHAPES } = await import("../server/diagram.ts");
+  const { MAX_SHAPES } = await import("../shared/diagram.ts");
   const many = (n: number) => ({
     shapes: Array.from({ length: n }, (_, i) => ({
       id: `n${i}`,

@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { join, patch, split } from "../server/frontmatter.ts";
+import { join, patch, split } from "../shared/frontmatter.ts";
 import { Hub } from "../server/hub.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "malachite-uni-"));

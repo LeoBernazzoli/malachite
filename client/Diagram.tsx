@@ -42,7 +42,7 @@ import {
   type Diagram,
   type Kind,
   type Shape,
-} from "../server/diagram.ts";
+} from "../shared/diagram.ts";
 
 type SN = Node<{ kind: Kind; text: string }, "shape">;
 type AE = Edge<{ text: string }, "arrow">;

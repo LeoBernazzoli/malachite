@@ -3,12 +3,11 @@
 // language (decision 16); a cell is known by the hash of its language and code, so changing the code
 // leaves no stale output behind.
 import { createHash } from "node:crypto";
-import { join, split, type Props } from "./frontmatter.ts";
-import { LANGS } from "./langs.ts";
+import { join, split, type Props } from "../shared/frontmatter.ts";
+import { LANGS, type Lang } from "../shared/langs.ts";
 
-export { join, split, type Props };
+export { join, split, type Lang, type Props };
 
-export type Lang = "julia" | "python";
 /** `file`: a run card, a `.jl` or `.py` file the note embeds (`![[models/step.jl]]`, malachite#91): its code is the file's,
  *  `mtime` when the file last changed; `big`: its size, when it is too big to run in a note (no code then). */
 export type Cell = {
