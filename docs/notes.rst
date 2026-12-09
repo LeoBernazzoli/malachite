@@ -155,6 +155,14 @@ the note's title: its ``title`` property, else its first heading, never its file
 
 GitHub and any other Markdown viewer show the block as code, a list of links in order.
 
+In the editor the block is drawn as a **Contents** card: its lines numbered, each a link showing the note's title,
+which a click follows. A line that names no note is dashed, with *no such note*; one the contents flag says why
+(listed already, or a note this one sits under). Click the card anywhere but on a link, or move the caret into it,
+and the fence and the lines show as text, edited as text; :kbd:`Alt+Up` and :kbd:`Alt+Down` move the caret's line.
+Under the note's last toctree, each note of the folder that is in no toctree gets a line saying so, with **Add here**,
+which adds its link at the end of the block. The checks are the hub's contents as last saved, the same the reader
+shows.
+
 Callouts
 --------
 

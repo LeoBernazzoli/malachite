@@ -516,6 +516,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     noteMenu,
     renderEmbed,
     setProps,
+    toc,
   } = useNoteEditing({
     appFor,
     card,
@@ -761,6 +762,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     keepBackup,
                     linkLook,
                     links,
+                    toc,
                     liveProps,
                     liveView,
                     locked,

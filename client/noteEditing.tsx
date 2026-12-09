@@ -22,6 +22,7 @@ import type { CardActs, CodeLook } from "./Note.tsx";
 import { tableEdit } from "./sourceTable.tsx";
 import { insertTable } from "./SourceTableBar.tsx";
 import type { Draft } from "./useDraft.ts";
+import { useTocLook } from "./tocLook.ts";
 
 export type NoteEditingOf = {
   appFor: (p: string) => RegistryApp | undefined;
@@ -311,6 +312,8 @@ export function useNoteEditing(o: NoteEditingOf) {
   const noteExt = useMemo(() => [editExt, fixed ? FOCUSABLE : []], [editExt, fixed]);
   /** The properties table's change, made in the editor (so it undoes, and saves like typing). */
   const blocksApi = useRef<BlockApi | null>(null);
+  // a toctree block's Contents card: its notes, titles and checks (tocLook.ts)
+  const toc = useTocLook({ items, note, resolve, blocksApi });
   const setProps = (next: Props) => {
     if (mode === "blocks" && note) {
       // a step in Blocks' own history: Ctrl Z takes it back like typing
@@ -419,5 +422,6 @@ export function useNoteEditing(o: NoteEditingOf) {
     noteMenu,
     renderEmbed,
     setProps,
+    toc,
   };
 }

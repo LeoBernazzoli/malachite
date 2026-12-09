@@ -45,6 +45,7 @@ import type { TableOptions } from "../SourceTableBar.tsx";
 import { Handles, blockEscape, blockKeys, blockSelection, overlayEscape } from "./handles.tsx";
 import { mediaOf } from "../files.tsx";
 import { EmbedView, inlineMedia, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embedBlock.ts";
+import { TocView, isToc, tocKey, tocKeys, tocPlugin, type TocLook } from "./toctreeBlock.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
 /** `choose`: a file from elsewhere (From this computer…), its target once it is in the hub, null when none was. */
@@ -435,7 +436,7 @@ function litView(
   }
   return { dom: el };
 }
-const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs) => ({
+const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs, toc?: () => TocLook | undefined) => ({
   lit: (node: Node, view: EditorView, getPos: () => number | undefined) => litView(node, view, getPos, act, embeds),
   // a Markdown picture mid-sentence (![alt](path)): the file drawn there, from the hub
   image: (node: Node) =>
@@ -451,8 +452,11 @@ const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs) => ({
   },
   math_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
     new EquationView(node, view, getPos, decorations),
-  code_block: (node: Node, view: EditorView, getPos: () => number | undefined) =>
-    new SnippetView(node, view, getPos, cells),
+  // a toctree block is the Contents card (toctreeBlock.ts); any other fence a snippet
+  code_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
+    isToc(node)
+      ? new TocView(node, view, getPos, decorations, toc ?? (() => undefined), (t, part) => act?.follow(t, part, true))
+      : new SnippetView(node, view, getPos, cells),
   table: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
     new GridView(node, view, getPos, decorations),
   embed: (node: Node, view: EditorView, getPos: () => number | undefined) => new EmbedView(node, view, getPos, embeds),
@@ -468,6 +472,7 @@ export function BlockEditor({
   cells,
   embeds,
   links,
+  toc,
   onReady,
   say,
   palette,
@@ -506,6 +511,8 @@ export function BlockEditor({
   /** A toast from a part of the note (a table's copy or delete). */
   say?: TableOptions["say"];
   onReady?: (api: BlockApi) => void;
+  /** A toctree block's Contents card: its lines' notes and titles, the hub's contents' checks, Add here's link. */
+  toc?: TocLook;
   /** `look`: a link not written yet, what its hover says (else undefined): drawn dashed. */
   links?: {
     targets: () => Promise<EmbedTarget[]>;
@@ -525,8 +532,10 @@ export function BlockEditor({
     targets: EmbedTarget[];
   } | null>(null);
   const linked = useRef(false),
-    linksRef = useRef(links);
+    linksRef = useRef(links),
+    tocRef = useRef(toc);
   linksRef.current = links;
+  tocRef.current = toc;
   const openLink = (v: EditorView, from: number, to: number, edit: boolean) => {
     linked.current = false;
     void (linksRef.current?.targets() ?? Promise.resolve([])).then((targets) =>
@@ -615,6 +624,8 @@ export function BlockEditor({
       ...gridPlugins,
       equationKeys,
       equationPlugin,
+      tocKeys,
+      tocPlugin,
       blockEscape,
       ...plugins(),
     ];
@@ -659,6 +670,7 @@ export function BlockEditor({
           link: (p) => act.current.link(p),
           follow: (t, part, wiki) => act.current.follow(t, part, wiki),
         },
+        () => tocRef.current,
       ),
       // a long note (hundreds of blocks) draws only what is on screen (app.css .pm-long)
       attributes: (st) => ({
@@ -767,7 +779,7 @@ export function BlockEditor({
         if (k && !view.isDestroyed && view.editable) oneStep(view, k.insert);
       },
       refresh: () => {
-        if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(missingKey, true));
+        if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true));
       },
       // Edit › Undo and Redo: the note's own history (what Ctrl Z and Ctrl Shift Z take back), greyed when it is empty
       undo: () => {

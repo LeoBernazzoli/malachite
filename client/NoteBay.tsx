@@ -19,6 +19,7 @@ import { api, type Cell, type HubConf, type Item, type Links, type NoteData, typ
 import type { Mode } from "./commands.ts";
 import { DiagramFile } from "./Diagram.tsx";
 import { type BlockApi, BlockEditor, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
+import type { TocLook } from "./editor/toctreeBlock.ts";
 import type { FileActions } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { FileView } from "./FileView.tsx";
@@ -58,6 +59,7 @@ export type NoteBayProps = {
   keepBackup: (p: string) => (text: string) => Promise<void>;
   linkLook: (t: string, wiki: boolean) => string | undefined;
   links: Links | null;
+  toc: TocLook;
   liveProps: Props;
   liveView: RefObject<EditorView | null>;
   locked: string | undefined;
@@ -147,6 +149,7 @@ export function NoteBay(o: NoteBayProps) {
     keepBackup,
     linkLook,
     links,
+    toc,
     liveProps,
     liveView,
     locked,
@@ -325,6 +328,7 @@ export function NoteBay(o: NoteBayProps) {
                     look: linkLook,
                     follow: followLink,
                   }}
+                  toc={toc}
                   embeds={{
                     render: (e) => renderEmbed(e, blockRun),
                     targets: embedTargets,

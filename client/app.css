@@ -457,6 +457,26 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .pm-doc .pm-code-src code { background: none; border: 0; padding: 0; font: inherit; }
 .pm-doc .pm-code-out .cell { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .pm-doc .pm-code-out .cell > .code { display: none; }   /* the code is the block's own, above */
+/* a toctree block: the Contents card while the caret is elsewhere, its fence and lines as text with the caret in it;
+   under the note's last one, each note of the folder in no toctree, with Add here (mockup malachite-reader-4ed7 §4) */
+.pm-doc .pm-toc { margin: 10px 0; }
+.pm-doc .pm-toc:not(.pm-editing) .pm-toc-src { height: 0; padding: 0; border: 0; box-shadow: none; overflow: hidden; }   /* collapsed, not undisplayed: the caret can still go into it */
+.pm-doc .pm-toc.pm-editing .pm-toc-card { display: none; }
+.pm-doc .pm-toc-src { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: var(--radius-lg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); background: var(--surface-well); padding: 8px 12px; font: var(--size-xs)/1.55 var(--font-mono); }
+.pm-doc .pm-toc-src pre { margin: 0; white-space: pre-wrap; font: inherit; }
+.pm-doc .pm-toc-src code { background: none; border: 0; padding: 0; font: inherit; color: var(--file-malachite); }
+.pm-doc .pm-toc-fence { color: var(--accent-text); user-select: none; }
+.pm-doc .pm-toc-card { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); padding: 8px 12px; font-size: var(--size-xs); cursor: text; }
+.pm-doc .pm-toc-card .chd { height: 26px; padding: 0; }
+.pm-doc .pm-toc-card .chd .pb-icon { width: 14px; height: 14px; }
+.pm-doc .pm-toc-card ol { margin: 4px 0 2px; padding-left: 20px; }
+.pm-doc .pm-toc-card li { margin: 2px 0; }
+.pm-doc .pm-toc-say, .pm-doc .pm-toc-empty { color: var(--text-muted); }
+.pm-doc .pm-toc-empty { margin: 4px 0 2px; }
+.pm-doc .pm-toc-bad { font-family: var(--font-mono); color: var(--text-muted); text-decoration: underline dashed; text-underline-offset: 3px; }
+.pm-doc .pm-toc-warn { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-md); font-size: var(--size-2xs); color: var(--text-muted); }
+.pm-doc .pm-toc-warn .pb-icon { width: 14px; height: 14px; flex: none; }
+.pm-doc .pm-toc-warn .key { margin-left: auto; flex: none; }
 /* a table in place: the grid and its toolbar; the toolbar in the flow, above the grid */
 .pm-doc .pm-grid { margin: 0 0 12px; }
 .pm-doc .pm-grid .tbar { position: static; margin: 0 0 6px; box-shadow: none; }

@@ -63,7 +63,7 @@ session and streams the output back as events.
 | Module | Owns |
 | --- | --- |
 | `main.ts` | `serve`: the HTTP server, the Host and Origin check, `/events` (SSE), uploads, the page's files, opening and switching the hub, and finding a request's route |
-| `routes/` | The `/api/…` routes, a table of `"METHOD /path"` to a handler per area: `workspaceRoutes.ts` (what is open, the hubs, recent files, settings, About), `exampleRoutes.ts` (list, open, the package one needs, copy one out), `hubRoutes.ts` (the hub's settings and packages, trust, the reader's settings), `readerRoutes.ts` (Malachite reader's, GET only), `makeRoutes.ts` (make a package from hub files, install it, pack it), `fileRoutes.ts` (notes, files, trash, versions, links, a file's bytes), `cellRoutes.ts` (run, clear, interrupt, restart, ask); `context.ts` is what a handler is given and returns |
+| `routes/` | The `/api/…` routes, a table of `"METHOD /path"` to a handler per area: `workspaceRoutes.ts` (what is open, the hubs, recent files, settings, About), `exampleRoutes.ts` (list, open, the package one needs, copy one out), `hubRoutes.ts` (the hub's settings and packages, trust, the reader's settings), `readerRoutes.ts` (Malachite reader's, GET only: its settings, the hub's contents), `makeRoutes.ts` (make a package from hub files, install it, pack it), `fileRoutes.ts` (notes, files, trash, versions, links, a file's bytes), `cellRoutes.ts` (run, clear, interrupt, restart, ask); `context.ts` is what a handler is given and returns |
 | `paperboatCli.ts` | The `paperboat` CLI as the server runs it (`--json`), and the checks that keep what the page sends from reaching it as an option |
 | `responses.ts` | Writing a response: JSON, a refusal, a file's bytes with ranges |
 | `hub.ts` | `Hub`: one hub's settings (`.malachite/hub.toml`), `resolve` (every path from the page), read and write, create, rename and move, trash, seal, the activity log (`.malachite/log/<machine>/YYYY-MM.jsonl`), important files (`NOT_IMPORTANT`), and examples opened read-only (`exampleAt`, `detach`) |
@@ -173,6 +173,7 @@ the same file (`test/roundtrip.test.ts`).
 | `gap.ts` | The gap cursor between blocks that have no line to click |
 | `snippet.ts`, `highlight.ts` | A code block edited in place, with its cell (Run, output) for a language the hub runs; its colouring |
 | `equation.ts` | The `$$` equation block (KaTeX) |
+| `toctreeBlock.ts` | A `toctree` block as the Contents card: its lines by title, the checks, the lines as text with the caret in it (Alt ↑ ↓ moves one), Add here; what it asks the page is `client/tocLook.ts` |
 | `tableBlock.tsx` | A table in place (the grid from `SourceTableBar.tsx`) |
 | `embedBlock.ts` | A line that is only an embed (`![[file]]`, `![alt](path)`), drawn by the app's embeds |
 | `calloutBlock.ts` | Callouts (`> [!tip]`) |

@@ -7,6 +7,7 @@ import { TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { registerBlock } from "./blocks.ts";
 import { schema } from "./noteDocument.ts";
+import { isToc } from "./toctreeBlock.ts";
 
 /** Where a runnable snippet's cell is drawn: `mount` on making, `unmount` on going (the app portals into `el`). */
 export type CellSlots = {
@@ -119,7 +120,7 @@ export class SnippetView implements NodeView {
     this.view.dispatch(this.view.state.tr.setNodeMarkup(at, undefined, { ...this.node.attrs, params: lang }));
   }
   update(node: Node) {
-    if (node.type !== schema.nodes.code_block) return false;
+    if (node.type !== schema.nodes.code_block || isToc(node)) return false; // a toctree is the Contents card
     const was = this.node;
     this.node = node;
     if (document.activeElement !== this.lang) this.lang.value = node.attrs.params as string;

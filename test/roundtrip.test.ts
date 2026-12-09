@@ -663,3 +663,34 @@ test("a file with no front matter, no final newline, CRLF lines, or nothing at a
   for (const text of ["", "\n\n", "no newline at the end", "a\r\nb\r\n\r\n- c\r\n", "﻿---\r\nk: v\r\n---\r\nbody\r\n"])
     assert.equal(serialize(parse(text)), text, JSON.stringify(text));
 });
+
+test("a toctree block: kept as written untouched; a line added or two swapped writes only it, its lines as typed", () => {
+  const text =
+    "# Stations\n\nA station is one rig.\n\n~~~ toctree\n[[what-a-station-is]]\n[[placing-blocks|Placing blocks]]\n\n[[wiring]]\n~~~\n\nAfter it.\n";
+  assert.equal(serialize(parse(text)), text, "untouched: byte for byte, its fence and blank line kept");
+  const toc = (doc: Node) => {
+    let at = -1;
+    doc.forEach((n, off) => {
+      if (n.type === S.code_block && n.attrs.params.trim() === "toctree") at = off;
+    });
+    return { at, node: doc.nodeAt(at)! };
+  };
+  // Add here: the note's line appended to the block's text (its info string as written, the fence made ```)
+  assert.equal(
+    edited(text, (doc, tr) => {
+      const { at, node } = toc(doc);
+      tr.insertText("\n[[running]]", at + 1 + node.content.size);
+    }),
+    "# Stations\n\nA station is one rig.\n\n``` toctree\n[[what-a-station-is]]\n[[placing-blocks|Placing blocks]]\n\n[[wiring]]\n[[running]]\n```\n\nAfter it.\n",
+  );
+  // Alt ↓ on the first line: the first two lines swapped
+  assert.equal(
+    edited(text, (doc, tr) => {
+      const { at, node } = toc(doc),
+        lines = node.textContent.split("\n"),
+        two = lines[0].length + 1 + lines[1].length;
+      tr.replaceWith(at + 1, at + 1 + two, schema.text(`${lines[1]}\n${lines[0]}`));
+    }),
+    "# Stations\n\nA station is one rig.\n\n``` toctree\n[[placing-blocks|Placing blocks]]\n[[what-a-station-is]]\n\n[[wiring]]\n```\n\nAfter it.\n",
+  );
+});

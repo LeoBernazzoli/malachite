@@ -2652,3 +2652,90 @@ test("Blocks: a tap (touch) under a final table or in the gap puts the gap curso
     true,
   );
 });
+
+test("Blocks: a toctree block is the Contents card: titles, a missing note dashed, Add here, the lines as text with Alt ↑ ↓", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-toc-");
+  const hub = path.join(tmp, "hub"),
+    shots = process.env.PB_SHOTS,
+    file = path.join(hub, "stations", "index.md");
+  makeHub(hub, { id: "h_toctest", name: "guide" });
+  fs.mkdirSync(path.join(hub, "stations"));
+  const NOTE_TOC =
+    "# Stations\n\nA station is one rig.\n\n```toctree\n[[what-a-station-is]]\n[[placing-blocks]]\n[[scopes-in-depth]]\n```\n";
+  fs.writeFileSync(path.join(hub, "index.md"), "# Guide\n\n```toctree\n[[stations/index]]\n```\n");
+  fs.writeFileSync(file, NOTE_TOC);
+  fs.writeFileSync(path.join(hub, "stations", "what-a-station-is.md"), "# What a station is\n");
+  fs.writeFileSync(path.join(hub, "stations", "placing-blocks.md"), "# Placing blocks\n");
+  fs.writeFileSync(path.join(hub, "stations", "old-wiring-notes.md"), "# Old wiring notes\n");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = (want: string) => waitForFile(file, want);
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${url}?open=stations/index.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"),
+      toc = doc.locator(".pm-toc"),
+      card = toc.locator(".pm-toc-card");
+    await card.waitFor();
+    // the card: its head, each line a numbered link by the note's title, the missing one dashed with "no such note"
+    assert.match(await card.locator(".chd").innerText(), /Contents\s*toctree/);
+    assert.equal(await toc.locator(".pm-toc-src").isVisible(), false, "no fence showing");
+    const rows = () => card.locator("li").allInnerTexts();
+    assert.deepEqual(await rows(), ["What a station is", "Placing blocks", "scopes-in-depth no such note"]);
+    assert.equal(await card.locator("a.wl.miss").innerText(), "scopes-in-depth");
+    // the folder's note in no toctree: its line under the block, with Add here (the hub's contents, as saved)
+    const warn = toc.locator(".pm-toc-warn");
+    await warn.waitFor();
+    assert.match(await warn.innerText(), /old-wiring-notes is in no toctree; the reader lists it under Other pages/);
+    await page.waitForTimeout(1200);
+    assert.equal(read(), NOTE_TOC, "opened, nothing typed: nothing written");
+    if (shots)
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.waitForTimeout(300);
+        await page.locator(".note").screenshot({ path: path.join(shots, `toctree-${scheme}.png`) });
+      }
+    await page.emulateMedia({ colorScheme: "light" });
+    // Add here: its link appended, its row on the card by title, its line gone
+    await warn.getByRole("button", { name: "Add here" }).click();
+    const added = NOTE_TOC.replace("[[scopes-in-depth]]\n", "[[scopes-in-depth]]\n[[old-wiring-notes]]\n");
+    await saved(added);
+    await page.waitForFunction(() => document.querySelectorAll(".pm-toc-card li").length === 4);
+    assert.equal((await rows())[3], "Old wiring notes");
+    assert.equal(await warn.count(), 0);
+    // a click on the card (not on a link): the fence and the lines as text, the caret at their end
+    await card.locator(".chd").click();
+    await doc.locator(".pm-toc.pm-editing").waitFor();
+    assert.equal(await card.isVisible(), false);
+    if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "toctree-lines-light.png") });
+    assert.equal(
+      await toc.locator(".pm-toc-src").innerText(),
+      "```toctree\n[[what-a-station-is]]\n[[placing-blocks]]\n[[scopes-in-depth]]\n[[old-wiring-notes]]\n```",
+    );
+    // Alt ↑ moves the caret's line up, twice; Alt ↓ once back
+    await page.keyboard.press("Alt+ArrowUp");
+    await page.keyboard.press("Alt+ArrowUp");
+    await page.keyboard.press("Alt+ArrowDown");
+    await saved(NOTE_TOC.replace("[[placing-blocks]]\n", "[[placing-blocks]]\n[[old-wiring-notes]]\n"));
+    // the caret out: the card again, in the new order
+    await doc.locator("h1").click();
+    await card.waitFor();
+    assert.deepEqual(await rows(), [
+      "What a station is",
+      "Placing blocks",
+      "Old wiring notes",
+      "scopes-in-depth no such note",
+    ]);
+    // a link on the card follows it
+    await card.getByText("What a station is").click();
+    await doc.locator("h1", { hasText: "What a station is" }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});

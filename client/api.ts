@@ -11,6 +11,7 @@ import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { eventStream, httpSettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
 import { docsUrl } from "./help.ts";
+import type { Contents } from "../shared/reader/contents.ts";
 import type {
   Cell,
   Entry,
@@ -246,6 +247,8 @@ export const api = {
   prop: (p: string, key: string, value: string) => call("POST", "/api/prop", { path: p, key, value }),
   reveal: (p: string) => call("POST", "/api/reveal", { path: p }),
   links: (p: string) => call<Links>("GET", `/api/links?path=${q(p)}`),
+  /** The hub's contents from its toctree blocks (Malachite reader's, and the editor's Contents card's checks). */
+  readerContents: () => call<Contents>("GET", "/api/reader/contents"),
   log: () => call<LogEvent[]>("GET", "/api/log?limit=300"),
   run: (p: string, hash: string) => call<Run>("POST", "/api/run", { path: p, hash }),
   /** Every cell of the note, in order; after one fails the rest are skipped. */
