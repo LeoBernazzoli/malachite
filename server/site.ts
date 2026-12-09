@@ -15,9 +15,8 @@ import { fileURLToPath } from "node:url";
 import { PAGE_ROUTE, servePage } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
 import { bookContents, pageId, pagePath, slug, withHeadingIds } from "../shared/reader/book.ts";
-import type { Guides } from "../shared/reader/guides.ts";
+import { guideBase, PLATFORM, type Guides } from "../shared/reader/guides.ts";
 import { neighbours, type Contents, type Entry } from "../shared/reader/contents.ts";
-import { PLATFORM_GUIDE } from "../shared/reader/reference.ts";
 import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
 import { Index } from "./noteIndex.ts";
@@ -39,7 +38,6 @@ export const SITE_DIST = path.join(path.dirname(fileURLToPath(import.meta.url)),
 export const MARK = ".malachite-site";
 export const HELP_SCHEMA = "malachite-reader-help/1";
 const MARK_SCHEMA = "malachite-site/1";
-export { PLATFORM_GUIDE };
 
 type Source = {
   hub: Hub;
@@ -299,7 +297,8 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   write("reader/search.json", `${JSON.stringify(readerSearch(o, pages), null, 2)}\n`);
   const help = helpIds(hub, pages, sections);
   write("reader/help.json", `${JSON.stringify({ schema: HELP_SCHEMA, help }, null, 2)}\n`);
-  for (const [rel, page] of Object.entries(helpPages(hub, help, titles))) write(rel, page);
+  for (const [rel, page] of Object.entries(helpPages(hub, help, titles, guideBase(PLATFORM, so.guides))))
+    write(rel, page);
 
   // the reader's script, styles and fonts, as the build made them
   if (fs.existsSync(dist))
@@ -348,7 +347,7 @@ export function helpPages(
   hub: Hub,
   help: Record<string, string>,
   titles: Map<string, string>,
-  platform = PLATFORM_GUIDE,
+  platform = guideBase(PLATFORM),
 ): Record<string, string> {
   const file = helpIdsFile(hub),
     listed = file && "ids" in file ? file.ids : [];

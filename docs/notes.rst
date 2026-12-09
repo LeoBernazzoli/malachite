@@ -196,7 +196,8 @@ block's body is left empty: nothing is written into the note.
   F1 and Learn more find it: the export lists it in ``reader/help.json`` and writes its ``help/<id>.html``
   (:doc:`reader`, Help ids).
 - **What every app shares** (a key, a command or a message the kit gives every app, a setting of every app) is the
-  platform's guide's to document: one line names two of them and links it.
+  platform's guide's to document: one line names two of them and links it, at the guide's address for the build
+  as a ``pb:`` link has it (:doc:`reader`, Links between guides).
 
 The block's file is a link of the note: the note shows in its backlinks and in the graph. Malachite reader and the
 site export draw the block; a file that isn't there, a kind that isn't one, or a file of another schema shows a

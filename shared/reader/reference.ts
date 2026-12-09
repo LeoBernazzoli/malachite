@@ -7,13 +7,10 @@
 // what to do. What the kit gives every app (`"from": "kit"`, a setting's `"app": "all"`) is the platform guide's: one
 // line links it. Nothing is generated into the note: the block reads the file each time, so the page can't drift.
 // Pure, and the same in Node and the page; every text from the file is escaped.
+import { guideBase, PLATFORM } from "./guides.ts";
 
 export const REFERENCE_KINDS = ["keys", "commands", "settings", "messages"] as const;
 export type ReferenceKind = (typeof REFERENCE_KINDS)[number];
-
-/** The platform's guide, which documents what every app shares and the kit's messages (`kit.msg.*`). Its address for a
- *  build is step 11.5's (`--guides`); until then, its next build on paperboatlab.org. */
-export const PLATFORM_GUIDE = "https://paperboatlab.org/docs/paperboat/next/";
 
 /** A block's info string as a reference: its kind (as written: the check says when it is no kind) and its file (a hub
  *  path from the hub's root); null when it isn't a reference block. */
@@ -186,7 +183,7 @@ export function referenceHtml(d: ReferenceData, o: { platform?: string; help?: (
             : `<strong>${esc(e.label || e.key)}</strong>`,
       )
       .join(" and ");
-    const where = `<a href="${esc(o.platform ?? PLATFORM_GUIDE)}" target="_blank" rel="noreferrer">the Paperboat ${page} reference</a>`;
+    const where = `<a href="${esc(o.platform ?? guideBase(PLATFORM))}" target="_blank" rel="noreferrer">the Paperboat ${page} reference</a>`;
     const line = `<p class="pb-shared">${sentence.replace("{e}", sample)} in ${where}.</p>\n`;
     // before the messages, as after a message's section it would read as part of it; after a table
     out = kind === "messages" ? line + out : out + line;

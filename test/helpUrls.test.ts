@@ -9,7 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { RENDER_JS } from "../server/reader.ts";
-import { MARK, PLATFORM_GUIDE, siteOf } from "../server/site.ts";
+import { MARK, siteOf } from "../server/site.ts";
+import { guideBase } from "../shared/reader/guides.ts";
 import { tempDir } from "./browser.ts";
 
 const skip = fs.existsSync(RENDER_JS) ? false : "no dist/render.js (npm run build)";
@@ -92,7 +93,7 @@ test("Julix 0.3.0's help ids: a help page for each, landing on a page and headin
     assert.ok(html.includes(`<a href="${refresh}">${esc(e.title)}</a>`), `${e.id}: its link`);
     assert.match(html, /<meta name="robots" content="noindex">/);
     if (left.includes(e.id)) {
-      assert.equal(refresh, `${PLATFORM_GUIDE}help/${e.id}.html`, `${e.id}: the platform's guide`);
+      assert.equal(refresh, `${guideBase("paperboat")}help/${e.id}.html`, `${e.id}: the platform's guide`);
       continue;
     }
     const [file, heading] = refresh.split("#");
@@ -123,4 +124,26 @@ test("a help id that isn't a help id's shape gets no help page, and fails the ch
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, "reader/help.json"), "utf8")).help, {
     "rig.page.start": "index",
   });
+});
+
+test("a kit message's help page goes to the platform guide's address for this build, as a pb: link does", {
+  skip,
+}, async () => {
+  const tmp = tempDir("malachite-help-guides-");
+  const { root, firstKit } = julixDocs(path.join(tmp, "docs"));
+  const kit = IDS.find((e) => e.id.startsWith(KIT) && e.id !== firstKit)!.id;
+  const refresh = async (name: string, guides: Parameters<typeof siteOf>[3]) => {
+    await siteOf(root, path.join(tmp, name), "/no-dist", guides);
+    const html = fs.readFileSync(path.join(tmp, name, "help", `${kit}.html`), "utf8");
+    return /<meta http-equiv="refresh" content="0; url=([^"]*)">/.exec(html)?.[1];
+  };
+  assert.equal(await refresh("released", {}), `https://paperboatlab.org/docs/paperboat/help/${kit}.html`);
+  assert.equal(
+    await refresh("next", { guides: { unreleased: true } }),
+    `https://paperboatlab.org/docs/paperboat/next/help/${kit}.html`,
+  );
+  assert.equal(
+    await refresh("given", { guides: { urls: { paperboat: "https://example.org/pb/0.4" } } }),
+    `https://example.org/pb/0.4/help/${kit}.html`,
+  );
 });

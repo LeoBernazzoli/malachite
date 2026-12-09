@@ -104,7 +104,8 @@ doesn't follow it. That is the address an app opens for F1 and a message's **Lea
 docs move from Sphinx to a hub; and since a page keeps its hub path (``guides/run-code.md`` is
 ``guides/run-code.html``), a note that replaces ``guides/run-code.rst`` keeps that page's address too. A message every
 app shares (``kit.msg.*``, listed in the hub's ``export/help-ids.json``) that no page of the hub documents goes on to
-the platform's guide, which documents the kit's messages (``https://paperboatlab.org/docs/paperboat/next/help/<id>.html``).
+the platform's guide, which documents the kit's messages, at its address for this build as a ``pb:`` link has it
+(Links between guides): ``https://paperboatlab.org/docs/paperboat/help/<id>.html`` by default.
 
 Exporting docs from a checkout
 ------------------------------

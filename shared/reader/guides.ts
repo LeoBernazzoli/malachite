@@ -10,6 +10,10 @@ import { decoded, normal } from "./paths.ts";
  *  names it). */
 export const GUIDES = ["paperboat", "malachite", "julix", "articula", "simplicial", "develop"] as const;
 
+/** The platform's guide: it documents what every app shares and the kit's messages (`kit.msg.*`), so a `reference`
+ *  block's shared entries and a kit message's help page this hub doesn't document go there, as a `pb:` link would. */
+export const PLATFORM = "paperboat";
+
 /** Where the site keeps each guide: `<SITE><guide>/` its newest release, `<SITE><guide>/next/` its `main`. */
 export const SITE = "https://paperboatlab.org/docs/";
 

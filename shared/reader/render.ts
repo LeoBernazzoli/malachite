@@ -21,7 +21,7 @@ import {
   type ReaderHub,
   type Resolve,
 } from "./embeds.ts";
-import { guideHref, isGuideHref } from "./guides.ts";
+import { guideBase, guideHref, isGuideHref, PLATFORM } from "./guides.ts";
 import { createPath, decoded, dirOf, normal } from "./paths.ts";
 import { REFERENCE_KINDS, type ReferenceKind, readReference, referenceHtml, referenceOf } from "./reference.ts";
 
@@ -82,7 +82,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       miss(info.trim(), "reference", d.why);
       return `<div class="nudge" role="status">${icon("warning")}<span>Can't show <code>${esc(info.trim())}</code>: ${esc(d.why)}.</span></div>\n`;
     }
-    return referenceHtml(d, { help: hub.help });
+    return referenceHtml(d, { help: hub.help, platform: guideBase(PLATFORM, hub.guides) });
   };
   const m = new Marked({ gfm: true });
   m.use({
