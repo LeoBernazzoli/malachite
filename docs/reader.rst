@@ -79,7 +79,7 @@ window, for a release build or a docs site. The folder holds:
 Each page is whole HTML that reads without script: the contents as a list of links, previous and next
 as links, a cell as its code and its saved output. Links are relative. Nothing else of the hub goes
 out: no ``.malachite/``, no note the reader doesn't show, no file no page shows (a link to such a file
-is its text only). From the next release, a picture of a light and dark pair (:doc:`notes`, Light and dark pictures) takes its twin with
+is its text only). From 0.5.0, a picture of a light and dark pair (:doc:`notes`, Light and dark pictures) takes its twin with
 it, and each page shows the one in the system's theme, or the site's (``data-theme="dark"`` on its ``<html>``).
 
 The folder must be outside the hub, and empty or an earlier export: an export replaces what the last
@@ -99,7 +99,7 @@ An id alone points at the page; ``id#heading`` at one of its sections.
 A ``reference messages`` block documents its messages without front matter: each message's section has its help id
 as its heading's id, and the export lists it too.
 
-From the next release, for each id the export also writes ``help/<id>.html``, a page that goes straight on to the page and heading
+From 0.5.0, for each id the export also writes ``help/<id>.html``, a page that goes straight on to the page and heading
 (``help/simplicial.dialog.run.html`` to ``getting-started.html#running-a-flow``), with a link for a browser that
 doesn't follow it. That is the address an app opens for F1 and a message's **Learn more**
 (``https://paperboatlab.org/docs/<app>/<version>/help/<id>.html``), so released apps keep finding their docs when the
@@ -112,7 +112,7 @@ the platform's guide, which documents the kit's messages, at its address for thi
 Exporting docs from a checkout
 ------------------------------
 
-From the next release (not in 0.4.0), an app's docs are a hub: its repository's ``docs/``. ``paperboat hub site`` (or ``malachite hub site``,
+From 0.5.0, an app's docs are a hub: its repository's ``docs/``. ``paperboat hub site`` (or ``malachite hub site``,
 without the Paperboat CLI) exports it straight from a checkout, for a CI job or a release build:
 
 .. code-block:: console
@@ -209,7 +209,7 @@ Links between guides
 --------------------
 
 The docs site has a guide per app (``paperboat``, ``malachite``, ``julix``, ``articula``, ``simplicial``,
-``develop``). From the next release, a note links a page of another guide with ``pb:`` in an ordinary Markdown link, as Sphinx's
+``develop``). From 0.5.0, a note links a page of another guide with ``pb:`` in an ordinary Markdown link, as Sphinx's
 ``:pb:`` did:
 
 .. code-block:: markdown
@@ -251,7 +251,7 @@ isn't given is a warning: it isn't checked.
 Versions and search across guides
 ---------------------------------
 
-From the next release, on the docs site every guide is exported once per version, and each export says what it is:
+From 0.5.0, on the docs site every guide is exported once per version, and each export says what it is:
 
 .. code-block:: console
 
@@ -348,7 +348,7 @@ Ctrl B (the contents) work while the focus is inside it, so two readers can sit 
 ``chapter``
    Limits the contents to one chapter's folder (``chapter="stations"``): that folder's index note and its pages.
 ``version``, ``unreleased``, ``site``, ``search``
-   From the next release. The export's own, for this site (Versions and search across guides, above): the version shown, ``unreleased`` (no
+   From 0.5.0. The export's own, for this site (Versions and search across guides, above): the version shown, ``unreleased`` (no
    value) for the Unreleased banner, and the addresses of the site's list of versions and merged search, relative to
    your page.
 
@@ -359,7 +359,7 @@ the frame:
 
    <iframe src="/simplicial/guide/stations/wiring.html?embed&chapter=stations" style="width:100%;height:100vh;border:0"></iframe>
 
-``title``, ``icon``, ``chapter`` and, from the next release, ``version``, ``unreleased``, ``site`` and ``search`` are
+``title``, ``icon``, ``chapter`` and, from 0.5.0, ``version``, ``unreleased``, ``site`` and ``search`` are
 query keys there (the addresses relative to the export's folder). ``?embed&bare`` shows the
 page alone, without the bar, the contents, On this page or the foot (an app's F1 docs panel shows the docs this way).
 On every page it shows, an embedded page tells the window around it: it posts

@@ -109,7 +109,7 @@ on a line of its own, read-only, with its app's **Open in** (in an example, whic
 
 A file over 1 MB is named, not read into the note.
 
-**Light and dark pictures** (from the next release). A picture named ``…-light`` with a ``…-dark`` twin beside it (``shots/run-light.webp``
+**Light and dark pictures** (from 0.5.0). A picture named ``…-light`` with a ``…-dark`` twin beside it (``shots/run-light.webp``
 and ``shots/run-dark.webp``, as Shots names screenshots) is one picture in two themes: embedding either name draws
 the pair, and only the one in the theme you read in shows, in Blocks, in Malachite reader (your theme) and on an
 exported site (the system's, or the site's). GitHub, or any Markdown viewer, shows the one named. Edit edits the one
@@ -183,7 +183,7 @@ shows.
 An app's reference: the reference block
 ---------------------------------------
 
-From the next release, an app's docs hub is its repository's ``docs/``, and ``docs/export/`` holds what the app's code exports for its docs:
+From 0.5.0, an app's docs hub is its repository's ``docs/``, and ``docs/export/`` holds what the app's code exports for its docs:
 ``keys.json``, ``commands.json``, ``settings.json`` and ``messages.json``, written by its ``npm run docs:export`` and
 kept in step with the code by ``npm run docs:export -- --check``. A fenced block whose info string is ``reference``
 and a kind draws one of them, so the pages never drift from the code:
