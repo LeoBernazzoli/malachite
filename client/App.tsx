@@ -102,7 +102,7 @@ import {
   type RecentEntry,
 } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cellAt, webCellHash } from "../shared/cells.ts";
 import { join, patch, split } from "../shared/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
@@ -110,6 +110,7 @@ import { MENUS, OWN, malachiteCommands, type Page } from "./commands.ts";
 import { HELP, docsAt, f1Key, news, openDocs, toast } from "./help.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
 import { useDraft } from "./useDraft.ts";
+import { embedViews } from "./embedViews.tsx";
 import { openFileAfter, packagesNews, sessionNews } from "./hubEvents.ts";
 import { SettingsDialog, kitHub, type HubPageActs } from "./SettingsDialog.tsx";
 import { MakePackage } from "./MakePackage.tsx";
@@ -144,12 +145,11 @@ import {
 } from "./api.ts";
 import { fileMenu, type FileActions } from "./fileMenu.ts";
 import { TEXT, knowApps, mediaOf, ownerOf, extOf, type RegistryApp } from "./files.tsx";
-import { MediaEmbed } from "./Media.tsx";
-import { NoteCell, PropsEditor, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
+import { NoteCell, PropsEditor, type CardActs, type CodeLook } from "./Note.tsx";
 import { FOCUSABLE, FileView } from "./FileView.tsx";
 import { valuesIn } from "./viewFiles.ts";
 import { openSearchPanel } from "@codemirror/search";
-import { createIn, createPath, decoded, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
+import { createIn, createPath, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
 import { headings } from "./embedContent.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
@@ -160,11 +160,9 @@ import { renderer } from "./markdownHtml.ts";
 import { insertTable } from "./SourceTableBar.tsx";
 import { BlockEditor, type BlockApi, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import { tableEdit } from "./sourceTable.tsx";
-import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
+import { DiagramFile } from "./Diagram.tsx";
 import { LANGS } from "../shared/langs.ts";
-import { CsvEmbed, ModelicaEmbed, NoteEmbed } from "./EmbedCards.tsx";
 import { CREDITS } from "./credits.ts";
-import { FlowCard } from "./FlowCard.tsx";
 import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg } from "../shared/diagram.ts";
 
 declare const __VERSION__: string, __COMMIT__: string; // scripts/build.ts
@@ -176,12 +174,6 @@ const CELL_LANGS = Object.keys(LANGS);
 /** The NeedsNotice's one key: the open hub (its name the key's context). */
 const NEEDS = "hub";
 
-/** a/b/../c → a/c */
-const normalise = (p: string) =>
-  p
-    .split("/")
-    .reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), [])
-    .join("/");
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -1217,52 +1209,6 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     [],
   );
 
-  /** A picture, a video or a sound, wherever a note embeds one and in the file view. */
-  const mediaFor = (path: string | null, alt: string) => (
-    <MediaEmbed
-      path={path}
-      alt={alt}
-      version={path ? items.find((i) => i.path === path)?.mtime : undefined}
-      fail={fail}
-      readOnly={ro}
-      onSaved={(p) => {
-        reload();
-        show(toast("malachite.msg.media-saved", { path: p }));
-      }}
-    />
-  );
-  /** A file of another kind a note embeds, drawn read-only: a flow (FlowCard), a note or its section, a CSV, a
-   *  Modelica class (Embeds); its app's Open when it is installed (Copy in an example), else it opens here. */
-  const embedFor = (p: string, part?: string) => {
-    const app = appFor(p),
-      item = items.find((i) => i.path === p);
-    const acts = {
-      app,
-      onApp: (copy: boolean) => {
-        if (app) void openApp(app.name, p, copy);
-      },
-      open: (x: string) => open(x),
-    };
-    const t = extOf(p),
-      common = { path: p, version: item?.mtime, size: item?.size, example: ro, acts };
-    return t === "psf" || t === "pst" || t === "pss" ? (
-      <FlowCard path={p} part={part} version={item?.mtime} size={item?.size} example={ro} acts={acts} />
-    ) : t === "md" ? (
-      <NoteEmbed {...common} part={part} resolve={resolve} />
-    ) : t === "csv" ? (
-      <CsvEmbed {...common} />
-    ) : (
-      <ModelicaEmbed {...common} />
-    );
-  };
-  /** An embed as the note names it: a wikilink's target resolved, a Markdown path from the note's folder. */
-  const embedPath = (target: string, wiki: boolean) =>
-    wiki
-      ? resolve(target)
-      : /^[a-z][\w+.-]*:/i.test(target)
-        ? null
-        : resolve(normalise(current ? `${folderOf(current)}/${decoded(target)}` : decoded(target)));
-
   /** Files dropped, pasted or picked into a note, uploaded beside it (a pasted picture named by the time): their paths. */
   const uploadBeside = async (files: File[]) => {
     const dir = folderOf(current!),
@@ -1593,121 +1539,28 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     if (draft.current) await flush.current();
     runCell(c);
   };
-  /** An embed in a note, as Blocks draws it: a cell's run card, a flow card, a note's section, a diagram
-   *  (Edit opens its surface), media; a file not written yet, a card that creates it; a draft (Blocks' new diagram),
-   *  the drawing surface until Done writes it. */
-  const renderEmbed = (
-    e: {
-      target: string;
-      part?: string;
-      alt: string;
-      wiki: boolean;
-      draft?: boolean;
-      accept?: string | null;
-      inline?: boolean;
-      set?: (a: { draft?: boolean; alt?: string }) => void;
-      remove?: () => void;
-    },
-    run: (c: Cell) => void,
-  ): ReactNode => {
-    if (!note) return null;
-    if (e.draft && !e.target)
-      return (
-        <div className="embed-card pick">
-          <b>
-            {e.accept
-              ? `Add ${e.accept === "image" ? "an image" : e.accept === "audio" ? "a sound" : "a video"}`
-              : "Embed a note or a file"}
-          </b>
-          <small>pick one below{e.accept ? ", or drop a file here" : ""} · a click on an embed picks another</small>
-        </div>
-      );
-    if (e.draft && current) {
-      const dir = folderOf(current),
-        p = normalise(dir ? `${dir}/${decoded(e.target)}` : decoded(e.target));
-      return (
-        <DiagramSurface
-          diagram={{ shapes: [], arrows: [] }}
-          path={p}
-          done="Done"
-          onCancel={() => {
-            e.remove?.();
-            show(toast("malachite.msg.nothing-drawn"));
-          }}
-          onDone={(d) => {
-            if (!d.shapes.length) {
-              e.remove?.();
-              show(toast("malachite.msg.nothing-drawn"));
-              return;
-            }
-            void api.save(p, toSvg(d)).then(() => {
-              reload();
-              e.set?.({ draft: false });
-              show(toast("malachite.msg.diagram-saved", { path: p, shapes: d.shapes.length, arrows: d.arrows.length }));
-            }, fail);
-          }}
-        />
-      );
-    }
-    const p = embedPath(e.target, e.wiki),
-      c = p ? note.cells.find((x) => x.file === p) : undefined,
-      to = p ? "" : createPath(e.target, e.wiki, note.path);
-    if (to && startable(to) && !ro)
-      return (
-        <button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}>
-          <b>{e.target}</b>
-          <small>not written yet · click to create {to}</small>
-        </button>
-      );
-    return c ? (
-      <RunCard
-        cell={c}
-        runs={runs}
-        saved={note.outputs}
-        sealed={note.sealed}
-        look={look}
-        acts={{ ...card, run, stop: stopCell }}
-      />
-    ) : p && /\.(ps[fst]|md|csv|mo)$/i.test(p) ? (
-      embedFor(p, e.part)
-    ) : p && isDiagram(p) ? (
-      <DiagramEmbed
-        path={p}
-        alt={e.alt}
-        src={api.raw(p, items.find((i) => i.path === p)?.mtime)}
-        readOnly={fixed}
-        why={locked}
-        load={() => api.text(p)}
-        backup={keepBackup(p)}
-        save={(d) =>
-          api.save(p, toSvg(d)).then(
-            () => {
-              reload();
-              show(toast("malachite.msg.drawing-saved", { path: p }));
-            },
-            (err) => {
-              fail(err);
-              throw err;
-            },
-          )
-        }
-      />
-    ) : // in Blocks, a picture, a video or a sound has its caption (the alt text) as a field right under it
-    e.set && !e.wiki && !e.inline && p && mediaOf(p) && !fixed ? (
-      <div className="pm-media">
-        {mediaFor(p, "")}
-        <input
-          className="pm-caption"
-          placeholder="Write a caption…"
-          aria-label="Caption"
-          value={e.alt}
-          onChange={(ev) => e.set!({ alt: ev.target.value })}
-        />
-      </div>
-    ) : (
-      mediaFor(p, e.alt || (p ? "" : e.target))
-    );
-  };
+  // how an embed is drawn (embedViews.tsx): media, another kind of file, a run card, a diagram, a draft
+  const { mediaFor, renderEmbed } = embedViews({
+    note,
+    current,
+    items,
+    ro,
+    fixed,
+    locked,
+    runs,
+    look,
+    card,
+    stopCell,
+    resolve,
+    appFor,
+    openApp,
+    open,
+    onLink,
+    keepBackup,
+    reload,
+    show,
+    fail,
+  });
   const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
   const noteExt = useMemo(() => [editExt, fixed ? FOCUSABLE : []], [editExt, fixed]);
   /** The properties table's change, made in the editor (so it undoes, and saves like typing). */

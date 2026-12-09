@@ -101,6 +101,7 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | --- | --- |
 | `main.tsx` | Loads the styles and the settings, then mounts `App` |
 | `App.tsx` | The shell: the bar and menu bar, the rail (Notes, Views, Graph, Log), the cards and tabs, the Start page, dialogs, autosave, and the note in one of two modes: Blocks (`editor/BlockEditor.tsx`) or Source (the kit's CodeMirror editor, from Ctrl K › Edit source) |
+| `embedViews.tsx` | How an embed in a note is drawn: media, a flow, a note's section, a CSV or Modelica card, a run card, a diagram or a new one's surface, a card that creates a missing file |
 | `hubEvents.ts` | What the server's events mean, pure: when a change on disk shows the open file again, what a package change offers, a session's start toast |
 | `useDraft.ts` | Autosave: what is typed and not yet saved, saved 700 ms after the last key, on Ctrl S and before what needs the file as typed |
 | `SettingsDialog.tsx` | The Settings dialog's pages (General, Malachite, Editor, Hub, Shortcuts); what they change stays with `App` |
