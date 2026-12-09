@@ -101,7 +101,7 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | Module | Owns |
 | --- | --- |
 | `main.tsx` | Loads the styles and the settings, then mounts `App` |
-| `App.tsx` | The shell: the bar and menu bar, the rail (Notes, Views, Graph, Log), the cards and tabs, the Start page, dialogs, autosave, and the note in one of two modes: Blocks (`editor/BlockEditor.tsx`) or Source (the kit's CodeMirror editor, from Ctrl K › Edit source) |
+| `App.tsx` | The shell: `App` puts the page's state (`state/`) around `Window`, which holds the hub, the note and its files, calls the hooks below in order and lays out their components: the top bar, the rail, the Start page, the banners, the notes page (Files, the note in one of two modes, Blocks (`editor/BlockEditor.tsx`) or Source (the kit's CodeMirror editor, from Ctrl K › Edit source), Links), the other pages and the dialogs |
 | `state/` | The page's shared state: one reducer (`page.ts`) over its parts, given by one context (`context.tsx`: `PageProvider` around the window, `usePage()` inside). Each part is a pure module with its own test: `dialogs.ts` (each dialog and what it holds; `useDialogs()` gives them with their setters), `layout.ts` (the page the rail shows, the rail's width and Files and Links hidden, read from what the window kept as it opens; `useLayout()`), `tabs.ts` (the open tabs, the shown one, the preview and the pinned; `useTabs()`) |
 | `blockLinks.ts` | What Blocks asks about links and embeds: the embed pickers' offers, files dropped or pasted in, Create for an embed not written yet, where a link goes, Convert to a drawing |
 | `embedViews.tsx` | How an embed in a note is drawn: media, a flow, a note's section, a CSV or Modelica card, a run card, a diagram or a new one's surface, a card that creates a missing file |
@@ -118,6 +118,8 @@ Pure modules in `shared/`: the server imports them, and esbuild bundles them int
 | `hubNeeds.ts` | `useHubNeeds`: the open hub's needs (its NeedsNotice): the packages it asks for, each with its install, and the answer to a hub's question about them |
 | `tabActions.ts` | `useTabActions`: opening a file in a tab or the preview tab (at most 12 kept), Keep open, closing tabs with their neighbour shown |
 | `windowActions.ts` | `useWindowActions`: running a cell or all of them, opening a file in its app, Switch app, a run card's links, creating linked files, following a link |
+| `WindowRail.tsx`, `HubBanners.tsx`, `AboutDialog.tsx` | The rail (the pages, Search, Settings, Help); the banners above the pages (an example's, the open hub's needs); About |
+| `hubPageActs.ts` | `useHubPageActs`: what each key of Settings › Hub does (copy, connect, make a package, rename, move, remove, install a need) |
 | `hubFlow.ts` | `useHubFlow`: the one file workflow: entering a hub or none, opening a path, the unsaved note settled first, Switch, Close, New hub, an example's copy and its offer, the recent list, Open, Save as |
 | `useDraft.ts` | Autosave: what is typed and not yet saved, saved 700 ms after the last key, on Ctrl S and before what needs the file as typed |
 | `WindowDialogs.tsx`, `OpenDialogs.tsx`, `HubDialogs.tsx` | The window's dialogs (Switch app, Ctrl K, an example's offer, Settings), the workflow's (Connect, Open and Save as over a hub, a typed path, Copy to, not a hub, Unsaved, a question, New note from a template) and a hub's (Make a package, Remove a hub, its packages' question); each reads its state from `useDialogs()` |
@@ -186,7 +188,7 @@ the same file (`test/roundtrip.test.ts`).
 
 | To change… | Look in |
 | --- | --- |
-| An API route | its area's table in `server/routes/`, its type in `shared/types.ts` or `client/api.ts`, its call in `App.tsx` or the component |
+| An API route | its area's table in `server/routes/`, its type in `shared/types.ts` or `client/api.ts`, its call in the hook or component that uses it |
 | A menu item, a Ctrl K command or a shortcut | `client/commands.ts`, then `npm run docs:export` |
 | A toast or a server refusal's words | `shared/messages.ts`, then `npm run docs:export` |
 | A new panel or dialog | Give it a help id in `client/help.ts` (`INTERFACE`), then `npm run docs:export` |
@@ -194,7 +196,7 @@ the same file (`test/roundtrip.test.ts`).
 | A block kind in the editor | Its own module in `client/editor/`, registered in `blocks.ts` |
 | What an embed draws | `client/editor/embedBlock.ts` (where it sits), then `EmbedCards.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` |
 | Front matter, links, tags, cells of a note | `server/note.ts`, `shared/frontmatter.ts`; the index in `server/noteIndex.ts` |
-| Hub settings (`hub.toml`) | `server/hub.ts`, and Settings › Hub in `App.tsx` |
+| Hub settings (`hub.toml`) | `server/hub.ts`, and Settings › Hub in `SettingsDialog.tsx` and `hubPageActs.ts` |
 | How cells run | `server/sessions.ts`; the daemon side in `control.ts` and `runtime.ts` |
 | Versions and Restore | `server/history.ts` |
 | A `paperboat hub …` command | `server/cli.ts`, and `commands.toml` |

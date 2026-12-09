@@ -6,13 +6,9 @@
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import { EditorView } from "@codemirror/view";
 import {
-  About,
   DocsScope,
   type Example,
-  ExampleBanner,
-  examplePackage,
   HelpScope,
-  Rail,
   readStored,
   type Theme,
   Toasts,
@@ -26,14 +22,12 @@ import {
 } from "@paperboatlab/ui";
 import { DocStates, editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
 import type { FileEntry } from "@paperboatlab/ui/files";
-import { NeedsNotice } from "@paperboatlab/ui/packages";
 import {
   baseName,
   type LoadedSettings,
   Morph,
   type RecentEntry,
   ServerGone,
-  tilde,
   useOpening,
   useSettings,
 } from "@paperboatlab/ui/workspace";
@@ -54,20 +48,21 @@ import {
   settingsIO,
   type Workspace,
 } from "./api.ts";
-import type { Mode, Page } from "./commands.ts";
+import type { Mode } from "./commands.ts";
 import { missingIn } from "./create.ts";
-import { CREDITS } from "./credits.ts";
+import { AboutDialog } from "./AboutDialog.tsx";
 import { useFileActions } from "./fileActions.ts";
 import { extOf, knowApps, type RegistryApp } from "./files.tsx";
 import { FilesPanel } from "./FilesPanel.tsx";
 import { useFileTree } from "./fileTree.tsx";
 import { hubLinks } from "./Graph.tsx";
-import { docsAt, HELP, toast } from "./help.ts";
+import { docsAt, HELP } from "./help.ts";
+import { HubBanners } from "./HubBanners.tsx";
 import { HubDialogs } from "./HubDialogs.tsx";
 import { opened, useHubFlow } from "./hubFlow.ts";
 import { useHubLoad } from "./hubLoad.ts";
-import { NEEDS, useHubNeeds } from "./hubNeeds.ts";
-import { hubNeedRows, noticeWords } from "./hubNotice.ts";
+import { useHubNeeds } from "./hubNeeds.ts";
+import { useHubPageActs } from "./hubPageActs.ts";
 import { LinksPanel } from "./LinksPanel.tsx";
 import type { CodeLook } from "./Note.tsx";
 import { NoteBay } from "./NoteBay.tsx";
@@ -76,7 +71,6 @@ import { noteSizeKeys } from "./noteSize.ts";
 import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
-import type { HubPageActs } from "./SettingsDialog.tsx";
 import { StartPage } from "./StartPage.tsx";
 import { PageProvider, useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import { useTabActions } from "./tabActions.ts";
@@ -87,8 +81,7 @@ import { FILES_W, LINKS_W, NOTE_MIN, ROW_FIXED } from "./widths.ts";
 import { useWindowActions } from "./windowActions.ts";
 import { useWindowCommands } from "./windowCommands.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
-
-declare const __VERSION__: string, __COMMIT__: string; // scripts/build.ts
+import { WindowRail } from "./WindowRail.tsx";
 
 /** A note is edited in Blocks; its Markdown, raw, only from Ctrl K › Edit source. */
 
@@ -135,19 +128,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     [editor, noteSize.size],
   );
   // the window's dialogs (client/state/dialogs.ts)
-  const {
-    setSettings,
-    setSearch,
-    about,
-    setAbout,
-    setDlg,
-    setNotHub,
-    unsaved,
-    setAsk,
-    setHubAsk,
-    setMaking,
-    setRemoving,
-  } = useDialogs();
+  const { setAbout, setNotHub, unsaved } = useDialogs();
   const [ws, setWs] = useState<Workspace | null | undefined>(undefined); // undefined: not asked yet; null: the Start page
   const [home, setHome] = useState<string>();
   const [recent, setRecent] = useState<RecentEntry[]>([]); // $PAPERBOAT_HOME/recent.json, every app's
@@ -158,7 +139,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [tree, setTree] = useState<Entry[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   // the page shown, the rail's width and the panels hidden (client/state/layout.ts)
-  const { page, setPage, wide, setWide, hideL, setHideL, hideR, setHideR } = useLayout();
+  const { page, setPage, wide, hideL, setHideL, hideR, setHideR } = useLayout();
   // Files and Links shown or hidden, kept as the other apps keep theirs: a page loaded again (a reload, Back through a
   // morph) has them as they were, so focus mode, kept too, still holds
   useEffect(() => {
@@ -694,35 +675,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   );
   const nRunning = Object.values(running).filter(Boolean).length;
   // the Hub page of Settings: what each of its keys does
-  const hubPageActs: HubPageActs = {
-    copy: () => copyTo(),
-    connect: () => setDlg("connect"),
-    make: () => setMaking({}),
-    hubSet: (k, v) => api.hubSet(k, v).then(setHub, fail),
-    rename: () =>
-      hub &&
-      setAsk({
-        help: HELP["rename-hub"],
-        title: "Rename the hub",
-        label: "Name",
-        value: hub.name,
-        ok: "Rename",
-        note: "The folder keeps its name; apps show this one.",
-        run: (n) =>
-          n.trim() &&
-          api.hubSet("name", n.trim()).then((h) => {
-            setHub(h);
-            document.title = `${h.name} · Malachite`;
-            api.hubs().then(setHubs);
-            loadWs();
-          }, fail),
-      }),
-    move: () => hub && show(toast("malachite.msg.hub-moved-how", { hub: hub.name })),
-    remove: () =>
-      hub && api.hubBrought(hub.id).then((b) => setRemoving({ id: hub.id, name: hub.name, brought: b }), fail),
-    install: (r) => installNeeds([r]),
-    fail,
-  };
+  const { hubPageActs } = useHubPageActs({ copyTo, fail, hub, installNeeds, loadWs, setHub, setHubs, show });
   // in a window too narrow for the bar's keys: icons only (the kit's useBarFit; New note's name its .bar-label)
   const bar = useBarFit();
   const mdCount = items.filter((i) => i.type === "md").length;
@@ -757,83 +710,14 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           }}
         />
 
-        {ws && (
-          <Rail
-            help={HELP.rail}
-            label="Malachite pages"
-            wide={wide}
-            onWide={setWide}
-            page={page}
-            onPage={(p) => setPage(p as Page)}
-            pages={[
-              { id: "notes", label: "Notes", icon: "a-notes", keys: "Alt+1", count: nRunning ? "live" : mdCount },
-              { id: "views", label: "Views", icon: "a-views", keys: "Alt+2" },
-              { id: "graph", label: "Graph", icon: "a-trace", keys: "Alt+3" },
-              { id: "log", label: "Log", icon: "a-log", keys: "Alt+4" },
-            ]}
-            foot={[
-              { id: "search", label: "Search", icon: "search", keys: "Ctrl+K" },
-              { id: "settings", label: "Settings", icon: "a-settings", keys: "Ctrl+," },
-              { id: "help", label: "Help", icon: "question", keys: "F1" },
-            ]}
-            onFoot={(id) => {
-              if (id === "search") setSearch(true);
-              else if (id === "settings") setSettings("general");
-              else openAbout();
-            }}
-          />
-        )}
+        {ws && <WindowRail {...{ mdCount, nRunning, openAbout }} />}
 
         {!ws && <StartPage {...{ home, newHub, onRecent, openFile, openFolder, opener, recent, ws }} />}
         {ws && (
           <main className="pages">
-            {example && (
-              <div data-help={HELP["example-banner"]} style={{ display: "contents" }}>
-                <ExampleBanner
-                  name={exampleName!}
-                  pkg={examplePackage(
-                    examples.find((x) => x.id === opened?.id && x.source !== "index") ?? {
-                      package: null,
-                      version: null,
-                    },
-                  )}
-                  folder={opened?.to && tilde(opened.to, home)}
-                  onCopy={copyTo}
-                />
-              </div>
-            )}
-            {hubNeeds && !hubNeeds.hidden && !ro && (
-              <div data-help={HELP["hub-needs"]} style={{ display: "contents" }}>
-                <NeedsNotice
-                  {...noticeWords(hubNeeds.ctx, hubNeeds.rows.length)}
-                  needs={hubNeedRows(hubNeeds.rows)}
-                  allFrom={1}
-                  onInstall={(r) => void installNeeds([r])}
-                  onInstallAll={async (all) => {
-                    // the index's install here; the hub's own, in a hub you don't trust, ask the question again (a toolkit unticked)
-                    const own = all.filter((r) => r.path ?? r.install?.path),
-                      index = all.filter((r) => !own.includes(r));
-                    const again = own.length
-                      ? await api.hubPackagesAsk(own.map((r) => r.name)).catch((e) => {
-                          fail(e);
-                          return null;
-                        })
-                      : null;
-                    await installNeeds(again?.trusted ? all : index);
-                    if (again && !again.trusted && again.ask.length) setHubAsk(again);
-                  }}
-                  onDetails={(r) =>
-                    show(
-                      toast("malachite.msg.hub-package-not-installed", {
-                        name: r.install?.package ?? r.name,
-                        error: r.work?.why ?? "",
-                      }),
-                    )
-                  }
-                  onHide={() => needs.hide(NEEDS)}
-                />
-              </div>
-            )}
+            <HubBanners
+              {...{ copyTo, example, exampleName, examples, fail, home, hubNeeds, installNeeds, needs, ro, show }}
+            />
             {page === "notes" && (
               <div className="notes-page" data-help={HELP.notes}>
                 <FilesPanel
@@ -989,24 +873,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           }}
         />
         <HubDialogs {...{ answerHub, apps, fail, hub, loadShelf, pickFolder, setHubs, show }} />
-        {about && (
-          <HelpScope id={HELP.about}>
-            <About
-              app="malachite"
-              role="The hub of your work: notes, cells and every app's files"
-              version={__VERSION__}
-              paperboat={about.paperboat}
-              repo="paperboatlab/malachite"
-              credits={CREDITS}
-              onClose={() => setAbout(null)}
-              info={
-                [about.format && `hub format ${about.format}`, __COMMIT__ && `commit ${__COMMIT__}`]
-                  .filter(Boolean)
-                  .join(" · ") || undefined
-              }
-            />
-          </HelpScope>
-        )}
+        <AboutDialog />
         {shot.element}
         <Toasts toasts={toasts} onDismiss={dismiss} />
         <HelpScope id={HELP["server-gone"]}>
