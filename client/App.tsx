@@ -4,139 +4,129 @@
 // one file workflow, agent-docs/rebrand/apps/files: Malachite works in hubs only). The parts are the kit's
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
+import { EditorView, type KeyBinding } from "@codemirror/view";
 import {
   About,
   AppMark,
   DocsScope,
+  type Example,
   ExampleBanner,
-  HelpScope,
   examplePackage,
   formatBytes,
-  holdKeys,
+  HelpScope,
   Key,
   Menu,
   MenuBar,
+  type MenuEntry,
   Notifications,
   Panel,
   PanelsKey,
   Rail,
-  SplitKey,
-  Toasts,
-  WindowKeys,
   readStored,
+  SplitKey,
+  type Theme,
+  Toasts,
+  useBarFit,
   useFocusMode,
   usePanelFit,
   useScale,
   useTheme,
   useToasts,
-  useBarFit,
+  WindowKeys,
   writeStored,
-  type Example,
-  type MenuEntry,
-  type Theme,
 } from "@paperboatlab/ui";
 import {
+  afterClose,
   DocStates,
   Editor,
+  editorOf,
+  editorPatch,
+  type EditorSettings,
   EditorTabs,
-  afterClose,
-  reloadText,
   markdown,
   openTab,
   orderTabs,
-  tabMenu,
-  editorOf,
-  editorPatch,
   paletteOf,
-  type EditorSettings,
+  reloadText,
 } from "@paperboatlab/ui/editor";
-import { EditorView, type KeyBinding } from "@codemirror/view";
-import {
-  FileTree,
-  editUndoLabels,
-  undoFocus,
-  useFileHistory,
-  type FileEntry,
-  type FileStep,
-} from "@paperboatlab/ui/files";
+import { type FileEntry, FileTree } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
+import { NeedsNotice, useNeeds } from "@paperboatlab/ui/packages";
 import {
-  Morph,
-  ServerGone,
-  useSettings,
-  Start,
-  focusFiles,
-  openInApp,
-  openInItem,
-  switchItems,
-  type SwitchItem,
-  type LoadedSettings,
-  WorkspaceWell,
   baseName,
+  focusFiles,
+  type LoadedSettings,
+  Morph,
+  openInApp,
+  type RecentEntry,
+  ServerGone,
+  Start,
+  type SwitchItem,
+  switchItems,
   tilde,
   useOpening,
-  type RecentEntry,
+  useSettings,
+  WorkspaceWell,
 } from "@paperboatlab/ui/workspace";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cellAt, webCellHash } from "../shared/cells.ts";
+import { backupPath, diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
 import { patch, split } from "../shared/frontmatter.ts";
-import { MENUS, OWN, type Mode, type Page } from "./commands.ts";
-import { HELP, docsAt, news, toast } from "./help.ts";
+import { LANGS } from "../shared/langs.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
-import { useDraft } from "./useDraft.ts";
-import { embedViews } from "./embedViews.tsx";
-import { blockLinks } from "./blockLinks.ts";
-import { openFileAfter, packagesNews, sessionNews } from "./hubEvents.ts";
-import { kitHub, type HubPageActs } from "./SettingsDialog.tsx";
-import { NO_TEMPLATES, templateAskNote, templateCount, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
-import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
-import { hubNeedRows, noticeWords, type HubNeedRow } from "./hubNotice.ts";
-import { NeedsNotice, useNeeds } from "@paperboatlab/ui/packages";
 import {
   api,
-  fileOps,
-  listen,
-  settingsIO,
-  patchItems,
   type Cell,
+  type Entry,
   type HubConf,
   type HubPackages,
-  type KnownHub,
-  type Workspace,
-  type Entry,
   type Item,
+  type KnownHub,
   type Lang,
   type Links,
+  listen,
   type LogEvent,
   type NoteData,
+  patchItems,
   type Props,
   type Run,
+  settingsIO,
+  type Workspace,
 } from "./api.ts";
-import { PageProvider, useDialogs } from "./state/context.tsx";
-import { fileMenu, type FileActions } from "./fileMenu.ts";
-import { TEXT, knowApps, mediaOf, ownerOf, extOf, type RegistryApp } from "./files.tsx";
-import { NoteCell, PropsEditor, type CardActs, type CodeLook } from "./Note.tsx";
-import { FOCUSABLE, FileView } from "./FileView.tsx";
-import { valuesIn } from "./viewFiles.ts";
-import { createPath, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
-import { Ev, LinksCard, Runtimes } from "./Side.tsx";
-import { HubGraph, hubLinks } from "./Graph.tsx";
-import { ViewsPage } from "./ViewsPage.tsx";
-import { HubTrash, kept } from "./Trash.tsx";
-import { NOTE_SIZES, noteSizeKeys } from "./noteSize.ts";
-import { renderer } from "./markdownHtml.ts";
-import { insertTable } from "./SourceTableBar.tsx";
-import { BlockEditor, type BlockApi } from "./editor/BlockEditor.tsx";
-import { tableEdit } from "./sourceTable.tsx";
-import { DiagramFile } from "./Diagram.tsx";
-import { LANGS } from "../shared/langs.ts";
+import { blockLinks } from "./blockLinks.ts";
+import { MENUS, type Mode, OWN, type Page } from "./commands.ts";
+import { createPath, missingIn, startable } from "./create.ts";
 import { CREDITS } from "./credits.ts";
-import { backupPath, diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
+import { DiagramFile } from "./Diagram.tsx";
+import { type BlockApi, BlockEditor } from "./editor/BlockEditor.tsx";
+import { embedViews } from "./embedViews.tsx";
+import { useFileActions } from "./fileActions.ts";
+import { fileMenu } from "./fileMenu.ts";
+import { extOf, knowApps, mediaOf, ownerOf, type RegistryApp, TEXT } from "./files.tsx";
+import { FileView, FOCUSABLE } from "./FileView.tsx";
+import { HubGraph, hubLinks } from "./Graph.tsx";
+import { docsAt, HELP, news, toast } from "./help.ts";
+import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
 import { HubDialogs } from "./HubDialogs.tsx";
-import { OpenDialogs } from "./OpenDialogs.tsx";
-import { WindowDialogs } from "./WindowDialogs.tsx";
-import { useWindowCommands } from "./windowCommands.tsx";
+import { openFileAfter, packagesNews, sessionNews } from "./hubEvents.ts";
 import { opened, useHubFlow } from "./hubFlow.ts";
+import { type HubNeedRow, hubNeedRows, noticeWords } from "./hubNotice.ts";
+import { renderer } from "./markdownHtml.ts";
+import { type CardActs, type CodeLook, NoteCell, PropsEditor } from "./Note.tsx";
+import { NOTE_SIZES, noteSizeKeys } from "./noteSize.ts";
+import { OpenDialogs } from "./OpenDialogs.tsx";
+import { type HubPageActs, kitHub } from "./SettingsDialog.tsx";
+import { Ev, LinksCard, Runtimes } from "./Side.tsx";
+import { tableEdit } from "./sourceTable.tsx";
+import { insertTable } from "./SourceTableBar.tsx";
+import { PageProvider, useDialogs } from "./state/context.tsx";
+import { NO_TEMPLATES, templateCount, type TemplateShelf } from "./templateWords.ts";
+import { HubTrash, kept } from "./Trash.tsx";
+import { useDraft } from "./useDraft.ts";
+import { valuesIn } from "./viewFiles.ts";
+import { ViewsPage } from "./ViewsPage.tsx";
+import { useWindowCommands } from "./windowCommands.tsx";
+import { WindowDialogs } from "./WindowDialogs.tsx";
 
 declare const __VERSION__: string, __COMMIT__: string; // scripts/build.ts
 
@@ -217,7 +207,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setNotHub,
     unsaved,
     setAsk,
-    setPicking,
     setHubAsk,
     setMaking,
     setRemoving,
@@ -698,269 +687,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   /** The open note's links to files not written yet that Create can start (Note › Create all missing). */
   const missing = useMemo(() => (note ? missingIn(note.body, note.path, resolve) : []), [note, resolve]);
 
-  // undo in Files: a rename or move, Move to trash and a new file, note or folder are steps of the
-  // window's; Ctrl Z in the tree, the toast's key and Edit › Undo (while Files has the focus) take them back
-  const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
-  const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
-  /** What follows a move: tabs, pinned tabs, the shown file and the kept editor states. */
-  const movedTo = (from: string, to: string) => {
-    docStates.rename(from, to);
-    setTabs((t) => t.map((x) => moveIn(x, from, to)));
-    setPinned((s) => new Set([...s].map((x) => moveIn(x, from, to))));
-    if (currentRef.current && under(currentRef.current, from)) setCurrent(moveIn(currentRef.current, from, to));
-  };
-  /** What follows the trash: its tabs close (remembered, to open again if it comes back) and its kept states go. */
-  const wasOpen = useRef(new Set<string>());
-  const trashedHere = (p: string) => {
-    const gone = strip.filter((x) => under(x, p));
-    gone.forEach((x) => wasOpen.current.add(x));
-    docStates.drop(p);
-    if (gone.length) closeTabs(gone);
-    setTrashVersion((n) => n + 1);
-  };
-  /** Folders a created file's undo removes after it, while empty (createFiles). */
-  const prune = useRef(new Map<string, string[]>());
-  const fileSteps = useFileHistory(fileOps(prune.current), {
-    show,
-    before: () => (draft.current ? flush.current() : undefined),
-    follow: {
-      moved: movedTo,
-      trashed: trashedHere,
-      restored: (p) => {
-        setTrashVersion((n) => n + 1);
-        for (const x of [...wasOpen.current])
-          if (under(x, p)) {
-            wasOpen.current.delete(x);
-            open(x, true);
-          }
-      },
-      done: reload,
-    },
-  });
-  const step = (s: FileStep) => {
-    fileSteps.record(s);
-    show(fileSteps.toast(s));
-  };
-  useEffect(() => {
-    fileSteps.clear();
-    wasOpen.current.clear();
-    prune.current.clear();
-  }, [wsId]); // another hub: its own steps
-  // Edit › Undo follows the focus: the file tree's steps while it had it last, else the editor's
-  const [focusIn, setFocusIn] = useState(undoFocus());
-  useEffect(() => {
-    const f = () => queueMicrotask(() => setFocusIn(undoFocus()));
-    window.addEventListener("focusin", f);
-    return () => window.removeEventListener("focusin", f);
-  }, []);
-  const inFiles = focusIn === "files",
-    undoWords = editUndoLabels(fileSteps); // "Undo move of fit.jl", "Undo typing"
-
-  // New file: a note (its title, id and author), or a file of Malachite's or an installed app's types, started as
-  // its kind starts (shared/starters.ts); never a Simplicial flow or station (newFileTypes)
-  // the note New note or a template just made: once its editor is ready, the caret goes to its title (QA M-N1: the
-  // focus was left on the page, and what the user typed next went nowhere). What is typed from the name's Enter until
-  // then is held (the kit's holdKeys) and typed there: meanwhile the old note's editor has the focus back, and keys
-  // typed at once went into it. A file of another kind takes no caret: they are dropped.
-  const made = useRef<{ path: string; release: (replay?: boolean) => void } | null>(null);
-  const madeNote = (release: (replay?: boolean) => void, note: boolean) => (r: { path: string; expect?: unknown }) => {
-    reload();
-    made.current?.release(false);
-    if (note) made.current = { path: r.path, release };
-    else release(false);
-    open(r.path);
-    step({ kind: "create", items: [{ path: r.path, expect: r.expect }] });
-  };
-  const notMade = (release: (replay?: boolean) => void) => (e: unknown) => {
-    release(false);
-    fail(e);
-  };
-  const newNote = useCallback(
-    (dir = current ? folderOf(current) : "", type = ".md") =>
-      setAsk({
-        help: HELP["new-file"],
-        title: "New file",
-        label: "Name",
-        ok: "Create",
-        choices: { label: "Type", options: newFileTypes(apps), value: type },
-        run: (name, ext = ".md") => {
-          const release = holdKeys();
-          return (ext === ".md" ? api.create(dir, name) : api.createFile(newFilePath(dir, name, ext))).then(
-            madeNote(release, ext === ".md"),
-            notMade(release),
-          );
-        },
-      }),
-    [current, open, reload, fail, apps, fileSteps],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // From a template: the picker (TemplatePicker), then its name asked as New note asks it; the note goes where New note
-  // puts it (the open note's folder), made from the template by the server (its own id, time and author)
-  useEffect(() => {
-    if (!ws) return;
-    void loadShelf();
-    const again = () => {
-      void loadShelf();
-    };
-    window.addEventListener("focus", again);
-    return () => window.removeEventListener("focus", again);
-  }, [!!ws]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fromTemplate = () => {
-    void loadShelf();
-    setPicking(true);
-  };
-  const nameFromTemplate = (t: TemplateRow) => {
-    const dir = current ? folderOf(current) : "";
-    setAsk({
-      help: HELP["template-name"],
-      title: `New note from ${t.title}`,
-      note: (name) => templateAskNote(dir, { name: t.name, package: t.from }, t.title, name),
-      label: "Name",
-      ok: "Make the note",
-      run: (name) => {
-        const release = holdKeys();
-        return api
-          .createFrom(dir, name, { name: t.name, file: t.file })
-          .then(madeNote(release, true), notMade(release));
-      },
-    });
-  };
-
-  // .malachite/ (All files shows hub.toml): opened to read only; the server refuses a change there too
-  const own = (p?: string | null) => !!p && (p === ".malachite" || p.startsWith(".malachite/"));
-  const refuse = (p: string) => {
-    show(toast("malachite.msg.hub-own", { path: p }));
-    return true;
-  };
-  /** Typing not saved yet in what a step takes (the file, or one in the folder) is saved first: the save that was
-   *  waiting would otherwise write it back at the old path once the file has moved or gone to the trash. */
-  const savedFirst = (p: string) =>
-    draft.current && under(draft.current.path, p) ? flush.current() : Promise.resolve();
-  /** How many files a folder holds, by the tree the server sent. */
-  const treeRef = useRef(tree);
-  treeRef.current = tree;
-  const filesIn = (p: string): number => {
-    const count = (e: Entry): number => (e.kind === "file" ? 1 : (e.children ?? []).reduce((n, c) => n + count(c), 0));
-    const find = (es: Entry[]): Entry | undefined => {
-      for (const e of es) {
-        if (e.path === p) return e;
-        if (e.children && p.startsWith(`${e.path}/`)) return find(e.children);
-      }
-      return undefined;
-    };
-    const e = find(treeRef.current);
-    return e ? count(e) : 0;
-  };
-  /** A rename or a move (Rename…, a drag): one step, with what it carried (a note's diagrams). */
-  const moveFile = (from: string, to: string) =>
-    savedFirst(from)
-      .then(() => api.move(from, to))
-      .then((r) => {
-        movedTo(from, to);
-        reload();
-        step({ kind: "move", items: [{ from, to, expect: r.expect }], carried: r.carried });
-      }, fail);
-  const actions: FileActions = {
-    open,
-    newNote,
-    move: moveFile,
-    newFolder: (dir) =>
-      setAsk({
-        help: HELP["new-folder"],
-        title: "New folder",
-        label: "Name",
-        ok: "Create",
-        run: (n) =>
-          api.folder(dir ? `${dir}/${n}` : n).then((r) => {
-            reload();
-            step({ kind: "create", items: [{ path: r.path, expect: r.expect }] });
-          }, fail),
-      }),
-    rename: (p) =>
-      own(p)
-        ? refuse(p)
-        : setAsk({
-            help: HELP.rename,
-            title: "Rename",
-            label: "Path in the hub",
-            value: p,
-            ok: "Rename",
-            run: (to) => {
-              if (to !== p) moveFile(p, to);
-            },
-          }),
-    // no question: it goes to the hub's trash, and the toast's Undo (or Ctrl Z in Files) brings it back
-    trash: (p) =>
-      own(p)
-        ? refuse(p)
-        : savedFirst(p)
-            .then(() => api.trash(p))
-            .then((r) => {
-              trashedHere(p);
-              reload();
-              step({ kind: "trash", items: [{ path: r.path, id: r.id }] });
-            }, fail),
-    seal: (p) =>
-      setAsk({
-        help: HELP.seal,
-        title: `Seal ${p}?`,
-        ok: "Seal",
-        danger: true,
-        note: "Its body is frozen and hashed; afterwards it only takes annotations, and corrections go in a new note.",
-        run: () => api.seal(p).then(() => load(p), fail),
-      }),
-    copy,
-    reveal: (p) => {
-      api.reveal(p).catch(fail);
-    },
-    graph: (p) => {
-      glance(p);
-      setPage("graph");
-    },
-    backlinks: (p) => {
-      glance(p);
-      setHideR(false);
-    },
-    backlinkCount: (p) => allLinks.filter((l) => l.to === p).length,
-    sealed: (p) => !!items.find((i) => i.path === p)?.props.sealed,
-    makePackage: (p) => setMaking({ paths: [p] }),
-    // Open in <app>: the installed app the manifests say opens it (the kit's; an example's file too, as that example)
-    openIn: (p) => openInItem(p, apps, "malachite", (a) => void openApp(a.name, p, false)),
-    locked,
-  };
-  // a right click on a tab: the tab's group, then the file's menu without Open
-  const tabItems = (p: string) => {
-    const e = entries.find((x) => x.path === p);
-    return tabMenu(
-      p,
-      { tabs: strip, pinned, preview, dirty: (t) => t === current && dirty },
-      {
-        keep,
-        close: closeTabs,
-        pin: (t, on) =>
-          setPinned((s) => {
-            const n = new Set(s);
-            if (on) n.add(t);
-            else n.delete(t);
-            return n;
-          }),
-        reveal: (t) => {
-          setPage("notes");
-          setTrashOpen(false);
-          setHideL(false);
-          setRevealed(t);
-        },
-        file: e ? fileMenu(e, actions, true) : [],
-      },
-    );
-  };
-  useEffect(() => setRevealed(null), [current]);
-  // ponytail: a row inside a folder the reader collapsed stays hidden; open its folders if that bites
-  useEffect(() => {
-    if (revealed)
-      document.querySelector(`.file-row[title="${CSS.escape(revealed)}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [revealed]);
-
   // the hub's files as the kit's tree rows: in Important files, no minor one but the open file (and its folders),
   // which says it is hidden there
   const shownPath = revealed ?? current;
@@ -987,6 +713,65 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     return out;
   }, [tree, hub?.conflicts, allFiles, shownPath]);
   const shownItems = useMemo(() => (allFiles ? items : items.filter((i) => !i.minor)), [items, allFiles]);
+  const {
+    actions,
+    fileSteps,
+    filesIn,
+    fromTemplate,
+    inFiles,
+    made,
+    nameFromTemplate,
+    newNote,
+    own,
+    prune,
+    refuse,
+    step,
+    tabItems,
+    undoWords,
+  } = useFileActions({
+    allLinks,
+    apps,
+    closeTabs,
+    copy,
+    current,
+    currentRef,
+    dirty,
+    docStates,
+    draft,
+    entries,
+    fail,
+    flush,
+    glance,
+    items,
+    keep,
+    load,
+    loadShelf,
+    locked,
+    open,
+    openApp: (app: string, p: string, copy: boolean) => openApp(app, p, copy),
+    pinned,
+    preview,
+    reload,
+    setCurrent,
+    setHideL,
+    setHideR,
+    setPage,
+    setPinned,
+    setRevealed,
+    setTabs,
+    setTrashVersion,
+    show,
+    strip,
+    tree,
+    ws,
+    wsId,
+  });
+  useEffect(() => setRevealed(null), [current]);
+  // ponytail: a row inside a folder the reader collapsed stays hidden; open its folders if that bites
+  useEffect(() => {
+    if (revealed)
+      document.querySelector(`.file-row[title="${CSS.escape(revealed)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [revealed]);
 
   // the runs' states come from the `cell` events only: the reply is the run as queued, and may come after its end
   const runCell = (c: Cell) => {
