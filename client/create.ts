@@ -24,7 +24,12 @@ export function createIn(name: string, here: string): string | null {
  *  each, in order); links in code are not links. `resolve`: a wikilink's target, or a path, to its hub path. */
 export function missingIn(body: string, here: string, resolve: (link: string) => string | null): string[] {
   const out = new Set<string>();
-  const text = body.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\s*$/gm, "").replace(/`[^`\n]*`/g, "");
+  // code is not links, but a toctree block's lines are (the reader's contents)
+  const text = body
+    .replace(/^(`{3,}|~{3,})([^\n]*)\n[\s\S]*?^\1\s*$/gm, (m, _f, info: string) =>
+      /^\s*toctree\s*$/i.test(info) ? m : "",
+    )
+    .replace(/`[^`\n]*`/g, "");
   for (const m of text.matchAll(
     /!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]|!?\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g,
   )) {

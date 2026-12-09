@@ -74,13 +74,13 @@ session and streams the output back as events.
 | `control.ts`, `runtime.ts` | `Control`: the connection to `paperboatd`, which owns the leases. `Runtime`: the framed client of one session's socket |
 | `juliaPackages.ts` | Installs the Julia packages a hub's `Manifest.toml` records before its first Julia session |
 | `changes.ts` | Turns `paperboatd`'s package changes into the page's toast |
-| `note.ts` | A note's parts: title, tags, links, cells and run cards, and its front matter (`shared/frontmatter.ts`) |
+| `note.ts` | A note's parts: title, tags, links (a `toctree` block's lines among them), cells and run cards, and its front matter (`shared/frontmatter.ts`) |
 | `station.ts` | Reads a Simplicial station package (`.pst`, a zip) for its embed |
 | `trust.ts`, `hubPackages.ts`, `hubToml.ts` | Trusted hubs; a hub's packages as it opens; `hub.toml [packages]` edited as text |
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
 | `cli.ts` | `malachite hub …` (also `paperboat hub …`) and `malachite template …` |
 | `bytes.ts` | Byte sizes worded as the kit words them (the server can't load the kit) |
-| `reader.ts` | A note as Malachite reader's page: what the renderer needs from the hub (files, station packages, cells and their saved outputs, links), and the renderer itself from the build's bundle, `dist/render.js` |
+| `reader.ts` | A note as Malachite reader's page: what the renderer needs from the hub (files, station packages, cells and their saved outputs, links), and the renderer itself from the build's bundle, `dist/render.js`; the hub's contents (`readerContents`) |
 
 
 ## Shared modules
@@ -108,6 +108,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `render.ts` | Markdown to HTML with `marked`: wikilinks, embeds, math (the kit's KaTeX), callouts, cells; raw HTML as text, links only to http(s), mailto or the hub |
 | `embeds.ts` | Every embed's static form, from what the hub gives (`ReaderHub`): a cell's code and saved output (no Run), a run card fresh, stale or never run, pictures, video and sound, a flow as the kit's `flowPreviewSvg`, a CSV's plot, a Modelica card, a note or its section, a quick diagram; a `.pbr` gets its form here later |
 | `plotSvg.ts` | A CSV's numeric columns as one SVG plot |
+| `contents.ts` | The hub's contents from its `toctree` blocks: the lines, the walk from `start` (chapters, sections, numbers), previous and next, Other pages, and the checks the editor, the reader and the export show |
 | `content.ts`, `flow.ts`, `callouts.ts`, `paths.ts` | A note's section and headings, a CSV's rows, a Modelica file's classes; a flow's parts; the callout kinds; a link's path |
 ## Page modules
 

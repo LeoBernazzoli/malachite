@@ -122,6 +122,39 @@ parts share a label, use the part's id. A name the file doesn't have lists the o
 
 A file Malachite can't read says why, in the words Simplicial uses when it opens it.
 
+A hub's contents: the toctree block
+-----------------------------------
+
+A fenced block whose info string is ``toctree`` lists notes in reading order, one link a line. By convention it ends
+each folder's ``index.md``:
+
+.. code-block:: markdown
+
+   # Stations
+   A station is one rig: the blocks of a model, wired, ready to run.
+
+   ```toctree
+   [[what-a-station-is]]
+   [[placing-blocks]]
+   [[wiring]]
+   ```
+
+Malachite reader builds the hub's contents from these blocks (the reader comes in a later release). It starts at the
+hub's ``index.md``. A line that names a folder's ``index.md`` (``[[stations/index]]``) makes that folder a chapter,
+or a section when it is deeper, ordered by its own toctree. Previous and next follow the same order. Each row shows
+the note's title: its ``title`` property, else its first heading, never its file name.
+
+- **Lines.** Each line is one ordinary link, found by its path or file name as every link is. Blank lines are
+  skipped. A line with anything else on it is flagged and left out.
+- **The checks.** A line that names no note says *no such note*. A note can be listed in only one place: the first
+  counts and a second listing is flagged. An index that lists a note it sits under is flagged and cut, so the
+  contents never loop. A note of the folder that is in no toctree is flagged in that folder's index note.
+- **Other pages.** Notes that are in no toctree are listed apart, after the contents, under *Other pages*.
+- **Links.** A toctree's lines are links like any other: the note shows in their backlinks and in the graph, and
+  Note › Create all missing offers the notes they name that aren't written yet.
+
+GitHub and any other Markdown viewer show the block as code, a list of links in order.
+
 Callouts
 --------
 

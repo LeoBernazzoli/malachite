@@ -1,0 +1,187 @@
+// The reader's contents from the toctree blocks (malachite#320): the lines, the walk from `start`, numbers, previous
+// and next, Other pages and every check; a toctree's lines as the index's links and backlinks.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { contents, neighbours, problemText, toctreeLines } from "../shared/reader/contents.ts";
+import { Hub } from "../server/hub.ts";
+import { parse } from "../server/note.ts";
+import { Index } from "../server/noteIndex.ts";
+import { readerContents } from "../server/reader.ts";
+import { missingIn } from "../client/create.ts";
+import { tempDir } from "./browser.ts";
+
+/** The mockup's hub: Simplicial's user guide. */
+const GUIDE: Record<string, string> = {
+  ".malachite/hub.toml": 'id = "h_guide"\nname = "guide"\nschema = 3\n',
+  "index.md":
+    "# Simplicial user guide\nThe user guide of Simplicial.\n\n```toctree\n[[getting-started/index]]\n[[stations/index]]\n[[toolkits/index]]\n```\n",
+  "getting-started/index.md": "# Getting started\n\n```toctree\n[[install]]\n[[first-flow]]\n```\n",
+  "getting-started/install.md": "# Install\n",
+  "getting-started/first-flow.md": "---\ntitle: Your first flow\n---\n# A flow\n",
+  "stations/index.md":
+    "# Stations\nA station is one rig.\n\n```toctree\n[[what-a-station-is]]\n[[placing-blocks]]\n[[wiring]]\n[[running]]\n[[reading-a-scope]]\n[[scopes-in-depth]]\n```\n",
+  "stations/what-a-station-is.md": "# What a station is\n",
+  "stations/placing-blocks.md": "# Placing blocks\n",
+  "stations/wiring.md": "# Wiring a station\n",
+  "stations/running.md": "# Running and stopping\n",
+  "stations/reading-a-scope.md": "# Reading a Scope\n",
+  "stations/old-wiring-notes.md": "# Old wiring notes\n",
+  "toolkits/index.md": "# Toolkits\n\n```toctree\n[[toolkits/base]]\n```\n",
+  "toolkits/base.md": "# The base toolkit\n",
+  "glossary.md": "# Glossary\n",
+  "release-notes-draft.md": "# Release notes (draft)\n",
+};
+function hubOf(files: Record<string, string>) {
+  const dir = path.join(tempDir("mlc-contents-"), "hub");
+  for (const [f, t] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), t);
+  }
+  const hub = new Hub(dir),
+    index = new Index(hub);
+  index.build();
+  return { hub, index, done: () => fs.rmSync(path.dirname(dir), { recursive: true, force: true }) };
+}
+const rows = (es: ReturnType<typeof contents>["tree"], depth = 0): string[] =>
+  es.flatMap((e) => [`${"  ".repeat(depth)}${e.number.join(".")} ${e.title}`, ...rows(e.children, depth + 1)]);
+
+test("a toctree's lines: one [[link]] a line, blank lines skipped, anything else flagged; only toctree fences", () => {
+  assert.deepEqual(
+    toctreeLines(
+      "# x\n\n```toctree\n[[a]]\n\n[[b|B]]\n[[c#part]]\nnot a link\n[[d]] and more\n```\n\n```md\n[[e]]\n```\n",
+    ),
+    [
+      { line: 3, text: "[[a]]", target: "a" },
+      { line: 5, text: "[[b|B]]", target: "b" },
+      { line: 6, text: "[[c#part]]", target: "c" },
+      { line: 7, text: "not a link" },
+      { line: 8, text: "[[d]] and more" },
+    ],
+  );
+  assert.deepEqual(toctreeLines("~~~toctree\n[[a]]\n~~~\n"), [{ line: 1, text: "[[a]]", target: "a" }]);
+  assert.deepEqual(toctreeLines("```toctreex\n[[a]]\n```\n"), []);
+});
+
+test("the guide: chapters and sections by their titles, numbered, read depth first; Other pages; the checks", () => {
+  const h = hubOf(GUIDE);
+  try {
+    const c = readerContents(h);
+    assert.deepEqual(c.start, { path: "index.md", title: "Simplicial user guide" });
+    assert.deepEqual(rows(c.tree), [
+      "1 Getting started",
+      "  1.1 Install",
+      "  1.2 Your first flow",
+      "2 Stations",
+      "  2.1 What a station is",
+      "  2.2 Placing blocks",
+      "  2.3 Wiring a station",
+      "  2.4 Running and stopping",
+      "  2.5 Reading a Scope",
+      "3 Toolkits",
+      "  3.1 The base toolkit",
+    ]);
+    assert.equal(c.order[0], "index.md");
+    assert.deepEqual(neighbours(c, "getting-started/first-flow.md"), {
+      prev: "getting-started/install.md",
+      next: "stations/index.md",
+    });
+    assert.deepEqual(neighbours(c, "index.md"), { next: "getting-started/index.md" });
+    assert.deepEqual(neighbours(c, "toolkits/base.md"), { prev: "toolkits/index.md" });
+    assert.deepEqual(neighbours(c, "glossary.md"), {}, "an Other page has no previous and next");
+    assert.deepEqual(
+      c.other.map((o) => o.title),
+      ["Glossary", "Release notes (draft)", "Old wiring notes"],
+    );
+    assert.deepEqual(c.problems.map(problemText), [
+      "[[scopes-in-depth]]: no such note",
+      "glossary.md is in no toctree; the reader lists it under Other pages",
+      "release-notes-draft.md is in no toctree; the reader lists it under Other pages",
+      "stations/old-wiring-notes.md is in no toctree; the reader lists it under Other pages",
+    ]);
+    assert.deepEqual(c.problems[0], {
+      kind: "no-such-note",
+      note: "stations/index.md",
+      line: 9,
+      target: "scopes-in-depth",
+    });
+    assert.deepEqual(c.problems[3], {
+      kind: "not-listed",
+      note: "stations/index.md",
+      path: "stations/old-wiring-notes.md",
+    });
+  } finally {
+    h.done();
+  }
+});
+
+test("a cycle is cut, a second listing flagged (the first counts), a line that isn't a link left out", () => {
+  const notes = ["index.md", "a/index.md", "a/x.md", "b/index.md"].map((p) => ({ path: p, title: p }));
+  const bodies: Record<string, string> = {
+    "index.md": "```toctree\n[[a/index]]\n[[b/index]]\n[[a/x]]\n```\n",
+    "a/index.md": "```toctree\n[[a/x]]\n[[index]]\n[[a/index]]\nwords\n```\n",
+    "b/index.md": "```toctree\n[[a/x]]\n[[a/index]]\n```\n",
+  };
+  const has = new Set(notes.map((n) => n.path));
+  const c = contents({
+    notes,
+    body: (p) => bodies[p] ?? "",
+    resolve: (l) => (has.has(l) ? l : has.has(`${l}.md`) ? `${l}.md` : null),
+  });
+  assert.deepEqual(rows(c.tree), ["1 a/index.md", "  1.1 a/x.md", "2 b/index.md"]);
+  assert.deepEqual(c.order, ["index.md", "a/index.md", "a/x.md", "b/index.md"]);
+  assert.deepEqual(c.problems, [
+    { kind: "lists-a-parent", note: "a/index.md", line: 2, path: "index.md" },
+    { kind: "lists-a-parent", note: "a/index.md", line: 3, path: "a/index.md" },
+    { kind: "not-a-link", note: "a/index.md", line: 4, text: "words" },
+    { kind: "listed-twice", note: "b/index.md", line: 1, path: "a/x.md", first: "a/index.md" },
+    { kind: "listed-twice", note: "b/index.md", line: 2, path: "a/index.md", first: "index.md" },
+    { kind: "listed-twice", note: "index.md", line: 3, path: "a/x.md", first: "a/index.md" },
+  ]);
+  assert.deepEqual(c.other, []);
+});
+
+test("a start that isn't a note: no contents, every note an Other page; another start", () => {
+  const notes = [
+    { path: "b.md", title: "B" },
+    { path: "a.md", title: "A" },
+  ];
+  const none = contents({ notes, body: () => "", resolve: () => null });
+  assert.deepEqual(none, {
+    start: null,
+    tree: [],
+    order: [],
+    other: [
+      { path: "a.md", title: "A" },
+      { path: "b.md", title: "B" },
+    ],
+    problems: [{ kind: "no-start", note: "index.md" }],
+  });
+  const fromA = contents({ notes, body: () => "```toctree\n[[b]]\n```\n", resolve: (l) => `${l}.md`, start: "a.md" });
+  assert.deepEqual(fromA.order, ["a.md", "b.md"]);
+  assert.deepEqual(fromA.problems, [], "a.md isn't an index note: nothing of its folder is flagged");
+});
+
+test("a toctree's lines are links: the index's links and backlinks, Create all missing", () => {
+  assert.deepEqual(parse(GUIDE["stations/index.md"]).links, [
+    "what-a-station-is",
+    "placing-blocks",
+    "wiring",
+    "running",
+    "reading-a-scope",
+    "scopes-in-depth",
+  ]);
+  assert.deepEqual(parse("```md\n[[not-a-link]]\n```\n").links, [], "other fences stay code");
+  const h = hubOf(GUIDE);
+  try {
+    assert.deepEqual(h.index.backlinks("stations/wiring.md"), ["stations/index.md"]);
+    assert.equal(h.index.context("stations/index.md", "stations/wiring.md"), "[[wiring]]");
+    assert.deepEqual(
+      missingIn(GUIDE["stations/index.md"], "stations/index.md", (l) => h.index.resolve(l, "stations/index.md")),
+      ["stations/scopes-in-depth.md"],
+    );
+  } finally {
+    h.done();
+  }
+});
