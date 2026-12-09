@@ -1,9 +1,10 @@
 // Malachite reader's routes: only GETs, so the reader page (client/reader/) can't change the hub. The reader's settings
 // (`.malachite/reader.toml`, readerConf.ts); the hub's contents from its toctree blocks (reader.ts), as the reader
-// builds them and the editor's Contents card checks them, from the settings' `start`; a page, rendered, its headings
+// builds them and the editor's Contents card and Files check them, from the settings' `start`, with the history's
+// renames as hints; a page, rendered, its headings
 // given ids; and every page's words for search (search.json's).
 import { HubError } from "../hub.ts";
-import { readerContents, readerPage, readerSearch } from "../reader.ts";
+import { readerContents, readerPage, readerSearch, withRenames } from "../reader.ts";
 import { readerConf } from "../readerConf.ts";
 import { say } from "../../shared/messages.ts";
 import { pageId, pagePath, shownPages, withHeadingIds } from "../../shared/reader/book.ts";
@@ -20,8 +21,13 @@ function shown({ hub, index }: Pick<HubCtx, "hub" | "index">): string[] {
 
 export const readerRoutes: Routes<HubCtx> = {
   "GET /api/reader/conf": async ({ hub, index }) => readerConf(hub, notes(index)),
-  "GET /api/reader/contents": async ({ hub, index }) =>
-    readerContents({ hub, index }, readerConf(hub, notes(index)).start || undefined),
+  // with the hub's renames as hints on the lines that name no note (the Contents card and Files offer Change the line)
+  "GET /api/reader/contents": async ({ hub, index, history }) =>
+    withRenames(
+      readerContents({ hub, index }, readerConf(hub, notes(index)).start || undefined),
+      history.renames(),
+      (p) => index.items.has(p),
+    ),
   // a page by its id (`stations/wiring`): only one the reader shows (an Other page hidden by the hub is not)
   "GET /api/reader/page": async (ctx) => {
     const id = ctx.q("page"),

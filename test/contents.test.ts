@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { contents, neighbours, problemText, toctreeLines } from "../shared/reader/contents.ts";
+import { contents, folderNamed, neighbours, problemText, toctreeLines } from "../shared/reader/contents.ts";
 import { Hub } from "../server/hub.ts";
 import { parse } from "../server/note.ts";
 import { Index } from "../server/noteIndex.ts";
-import { readerContents } from "../server/reader.ts";
+import { readerContents, withRenames } from "../server/reader.ts";
 import { missingIn } from "../client/create.ts";
 import { tempDir } from "./browser.ts";
 
@@ -105,6 +105,7 @@ test("the guide: chapters and sections by their titles, numbered, read depth fir
       note: "stations/index.md",
       line: 9,
       target: "scopes-in-depth",
+      at: 10,
     });
     assert.deepEqual(c.problems[3], {
       kind: "not-listed",
@@ -184,4 +185,129 @@ test("a toctree's lines are links: the index's links and backlinks, Create all m
   } finally {
     h.done();
   }
+});
+
+test("a line to no note keeps its place in the walk: `at`, the notes of the reading order before it", () => {
+  const notes = ["index.md", "a/index.md", "a/x.md", "b.md"].map((p) => ({ path: p, title: p }));
+  const bodies: Record<string, string> = {
+    "index.md": "```toctree\n[[gone]]\n[[a/index]]\n[[b]]\n[[later]]\n```\n",
+    "a/index.md": "```toctree\n[[x]]\n[[calibration]]\n```\n",
+  };
+  const has = new Set(notes.map((n) => n.path));
+  const c = contents({
+    notes,
+    body: (p) => bodies[p] ?? "",
+    resolve: (l, from) =>
+      [l, `${l}.md`, `${from.slice(0, from.lastIndexOf("/") + 1)}${l}.md`].find((x) => has.has(x)) ?? null,
+  });
+  assert.deepEqual(c.order, ["index.md", "a/index.md", "a/x.md", "b.md"]);
+  assert.deepEqual(
+    c.problems.flatMap((p) => (p.kind === "no-such-note" ? [[p.note, p.target, p.at]] : [])),
+    [
+      ["index.md", "gone", 1], // right after the start
+      ["a/index.md", "calibration", 3], // after a/x.md, inside a/
+      ["index.md", "later", 4], // at the end
+    ],
+  );
+});
+
+test("a line naming a folder: flagged as such, with the folder's index note when it has one", () => {
+  const notes = [
+    "index.md",
+    "reference/keys.md",
+    "appendix/glossary.md",
+    "stations/sub/a.md",
+    "stations/sub/index.md",
+  ].map((p) => ({ path: p, title: p }));
+  const bodies: Record<string, string> = {
+    "index.md": "```toctree\n[[reference]]\n[[appendix/]]\n[[stations/index]]\n```\n",
+    "stations/index.md": "```toctree\n[[sub]]\n```\n",
+  };
+  const all = [...notes, { path: "stations/index.md", title: "S" }, { path: "reference/index.md", title: "R" }];
+  const has = new Set(all.map((n) => n.path));
+  const c = contents({
+    notes: all,
+    body: (p) => bodies[p] ?? "",
+    resolve: (l) => (has.has(l) ? l : has.has(`${l}.md`) ? `${l}.md` : null),
+  });
+  assert.deepEqual(
+    c.problems.filter((p) => p.kind === "names-a-folder"),
+    [
+      {
+        kind: "names-a-folder",
+        note: "index.md",
+        line: 1,
+        target: "reference",
+        at: 1,
+        folder: "reference",
+        index: "reference/index.md",
+      },
+      { kind: "names-a-folder", note: "index.md", line: 2, target: "appendix/", at: 1, folder: "appendix" },
+      {
+        kind: "names-a-folder",
+        note: "stations/index.md",
+        line: 1,
+        target: "sub",
+        at: 2,
+        folder: "stations/sub",
+        index: "stations/sub/index.md",
+      },
+    ],
+  );
+  assert.equal(
+    problemText(c.problems[0]),
+    "[[reference]] names the folder reference/, not a note: [[reference/index]] names its index note",
+  );
+  assert.equal(problemText(c.problems[1]), "[[appendix/]] names the folder appendix/, not a note");
+  // from the root first (as a link's path is read), then from the note's folder; a folder with no note is none
+  assert.equal(folderNamed(all, "sub", "stations/index.md"), "stations/sub");
+  assert.equal(folderNamed(all, "../reference", "stations/index.md"), "reference");
+  assert.equal(folderNamed(all, "../../x", "a.md"), null);
+  assert.equal(folderNamed(all, "empty", "index.md"), null);
+});
+
+test("a renamed note: the history's rename is the hint on the line that names its old name", () => {
+  const notes = ["index.md", "stations/index.md", "stations/wiring-a-station.md", "other/wiring.md"].map((p) => ({
+    path: p,
+    title: p,
+  }));
+  const bodies: Record<string, string> = {
+    "index.md": "```toctree\n[[stations/index]]\n[[old-glossary]]\n```\n",
+    "stations/index.md": "```toctree\n[[wiring-old]]\n[[calibration]]\n```\n",
+  };
+  const has = new Set(notes.map((n) => n.path));
+  const c = contents({
+    notes,
+    body: (p) => bodies[p] ?? "",
+    resolve: (l) => (has.has(l) ? l : has.has(`${l}.md`) ? `${l}.md` : null),
+  });
+  const renames = new Map([
+    ["stations/wiring-old.md", "stations/wiring-a-station.md"], // the line's name, in the note's folder
+    ["glossary/old-glossary.md", "gone.md"], // renamed, then gone: no hint
+  ]);
+  const hinted = withRenames(c, renames, (p) => has.has(p));
+  assert.deepEqual(
+    hinted.problems.flatMap((p) => (p.kind === "no-such-note" ? [[p.target, p.renamed ?? null]] : [])),
+    [
+      ["wiring-old", "stations/wiring-a-station.md"],
+      ["calibration", null],
+      ["old-glossary", null],
+    ],
+  );
+  assert.equal(
+    problemText(hinted.problems[0]),
+    "[[wiring-old]]: no such note (renamed to stations/wiring-a-station.md)",
+  );
+  // by its file name elsewhere, the nearest to the listing note
+  const far = withRenames(c, new Map([["x/calibration.md", "stations/wiring-a-station.md"]]), (p) => has.has(p));
+  assert.equal(far.problems.find((p) => p.kind === "no-such-note" && p.target === "calibration")?.kind, "no-such-note");
+  assert.deepEqual(
+    far.problems.flatMap((p) => (p.kind === "no-such-note" && p.renamed ? [p.target] : [])),
+    ["calibration"],
+  );
+  assert.equal(
+    withRenames(c, new Map(), () => true),
+    c,
+    "no renames: the contents as they were",
+  );
 });

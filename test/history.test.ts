@@ -140,3 +140,25 @@ test("what no tree shows is not versioned, even what was before", () =>
     );
     assert.ok(fs.existsSync(path.join(hub.root, "b.csv")), "and stays on disk");
   }));
+
+test("renames: each old path to where it went last, from the history", () =>
+  on(tmp("pb-"), "lab", () => {
+    const hub = new Hub(tmp("hub-")),
+      h = new History(hub),
+      f = (p: string) => path.join(hub.root, p);
+    assert.deepEqual([...h.renames()], [], "no versions: none");
+    fs.mkdirSync(f("stations"));
+    fs.writeFileSync(f("stations/wiring.md"), "# Wiring\n\nHow the blocks are wired, port by port.\n");
+    fs.writeFileSync(f("a b.md"), "# A note with a space in its name, long enough to be found again\n");
+    h.save();
+    fs.renameSync(f("stations/wiring.md"), f("stations/wiring-a-station.md"));
+    fs.renameSync(f("a b.md"), f("c d.md"));
+    h.save();
+    fs.renameSync(f("stations/wiring-a-station.md"), f("stations/wiring-blocks.md"));
+    h.save();
+    assert.deepEqual(Object.fromEntries(h.renames()), {
+      "stations/wiring.md": "stations/wiring-blocks.md",
+      "stations/wiring-a-station.md": "stations/wiring-blocks.md",
+      "a b.md": "c d.md",
+    });
+  }));

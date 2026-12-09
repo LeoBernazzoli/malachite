@@ -104,6 +104,35 @@ export function readerContents(o: { hub: Hub; index: Pick<Index, "resolve" | "it
   });
 }
 
+/** The contents with a hint on each line that names no note but a note the history renamed (`renames`, old path to
+ *  where it is now; `has`, whether a note is in the hub now): the line's name as a path from the note's folder or the
+ *  root, else a renamed note of that file name, the nearest to the listing note first. */
+export function withRenames(c: Contents, renames: ReadonlyMap<string, string>, has: (p: string) => boolean): Contents {
+  if (!renames.size) return c;
+  const stem = (p: string) =>
+    p
+      .slice(p.lastIndexOf("/") + 1)
+      .replace(/\.md$/i, "")
+      .toLowerCase();
+  const dir = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "");
+  const shared = (a: string, b: string) => {
+    let n = 0;
+    while (n < a.length && a[n] === b[n]) n++;
+    return n;
+  };
+  const problems = c.problems.map((p) => {
+    if (p.kind !== "no-such-note") return p;
+    const t = p.target.replace(/\\/g, "/").replace(/\.md$/i, "");
+    const near = [`${dir(p.note)}${t}.md`, `${t}.md`].map((x) => renames.get(x)).find((x) => x && has(x));
+    const named = [...renames]
+      .filter(([from, to]) => stem(from) === stem(t) && has(to) && to.toLowerCase().endsWith(".md"))
+      .sort((a, b) => shared(b[0], p.note) - shared(a[0], p.note))[0]?.[1];
+    const renamed = near ?? named;
+    return renamed ? { ...p, renamed } : p;
+  });
+  return { ...c, problems };
+}
+
 /** search.json's pages: each of `pages` (hub paths) with its title, headings and words. */
 export function readerSearch(
   o: { hub: Hub; index: Pick<Index, "items"> },

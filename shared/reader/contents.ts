@@ -4,7 +4,9 @@
 // deeper), ordered by its own toctree. From that walk come the contents, their numbers, previous and next; the notes
 // in no toctree are the Other pages. One module for the editor's Contents card, the reader and the site export, with
 // the checks they all show. A line is an ordinary Malachite link, found by its path or file name as every link is
-// (the PM, 2026-12-09); each row is the note's title, never its file name.
+// (the PM, 2026-12-09); each row is the note's title, never its file name. A line naming no note keeps its place in the
+// walk (`at`), so Files in contents order draws it where it stands; a line naming a folder (`[[reference]]` where
+// reference/ is a folder) is flagged as such, its fix `[[reference/index]]`: a link always names a note.
 import { fenceAt } from "../cells.ts";
 
 /** A toctree line: its line in the body, the link it names (`[[x]]`, `[[x|label]]`, `[[x#part]]`), or none. */
@@ -29,10 +31,13 @@ export function toctreeLines(body: string): TocLine[] {
   return out;
 }
 
-/** What is wrong, and in which note at which line of its body (`line` absent: the whole note). */
+/** What is wrong, and in which note at which line of its body (`line` absent: the whole note). A line naming nothing
+ *  keeps its place: `at`, how many notes of the reading order come before it. `renamed`: the note the hub's history
+ *  says that name became (the server's hint, `GET /api/reader/contents`). `index`: the folder's index note, if any. */
 export type Problem =
   | { kind: "not-a-link"; note: string; line: number; text: string }
-  | { kind: "no-such-note"; note: string; line: number; target: string }
+  | { kind: "no-such-note"; note: string; line: number; target: string; at: number; renamed?: string }
+  | { kind: "names-a-folder"; note: string; line: number; target: string; at: number; folder: string; index?: string }
   | { kind: "listed-twice"; note: string; line: number; path: string; first: string }
   | { kind: "lists-a-parent"; note: string; line: number; path: string }
   | { kind: "not-listed"; note: string; path: string }
@@ -55,6 +60,28 @@ export type Contents = {
 
 const isIndex = (p: string) => /(^|\/)index\.md$/i.test(p);
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "");
+
+/** `a/./b/../c` → `a/c`; null when it climbs out of the hub. */
+function normal(p: string): string | null {
+  const out: string[] = [];
+  for (const part of p.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (!out.length) return null;
+      out.pop();
+    } else out.push(part);
+  }
+  return out.join("/");
+}
+
+/** The folder a line names, from the hub's root as a link's path is first read, else from the note's folder: one
+ *  that holds a note. */
+export function folderNamed(notes: readonly { path: string }[], target: string, from: string): string | null {
+  const t = target.replace(/\\/g, "/").replace(/\/+$/, "");
+  for (const c of [normal(t), normal(dirOf(from) + t)])
+    if (c && notes.some((n) => n.path.startsWith(`${c}/`))) return c;
+  return null;
+}
 
 /** The contents of a hub. `notes`: every note, with its title; `body`: a note's body, read only for the start and the
  *  index notes the walk reaches; `resolve`: a link from a note to its hub path, as the index resolves it. */
@@ -89,7 +116,21 @@ export function contents(o: {
       }
       const p = o.resolve(l.target, note);
       if (!p || !titles.has(p)) {
-        problems.push({ kind: "no-such-note", note, line: l.line, target: l.target });
+        const folder = folderNamed(o.notes, l.target, note),
+          at = order.length;
+        if (folder === null) problems.push({ kind: "no-such-note", note, line: l.line, target: l.target, at });
+        else {
+          const index = [...titles.keys()].find((n) => n.toLowerCase() === `${folder}/index.md`.toLowerCase());
+          problems.push({
+            kind: "names-a-folder",
+            note,
+            line: l.line,
+            target: l.target,
+            at,
+            folder,
+            ...(index ? { index } : {}),
+          });
+        }
         continue;
       }
       if (p === note || up.includes(p)) {
@@ -140,7 +181,11 @@ export function problemText(p: Problem): string {
     case "not-a-link":
       return `“${p.text}” is not a link: a toctree line is one [[link]]`;
     case "no-such-note":
-      return `[[${p.target}]]: no such note`;
+      return p.renamed ? `[[${p.target}]]: no such note (renamed to ${p.renamed})` : `[[${p.target}]]: no such note`;
+    case "names-a-folder":
+      return p.index
+        ? `[[${p.target}]] names the folder ${p.folder}/, not a note: [[${p.folder}/index]] names its index note`
+        : `[[${p.target}]] names the folder ${p.folder}/, not a note`;
     case "listed-twice":
       return `${p.path} is already in the contents (listed in ${p.first}): the first place counts`;
     case "lists-a-parent":
