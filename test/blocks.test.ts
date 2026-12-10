@@ -2755,3 +2755,175 @@ test("Blocks: a toctree block is the Contents card: titles, a missing note dashe
     await close();
   }
 });
+
+test("Blocks: the Markdown task syntax makes a checkbox: '- [ ] ', '- [x] ' and '[ ] ' in a list; '/' finds it by 'checkbox' or 'task'", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-task-");
+  const hub = path.join(tmp, "hub"),
+    shots = process.env.PB_SHOTS,
+    file = path.join(hub, "notes", "t.md");
+  makeHub(hub, { id: "h_tasktest", name: "task" });
+  fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(file, "Start.\n\nEnd.\n");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${url}?open=notes/t.md&mode=blocks`);
+    const doc = page.locator(".pm-doc");
+    await doc.locator("p", { hasText: "End." }).waitFor();
+    // a new line, then the Markdown task syntax: a box, the file plain Markdown
+    await doc.locator("p", { hasText: "End." }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("- [ ] milk");
+    await saved("Start.\n\nEnd.\n\n- [ ] milk\n");
+    assert.equal(await doc.locator("input.pm-check").count(), 1, "the box is drawn, not [ ]");
+    assert.equal(await doc.locator("input.pm-check").isChecked(), false);
+    // '[ ] ' and '[x] ' in a list: the box opens in that item
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("[x] bread");
+    await saved("Start.\n\nEnd.\n\n- [ ] milk\n- [x] bread\n");
+    assert.equal(await doc.locator("input.pm-check").count(), 2, "two boxes");
+    assert.equal(await doc.locator("input.pm-check").nth(1).isChecked(), true, "the second one is ticked");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("[ ] eggs");
+    await saved("Start.\n\nEnd.\n\n- [ ] milk\n- [x] bread\n- [ ] eggs\n");
+    assert.equal(await doc.locator("input.pm-check").count(), 3, "three boxes");
+    // '- [x] ' on a line of its own: a box too, ticked
+    await doc.locator("p", { hasText: "Start." }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("- [X] jam");
+    await saved("Start.\n\n- [x] jam\n\nEnd.\n\n- [ ] milk\n- [x] bread\n- [ ] eggs\n");
+    assert.equal(await doc.locator("input.pm-check").count(), 4, "four boxes");
+    // '/' finds the to-do by 'task', and by 'checkbox'
+    await doc.locator("p", { hasText: "End." }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/");
+    await page.locator(".search.line").waitFor();
+    await page.keyboard.type("task");
+    await page.getByRole("option", { name: /To-do/ }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".search.line").waitFor({ state: "detached" });
+    await page.keyboard.press("Backspace"); // the '/' as typed goes
+    await page.keyboard.type("/");
+    await page.locator(".search.line").waitFor();
+    await page.keyboard.type("checkbox");
+    await page.getByRole("option", { name: /To-do/ }).waitFor();
+    await page.keyboard.press("Enter");
+    await saved("Start.\n\n- [x] jam\n\nEnd.\n\n- [ ] \n\n- [ ] milk\n- [x] bread\n- [ ] eggs\n");
+    assert.equal(await doc.locator("input.pm-check").count(), 5, "the picked box");
+    if (shots)
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.waitForTimeout(300);
+        await page.locator(".note").screenshot({ path: path.join(shots, `tasks-${scheme}.png`) });
+      }
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("Blocks: Tab never takes the focus out of the note: a list's item nests, a table's cell moves on", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-tab-");
+  const hub = path.join(tmp, "hub"),
+    file = path.join(hub, "notes", "t.md");
+  makeHub(hub, { id: "h_tabtest", name: "tab" });
+  fs.mkdirSync(path.join(hub, "notes"));
+  const NOTE_T = "A line.\n\n- one\n- two\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
+  fs.writeFileSync(file, NOTE_T);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = (want: string) => waitForFile(file, want);
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${url}?open=notes/t.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"),
+      grid = doc.locator(".pm-grid").first();
+    await grid.locator("td", { hasText: "1" }).waitFor();
+    const inNote = () => page.evaluate(() => !!document.activeElement?.closest(".pm-doc"));
+    // Tab in a line: the focus stays in the note, the line as it was
+    await doc.locator("p", { hasText: "A line." }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Tab");
+    assert.ok(await inNote(), "the focus stays in the note");
+    assert.equal(await doc.locator("p", { hasText: "A line." }).innerText(), "A line.", "the line is as it was");
+    // Tab in the first item of a list: it cannot nest, but the focus stays
+    await doc.locator("ul li", { hasText: "one" }).click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Tab");
+    assert.ok(await inNote(), "the focus stays in the note");
+    await saved(NOTE_T);
+    // Tab in the second item: it nests
+    await doc.locator("ul li", { hasText: "two" }).click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Tab");
+    await saved(NOTE_T.replace("- one\n- two\n", "- one\n  - two\n"));
+    // Shift Tab: it lifts back
+    await page.keyboard.press("Shift+Tab");
+    await saved(NOTE_T);
+    // Tab in a table: the next cell, the focus in the note
+    await grid.locator("td", { hasText: "1" }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Tab");
+    assert.ok(await inNote(), "the focus stays in the note");
+    assert.equal(await doc.locator("td", { hasText: "2" }).innerText(), "2", "the cell after it");
+    await page.waitForTimeout(1200);
+    assert.equal(read(), NOTE_T, "nothing written");
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("Blocks: Backspace in a list takes the empty item away: the caret to the line before, the next Backspace edits that line", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-backspace-");
+  const hub = path.join(tmp, "hub"),
+    file = path.join(hub, "notes", "t.md");
+  makeHub(hub, { id: "h_backtest", name: "back" });
+  fs.mkdirSync(path.join(hub, "notes"));
+  const NOTE_B = "- one\n- two\n";
+  fs.writeFileSync(file, NOTE_B);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${url}?open=notes/t.md&mode=blocks`);
+    const doc = page.locator(".pm-doc");
+    await doc.locator("ul li", { hasText: "two" }).waitFor();
+    // Enter: a new, empty item
+    await doc.locator("ul li", { hasText: "two" }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await saved(`${NOTE_B}- \n`);
+    assert.equal(await doc.locator("ul li").count(), 3, "three items");
+    // Backspace: the empty item goes, the caret to the end of the line before
+    await page.keyboard.press("Backspace");
+    await saved(NOTE_B);
+    assert.equal(await doc.locator("ul li").count(), 2, "two items: the empty one is gone");
+    // Backspace again: the last character of the line before, not the empty item back
+    await page.keyboard.press("Backspace");
+    await saved("- one\n- tw\n");
+    assert.equal(await doc.locator("ul li").count(), 2, "still two items: the empty one did not come back");
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});

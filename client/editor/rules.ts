@@ -1,5 +1,5 @@
 // The one-mode editor's line shortcuts, Notion's: at a line's start, # ## ### then a space make a
-// heading, - * + a bulleted list, 1. or 1) a numbered one, [] a to-do, > a quote, and the characters go. Backspace
+// heading, - * + a bulleted list, 1. or 1) a numbered one, [] [ ] [x] and - [ ] a to-do, > a quote, and the characters go. Backspace
 // right after one brings the characters back as text (written escaped, \#, so the file reads as the note looks).
 import {
   InputRule,
@@ -20,22 +20,20 @@ import {
   setBlockType,
 } from "prosemirror-commands";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
-import { TextSelection, type Command, type Plugin } from "prosemirror-state";
+import { Selection, TextSelection, type Command, type EditorState, type Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { wrapIn } from "prosemirror-commands";
 import { schema } from "./noteDocument.ts";
 import { registerBlock } from "./blocks.ts";
 
 const s = schema.nodes;
-/** `[] ` at a line's start: a to-do, a bulleted list whose item opens with the `[ ]` box (a lit node, a checkbox). */
-const todo = new InputRule(/^\[\]\s$/, (state, _m, start, end) => {
+/** The to-do's box: a lit node, `[ ]` or `[x]`, drawn as a checkbox (the file keeps the Markdown). */
+const box = (checked: boolean) => s.lit.create({ src: checked ? "[x]" : "[ ]", kind: "bracket" });
+
+/** A to-do where the line is: a bulleted list whose item opens with the box, the caret after it. */
+const todoLine = (state: EditorState, start: number, end: number, checked: boolean) => {
   const $start = state.doc.resolve(start);
-  if ($start.depth > 1 && $start.node(-1).type === s.list_item)
-    return state.tr.replaceWith(start, end, s.lit.create({ src: "[ ]", kind: "bracket" })).insertText(" ");
-  const item = s.list_item.create(
-    null,
-    s.paragraph.create(null, [s.lit.create({ src: "[ ]", kind: "bracket" }), schema.text(" ")]),
-  );
+  const item = s.list_item.create(null, s.paragraph.create(null, [box(checked), schema.text(" ")]));
   const from = $start.before(),
     to = $start.after();
   const rest = $start.parent.content.cut(end - $start.start());
@@ -46,6 +44,22 @@ const todo = new InputRule(/^\[\]\s$/, (state, _m, start, end) => {
     s.bullet_list.create({ tight: true, bullet: "-" }, s.list_item.create(null, para)),
   );
   return tr.setSelection(TextSelection.create(tr.doc, from + 5)); // after the box and its space
+};
+
+/** `[] `, `[ ] `, `[x] `, `[X] ` at a line's start: a to-do; inside a list, the box opens in that item. */
+const todo = new InputRule(/^\[([ xX]?)\]\s$/, (state, m, start, end) => {
+  const checked = /[xX]/.test(m[1]);
+  const $start = state.doc.resolve(start);
+  if ($start.depth > 1 && $start.node(-1).type === s.list_item)
+    return state.tr.replaceWith(start, end, box(checked)).insertText(" ");
+  return todoLine(state, start, end, checked);
+});
+
+/** `- [ ] `, `- [x] `, `- [X] ` at a line's start: the Markdown task syntax, a to-do all the same. */
+const todoMd = new InputRule(/^-\s+\[([ xX])\]\s$/, (state, m, start, end) => {
+  const $start = state.doc.resolve(start);
+  if ($start.depth > 1) return null; // in a list, the "- " rule nests the line
+  return todoLine(state, start, end, /[xX]/.test(m[1]));
 });
 
 /** Ctrl A: the block's text first (Notion's), then, pressed again, the whole note. */
@@ -72,10 +86,61 @@ const toText: Command = (state, dispatch) => {
   return false;
 };
 
+/** The end of the text in a block: its last line's end (a list: its last item's line). */
+const textEnd = (at: number, node: import("prosemirror-model").Node): number => {
+  if (node.isTextblock) return at + 1 + node.content.size;
+  const last = node.lastChild;
+  if (!last) return at;
+  return textEnd(at + 1 + (node.content.size - last.nodeSize), last);
+};
+
+/** Backspace at the start of an empty list item: the item goes, the caret to the end of the line before it, so a
+ *  second Backspace edits that line instead of the empty item coming back (it used to be lifted out of the list,
+ *  and the next Backspace pulled it straight back in). */
+const dropEmptyItem: Command = (state, dispatch) => {
+  const { $cursor } = state.selection as { $cursor?: import("prosemirror-model").ResolvedPos };
+  if (!$cursor || $cursor.parentOffset > 0) return false;
+  const d = $cursor.depth;
+  if (d < 2 || $cursor.node(d - 1).type !== s.list_item) return false;
+  const item = $cursor.node(d - 1);
+  // only an item whose line is empty (one with a list in it is left to the other commands)
+  if (item.childCount !== 1 || item.firstChild!.type !== s.paragraph || item.firstChild!.content.size > 0) return false;
+  const list = $cursor.node(d - 2);
+  const index = $cursor.index(d - 2); // the item's place in the list
+  const parent = $cursor.node(d - 3);
+  if (!dispatch) return true;
+  const tr = state.tr;
+  if (index > 0) {
+    // a line before it in the same list: the item goes, the caret to the end of that line
+    const before = $cursor.before(d - 1),
+      prev = list.child(index - 1);
+    tr.delete(before, $cursor.after(d - 1));
+    tr.setSelection(Selection.near(tr.doc.resolve(textEnd(before - prev.nodeSize, prev)), -1));
+  } else if (list.childCount === 1 && parent.childCount === 1) {
+    // the note would be left with nothing: the item is lifted out of the list instead (a plain line)
+    return liftListItem(s.list_item)(state, dispatch);
+  } else {
+    // the first item of the list: it goes (the list with it, if it was the only item), the caret to the line before
+    const listStart = $cursor.before(d - 2),
+      listIndex = $cursor.index(d - 3); // the list's place in its parent
+    if (list.childCount === 1) tr.delete(listStart, $cursor.after(d - 2));
+    else tr.delete($cursor.before(d - 1), $cursor.after(d - 1));
+    const before = listIndex > 0 ? parent.child(listIndex - 1) : null;
+    const at = before && !before.isAtom ? textEnd(listStart - before.nodeSize, before) : listStart; // after a leaf block (hr, diagram, embed) the caret goes beside it, not inside it
+    tr.setSelection(Selection.near(tr.doc.resolve(at), listIndex > 0 ? -1 : 1));
+  }
+  dispatch(tr);
+  return true;
+};
+
+/** Tab: the key is eaten, so the focus never leaves the note (a list's item still nests). */
+const stay: Command = () => true;
+
 export const lineRules = inputRules({
   rules: [
     textblockTypeInputRule(/^(#{1,3})\s$/, s.heading, (m) => ({ level: m[1].length })),
     todo,
+    todoMd,
     wrappingInputRule(/^\s*([-+*])\s$/, s.bullet_list, (m) => ({ bullet: m[1], tight: true })),
     wrappingInputRule(
       /^(\d+)([.)])\s$/,
@@ -97,10 +162,10 @@ export function plugins(): Plugin[] {
       "Mod-Shift-z": redo,
       "Mod-y": redo,
       "Mod-a": blockFirst,
-      Backspace: chainCommands(undoInputRule, deleteSelection, toText, joinBackward, selectNodeBackward),
+      Backspace: chainCommands(undoInputRule, deleteSelection, dropEmptyItem, toText, joinBackward, selectNodeBackward),
       Enter: splitListItem(s.list_item, { number: null }), // a new item counts on: it has no number of its own
-      Tab: sinkListItem(s.list_item),
-      "Shift-Tab": liftListItem(s.list_item),
+      Tab: chainCommands(sinkListItem(s.list_item), stay),
+      "Shift-Tab": chainCommands(liftListItem(s.list_item), stay),
     }),
     keymap(baseKeymap),
   ];
@@ -179,7 +244,8 @@ registerBlock(
   },
   {
     id: "todo",
-    label: "To-do",
+    // the menu's filter matches the label alone, so the words it is found by are in it: "to-do", "task", "checkbox"
+    label: "To-do (checkbox, task)",
     group: "Basic",
     icon: "tasklist",
     is: (n) => n.type === s.bullet_list && firstIsBox(n),
