@@ -42,7 +42,7 @@ The window
   that isn't a note opens it in a new tab.
 - **On this page**, at the right: the page's headings, the one being read in ink; a click scrolls to
   it.
-- **The margin**: from 0.5.0, the width of the page's column: **Zen** (a narrow, calm column), **Normal** (today's)
+- **The margin**: from 0.5.1, the width of the page's column: **Zen** (a narrow, calm column), **Normal** (today's)
   or **Fill** (the column takes the pane). Settings › Hub › Reader › Margin sets it, and the hub keeps it in
   ``.malachite/reader.toml`` (``margin = "zen"``, ``"normal"`` or ``"fill"``); a hub that names none, or anything
   else, reads as Normal. The text keeps 24 px beside it, and 8 px on a narrow page.

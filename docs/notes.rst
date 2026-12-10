@@ -144,7 +144,7 @@ the pointer.
 A note that can't change (sealed, or in an example) shows neither the ⋯ nor the menu, and neither does Malachite
 reader or an exported site.
 
-**A rename or a move rewrites the links that named the file** (from 0.5.0), wherever it was started from: Files, a
+**A rename or a move rewrites the links that named the file** (from 0.5.1), wherever it was started from: Files, a
 drag in the tree or a link's menu. Every ``[[link]]``, ``![[embed]]`` and ``toctree`` line in the hub that found the
 file is written to name it where it is now; the words after ``|`` and the ``#part`` stay, a plain name stays a plain
 name where it still finds the file (otherwise the link takes its path), and code is left alone: a link in a code
@@ -399,7 +399,7 @@ The size is kept in ``settings.json`` (``malachite.noteSize``), so every window 
 Margin
 ------
 
-From 0.5.0, **Settings › Malachite › Margin** sets the width of the note's column: **Zen** (a narrow, calm column),
+From 0.5.1, **Settings › Malachite › Margin** sets the width of the note's column: **Zen** (a narrow, calm column),
 **Normal** (today's column) or **Fill** (the column takes the pane). It changes the column only: the text's size is
 the one Text size, above, gives. The choice is kept in ``settings.json`` (``malachite.margin``), so every window has
 it, and Malachite reader has the same three presets for each hub (Settings › Hub › Reader › Margin, :doc:`reader`).

@@ -20,7 +20,7 @@ Launcher's Hubs page does the same, one to one. Picking the hub to work in is th
      - Add a hub folder that is already there
    * - ``hub rename <hub> <name>``
      - Rename a hub; the folder keeps its name
-   * - ``hub config <hub> [author|keep|ignore|reader.title|reader.icon|reader.start|reader.other_pages [<value>]]``
+   * - ``hub config <hub> [author|keep|ignore|reader.title|reader.icon|reader.start|reader.other_pages|reader.margin [<value>]]``
      - Show or change a hub's settings, and how Malachite reader shows it
    * - ``hub move <hub> <folder>``
      - Move a hub to another folder, or point it to where it is now
