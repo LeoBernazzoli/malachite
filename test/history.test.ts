@@ -4,7 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
+import { serve } from "../server/main.ts";
 import { describe, History } from "../server/history.ts";
 
 const tmp = (p: string) => fs.mkdtempSync(path.join(os.tmpdir(), p));
@@ -161,4 +163,177 @@ test("renames: each old path to where it went last, from the history", () =>
       "stations/wiring-a-station.md": "stations/wiring-blocks.md",
       "a b.md": "c d.md",
     });
+  }));
+
+test("a version's file: its text then, null before it was added, never outside the hub", async () =>
+  on(tmp("pb-"), "lab", async () => {
+    const hub = new Hub(tmp("hub-")),
+      h = new History(hub),
+      f = (p: string) => path.join(hub.root, p);
+    fs.mkdirSync(f("notes"));
+    fs.writeFileSync(f("a.md"), "one\n");
+    const first = h.save();
+    fs.writeFileSync(f("a.md"), "two\n");
+    fs.writeFileSync(f("notes/b.md"), "new\n");
+    fs.writeFileSync(f("pic.png"), Buffer.from([0x89, 0x50, 0, 0]));
+    const second = h.save();
+    assert.equal(await h.show(first!, "a.md"), "one\n");
+    assert.equal(await h.show(second!, "a.md"), "two\n");
+    assert.equal(await h.show(first!, "notes/b.md"), null, "not there yet");
+    assert.equal(await h.show(first!, "notes"), null, "a folder is no file");
+    assert.equal(await h.show(first!, "pic.png"), null, "not text");
+    assert.equal(await h.show(first!, "missing.md"), null);
+    assert.equal(await h.isFileAt(first!, "a.md"), true);
+    assert.equal(await h.isFileAt(first!, "notes"), false);
+    for (const out of ["../outside.md", "notes/../../outside.md", ".."])
+      await assert.rejects(h.show(first!, out), /outside the hub/, out);
+    await assert.rejects(h.show(first!, ""), /bad path/);
+    await assert.rejects(h.show("not-a-version", "a.md"), /no version/);
+  }));
+
+test("what changed since a version, by the files on disk: one file, a folder, the hub", async () =>
+  on(tmp("pb-"), "lab", async () => {
+    const hub = new Hub(tmp("hub-")),
+      h = new History(hub),
+      f = (p: string) => path.join(hub.root, p);
+    fs.mkdirSync(f("notes"));
+    fs.mkdirSync(f("data"));
+    fs.writeFileSync(f("a.md"), "one\ntwo\n");
+    fs.writeFileSync(f("notes/b.md"), "b\n");
+    fs.writeFileSync(f("notes/gone.md"), "gone\n");
+    fs.writeFileSync(f("data/keep.csv"), "x\n");
+    const id = h.save()!;
+    assert.deepEqual(await h.diffSummary(id), [], "nothing changed yet");
+    fs.writeFileSync(f("a.md"), "one\ntwo\nthree\nfour\n");
+    fs.writeFileSync(f("notes/b.md"), "bee\nb\n");
+    fs.rmSync(f("notes/gone.md"));
+    fs.writeFileSync(f("notes/new.md"), "new\n");
+    fs.writeFileSync(f("data/keep.csv"), "x\ny\n");
+    fs.mkdirSync(f(".malachite/out"), { recursive: true });
+    fs.writeFileSync(f(".malachite/out/x.json"), "{}");
+    fs.writeFileSync(f("scratch.tmp"), "tmp");
+    assert.deepEqual(await h.diffSummary(id, "a.md"), [{ path: "a.md", status: "modified", added: 2, removed: 0 }]);
+    assert.deepEqual(await h.diffSummary(id, "notes"), [
+      { path: "notes/b.md", status: "modified", added: 1, removed: 0 },
+      { path: "notes/gone.md", status: "deleted", added: 0, removed: 1 },
+      { path: "notes/new.md", status: "added", added: 1, removed: 0 },
+    ]);
+    assert.deepEqual(await h.diffSummary(id), [
+      { path: "a.md", status: "modified", added: 2, removed: 0 },
+      { path: "data/keep.csv", status: "modified", added: 1, removed: 0 },
+      { path: "notes/b.md", status: "modified", added: 1, removed: 0 },
+      { path: "notes/gone.md", status: "deleted", added: 0, removed: 1 },
+      { path: "notes/new.md", status: "added", added: 1, removed: 0 },
+    ]);
+    assert.deepEqual(await h.diffSummary(id, "notes/b.md"), [
+      { path: "notes/b.md", status: "modified", added: 1, removed: 0 },
+    ]);
+    assert.deepEqual(await h.diffSummary(id, "data"), [
+      { path: "data/keep.csv", status: "modified", added: 1, removed: 0 },
+    ]);
+    await assert.rejects(h.diffSummary(id, "../elsewhere"), /outside the hub/);
+    await assert.rejects(h.diffSummary("nope", ""), /no version/);
+    // the hub's own index is left as it was: the next save is one version of everything
+    assert.equal(h.save(), h.versions()[0].id);
+    assert.equal(fs.existsSync(path.join(h.gitDir, "index.lock")), false);
+  }));
+
+test("the API: a version diff, a checkpoint, and versions that wait for the files to be still", async () =>
+  on(tmp("pb-api-"), "lab", async () => {
+    const dir = tmp("hub-api-");
+    const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false), undefined, {
+      historyIdleMs: 800,
+    });
+    await new Promise((r) => server.once("listening", r));
+    const port = (server.address() as import("node:net").AddressInfo).port;
+    const get = (url: string) =>
+      fetch(`http://127.0.0.1:${port}${url}`).then(async (r) => ({ status: r.status, json: await r.json() }));
+    const post = (url: string, body: object) =>
+      fetch(`http://127.0.0.1:${port}${url}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}` },
+        body: JSON.stringify(body),
+      }).then(async (r) => ({ status: r.status, json: await r.json() }));
+    const versions = async () => (await get("/api/versions")).json.versions as { id: string; what: string }[];
+    /** Waits for the versions to be `n`, or fails after a while. */
+    const until = async (n: number) => {
+      for (let i = 0; i < 200; i++) {
+        const v = await versions();
+        if (v.length === n) return v;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      assert.fail(`never ${n} versions: ${JSON.stringify(await versions())}`);
+    };
+    try {
+      const [first] = await versions();
+      assert.ok(first, "the hub's first version");
+      // two changes in a burst: one version, once the files have been still (and none sooner)
+      fs.writeFileSync(path.join(dir, "a.md"), "one\n");
+      fs.writeFileSync(path.join(dir, "b.md"), "bee\n");
+      assert.equal((await versions()).length, 1, "not while the files are changing");
+      const two = await until(2);
+      await new Promise((r) => setTimeout(r, 600));
+      assert.equal((await versions()).length, 2, "the burst is one version");
+      assert.match(two[0].what, /^Added 2 files: /);
+      // a checkpoint makes the version at once, without waiting
+      fs.writeFileSync(path.join(dir, "a.md"), "one\ntwo\n");
+      const c = await post("/api/versions/checkpoint", {});
+      assert.equal(c.status, 200);
+      assert.equal(c.json.id, (await versions())[0].id);
+      assert.equal((await versions()).length, 3);
+      assert.deepEqual((await post("/api/versions/checkpoint", {})).json, { id: null }, "nothing changed: no version");
+      // what a version would bring back: one file
+      fs.writeFileSync(path.join(dir, "a.md"), "one\ntwo\nthree\n");
+      fs.writeFileSync(path.join(dir, "notes.md"), "new\n");
+      const one = await get(`/api/version-diff?id=${first.id}&path=a.md`);
+      assert.equal(one.status, 200, JSON.stringify(one.json));
+      assert.deepEqual(one.json, {
+        id: first.id,
+        path: "a.md",
+        before: null,
+        after: "one\ntwo\nthree\n",
+        files: [{ path: "a.md", status: "added", added: 3, removed: 0 }],
+      });
+      const c3 = (await versions())[0].id; // the checkpoint's version, made before the last edits
+      const d = await get(`/api/version-diff?id=${c3}&path=a.md`);
+      assert.deepEqual(d.json, {
+        id: c3,
+        path: "a.md",
+        before: "one\ntwo\n",
+        after: "one\ntwo\nthree\n",
+        files: [{ path: "a.md", status: "modified", added: 1, removed: 0 }],
+      });
+      // the whole hub: every changed file, and the first changed one that is text on both sides
+      const all = await get(`/api/version-diff?id=${c3}`);
+      assert.equal(all.status, 200, JSON.stringify(all.json));
+      assert.deepEqual(all.json.files, [
+        { path: "a.md", status: "modified", added: 1, removed: 0 },
+        { path: "notes.md", status: "added", added: 1, removed: 0 },
+      ]);
+      assert.deepEqual([all.json.path, all.json.before, all.json.after], ["", "one\ntwo\n", "one\ntwo\nthree\n"]);
+      // a folder, and refusals
+      const folder = await get(`/api/version-diff?id=${c3}&path=.`);
+      assert.deepEqual(folder.json.files, all.json.files);
+      assert.equal((await get(`/api/version-diff?id=zzz`)).status, 400);
+      assert.equal((await get(`/api/version-diff`)).status, 400);
+      assert.equal((await get(`/api/version-diff?id=${c3}&path=../outside.md`)).status, 400);
+      // Restore with edits that were not a version yet: they become one, then the old file comes back
+      const r = await post("/api/versions/restore", { id: c3, path: "a.md" });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(fs.readFileSync(path.join(dir, "a.md"), "utf8"), "one\ntwo\n");
+      const mine = (await get("/api/versions?path=a.md")).json.versions as { id: string; what: string }[];
+      assert.deepEqual(
+        mine.slice(0, 2).map((v) => v.what),
+        ["Restored from " + mine[0].what.split(" from ").pop(), "Edited"],
+      );
+      const lost = await get(`/api/version-diff?id=${mine[1].id}&path=a.md`);
+      assert.deepEqual(
+        [lost.json.before, lost.json.after],
+        ["one\ntwo\nthree\n", "one\ntwo\n"],
+        "the edits are kept in a version of their own",
+      );
+      assert.equal(fs.readFileSync(path.join(dir, "notes.md"), "utf8"), "new\n", "and the other file stays");
+    } finally {
+      await new Promise((r) => server.close(r));
+    }
   }));

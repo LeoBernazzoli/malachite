@@ -11,6 +11,8 @@ import { copyFolder, paperboat, registryApps } from "../paperboatCli.ts";
 import { reveal } from "@paperboatlab/ui/app-server";
 import { say } from "../../shared/messages.ts";
 import { tilde } from "../knownHubs.ts";
+import { TEXT_MAX, asText } from "../history.ts";
+import type { VersionDiffResponse } from "../../shared/types.ts";
 import { type HubCtx, type Routes, ANSWERED } from "./context.ts";
 
 export const fileRoutes: Routes<HubCtx> = {
@@ -19,9 +21,44 @@ export const fileRoutes: Routes<HubCtx> = {
     example: !!hub.example,
     versions: history.versions(url.searchParams.get("path") ?? ""),
   }),
-  "POST /api/versions/restore": async ({ body, hub, history, index, holdSave }) => {
-    holdSave();
+  /** What a version would bring back, against the files on disk now: the changed files with their lines added and
+   *  removed, and the text of one (the named file; else the first changed one that is text) on both sides. */
+  "GET /api/version-diff": async ({ url, q, hub, history }) => {
+    const id = q("id"),
+      rel = url.searchParams.get("path") ?? "";
+    if (!/^[0-9a-f]{7,40}$/.test(id)) throw new HubError(say("malachite.msg.bad-request", { why: `no version ${id}` }));
+    const abs = hub.resolve(rel),
+      onDisk = fs.existsSync(abs) ? (fs.statSync(abs).isFile() ? "file" : "folder") : null;
+    const files = await history.diffSummary(id, rel || undefined);
+    // a file's text on disk now: null when it is not there, or is not text
+    const now = (p: string) => {
+      const a = hub.resolve(p);
+      if (!fs.existsSync(a) || !fs.statSync(a).isFile() || fs.statSync(a).size > TEXT_MAX) return null;
+      return asText(fs.readFileSync(a));
+    };
+    // a file on disk, or one the version has and is gone now (Restore would bring it back)
+    if (onDisk === "file" || (onDisk === null && (await history.isFileAt(id, rel)))) {
+      const before = await history.show(id, rel);
+      return { id, path: rel, before, after: now(rel), files } satisfies VersionDiffResponse;
+    }
+    // a folder, or the hub: the first changed file that is text on the side it has (a new file has no before, a
+    // deleted one no after)
+    for (const f of files) {
+      const before = f.status === "added" ? null : await history.show(id, f.path);
+      if (f.status !== "added" && before === null) continue; // not text then
+      const after = f.status === "deleted" ? null : now(f.path);
+      if (f.status !== "deleted" && after === null) continue; // not text now
+      return { id, path: rel, before, after, files } satisfies VersionDiffResponse;
+    }
+    return { id, path: rel, before: null, after: null, files } satisfies VersionDiffResponse;
+  },
+  /** A version now, whatever the idle time left pending: the page's note switch and explicit save. */
+  "POST /api/versions/checkpoint": async (c) => ({ id: c.flushHistory() }),
+  "POST /api/versions/restore": async (c) => {
+    const { body, hub, history, index, flushHistory } = c;
+    flushHistory(); // edits not a version yet become one first: nothing is lost when the old one comes back
     const id = history.restore(String(body.id), String(body.path ?? ""));
+    flushHistory(); // and the restore is committed before the page hears of it
     for (const f of hub.files()) index.update(f.path);
     return { id };
   },

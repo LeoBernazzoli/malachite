@@ -25,6 +25,7 @@ import type {
   Run,
   StationInfo,
   Trashed,
+  VersionDiffResponse,
 } from "../shared/types.ts";
 
 export type { Cell, Entry, Item, Lang, Made, Output, Props, Run, Trashed };
@@ -209,6 +210,13 @@ export const api = {
     call<{ ok: boolean; example?: boolean; versions: Version[] }>("GET", `/api/versions?path=${q(p)}`),
   restoreVersion: (id: string, p: string) =>
     call<{ id: string | null }>("POST", "/api/versions/restore", { id, path: p }),
+  /** What a version would bring back, against the files now: the changed files, and one file's text on both sides.
+   *  A file, a folder or (no path) the whole hub. */
+  versionDiff: (id: string, p?: string) =>
+    call<VersionDiffResponse>("GET", `/api/version-diff?id=${q(id)}${p ? `&path=${q(p)}` : ""}`),
+  /** A version now, whatever the idle time left pending (the note switch, an explicit save): its id, or null when
+   *  nothing had changed. */
+  checkpointHistory: () => call<{ id: string | null }>("POST", "/api/versions/checkpoint", {}),
   about: () => call<{ format: number; paperboat: string | null }>("GET", "/api/about"),
   tree: () => call<Entry[]>("GET", "/api/tree"),
   index: () => call<Item[]>("GET", "/api/index"),

@@ -103,3 +103,21 @@ export type ReaderConf = {
   /** A key that reads as its default, and why (the pane says so). */
   wrong: Partial<Record<ReaderKey, Said>>;
 };
+
+/** A file that differs between a version and the hub's files now, with its lines added and removed (0 and 0 when
+ *  it is not text). */
+export type VersionDiffFile = {
+  path: string;
+  status: "added" | "modified" | "deleted";
+  added: number;
+  removed: number;
+};
+/** `GET /api/version-diff`: what changed since a version, and the text of one changed file on both sides (null:
+ *  not there, or not text). With a folder or no path, the first changed file that is text. */
+export type VersionDiffResponse = {
+  id: string;
+  path: string;
+  before: string | null;
+  after: string | null;
+  files: VersionDiffFile[];
+};
