@@ -84,14 +84,17 @@ export const failedToast = (hub: string, x: { name: string; version: string; why
   });
 
 /** The hub's [packages] that `paperboat package check` can't read (a range it doesn't take): said, in its
- *  words, rather than nothing at all, since none of the hub's needs can be checked then. */
-export const unreadToast = (hub: string, e: unknown): Said =>
-  say("malachite.msg.hub-packages-unreadable", {
-    hub,
-    error: String((e as Error)?.message ?? e)
-      .replace(/^paperboat [\w-]+ [\w-]+: /, "")
-      .trim(),
-  });
+ *  words, rather than nothing at all, since none of the hub's needs can be checked then. A CLI with no package
+ *  command (older than hub packages) says "no command 'package'": that is the CLI's age, not the list (#386). */
+export const unreadToast = (hub: string, e: unknown): Said => {
+  const error = String((e as Error)?.message ?? e)
+    .replace(/^paperboat [\w-]+ [\w-]+: /, "")
+    .trim();
+  const old = /no command '[^']*'/.exec(error);
+  return old
+    ? say("malachite.msg.hub-packages-old-cli", { hub, error: old[0] })
+    : say("malachite.msg.hub-packages-unreadable", { hub, error });
+};
 
 /** What removing a hub from your list offers: the server's broughtBy. */
 export type Brought = { remove: { name: string; version: string }[]; stays: { name: string; why: string }[] };

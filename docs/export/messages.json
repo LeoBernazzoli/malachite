@@ -128,6 +128,19 @@
       "fix": "Fix [packages] in .malachite/hub.toml (paperboat hub config, or Settings › Hub › Packages), then open the hub again."
     },
     {
+      "id": "malachite.msg.hub-packages-old-cli",
+      "level": "error",
+      "from": "page",
+      "title": "{hub}'s packages can't be checked",
+      "detail": "this Paperboat has no package command ({error}) · update Paperboat; the hub opens without them",
+      "params": {
+        "hub": "the hub",
+        "error": "the CLI's refusal, as paperboat said it"
+      },
+      "meaning": "The paperboat CLI Malachite runs is older than hub packages (it has no package command), so none of the hub's needs can be checked. The hub's [packages] list is not the problem.",
+      "fix": "Update Paperboat (the Launcher's Settings › Updates, or the release for your system), then open the hub again."
+    },
+    {
       "id": "malachite.msg.hub-package-not-installed",
       "level": "error",
       "from": "page",

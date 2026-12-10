@@ -273,6 +273,11 @@
       "title": "{hub}'s packages can't be read"
     },
     {
+      "id": "malachite.msg.hub-packages-old-cli",
+      "kind": "message",
+      "title": "{hub}'s packages can't be checked"
+    },
+    {
       "id": "malachite.msg.hub-package-not-installed",
       "kind": "message",
       "title": "{name} isn't installed"
