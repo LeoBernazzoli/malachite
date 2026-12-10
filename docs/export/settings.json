@@ -319,6 +319,27 @@
       "label": "Files order",
       "hint": "Contents: as index.md's toctree lists the notes (by name in a hub without one); By name: folders, then files",
       "applies": "now"
+    },
+    {
+      "key": "malachite.margin",
+      "type": "string",
+      "default": "normal",
+      "values": [
+        "zen",
+        "normal",
+        "fill"
+      ],
+      "labels": [
+        "Zen",
+        "Normal",
+        "Fill"
+      ],
+      "app": "malachite",
+      "page": "Malachite",
+      "section": "Note text",
+      "label": "Margin",
+      "hint": "Zen: a narrow, calm column; Normal: today's column; Fill: the column takes the pane",
+      "applies": "now"
     }
   ]
 }

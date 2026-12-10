@@ -905,7 +905,7 @@
     {
       "id": "malachite.msg.not-a-reader-setting",
       "kind": "message",
-      "title": "{key} is not a reader setting (title, icon, start, other_pages)"
+      "title": "{key} is not a reader setting (title, icon, start, other_pages, margin)"
     },
     {
       "id": "malachite.msg.reader-one-line",

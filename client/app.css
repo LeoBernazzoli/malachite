@@ -44,7 +44,12 @@ body { background: var(--surface-ground); color: var(--text); font: var(--size-s
 /* reading a note */
 /* a note's text takes --note-scale (the status bar's size, client/noteSize.ts): its type wherever it is drawn, never
    the chrome (its properties table keeps the interface's size) */
-.doc { width: 100%; max-width: 760px; margin: 0 auto; padding: 22px 40px 60px; box-sizing: border-box; line-height: 1.6; font-size: calc(var(--size-sm) * var(--note-scale, 1)); }
+.doc { width: 100%; max-width: var(--note-doc-max, 760px); margin: 0 auto; padding: 22px 40px 60px; box-sizing: border-box; line-height: 1.6; font-size: calc(var(--size-sm) * var(--note-scale, 1)); }
+/* a note read in Malachite reader (.doc.reader-doc; the kit's Reader sets --reader-doc-max and --reader-doc-pad-x on
+   its root, paperboat-ui#348): the column's width and gutter by the hub's Margin (malachite#397), the web docs'
+   24 px gutter, and 8 px beside the text on a narrow page */
+.doc.reader-doc { max-width: var(--reader-doc-max, 760px); padding: 22px var(--reader-doc-pad-x, 24px) 60px; }
+@container pb-reader-page (max-width: 520px) { .doc.reader-doc { padding-left: 8px; padding-right: 8px; } }
 /* one type for a note, embedded (.doc) or edited, so the text looks the same in both; every heading level takes the brand face, the only UI that does */
 .doc h1, .livecol .cm-live .cm-lp-h1 { font: 600 calc(var(--size-xl) * var(--note-scale, 1))/1.15 var(--font-brand); letter-spacing: -0.015em; }
 .doc h2, .livecol .cm-live .cm-lp-h2 { font: 600 calc(19px * var(--note-scale, 1))/1.3 var(--font-brand); }
@@ -221,7 +226,7 @@ a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
 .livecol > .pb-editor > .cm-editor { color: var(--text); }   /* the note's text colour, not the code theme's */
 /* one scrolling column: the properties, then the text growing with its content */
 .note .edit.live { overflow: auto; display: block; }
-.livecol { max-width: 760px; margin: 0 auto; padding: 22px 40px 60px; }
+.livecol { max-width: var(--note-doc-max, 760px); margin: 0 auto; padding: 22px 40px 60px; }
 .livecol > .pb-editor, .livecol > .pb-editor > .cm-editor { height: auto; }
 .note .edit.live .cm-lp-cell .cell { margin: 4px 0 8px; }
 /* the note's mode line (Vim, Helix): at the bottom of the pane while a note longer than it scrolls, where the kit's line

@@ -58,6 +58,10 @@ optional, and a hub without the file reads with the defaults:
      - ``"listed"``: the notes in no toctree are listed apart under Other pages; ``"hidden"``: they
        are left out
      - ``"listed"``
+   * - ``margin``
+     - The note column: ``"zen"`` (a narrow, calm one), ``"normal"`` (today's) or ``"fill"`` (one that
+       takes the pane)
+     - ``"normal"``
 
 .. code-block:: toml
 
@@ -65,13 +69,13 @@ optional, and a hub without the file reads with the defaults:
    title = "Simplicial user guide"
    icon = "assets/simplicial.png"
 
-Set them in **Settings › Hub › Reader** (Title, Icon, Start, Other pages) or with ``paperboat hub
+Set them in **Settings › Hub › Reader** (Title, Icon, Start, Other pages, Margin) or with ``paperboat hub
 config <hub> reader.title "Simplicial user guide"`` (``reader.icon``, ``reader.start``,
-``reader.other_pages`` the same way); don't edit the file by hand. A key set back to its default leaves
+``reader.other_pages``, ``reader.margin`` the same way); don't edit the file by hand. A key set back to its default leaves
 the file, and the rest of it stays as written. A value that is wrong reads as its default, and the
 Reader pane says why: an icon that is missing, isn't a picture or isn't square shows Malachite's mark;
 a ``start`` that is no note in the hub opens on the first note by path; an ``other_pages`` other than
-the two lists them. An example shows its rows read-only.
+the two lists them; a ``margin`` other than the three reads as Normal. An example shows its rows read-only.
 
 The hubs on this machine
 ------------------------

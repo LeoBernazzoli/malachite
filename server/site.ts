@@ -16,6 +16,7 @@ import type http from "node:http";
 import { fileURLToPath } from "node:url";
 import { PAGE_ROUTE, servePage } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
+import type { ReaderConf } from "../shared/types.ts";
 import { type BookBuild, bookContents, pageId, pagePath, slug, withHeadingIds } from "../shared/reader/book.ts";
 import { guideBase, PLATFORM } from "../shared/reader/guides.ts";
 import { neighbours, type Contents, type Entry } from "../shared/reader/contents.ts";
@@ -23,7 +24,7 @@ import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
 import { Index } from "./noteIndex.ts";
 import { readerContents, readerPage, readerSearch } from "./reader.ts";
-import { readerConf } from "./readerConf.ts";
+import { READER_MARGINS, readerConf } from "./readerConf.ts";
 import { Sessions } from "./sessions.ts";
 import type { SiteGuides } from "./guides.ts";
 import {
@@ -152,6 +153,7 @@ function pageHtml(o: {
   of: number;
   version?: string;
   unreleased?: boolean;
+  margin: ReaderConf["margin"];
 }): string {
   const root = "../".repeat(o.rel.split("/").length - 1),
     id = pageId(o.rel);
@@ -165,7 +167,7 @@ function pageHtml(o: {
 <meta name="malachite-reader" content="${root}">
 <title>${esc(o.title)} · ${esc(o.name)}</title>
 ${o.icon ? `<link rel="icon" href="${esc(root + o.icon)}">\n` : ""}<link rel="stylesheet" href="${root}reader.css">
-<style>${STATIC_CSS}</style>
+<style>${STATIC_CSS}${docCss(o.margin)}</style>
 <script type="module" src="${root}reader.js"></script>
 </head>
 <body>
@@ -182,6 +184,18 @@ ${o.prev || o.next ? `<nav class="site-pn" aria-label="Previous and next">${pn(o
 </body>
 </html>
 `;
+}
+
+/** The page's column by the hub's Margin (malachite#397, Settings › Hub › Reader): the width and the 24 px gutter as
+ *  the variables the reader's stylesheet reads, set on the page's own `.doc.reader-doc` (so they hold under reader.js's
+ *  frame as well as on the page read without script), and 8 px beside the text on a narrow screen. */
+function docCss(margin: ReaderConf["margin"]): string {
+  const m = READER_MARGINS[margin];
+  return (
+    `.doc.reader-doc{--reader-doc-max:${m.max};--reader-doc-pad-x:${m.padX};` +
+    "max-width:var(--reader-doc-max,760px);padding:22px var(--reader-doc-pad-x,24px) 60px}" +
+    "@media (max-width:520px){.doc.reader-doc{padding-left:8px;padding-right:8px}}"
+  );
 }
 
 /** The foot's place: the version and "page 9 of 17", as the reader's foot says it ("0.4.0 · page 9 of 17"). */
@@ -314,6 +328,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
         of: c.order.length,
         version: build.version,
         unreleased: build.unreleased,
+        margin: conf.margin,
       }),
     );
   }
@@ -336,14 +351,18 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
       /* not in the hub: the page names it, nothing to copy */
     }
 
-  // the reader's data
-  const book = bookContents(c, {
-    hub: hub.name,
-    title: conf.own ? conf.title : undefined,
-    icon,
-    other: conf.other_pages,
-    build,
-  });
+  // the reader's data: the hub's Margin (reader.toml) goes with it, so <malachite-reader> in a shadow root, where the
+  // page's own style can't reach, draws the same column (SiteReader passes it to the Reader)
+  const book = {
+    ...bookContents(c, {
+      hub: hub.name,
+      title: conf.own ? conf.title : undefined,
+      icon,
+      other: conf.other_pages,
+      build,
+    }),
+    margin: conf.margin,
+  };
   write("reader/contents.json", `${JSON.stringify(book, null, 2)}\n`);
   const search = readerSearch(o, pages);
   // each page says where it is (and a docs build its version), so a site can merge every guide's search into one

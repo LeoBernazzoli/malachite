@@ -8,6 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import { makeHub, skip, startApp, tempDir } from "./browser.ts";
 
 test("settings.json: the file as it is, a per-key patch, and every change pushed to the page", {
   skip: process.platform === "win32",
@@ -113,5 +114,71 @@ console.log(JSON.stringify(s));
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Settings › Malachite › Margin: Zen, Normal and Fill set the note column's width", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("malachite-margin-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_margin", name: "Margin hub" });
+  fs.writeFileSync(path.join(hub, "index.md"), "# Guide\n\nSome text.\n");
+  // the CLI as it merges a settings patch under its lock (and answers anything else with no packages)
+  const file = path.join(tmp, "home", "settings.json"),
+    bin = path.join(tmp, "paperboat-standin");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ version: 1 }));
+  fs.writeFileSync(
+    bin,
+    `#!/usr/bin/env node
+const fs = require("node:fs"), f = ${JSON.stringify(file)};
+if (process.argv[2] !== "settings") { console.log("[]"); process.exit(0); }
+const s = JSON.parse(fs.readFileSync(f, "utf8")), p = JSON.parse(fs.readFileSync(0, "utf8"));
+for (const [k, v] of Object.entries(p)) if (["string", "number", "boolean"].includes(typeof v)) s[k] = v;
+fs.writeFileSync(f, JSON.stringify(s));
+console.log(JSON.stringify(s));
+`,
+    { mode: 0o755 },
+  );
+  const { browser, url, close } = await startApp(hub, { tmp, bin });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await page.goto(url);
+    await page
+      .getByRole("treeitem", { name: /^index/ })
+      .first()
+      .click();
+    const col = page.locator(".livecol");
+    await col.waitFor({ timeout: 10_000 });
+    const max = () => col.evaluate((el) => getComputedStyle(el).maxWidth);
+    assert.equal(await max(), "760px", "Normal: today's column");
+
+    await page.keyboard.press("Control+,");
+    await page
+      .getByRole("button", { name: "Malachite", exact: true })
+      .or(page.getByRole("tab", { name: "Malachite" }))
+      .first()
+      .click();
+    const row = page.locator(".set-row").filter({ has: page.getByText("Margin", { exact: true }) });
+    await row.waitFor({ timeout: 10_000 });
+    assert.equal(await row.getByRole("radio", { name: "Normal" }).getAttribute("aria-checked"), "true");
+    const pick = async (name: string, width: string) => {
+      await row.getByRole("radio", { name }).click();
+      await page.waitForFunction((w) => getComputedStyle(document.querySelector(".livecol")!).maxWidth === w, width, {
+        timeout: 10_000,
+      });
+      assert.equal(await max(), width);
+    };
+    await pick("Zen", "580px");
+    // the choice is kept in settings.json, so every window has it
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline && JSON.parse(fs.readFileSync(file, "utf8"))["malachite.margin"] !== "zen")
+      await new Promise((r) => setTimeout(r, 100));
+    assert.equal(JSON.parse(fs.readFileSync(file, "utf8"))["malachite.margin"], "zen");
+    await pick("Fill", "100%");
+    await pick("Normal", "760px");
+  } finally {
+    await close();
   }
 });

@@ -21,6 +21,7 @@ import {
   writeStored,
 } from "@paperboatlab/ui";
 import { DocStates, editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
+import { normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
 import type { FileEntry } from "@paperboatlab/ui/files";
 import {
   baseName,
@@ -123,6 +124,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const filesOrder: FilesOrder = shared["malachite.files.order"] === "name" ? "name" : "contents",
     setFilesOrder = (v: FilesOrder) => set("malachite.files.order", v);
   const noteSize = noteSizeKeys(Number(shared["malachite.noteSize"]), (n) => set("malachite.noteSize", n)); // the note text's size (the status bar's − 100 % +, Ctrl = and Ctrl -)
+  // Settings › Malachite › Margin (malachite#397): the note column's width, the same presets the reader draws
+  // (Settings › Hub › Reader › Margin), as the bay's --note-doc-max
+  const noteDocMax = READER_MARGINS.find((m) => m.value === normalizeReaderMargin(shared["malachite.margin"]))!.max;
   // a note's text always wraps, at the note text's size
   const prose = useMemo(
     () => ({
@@ -819,6 +823,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     noteExt,
                     noteKeys,
                     noteMenu,
+                    noteDocMax,
                     noteSize,
                     openApp,
                     own,

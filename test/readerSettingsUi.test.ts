@@ -1,5 +1,5 @@
-// Settings › Hub › Reader in the page: Title, Icon, Start and Other pages write .malachite/reader.toml, a key back
-// at its default leaves it, and an icon that isn't square says so under its row.
+// Settings › Hub › Reader in the page: Title, Icon, Start, Other pages and Margin write .malachite/reader.toml, a key
+// back at its default leaves it, and an icon that isn't square says so under its row. Margin sets the reader's column.
 // Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -20,7 +20,7 @@ const png = (w: number, h: number) => {
   return b;
 };
 
-test("Settings › Hub › Reader: the four rows write reader.toml; a picture that isn't square says so", {
+test("Settings › Hub › Reader: the five rows write reader.toml; a picture that isn't square says so", {
   skip,
   timeout: 60_000,
 }, async () => {
@@ -62,12 +62,18 @@ test("Settings › Hub › Reader: the four rows write reader.toml; a picture th
       await page.locator(".select-menu .menu-item", { hasText: option }).click(); // in a portal, as create.test.ts
     };
 
-    // the defaults: no file, the reader's own title as the well's hint, Malachite's mark, index.md, Listed
+    // the defaults: no file, the reader's own title as the well's hint, Malachite's mark, index.md, Listed, Normal
     assert.equal(await pane.getByLabel("Title").inputValue(), "");
     assert.equal(await pane.getByLabel("Title").getAttribute("placeholder"), "Malachite reader");
     assert.match(await row("Icon").innerText(), /Malachite's mark/);
     assert.match(await row("Start").innerText(), /index\.md/);
     assert.equal(await pane.getByRole("radio", { name: "Listed" }).getAttribute("aria-checked"), "true");
+    assert.equal(await pane.getByRole("radio", { name: "Normal" }).getAttribute("aria-checked"), "true");
+    assert.deepEqual(
+      await row("Margin").getByRole("radio").allInnerTexts(),
+      ["Zen", "Normal", "Fill"],
+      "the same three presets as Settings › Malachite › Margin",
+    );
     assert.ok(!fs.existsSync(file));
 
     await pane.getByLabel("Title").fill("Simplicial user guide");
@@ -85,8 +91,12 @@ test("Settings › Hub › Reader: the four rows write reader.toml; a picture th
     await choose("Start", "guide/start.md");
     await pane.getByRole("radio", { name: "Hidden" }).click();
     await waitForFile(file, (t) => /^start = "guide\/start\.md"$/m.test(t) && /^other_pages = "hidden"$/m.test(t));
+    await pane.getByRole("radio", { name: "Zen" }).click();
+    await waitForFile(file, (t) => /^margin = "zen"$/m.test(t));
 
     // back to the defaults: each line leaves the file, and the file goes with the last
+    await pane.getByRole("radio", { name: "Normal" }).click();
+    await waitForFile(file, (t) => !/margin/.test(t));
     await pane.getByRole("radio", { name: "Listed" }).click();
     await waitForFile(file, (t) => !/other_pages/.test(t));
     await choose("Start", "index.md");
@@ -97,6 +107,68 @@ test("Settings › Hub › Reader: the four rows write reader.toml; a picture th
     await pane.getByLabel("Title").press("Enter");
     for (let i = 0; i < 80 && fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 100));
     assert.ok(!fs.existsSync(file), "only defaults: no reader.toml");
+  } finally {
+    await close();
+  }
+});
+
+test("Settings › Hub › Reader › Margin: the reader's column, 24 px beside it, 8 px on a phone", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("malachite-readermargin-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_readermargin", name: "Guide hub" });
+  fs.writeFileSync(path.join(hub, "index.md"), "# Guide\n\nSome text.\n");
+  const bin = path.join(tmp, "paperboat-standin");
+  fs.writeFileSync(bin, "#!/bin/sh\necho '[]'\n", { mode: 0o755 }); // the hub asks for no packages
+  const file = path.join(hub, ".malachite", "reader.toml");
+  const { browser, url, close } = await startApp(hub, { tmp, bin });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    const look = () =>
+      page.locator(".doc.reader-doc").evaluate((el) => {
+        const s = getComputedStyle(el);
+        return [s.maxWidth, s.paddingLeft, s.paddingRight];
+      });
+    const reader = async () => {
+      await page.goto(`${url}reader/`);
+      await page.locator(".doc.reader-doc").getByRole("heading", { name: "Guide", level: 1 }).waitFor({
+        timeout: 10_000,
+      });
+    };
+
+    // no reader.toml: Normal, the 760 px column with the web docs' 24 px gutter
+    await reader();
+    assert.deepEqual(await look(), ["760px", "24px", "24px"]);
+
+    // the hub's reader.toml wins in the reader: Zen, then Fill
+    fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+    fs.writeFileSync(file, 'margin = "zen"\n');
+    await reader();
+    assert.deepEqual(await look(), ["580px", "24px", "24px"]);
+    fs.writeFileSync(file, 'margin = "wide"\n');
+    await reader();
+    assert.deepEqual(await look(), ["760px", "24px", "24px"], "a value that isn't a preset: Normal");
+
+    // set in the pane, the reader follows at once
+    await page.goto(url);
+    await page.waitForFunction(() => document.title.startsWith("Guide hub"), null, { timeout: 10_000 });
+    await page.keyboard.press("Control+,");
+    await page
+      .getByRole("button", { name: "Hub", exact: true })
+      .or(page.getByRole("tab", { name: "Hub" }))
+      .first()
+      .click();
+    const pane = page.locator(".settings-section").filter({ has: page.getByRole("heading", { name: "Reader" }) });
+    await pane.waitFor({ timeout: 10_000 });
+    await pane.getByRole("radio", { name: "Fill" }).click();
+    await waitForFile(file, (t) => /^margin = "fill"$/m.test(t));
+    await reader();
+    assert.deepEqual(await look(), ["100%", "24px", "24px"]);
+
+    // a phone: 8 px beside the text, whatever the column's width
+    await page.setViewportSize({ width: 420, height: 800 });
+    assert.deepEqual(await look(), ["100%", "8px", "8px"]);
   } finally {
     await close();
   }

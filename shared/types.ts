@@ -85,7 +85,7 @@ export type StationInfo = {
 export type Made = { name: string; version: string; folder: string; shown: string };
 
 /** A key of `.malachite/reader.toml`, how Malachite reader shows the hub. */
-export type ReaderKey = "title" | "icon" | "start" | "other_pages";
+export type ReaderKey = "title" | "icon" | "start" | "other_pages" | "margin";
 /** The hub's reader settings (`GET /api/reader/conf`, server/readerConf.ts). */
 export type ReaderConf = {
   /** The bar's name: the hub's own, else "Malachite reader". */
@@ -98,6 +98,9 @@ export type ReaderConf = {
   start: string;
   /** The notes in no toctree: listed apart under Other pages, or hidden. */
   other_pages: "listed" | "hidden";
+  /** The note column's margin (malachite#397): "zen", "normal" (the default) or "fill"; anything else reads as
+   *  "normal". */
+  margin: "zen" | "normal" | "fill";
   /** Each key as reader.toml writes it, "" when it isn't there: Settings › Hub › Reader's rows. */
   written: Record<ReaderKey, string>;
   /** A key that reads as its default, and why (the pane says so). */

@@ -48,18 +48,19 @@ test("no reader.toml: the defaults, and nothing wrong", () => {
     icon: null,
     start: "index.md",
     other_pages: "listed",
-    written: { title: "", icon: "", start: "", other_pages: "" },
+    margin: "normal",
+    written: { title: "", icon: "", start: "", other_pages: "", margin: "" },
     wrong: {},
   });
 });
 
-test("each key, as written: the hub's title and icon, another start, other pages hidden", () => {
+test("each key, as written: the hub's title and icon, another start, other pages hidden, the Zen margin", () => {
   const hub = hubWith({
     "index.md": "# Guide\n",
     "guide/start.md": "# Start\n",
     "assets/mark.png": png(64, 64),
     ".malachite/reader.toml":
-      '# mine\ntitle = "Simplicial user guide"  # the bar\nicon = \'assets/mark.png\'\nstart = "guide/start.md"\nother_pages = "hidden"\n',
+      '# mine\ntitle = "Simplicial user guide"  # the bar\nicon = \'assets/mark.png\'\nstart = "guide/start.md"\nother_pages = "hidden"\nmargin = "zen"\n',
   });
   const c = readerConf(hub, notesOf(hub));
   assert.equal(c.title, "Simplicial user guide");
@@ -67,6 +68,7 @@ test("each key, as written: the hub's title and icon, another start, other pages
   assert.equal(c.icon, "assets/mark.png");
   assert.equal(c.start, "guide/start.md");
   assert.equal(c.other_pages, "hidden");
+  assert.equal(c.margin, "zen");
   assert.deepEqual(c.wrong, {});
 });
 
@@ -102,6 +104,44 @@ test("wrong values read as their defaults, and say why", () => {
   // no index.md and no file: the default start says so too
   fs.rmSync(readerFile(hub.root));
   assert.equal(readerConf(hub, notesOf(hub)).wrong.start?.detail, "the reader opens on a.md, the first note by path");
+});
+
+test("margin: Zen, Normal or Fill; anything else reads and is written as Normal", () => {
+  const hub = hubWith({ "index.md": "# Guide\n" });
+  assert.equal(readerConf(hub, notesOf(hub)).margin, "normal", "no file: Normal");
+  for (const [written, margin] of [
+    ["zen", "zen"],
+    ["normal", "normal"],
+    ["fill", "fill"],
+    ["wide", "normal"],
+    ["", "normal"],
+  ]) {
+    fs.writeFileSync(readerFile(hub.root), `margin = "${written}"\n`);
+    const c = readerConf(hub, notesOf(hub));
+    assert.equal(c.margin, margin, written);
+    assert.equal(c.written.margin, written, "the file's own text, for the pane");
+    assert.deepEqual(c.wrong, {});
+  }
+  fs.writeFileSync(readerFile(hub.root), "margin = 3\n");
+  const notText = readerConf(hub, notesOf(hub));
+  assert.equal(notText.margin, "normal");
+  assert.equal(notText.wrong.margin?.id, "malachite.msg.reader-not-text");
+
+  // set from the pane: the preset in its place; back at Normal (or an unknown value) the line leaves
+  fs.rmSync(readerFile(hub.root));
+  setReader(hub, "margin", " zen ");
+  assert.match(read(hub), /^margin = "zen"$/m);
+  assert.equal(readerConf(hub, notesOf(hub)).margin, "zen");
+  setReader(hub, "margin", "fill");
+  assert.match(read(hub), /^margin = "fill"$/m);
+  setReader(hub, "margin", "wide");
+  assert.ok(!fs.existsSync(readerFile(hub.root)), "an unknown value is Normal: the key goes, and the file with it");
+  const log = hub.events(50).filter((e) => "action" in e && e.action === "hub.reader");
+  assert.deepEqual(
+    [...log].reverse().map((e) => ("details" in e ? e.details?.to : undefined)), // newest first
+    ["zen", "fill", "normal"],
+    "one event a change",
+  );
 });
 
 test("pictures' sizes: PNG, GIF, JPEG, WebP, SVG", () => {
@@ -156,7 +196,13 @@ test("setReader: checked, written, logged; the file goes when all are defaults",
   const hub = hubWith({ "index.md": "# Guide\n", "img/m.png": png(8, 8) });
   setReader(hub, "title", "  My guide ");
   setReader(hub, "icon", "/img/m.png");
-  assert.deepEqual(readerValues(read(hub)), { title: "My guide", icon: "img/m.png", start: "", other_pages: "" });
+  assert.deepEqual(readerValues(read(hub)), {
+    title: "My guide",
+    icon: "img/m.png",
+    start: "",
+    other_pages: "",
+    margin: "",
+  });
   setReader(hub, "start", "index.md");
   assert.doesNotMatch(read(hub), /start/, "the default isn't written");
   assert.throws(() => setReader(hub, "colour", "red"), /not a reader setting/);
@@ -222,6 +268,10 @@ test("routes: GET /api/reader/conf, POST /api/hub/reader and its refusals", asyn
     assert.equal(bad.status, 400);
     assert.equal(bad.json.id, "malachite.msg.not-a-reader-setting");
     assert.equal((await call("POST", "/api/hub/reader", { key: "other_pages", value: "x" })).status, 400);
+    const m = await call("POST", "/api/hub/reader", { key: "margin", value: "fill" });
+    assert.equal(m.status, 200, JSON.stringify(m.json));
+    assert.equal(m.json.margin, "fill");
+    assert.match(read(hub), /^margin = "fill"$/m);
   } finally {
     server.close();
   }

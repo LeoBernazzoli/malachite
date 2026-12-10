@@ -364,6 +364,14 @@ Edit source alike; a click on the size puts it back to 100 %. The keys are :kbd:
 :kbd:`Ctrl -` and :kbd:`Ctrl 0`. Only the note's text changes: the rest of the window keeps its size.
 The size is kept in ``settings.json`` (``malachite.noteSize``), so every window has it.
 
+Margin
+------
+
+From 0.5.0, **Settings › Malachite › Margin** sets the width of the note's column: **Zen** (a narrow, calm column),
+**Normal** (today's column) or **Fill** (the column takes the pane). It changes the column only: the text's size is
+the one Text size, above, gives. The choice is kept in ``settings.json`` (``malachite.margin``), so every window has
+it, and Malachite reader has the same three presets for each hub (Settings › Hub › Reader › Margin, :doc:`reader`).
+
 Views
 -----
 

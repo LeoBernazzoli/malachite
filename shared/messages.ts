@@ -1318,9 +1318,10 @@ export const MESSAGES = msg([
     id: "malachite.msg.not-a-reader-setting",
     level: "error",
     from: "server",
-    title: "{key} is not a reader setting (title, icon, start, other_pages)",
+    title: "{key} is not a reader setting (title, icon, start, other_pages, margin)",
     params: { key: "what was asked" },
-    meaning: "A hub's reader.toml has four settings: the bar's title and icon, the start note and the other pages.",
+    meaning:
+      "A hub's reader.toml has five settings: the bar's title and icon, the start note, the other pages and the margin.",
     fix: "Use one of them, in Settings › Hub › Reader or with paperboat hub config.",
   },
   {

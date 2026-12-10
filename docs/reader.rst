@@ -42,6 +42,10 @@ The window
   that isn't a note opens it in a new tab.
 - **On this page**, at the right: the page's headings, the one being read in ink; a click scrolls to
   it.
+- **The margin**: from 0.5.0, the width of the page's column: **Zen** (a narrow, calm column), **Normal** (today's)
+  or **Fill** (the column takes the pane). Settings › Hub › Reader › Margin sets it, and the hub keeps it in
+  ``.malachite/reader.toml`` (``margin = "zen"``, ``"normal"`` or ``"fill"``); a hub that names none, or anything
+  else, reads as Normal. The text keeps 24 px beside it, and 8 px on a narrow page.
 
 **Search** (Ctrl K, or the Search key) finds pages by their titles and headings, then by the words in
 them.
@@ -330,8 +334,9 @@ On a website
 
 A hub exported as a site (Ctrl K › Export hub as a site) is a folder of pages that read without script, and its
 ``reader.js`` draws the reader over them: the contents, search, the narrow fit, and moving between pages without a
-reload. To show the reader inside a page of your own website, load ``reader.js`` from the export's folder and put a
-``<malachite-reader>`` element where it goes:
+reload. The hub's Margin (The window, above) is written into each page, so the exported pages have the same column
+without script as with it. To show the reader inside a page of your own website, load ``reader.js`` from the export's
+folder and put a ``<malachite-reader>`` element where it goes:
 
 .. code-block:: html
 

@@ -7,6 +7,7 @@
 // banner on a next build, and search across guides from the site's merged search, whose results link out.
 import {
   type GuideHit,
+  normalizeReaderMargin,
   placeOf,
   Reader,
   type ReaderDocs,
@@ -202,6 +203,9 @@ export function SiteReader({
     return () => removeEventListener("popstate", back);
   }, [mode, root]);
   const own = opts.title ?? file.title;
+  // the hub's Margin (reader.toml), as the export's contents.json carries it (server/site.ts): the Reader sets the
+  // column's variables on its own root, which is what reaches the note inside <malachite-reader>'s shadow root
+  const margin = normalizeReaderMargin((file as BookContents & { margin?: unknown }).margin);
   const name = own ?? "Malachite reader";
   useEffect(() => {
     if (!page || page.id !== shown) return;
@@ -329,6 +333,7 @@ export function SiteReader({
           width={width}
           help={HELP.reader}
           docs={docs}
+          margin={margin}
         >
           {note}
         </Reader>
