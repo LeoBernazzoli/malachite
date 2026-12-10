@@ -577,6 +577,8 @@ export function BlockEditor({
     if (say) setGridSay(say);
   }, [say]);
   const kindsRef = useRef<BlockKind[]>([]); // what '/' offers now: the Note menu's Insert … makes one by its id
+  // the backticks typed one after another at the caret: '```' at the start of an empty paragraph is a code block
+  const ticks = useRef(0);
   const choosing = useRef(false); // a Create on its way: the picker has closed, the block waits for the file
   const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
   const [slots, setSlots] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
@@ -679,8 +681,14 @@ export function BlockEditor({
         role: "textbox",
         "aria-multiline": "true",
       }),
-      handleTextInput(v, from, _to, text) {
+      // a key that isn't a character ends a run of backticks (a fence is typed one after another)
+      handleKeyDown(_v, e) {
+        if (e.key.length !== 1) ticks.current = 0;
+        return false;
+      },
+      handleTextInput(v, from, to, text) {
         if (readOnly) return false;
+        if (text !== "`") ticks.current = 0; // a run of backticks ends
         // at the gap cursor: a line there, the text typed in it ('/', '$' and '[[' as on any line); on a block an
         // arrow selected (an embed, a diagram): a line after it, never in its place (QA 0.4.0 N2)
         const sel = v.state.selection,
@@ -689,19 +697,51 @@ export function BlockEditor({
           if (block) from = sel.to;
           const tr = v.state.tr.insert(from, schema.nodes.paragraph.create());
           v.dispatch(tr.setSelection(TextSelection.create(tr.doc, ++from)));
-          if (!"/$[".includes(text)) {
+          if (!"/$[`".includes(text)) {
             v.dispatch(v.state.tr.insertText(text).scrollIntoView());
             return true;
           }
         }
-        if (!"/$[".includes(text)) return false;
+        if (!"/$[`".includes(text)) return false;
         const $from = v.state.doc.resolve(from),
           before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
-        if (
-          $from.parent.type.spec.code ||
-          v.state.storedMarks?.some((m) => m.type.spec.code) ||
-          $from.marks().some((m) => m.type.spec.code)
-        )
+        // '`': an inline code span (the code mark), as the '$' and the '[[' are: the text typed after the first
+        // backtick is code, the second one ends it and the text after that is plain again
+        if (text === "`") {
+          if ($from.parent.type.spec.code) return false; // in a snippet: as typed
+          if (/\\$/.test(before)) return false; // an escaped one: as typed
+          const codeType = schema.marks.code,
+            code = codeType.create(),
+            after = $from.nodeAfter,
+            // the marks the text typed here gets: the ones stored by the opening backtick, else the ones at the caret
+            activeMarks = v.state.storedMarks ?? $from.marks(),
+            // in a code span, at its end (not in the middle of one: that backtick is the text's)
+            inCode =
+              activeMarks.some((m) => m.type === codeType) && !(after && after.marks.some((m) => m.type === codeType));
+          // '```' at the start of an empty paragraph: a code block, as the '/' menu's Code block makes one
+          // (the second backtick closed an empty span: this third one is the fence's)
+          if (!$from.parent.content.size && ticks.current === 2) {
+            ticks.current = 0;
+            insertSnippet(v, "");
+            return true;
+          }
+          if (inCode) {
+            // the span ends: the text after it is plain again; on an empty line that was its second backtick
+            ticks.current = !$from.parent.content.size && ticks.current === 1 ? 2 : 0;
+            v.dispatch(v.state.tr.removeStoredMark(code));
+            return true;
+          }
+          ticks.current = !$from.parent.content.size ? ticks.current + 1 : 1;
+          // the opening one: the text typed after it is code (a selection: it becomes the code span)
+          if (!v.state.selection.empty) {
+            const tr = v.state.tr.addMark(from, to, code);
+            v.dispatch(tr.setSelection(TextSelection.create(tr.doc, to)).removeStoredMark(code));
+            return true;
+          }
+          v.dispatch(v.state.tr.addStoredMark(code));
+          return true;
+        }
+        if ($from.parent.type.spec.code || (v.state.storedMarks ?? $from.marks()).some((m) => m.type.spec.code))
           return false; // in code or an equation: as typed
         // '$' (not escaped, not a second one): the formula's popover, the '$' not typed
         if (text === "$") {
@@ -755,6 +795,7 @@ export function BlockEditor({
           v.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos ?? null,
         ),
       dispatchTransaction(tr) {
+        if (tr.selectionSet) ticks.current = 0; // the caret moved: a run of backticks ends
         const was = view.state.doc,
           next = view.state.apply(tr);
         view.updateState(next);

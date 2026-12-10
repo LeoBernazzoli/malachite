@@ -16,6 +16,16 @@ A note opens in Blocks: drawn as it reads and edited in place, with no Markdown 
 source** (also in :kbd:`Ctrl K`) shows its Markdown as text, and **Back to the note** returns to Blocks. Settings ›
 Malachite › Notes says so.
 
+**Inline code.** Type a backtick (\`) and the text after it is code, as the file writes it; the backticks
+themselves never show. A second backtick ends the span and the text after that is plain again.
+
+.. code-block:: markdown
+
+   The level is `code` here.
+
+Three backticks (\`\`\`) at the start of an empty line make a code block, a snippet with its language in the
+field above it.
+
 Undo and redo
 -------------
 
