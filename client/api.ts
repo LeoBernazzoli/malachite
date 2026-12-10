@@ -17,18 +17,21 @@ import type {
   Entry,
   Item,
   Lang,
+  LinkImpact,
+  LinksRewritten,
   Made,
   Output,
   Props,
   ReaderConf,
   ReaderKey,
   Run,
+  StaleLinks,
   StationInfo,
   Trashed,
   VersionDiffResponse,
 } from "../shared/types.ts";
 
-export type { Cell, Entry, Item, Lang, Made, Output, Props, Run, Trashed };
+export type { Cell, Entry, Item, Lang, Made, Output, Props, Run, StaleLinks, Trashed };
 /** A hub's packages as it opens (server/hubPackages.ts's Opened). */
 export type HubPackages = {
   hub: string;
@@ -235,13 +238,22 @@ export const api = {
   createFrom: (dir: string, title: string, template: { name: string; file: string }) =>
     call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, template }),
   folder: (p: string) => call<{ path: string; expect?: Stamp }>("POST", "/api/folder", { path: p }),
-  /** `expect` and `undone`: undo in Files (fileOps). What the move carried (a note's diagrams) comes back. */
+  /** `expect` and `undone`: undo in Files (fileOps). What the move carried (a note's diagrams) and the links it
+   *  rewrote (`links`: what named the file now names it where it is) come back. */
   move: (from: string, to: string, expect?: Stamp, undone = false) =>
     call<{
       expect: Stamp;
       changed: boolean;
       carried: { moved: { from: string; to: string }[]; copied: { path: string }[] };
+      links: LinksRewritten;
     }>("POST", "/api/move", { from, to, expect, undone }),
+  /** What renaming `path` would rewrite now, and the links that still name it by an old name (renamed outside
+   *  Malachite); without one, the latter for the whole hub. */
+  linkImpact: (p?: string) => call<LinkImpact>("GET", `/api/link-impact${p ? `?path=${q(p)}` : ""}`),
+  /** Rewrite links to this note: the file is at `to`, and links that still name `from` are written to name `to`.
+   *  `undo` takes that back. */
+  rewriteLinks: (from: string, to: string, undo = false) =>
+    call<{ links: LinksRewritten }>("POST", "/api/rewrite-links", { from, to, undo }),
   /** `prune`: folders made for it, removed after it while empty (undo of a linked file's create). */
   trash: (p: string, expect?: Stamp, prune: string[] = [], undone = false) =>
     call<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect, prune, undone }),

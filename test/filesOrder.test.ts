@@ -1,8 +1,9 @@
 // Files in contents order (malachite#378), in the page: the tree as the hub's toctrees order it, a dashed row for a
 // line to no note and its fixes (each an edit of the index note, with Undo), the Contents card's fixes, a drop between
-// rows moving a line, a file dropped onto a folder taking its line along, Rename…'s prompt, and the sort key's By
-// name. Needs the built page and a Chrome, as previewTabs.test.ts. By name is a settings write (`paperboat settings set`):
-// the stand-in CLI takes it, so the pick stays without a paperboat installed (CI has none; a write that fails reverts it).
+// rows moving a line, a file dropped onto a folder taking its line along, Rename… rewriting the line (malachite#327,
+// with Undo), and the sort key's By name. Needs the built page and a Chrome, as previewTabs.test.ts. By name is a
+// settings write (`paperboat settings set`): the stand-in CLI takes it, so the pick stays without a paperboat
+// installed (CI has none; a write that fails reverts it).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -103,17 +104,32 @@ test("Files in contents order: the order, a dashed row's fixes with Undo, the ca
     assert.ok(fs.existsSync(at("stations/first-run.md")));
     assert.equal(read("getting-started/index.md"), toc("Getting started", ["install"]));
 
-    // Rename… on a listed note asks to change its line too
+    // Rename… on a listed note rewrites its line in the index note itself (malachite#327): nothing asks about it again
     await row("what-a-station-is.md").click({ button: "right" });
     await page.getByRole("menuitem", { name: /^Rename/ }).click();
     const name = page.getByRole("dialog").locator("input");
     await name.fill("stations/stations-explained.md");
     await name.press("Enter");
-    await page.getByRole("dialog", { name: /Change the line in stations\/index.md too/ }).waitFor();
-    await page.getByRole("button", { name: "Change the line" }).click();
     await waitForFile(
       at("stations/index.md"),
       toc("Stations", ["placing-blocks", "scratch-notes", "stations-explained", "first-run"]),
+    );
+    assert.ok(fs.existsSync(at("stations/stations-explained.md")));
+    // Undo (the rename's toast) takes the note and its line back together
+    await page
+      .locator(".toast", { hasText: "Renamed what-a-station-is.md to stations-explained.md" })
+      .getByRole("button", { name: "Undo" })
+      .click();
+    await waitForFile(
+      at("stations/index.md"),
+      toc("Stations", ["placing-blocks", "scratch-notes", "what-a-station-is", "first-run"]),
+    );
+    assert.ok(fs.existsSync(at("stations/what-a-station-is.md")));
+    assert.ok(!fs.existsSync(at("stations/stations-explained.md")));
+    assert.equal(
+      await page.getByRole("dialog", { name: /Change the line in stations\/index.md too/ }).count(),
+      0,
+      "no second question: the rename rewrote the line",
     );
 
     // By name: no dashed rows, folders then files

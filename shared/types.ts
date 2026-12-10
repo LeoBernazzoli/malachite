@@ -35,6 +35,18 @@ export type Item = {
   labels?: string[]; // a .diagram.svg's: the text of its shapes and arrows
 };
 
+/** What a rename or move rewrote: the notes whose `[[…]]`, `![[…]]` and toctree links now name the file where it
+ *  is, how many links that was, and the sealed notes left as they are (their links still name the old place). */
+export type LinksRewritten = { notes: string[]; links: number; sealed: string[] };
+
+/** Links that still name a file by a name it had before it was renamed outside Malachite: `path` is where the file
+ *  is now, `from` the old path, and how many links in how many notes `POST /api/rewrite-links` would rewrite. */
+export type StaleLinks = { path: string; from: string; links: number; notes: number };
+
+/** `GET /api/link-impact`: what renaming `path` would rewrite now (nothing without one), and the stale links that
+ *  name it by an old name (for the whole hub without a path). */
+export type LinkImpact = { links: number; notes: number; sealed: string[]; stale: StaleLinks[] };
+
 /** A cell of a note. `file`: a run card, a `.jl` or `.py` file the note embeds (`![[models/step.jl]]`): its code is
  *  the file's, `mtime` when the file last changed; `big`: its size, when it is too big to run in a note (no code then). */
 export type Cell = {

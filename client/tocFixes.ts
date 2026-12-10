@@ -195,14 +195,17 @@ export function tocFixes(o: TocFixesOf) {
     return items;
   };
 
-  /** Where a row's note is listed: the note whose toctree lists it and that line's place, as the text is now. */
-  const placeOf = async (path: string): Promise<{ note: string; at: number; text: string } | null> => {
-    const note = listedIn(contents, path);
-    if (!note) return null;
+  /** Where `path` is listed in `note`'s toctree, as the note's text is now (a move rewrites its lines). */
+  const placeIn = async (note: string, path: string): Promise<{ note: string; at: number; text: string } | null> => {
     if (draft.current?.path === note) await flush.current();
     const text = await api.text(note);
     const at = lineFor(text, note, path);
     return at < 0 ? null : { note, at, text };
+  };
+  /** Where a row's note is listed: the note whose toctree lists it (the page's contents) and that line's place. */
+  const placeOf = async (path: string) => {
+    const note = listedIn(contents, path);
+    return note ? placeIn(note, path) : null;
   };
   /** The note that places a row: a file's own, a folder's first listed note. */
   const noteOf = (e: FileEntry): string | null => {
@@ -234,9 +237,17 @@ export function tocFixes(o: TocFixesOf) {
       if (!(await move(source.path, to))) return;
       path = to + path.slice(source.path.length);
     }
+    // its line as the move left it (the move rewrites it to name the file where it is now); else as it was
+    const now = from ? await placeIn(from.note, path) : null;
     const t = path === was ? targetFor(path, resolve) : movedTarget(was, path);
     const own = from ? from.text.split("\n")[lineAt(from.text, from.at)] : undefined;
-    const words = own === undefined ? line(t) : path === was ? own : own.replace(/\[\[[^\]|#]+/, `[[${t}`);
+    const words = now
+      ? now.text.split("\n")[lineAt(now.text, now.at)]
+      : own === undefined
+        ? line(t)
+        : path === was
+          ? own
+          : own.replace(/\[\[[^\]|#]+/, `[[${t}`);
     const changes: Change[] =
       from && from.note === target.note
         ? [{ note: target.note, change: (t) => moveLine(t, from.at, target.at, side) }]
@@ -254,37 +265,37 @@ export function tocFixes(o: TocFixesOf) {
     );
   };
 
-  /** After a drop onto a folder (the file moved): its line follows, to the end of that folder's index note's toctree,
-   *  or, when the folder has none in the contents, it names the note where it is now. */
+  /** After a drop onto a folder (the file moved, and the move rewrote its line to name it where it is): its line
+   *  follows, to the end of that folder's index note's toctree. */
   const followed = async (from: string, to: string) => {
-    if (!/\.md$/i.test(from) || !contents) return;
-    const was = await placeOf(from);
+    if (!contents) return;
+    // the note that listed it before the move (the page's contents are from before it)
+    const note = listedIn(contents, from);
+    if (!note) return;
+    const was = await placeIn(note, to);
     if (!was) return;
     const dir = dirOf(to);
     const index = contents.order.find((p) => p.toLowerCase() === `${dir ? `${dir}/` : ""}index.md`) ?? null;
-    const t = movedTarget(from, to),
-      words = was.text
-        .split("\n")
-        [lineAt(was.text, was.at)].replace(/\[\[[^\]|#]+/, `[[${t}`)
-        .trim();
-    if (!index || index === was.note || index === to)
-      return void edit(
-        [{ note: was.note, change: (x) => setTarget(x, was.at, t) }],
-        toast("malachite.msg.toc-line-changed", { note: was.note, was: line(baseOf(from)), now: line(t) }),
-      );
-    await edit(
+    // nothing to follow: the line names the note where it is now
+    if (!index || index === note || index === to) return;
+    const words = was.text.split("\n")[lineAt(was.text, was.at)].trim();
+    // (a `void` return, as the tree's drag expects of this: it chains the move's promise on it)
+    return void (await edit(
       [
-        { note: was.note, change: (x) => removeLine(x, was.at) },
+        { note, change: (x) => removeLine(x, was.at) },
         { note: index, change: (x) => appendLine(x, words) },
       ],
       toast("malachite.msg.toc-line-moved", { note: index, line: words }),
-    );
+    ));
   };
 
-  /** Renaming a note a toctree lists: asks to change its line too. */
+  /** Renaming a note a toctree lists: the move rewrites its line (malachite#327). A line it left naming the old
+   *  place (one the server couldn't tell named the note) is offered here. */
   const renamed = async (from: string, to: string) => {
-    if (locked || !/\.md$/i.test(from) || !/\.md$/i.test(to)) return;
-    const was = await placeOf(from);
+    if (locked || !/\.md$/i.test(from) || !/\.md$/i.test(to) || !contents) return;
+    const note = listedIn(contents, from);
+    if (!note || (await placeIn(note, to))) return; // the line names the note where it is now: nothing to ask
+    const was = await placeIn(note, from);
     if (!was) return;
     const t = movedTarget(from, to);
     const words = toctreeTarget(was.text, was.at);

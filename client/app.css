@@ -85,6 +85,15 @@ body { background: var(--surface-ground); color: var(--text); font: var(--size-s
 a.wl, .wl { color: var(--file-malachite); font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--file-malachite) 35%, transparent); text-underline-offset: 3px; cursor: pointer; transition: text-decoration-color var(--motion); }
 a.wl:hover, .wl:hover { text-decoration-color: var(--file-malachite); }
 a.wl.miss, .wl.miss { color: var(--text-muted); text-decoration-style: dashed; }
+/* a link's or embed's ⋯ (ActionKey), on hover: Open, Rename…, Copy link, Edit, Move to trash (editor/BlockEditor.tsx, embedBlock.ts) */
+.pm-doc .pm-lacts, .pm-doc .pm-eacts { display: none; }
+.pm-doc .cm-lp-wiki:hover .pm-lacts, .pm-doc .pm-embed-link:hover .pm-lacts, .pm-doc .pm-lacts:focus-within, .pm-doc .pm-lacts.open { display: inline-flex; vertical-align: middle; margin-left: 2px; }
+.pm-doc .pm-embed, .pm-doc .pm-inline-embed { position: relative; }
+.pm-doc .pm-eacts { position: absolute; top: 4px; right: 4px; z-index: 2; }
+.pm-doc .pm-embed:hover .pm-eacts, .pm-doc .pm-inline-embed:hover .pm-eacts, .pm-doc .pm-eacts:focus-within, .pm-doc .pm-eacts.open { display: inline-flex; }
+/* a card that draws its own ⋯ in its header (a run card, a flow card): the embed's would sit on top of it, so it
+   isn't drawn there; the embed's menu is still at a right-click */
+.pm-doc .pm-embed:has(.chd [aria-haspopup="menu"]) > .pm-eacts { display: none; }
 .embed-card { display: flex; flex-direction: column; gap: 2px; margin: 10px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); cursor: pointer; }
 .embed-card b { font: 500 var(--size-xs) var(--font-mono); } .embed-card small { color: var(--text-muted); font-size: var(--size-2xs); }
 .props { font-size: var(--size-sm); display: grid; grid-template-columns: 128px 1fr; gap: 2px 12px; padding: 4px 0 12px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }

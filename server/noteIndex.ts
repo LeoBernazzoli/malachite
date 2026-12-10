@@ -3,6 +3,8 @@
 // until those apps publish an index manifest: Malachite never parses a format it does not own.
 import fs from "node:fs";
 import path from "node:path";
+import { fenceAt } from "../shared/cells.ts";
+import { split } from "../shared/frontmatter.ts";
 import { diagramLinks, parse } from "./note.ts";
 import type { Hub } from "./hub.ts";
 import type { Item } from "../shared/types.ts";
@@ -171,29 +173,7 @@ export class Index {
 
   /** `[[x]]` to a file: a hub path, a note's name (case-insensitive), or any file's name with its extension. */
   resolve(link: string, from = ""): string | null {
-    const l = link.replace(/\\/g, "/").replace(/^\.?\//, "");
-    if (this.items.has(l)) return l;
-    if (this.items.has(`${l}.md`)) return `${l}.md`;
-    const rel = path.posix.normalize(path.posix.join(path.posix.dirname(from), l));
-    if (this.items.has(rel)) return rel;
-    if (this.items.has(`${rel}.md`)) return `${rel}.md`;
-    const low = l.toLowerCase();
-    let best: string | null = null;
-    // every match has the link's last part as its name or file name: only those are looked at
-    for (const p of this.named.get(low.slice(low.lastIndexOf("/") + 1)) ?? []) {
-      const it = this.all.get(p)!,
-        base = path.posix.basename(it.path).toLowerCase();
-      if (
-        it.name.toLowerCase() === low ||
-        base === low ||
-        it.path.toLowerCase().endsWith(`/${low}`) ||
-        it.path.toLowerCase().endsWith(`/${low}.md`)
-      ) {
-        // the nearest one to the linking note wins (as Obsidian does)
-        if (!best || shared(it.path, from) > shared(best, from)) best = it.path;
-      }
-    }
-    return best;
+    return resolveIn((p) => this.items.has(p), this.named, link, from);
   }
 
   links(rel: string): Resolved[] {
@@ -241,3 +221,101 @@ const shared = (a: string, b: string) => {
   while (n < x.length && x[n] === y[n]) n++;
   return n;
 };
+
+/** `[[x]]` to a file among some: a hub path, a note's name (case-insensitive), or any file's name with its extension.
+ *  `has`: is this path one of them; `named`: a lower-cased name or file name to the paths that have it (every match
+ *  has the link's last part as its name or file name: only those are looked at). The nearest to the linking note
+ *  `from` wins (as Obsidian does). */
+function resolveIn(
+  has: (p: string) => boolean,
+  named: ReadonlyMap<string, ReadonlySet<string>>,
+  link: string,
+  from = "",
+): string | null {
+  const l = link.replace(/\\/g, "/").replace(/^\.?\//, "");
+  if (has(l)) return l;
+  if (has(`${l}.md`)) return `${l}.md`;
+  const rel = path.posix.normalize(path.posix.join(path.posix.dirname(from), l));
+  if (has(rel)) return rel;
+  if (has(`${rel}.md`)) return `${rel}.md`;
+  const low = l.toLowerCase();
+  let best: string | null = null;
+  for (const p of named.get(low.slice(low.lastIndexOf("/") + 1)) ?? []) {
+    const base = path.posix.basename(p).toLowerCase();
+    if (
+      base.replace(/\.md$/i, "") === low ||
+      base === low ||
+      p.toLowerCase().endsWith(`/${low}`) ||
+      p.toLowerCase().endsWith(`/${low}.md`)
+    ) {
+      // the nearest one to the linking note wins (as Obsidian does)
+      if (!best || shared(p, from) > shared(best, from)) best = p;
+    }
+  }
+  return best;
+}
+
+/** How links resolve among `paths`, as `Index.resolve` resolves them, for a state of the hub that isn't the one on
+ *  disk: a move about to happen, or one that just did. */
+export function linkResolver(paths: Iterable<string>): (link: string, from?: string) => string | null {
+  const all = new Set(paths),
+    named = new Map<string, Set<string>>();
+  for (const p of all)
+    for (const k of [
+      path.posix.basename(p).replace(/\.md$/i, "").toLowerCase(),
+      path.posix.basename(p).toLowerCase(),
+    ]) {
+      let s = named.get(k);
+      if (!s) named.set(k, (s = new Set()));
+      s.add(p);
+    }
+  return (link, from = "") => resolveIn((p) => all.has(p), named, link, from);
+}
+
+/** `text` with every `[[x]]` and `![[x]]` whose target is a key of `map` written with the mapped target: the display
+ *  words (`|alias`) and the `#part` stay. Links in the front matter, in code fences and in inline code are left as
+ *  they are; a toctree block's lines are links. Returns the new text and how many links it rewrote. */
+export function rewriteLinks(text: string, map: ReadonlyMap<string, string>): { text: string; count: number } {
+  if (!map.size) return { text, count: 0 };
+  const body = split(text).body,
+    start = text.endsWith(body) ? text.length - body.length : 0,
+    lines = (start ? body : text).split("\n");
+  let count = 0;
+  /** One line: its links outside inline code (`…`), each target a key of `map` replaced. */
+  const line = (i: number) => {
+    const src = lines[i],
+      code: [number, number][] = [];
+    for (const m of src.matchAll(/`[^`]*`/g)) code.push([m.index, m.index + m[0].length]);
+    let out = "",
+      at = 0;
+    for (const m of src.matchAll(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) {
+      if (code.some(([a, b]) => m.index < b && m.index + m[0].length > a)) continue;
+      const raw = m[1],
+        core = raw.trim(),
+        next = map.get(core);
+      if (next === undefined) continue;
+      const lead = raw.length - raw.trimStart().length,
+        trail = raw.length - raw.trimEnd().length,
+        s = m.index + (m[0].startsWith("!") ? 3 : 2) + lead, // past the `!` and the two brackets
+        e = s + raw.length - lead - trail;
+      out += src.slice(at, s) + next;
+      at = e;
+      count++;
+    }
+    return out + src.slice(at);
+  };
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(lines, i);
+    if (!fence) {
+      out.push(line(i));
+      continue;
+    }
+    out.push(lines[i]);
+    const toc = fence.info.toLowerCase() === "toctree"; // the reader's contents: its lines are links
+    for (let j = i + 1; j < fence.close; j++) out.push(toc ? line(j) : lines[j]);
+    if (fence.close < lines.length) out.push(lines[fence.close]);
+    i = fence.close;
+  }
+  return { text: text.slice(0, start) + out.join("\n"), count };
+}

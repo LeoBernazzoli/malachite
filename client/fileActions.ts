@@ -4,8 +4,17 @@ import { type DocStates, tabMenu } from "@paperboatlab/ui/editor";
 import { editUndoLabels, type FileEntry, type FileStep, undoFocus, useFileHistory } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { openInItem } from "@paperboatlab/ui/workspace";
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
-import { api, type Entry, fileOps, type Item, type Workspace } from "./api.ts";
+import {
+  createElement,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { api, type Entry, fileOps, type Item, type StaleLinks, type Workspace } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import { newFilePath, newFileTypes } from "./create.ts";
 import { type FileActions, fileMenu } from "./fileMenu.ts";
@@ -15,6 +24,31 @@ import { HELP, toast } from "./help.ts";
 import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import { templateAskNote, type TemplateRow } from "./templateWords.ts";
 import type { Draft } from "./useDraft.ts";
+
+/** The window's file actions, for the ⋯ on a link or an embed in a note (malachite#327). The editor's menus are
+ *  drawn by BlockEditor, which isn't given the page's props; one window works in one hub, so the actions drawn last
+ *  are the ones its links ask for. */
+let drawn: FileActions | null = null;
+export const linkActions = () => drawn;
+
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** What renaming `path` would rewrite, said under the Rename dialog's field: read from the server as the dialog
+ *  opens, and again whenever the hub's files change (`files`: the index's items). Nothing when no link names it. */
+function LinkImpact({ path, files }: { path: string; files: Item[] }) {
+  const [words, setWords] = useState("");
+  useEffect(() => {
+    let live = true;
+    api.linkImpact(path).then(
+      (r) => live && setWords(r.links ? `Rewrites ${count(r.links, "link")} across ${count(r.notes, "note")}` : ""),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [path, files]);
+  return words;
+}
 
 export type FileActionsOf = {
   allLinks: Link[];
@@ -37,7 +71,8 @@ export type FileActionsOf = {
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
   reload: () => void;
-  /** After Rename… moved a file: the contents' prompt (tocFixes' `renamed`). */
+  /** After Rename… moved a file: the contents' prompt for a toctree line the move left naming the old place
+   *  (tocFixes' `renamed`; the move itself rewrites the lines that named the file). */
   renamed?: (from: string, to: string) => void;
   setRevealed: Dispatch<SetStateAction<{ path: string } | null>>;
   /** Show the Files panel through the panel fit: a folded one (a narrow window) opens too. */
@@ -239,7 +274,22 @@ export function useFileActions(o: FileActionsOf) {
     const e = find(treeRef.current);
     return e ? count(e) : 0;
   };
-  /** A rename or a move (Rename…, a drag): one step, with what it carried (a note's diagrams). True once moved. */
+  // the links that still name a file by an old name (renamed outside Malachite): read again when a file comes or goes
+  const [stale, setStale] = useState<StaleLinks[]>([]);
+  const pathList = items.map((i) => i.path).join("\n");
+  const refreshStale = () =>
+    api.linkImpact().then(
+      (r) => setStale(r.stale),
+      () => {},
+    );
+  useEffect(() => {
+    void refreshStale();
+  }, [pathList, wsId]); // eslint-disable-line react-hooks/exhaustive-deps -- a file came or went, or another hub
+  const sealedLinks = (links: { links: number; sealed: string[] }, path: string) => {
+    if (links.sealed.length) show(toast("malachite.msg.links-sealed", { links: count(links.links, "link"), path }));
+  };
+  /** A rename or a move (Rename…, a drag): one step, with what it carried (a note's diagrams) and the links it
+   *  rewrote (those that named the file now name it where it is; undo takes both back). True once moved. */
   const moveFile = (from: string, to: string) =>
     savedFirst(from)
       .then(() => api.move(from, to))
@@ -248,6 +298,14 @@ export function useFileActions(o: FileActionsOf) {
           movedTo(from, to);
           reload();
           step({ kind: "move", items: [{ from, to, expect: r.expect }], carried: r.carried });
+          if (r.links.links)
+            show(
+              toast("malachite.msg.links-rewritten", {
+                links: count(r.links.links, "link"),
+                notes: count(r.links.notes.length, "note"),
+              }),
+            );
+          sealedLinks(r.links, from);
           return true;
         },
         (e) => {
@@ -271,19 +329,20 @@ export function useFileActions(o: FileActionsOf) {
             step({ kind: "create", items: [{ path: r.path, expect: r.expect }] });
           }, fail),
       }),
-    rename: (p) =>
-      own(p)
-        ? refuse(p)
-        : setAsk({
-            help: HELP.rename,
-            title: "Rename",
-            label: "Path in the hub",
-            value: p,
-            ok: "Rename",
-            run: (to) => {
-              if (to !== p) void moveFile(p, to).then((ok) => ok && renamed?.(p, to));
-            },
-          }),
+    rename: (p) => {
+      if (own(p)) return refuse(p);
+      setAsk({
+        help: HELP.rename,
+        title: "Rename",
+        label: "Path in the hub",
+        value: p,
+        ok: "Rename",
+        note: createElement(LinkImpact, { path: p, files: items }), // what the rename would rewrite, under the field
+        run: (to) => {
+          if (to !== p) void moveFile(p, to).then((ok) => ok && renamed?.(p, to));
+        },
+      });
+    },
     // no question: it goes to the hub's trash, and the toast's Undo (or Ctrl Z in Files) brings it back
     trash: (p) =>
       own(p)
@@ -321,8 +380,27 @@ export function useFileActions(o: FileActionsOf) {
     makePackage: (p) => setMaking({ paths: [p] }),
     // Open in <app>: the installed app the manifests say opens it (the kit's; an example's file too, as that example)
     openIn: (p) => openInItem(p, apps, "malachite", (a) => void openApp(a.name, p, false)),
+    staleLinks: (p) => stale.filter((x) => x.path === p),
+    // renamed outside Malachite: the links that still name the file by an old name now name it where it is
+    rewriteLinks: (p) => {
+      for (const s of stale.filter((x) => x.path === p))
+        void api.rewriteLinks(s.from, p).then((r) => {
+          reload();
+          void refreshStale();
+          if (!r.links.links) return void show(toast("malachite.msg.links-nothing", { path: p }));
+          const name = p.slice(p.lastIndexOf("/") + 1);
+          step({
+            kind: "custom",
+            label: `rewrite of links to ${name}`,
+            undo: () => api.rewriteLinks(s.from, p, true).then(() => void refreshStale()),
+            redo: () => api.rewriteLinks(s.from, p).then(() => void refreshStale()),
+          });
+          sealedLinks(r.links, s.from);
+        }, fail);
+    },
     locked,
   };
+  drawn = actions; // the ⋯ on a link or an embed in a note asks for these (blockLinks.ts)
   // a right click on a tab: the tab's group, then the file's menu without Open
   const tabItems = (p: string) => {
     const e = entries.find((x) => x.path === p);

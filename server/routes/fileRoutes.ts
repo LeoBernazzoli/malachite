@@ -3,17 +3,147 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as templates from "../templates.ts";
-import { HubError } from "../hub.ts";
+import { HubError, type Hub } from "../hub.ts";
 import { type StationInfo, flowStation, stationInfo } from "../station.ts";
 import { TYPES, stream } from "../responses.ts";
 import { bodyHash, parse } from "../note.ts";
+import { type Index, linkResolver, rewriteLinks } from "../noteIndex.ts";
 import { copyFolder, paperboat, registryApps } from "../paperboatCli.ts";
 import { reveal } from "@paperboatlab/ui/app-server";
+import { split } from "../../shared/frontmatter.ts";
 import { say } from "../../shared/messages.ts";
 import { tilde } from "../knownHubs.ts";
 import { TEXT_MAX, asText } from "../history.ts";
-import type { VersionDiffResponse } from "../../shared/types.ts";
+import type { LinkImpact, LinksRewritten, StaleLinks, VersionDiffResponse } from "../../shared/types.ts";
 import { type HubCtx, type Routes, ANSWERED } from "./context.ts";
+
+/** One note whose links a move rewrites: its text before and after, and how many links. */
+type Rewritten = { path: string; before: string; after: string; links: number };
+/** What a move would rewrite (or did): the notes and their new text, how many links that is, and the sealed notes
+ *  left as they are (a sealed note can't be written: its links keep naming the old place). */
+type Plan = { files: Rewritten[]; links: number; sealed: string[] };
+
+const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
+
+/** How a link that found the file at `from` (now at `np`) names it next, as the note at `note` reads links once the
+ *  move is done: the same convention where that still finds the file (a plain name, a path from the hub's root or
+ *  from the note's folder), and never a text another link in that note already gives to a different file. */
+function newTarget(
+  old: string,
+  np: string,
+  note: string,
+  post: (link: string, from: string) => string | null,
+  others: ReadonlySet<string>,
+): string | undefined {
+  const was = old.replace(/\\/g, "/"),
+    hadMd = /\.md$/i.test(was),
+    base = path.posix.basename(np),
+    cands: string[] = [];
+  if (!was.includes("/")) cands.push(hadMd ? base : base.replace(/\.md$/i, ""));
+  else if (was.startsWith(".")) {
+    const rel = path.posix.relative(path.posix.dirname(note), np),
+      words = hadMd ? rel : rel.replace(/\.md$/i, "");
+    cands.push(rel.startsWith(".") ? words : `./${words}`);
+  }
+  cands.push(np.replace(/\.md$/i, ""), np);
+  return cands.find((c) => post(c, note) === np && !others.has(`${note}\n${c}`));
+}
+
+/** The notes whose `[[…]]`, `![[…]]` and toctree links a move `from` → `to` rewrites. `ahead`: the move is still to
+ *  come, so links are found as they resolve now and written to name the file where it will be; otherwise it has
+ *  happened, so links that still name the old place (as if it were there) are written to name the file where it is.
+ *  `dry`: only count them, as renaming `from` would (nothing is written anywhere). */
+function planLinks(hub: Hub, index: Index, from: string, to: string, ahead: boolean, dry = false): Plan {
+  const real = [...index.items.keys()],
+    swap = (p: string) =>
+      ahead ? (under(p, from) ? to + p.slice(from.length) : p) : under(p, to) ? from + p.slice(to.length) : p,
+    pre = linkResolver(ahead ? real : real.map(swap)),
+    post = linkResolver(ahead ? real.map(swap) : real),
+    notePre = (p: string) => (ahead ? p : swap(p)),
+    notePost = (p: string) => (ahead ? swap(p) : p);
+  // the texts that name another file in a note: a rewritten link never takes one of them for the moved file
+  const others = new Set<string>();
+  for (const it of index.items.values())
+    for (const l of it.links) {
+      const p = pre(l, notePre(it.path));
+      if (p !== null && !under(p, from)) others.add(`${notePost(it.path)}\n${l}`);
+    }
+  const files: Rewritten[] = [],
+    sealed: string[] = [];
+  let links = 0;
+  for (const it of index.items.values()) {
+    if (it.type !== "md" || !it.links.length) continue;
+    const map = new Map<string, string>();
+    for (const l of it.links) {
+      const p = pre(l, notePre(it.path));
+      if (p === null || !under(p, from)) continue;
+      const np = p === from ? to : to + p.slice(from.length),
+        next = dry ? l : newTarget(l, np, notePost(it.path), post, others);
+      if (next !== undefined && (dry || next !== l)) map.set(l, next);
+    }
+    if (!map.size) continue;
+    let text: string;
+    try {
+      text = hub.read(it.path);
+    } catch {
+      continue; // gone from the disk before the index knew
+    }
+    const r = rewriteLinks(text, map);
+    if (!r.count) continue;
+    if (split(text).props.sealed) {
+      sealed.push(notePost(it.path));
+      continue;
+    }
+    files.push({ path: notePost(it.path), before: text, after: r.text, links: r.count });
+    links += r.count;
+  }
+  return { files, links, sealed };
+}
+
+/** What a set of rewritten notes comes to, as the page is told. */
+const rewritten = (plans: Plan[]): LinksRewritten => ({
+  notes: [...new Set(plans.flatMap((p) => p.files.map((f) => f.path)))].sort(),
+  links: plans.reduce((n, p) => n + p.links, 0),
+  sealed: [...new Set(plans.flatMap((p) => p.sealed))],
+});
+
+/** Writes a plan's notes; one that fails puts back those written before it. */
+function writeLinks(hub: Hub, plan: Plan): Rewritten[] {
+  const wrote: Rewritten[] = [];
+  try {
+    for (const f of plan.files) {
+      hub.write(f.path, f.after);
+      wrote.push(f);
+    }
+  } catch (e) {
+    for (const f of wrote.reverse())
+      try {
+        hub.write(f.path, f.before);
+      } catch {
+        /* left as it is: the refusal is the answer */
+      }
+    throw e;
+  }
+  return wrote;
+}
+
+/** The files renamed outside Malachite whose links still name them by an old name: what the hub's history says was
+ *  renamed, where the old path is gone and the new one is there, and a link that names nothing now could name it. */
+function staleLinks(hub: Hub, index: Index, renames: ReadonlyMap<string, string>): StaleLinks[] {
+  const broken = new Set<string>();
+  for (const it of index.items.values())
+    for (const l of it.links)
+      if (index.resolve(l, it.path) === null) broken.add(l.replace(/\\/g, "/").toLowerCase().split("/").pop()!);
+  const out: StaleLinks[] = [];
+  for (const [from, to] of renames) {
+    if (index.items.has(from) || !index.items.has(to)) continue;
+    const base = path.posix.basename(from).toLowerCase();
+    if (!broken.has(base) && !broken.has(base.replace(/\.md$/i, ""))) continue;
+    const plan = planLinks(hub, index, from, to, false);
+    if (plan.links) out.push({ path: to, from, links: plan.links, notes: plan.files.length });
+  }
+  return out;
+}
 
 export const fileRoutes: Routes<HubCtx> = {
   "GET /api/versions": async ({ url, hub, history }) => ({
@@ -146,13 +276,91 @@ export const fileRoutes: Routes<HubCtx> = {
     return { path: String(body.path), expect: hub.stamp(String(body.path)) };
   },
   // undo in Files: `expect` the stamp the step left, `undone` an undo or redo (the log says so);
-  // a refusal is 404 (gone), 409 (in the way) or 410 (not in the trash any more), and nothing changes
+  // a refusal is 404 (gone), 409 (in the way) or 410 (not in the trash any more), and nothing changes.
+  // A move rewrites the links that named the file or folder (malachite#327): found before anything moves, written
+  // after it; an undo or redo also takes back the links the other way round. A link that can't be written (a sealed
+  // note) leaves the move as it is, and is named in the answer.
   "POST /api/move": async ({ body, hub, index }) => {
     const from = String(body.from),
       to = String(body.to),
-      r = hub.rename(from, to, body.expect, body.undone === true);
-    index.apply([from, to, ...r.carried.moved.flatMap((m) => [m.from, m.to]), ...r.carried.copied.map((c) => c.path)]);
-    return r;
+      undone = body.undone === true;
+    const ahead = planLinks(hub, index, from, to, true);
+    const r = hub.rename(from, to, body.expect, undone);
+    const carried = [
+      from,
+      to,
+      ...r.carried.moved.flatMap((m) => [m.from, m.to]),
+      ...r.carried.copied.map((c) => c.path),
+    ];
+    index.apply(carried);
+    let wrote: Rewritten[] = [];
+    let behind: Plan = { files: [], links: 0, sealed: [] };
+    try {
+      wrote = writeLinks(hub, ahead);
+      if (undone) {
+        behind = planLinks(hub, index, from, to, false);
+        wrote = [...wrote, ...writeLinks(hub, behind)];
+      }
+    } catch (e) {
+      // nothing is left half done: the notes written go back, and the file (with what it carried) returns
+      for (const f of [...wrote].reverse())
+        try {
+          hub.write(f.path, f.before);
+        } catch {
+          /* said in the refusal */
+        }
+      for (const m of r.carried.moved)
+        try {
+          fs.renameSync(hub.resolve(m.to), hub.resolve(m.from));
+        } catch {
+          /* said in the refusal */
+        }
+      for (const c of r.carried.copied)
+        try {
+          fs.rmSync(hub.resolve(c.path));
+        } catch {
+          /* said in the refusal */
+        }
+      try {
+        fs.renameSync(hub.resolve(to), hub.resolve(from));
+      } catch {
+        /* said in the refusal */
+      }
+      index.apply([...carried, ...wrote.map((f) => f.path)]);
+      throw e;
+    }
+    index.apply(wrote.map((f) => f.path));
+    return { ...r, links: rewritten([ahead, behind]) };
+  },
+  /** What renaming `path` would rewrite now (its links, in how many notes, the sealed ones left), and the links
+   *  that still name it by an old name (renamed outside Malachite). Without a path: the latter, for the whole hub. */
+  "GET /api/link-impact": async ({ url, hub, index, history }) => {
+    const p = url.searchParams.get("path"),
+      stale = staleLinks(hub, index, history.renames()),
+      plan = p ? planLinks(hub, index, p, p, true, true) : { files: [], links: 0, sealed: [] };
+    return {
+      links: plan.links,
+      notes: plan.files.length,
+      sealed: plan.sealed,
+      stale: p ? stale.filter((s) => s.path === p) : stale,
+    } satisfies LinkImpact;
+  },
+  /** Rewrite links to this note (malachite#327): the file is at `to` now, and links that still name `from` (as it
+   *  was called before it was renamed outside Malachite) are written to name `to`. `undo` takes that back. `from`
+   *  being there (409) or `to` gone (404) changes nothing. */
+  "POST /api/rewrite-links": async ({ body, hub, index }) => {
+    const from = String(body.from),
+      to = String(body.to);
+    hub.writable(from, to);
+    if (!fs.existsSync(hub.resolve(to)))
+      throw new HubError(say("malachite.msg.file-gone", { error: `${to} isn't there now` }), 404);
+    if (fs.existsSync(hub.resolve(from)))
+      throw new HubError(say("malachite.msg.file-in-the-way", { error: `${from} is there now` }), 409);
+    // the file is at `to`: links that still name `from` are written to name it; `undo` takes that back
+    const plan = body.undo === true ? planLinks(hub, index, to, from, true) : planLinks(hub, index, from, to, false),
+      wrote = writeLinks(hub, plan);
+    index.apply(wrote.map((f) => f.path));
+    return { links: rewritten([plan]) };
   },
   "POST /api/trash": async ({ body, hub, index }) => {
     const prune = Array.isArray(body.prune) ? body.prune.map(String) : [];

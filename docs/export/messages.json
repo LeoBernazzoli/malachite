@@ -831,6 +831,44 @@
       "fix": "Change the toctree's lines by hand in its Contents card (click the card, or move the caret into it)."
     },
     {
+      "id": "malachite.msg.links-rewritten",
+      "level": "done",
+      "from": "page",
+      "title": "Rewrote {links} in {notes}",
+      "detail": "Undo takes the rename and the links back",
+      "params": {
+        "links": "how many links, as \"7 links\"",
+        "notes": "in how many notes, as \"4 notes\""
+      },
+      "meaning": "A rename or move rewrote every [[link]], ![[embed]] and toctree line that named the file, so they name it where it is now. Words after | and # in a link stay; code is left alone.",
+      "fix": "Nothing to do; Undo on the rename's toast (or Ctrl Z in Files) moves the file back and puts the links back with it."
+    },
+    {
+      "id": "malachite.msg.links-sealed",
+      "level": "warning",
+      "from": "page",
+      "title": "{links} left in sealed notes",
+      "detail": "a sealed note can't change: its links still name {path}",
+      "params": {
+        "links": "how many links, as \"3 links\"",
+        "path": "the file's old path"
+      },
+      "meaning": "A rename or move rewrote the links that named the file, except those in sealed notes: a sealed note is frozen, so its links keep naming the old place and show as not written yet.",
+      "fix": "Nothing to do. To point them at the file again, make a new note with the old name, or copy the sealed note and change the links in the copy."
+    },
+    {
+      "id": "malachite.msg.links-nothing",
+      "level": "warning",
+      "from": "page",
+      "title": "No links name {path} by an old name",
+      "detail": "nothing to rewrite",
+      "params": {
+        "path": "the file"
+      },
+      "meaning": "Rewrite links to this note found no link that still names the file by a name it had before it was renamed outside Malachite.",
+      "fix": "Nothing to do; the links that named it were changed or taken out."
+    },
+    {
       "id": "malachite.msg.restored-renamed",
       "level": "done",
       "from": "page",

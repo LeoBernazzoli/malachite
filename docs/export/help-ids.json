@@ -588,6 +588,21 @@
       "title": "{note} changed since"
     },
     {
+      "id": "malachite.msg.links-rewritten",
+      "kind": "message",
+      "title": "Rewrote {links} in {notes}"
+    },
+    {
+      "id": "malachite.msg.links-sealed",
+      "kind": "message",
+      "title": "{links} left in sealed notes"
+    },
+    {
+      "id": "malachite.msg.links-nothing",
+      "kind": "message",
+      "title": "No links name {path} by an old name"
+    },
+    {
       "id": "malachite.msg.restored-renamed",
       "kind": "message",
       "title": "Restored under a new name"

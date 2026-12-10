@@ -1,8 +1,8 @@
 // What Blocks asks the page about a note's links and embeds: what the embed pickers offer (the hub's notes, their
 // sections and other files; for media, From this computer… and the hub's files of that kind), files dropped or pasted
-// in, Create "name" for an embed not written yet, where a link goes and what it says on hover, and a Mermaid fence
-// converted to a drawing. What it needs from the page comes in `BlockLinksEnv`.
-import type { IconName, Toast } from "@paperboatlab/ui";
+// in, Create "name" for an embed not written yet, where a link goes and what it says on hover, what a link's ⋯
+// offers, and a Mermaid fence converted to a drawing. What it needs from the page comes in `BlockLinksEnv`.
+import type { IconName, MenuEntry, Toast } from "@paperboatlab/ui";
 import { fileIconFor } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
@@ -11,6 +11,7 @@ import { split } from "../shared/frontmatter.ts";
 import { api, type Item, type NoteData } from "./api.ts";
 import { createIn, createPath, startable } from "./create.ts";
 import type { Dropped, EmbedTarget } from "./editor/BlockEditor.tsx";
+import { linkActions } from "./fileActions.ts";
 import { headings } from "../shared/reader/content.ts";
 import { mediaOf } from "./files.tsx";
 import { toast } from "./help.ts";
@@ -31,6 +32,21 @@ export type BlockLinksEnv = {
   show: (t: Omit<Toast, "id"> & { id?: number }) => number;
   fail: (e: unknown) => void;
 };
+
+/** What a link's or embed's ⋯ (and its right-click menu) is asked about. */
+export type LinkMenuFor = {
+  /** The target as written: `x` of `[[x#part|words]]`. */
+  target: string;
+  /** `![[…]]`: an embed; its copied link keeps the `!`. */
+  embed: boolean;
+  /** Opens the picker to change the link or the embed; left out where it can't be changed in place. */
+  edit?: () => void;
+};
+
+/** The open note's link actions, for the ⋯ on a link or an embed (malachite#327). The page that draws last says what
+ *  they do: BlockEditor and embedBlock draw the menus and aren't given the page's props; one note page in a window. */
+let drawn: ((o: LinkMenuFor) => MenuEntry[]) | null = null;
+export const linkMenu = (o: LinkMenuFor): MenuEntry[] => drawn?.(o) ?? [];
 
 export function blockLinks(env: BlockLinksEnv) {
   const {
@@ -247,6 +263,57 @@ export function blockLinks(env: BlockLinksEnv) {
     if ("path" in to) glance(to.path);
     else onLink(to.create, true);
   };
+  /** What a link's ⋯ offers (the editor's ActionKey and its menu at a right-click): Open, Rename…, Copy link, Edit
+   *  link, Move to trash; a link to what isn't written yet: Create & open, Edit link, Copy link. */
+  const menu = (o: LinkMenuFor): MenuEntry[] => {
+    const a = linkActions(),
+      to = linkTarget(o.target, true);
+    if (!a || !to) return [];
+    const ro = locked ? { disabled: true, why: locked } : {},
+      bang = o.embed ? "!" : "",
+      edit: MenuEntry[] = o.edit
+        ? [{ id: "edit", label: o.embed ? "Edit embed" : "Edit link", icon: "edit", run: o.edit }]
+        : [];
+    if ("create" in to) {
+      const link = `[[${o.target.trim()}]]`;
+      return [
+        { id: "create", label: "Create & open", icon: "new-file", run: () => onLink(to.create, true), ...ro },
+        ...edit,
+        { id: "copy", label: `Copy link  ${link}`, icon: "copy", run: () => a.copy(link, "Link") },
+      ];
+    }
+    const p = to.path,
+      note = /\.md$/i.test(p),
+      // as the embed picker writes it: the file's name, or its path where another file has that name
+      short = baseName(p).replace(/\.md$/i, ""),
+      clash = items.some(
+        (x) => x.path !== p && baseName(x.path).replace(/\.md$/i, "").toLowerCase() === short.toLowerCase(),
+      ),
+      link = `${bang}[[${clash ? p.replace(/\.md$/i, "") : short}]]`,
+      stale = a.staleLinks?.(p) ?? [];
+    return [
+      { id: "open", label: note ? "Open note" : "Open file", icon: note ? "note" : "file", run: () => glance(p) },
+      { id: "rename", label: "Rename…", icon: "rename", run: () => a.rename(p), ...ro },
+      { id: "copy", label: `Copy link  ${link}`, icon: "copy", run: () => a.copy(link, "Link") },
+      ...edit,
+      // renamed outside Malachite: the links that still name it by an old name
+      ...(stale.length
+        ? [
+            {
+              id: "rewrite",
+              label: "Rewrite links to this note",
+              icon: "references" as IconName,
+              meta: `${stale.reduce((n, x) => n + x.links, 0)} in ${stale.reduce((n, x) => n + x.notes, 0)}`,
+              run: () => a.rewriteLinks?.(p),
+              ...ro,
+            },
+          ]
+        : []),
+      "-",
+      { id: "trash", label: "Move to trash", icon: "trash", run: () => a.trash(p), ...ro },
+    ];
+  };
+  drawn = menu;
   /** A Mermaid fence's Convert to a drawing: its flowchart a .diagram.svg beside the
    *  note; the link to put in the fence's place, or null (refused, or not a flowchart). */
   const mermaidToDrawing = async (src: string): Promise<string | null> => {

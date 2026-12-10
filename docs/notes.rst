@@ -48,7 +48,7 @@ a file is saved before it moves or goes to the trash, so it goes with it. Undo c
 something there is in the way, say a new file with the old name, it says so and changes nothing; the step stays, to
 try again. A step whose file is gone is dropped. A file brought back from the trash by Undo opens again in its tabs.
 A new file undone goes to the trash, never away for good, with a warning when it had changed since. A note's
-diagrams that moved with it go back with it.
+diagrams that moved with it go back with it, and so do the links a rename or move rewrote (below).
 
 The trash
 ~~~~~~~~~
@@ -128,6 +128,38 @@ shown; the file view shows each file as it is.
 In Blocks, a click on an embed (not on a key or a link in it) opens the picker under it to embed something else. What
 it embeds now comes first, under *Embedded now*, so :kbd:`Enter` keeps it; another pick is one step, which
 :kbd:`Ctrl Z` takes back.
+
+Actions on a link
+~~~~~~~~~~~~~~~~~
+
+In Blocks, hovering a ``[[link]]`` or an ``![[embed]]`` shows a ⋯ beside it; a right-click opens the same menu at
+the pointer.
+
+- A link to a note or a file: **Open note** (or **Open file**), **Rename…**, **Copy link** ``[[name]]``, **Edit
+  link** (the ``[[`` picker) and **Move to trash**.
+- A link to what isn't written yet: **Create & open**, **Edit link** and **Copy link**.
+- An embed: **Open**, **Rename…**, **Copy link** ``![[name]]``, **Edit embed** (the picker under it) and **Move to
+  trash**.
+
+A note that can't change (sealed, or in an example) shows neither the ⋯ nor the menu, and neither does Malachite
+reader or an exported site.
+
+**A rename or a move rewrites the links that named the file** (from 0.5.0), wherever it was started from: Files, a
+drag in the tree or a link's menu. Every ``[[link]]``, ``![[embed]]`` and ``toctree`` line in the hub that found the
+file is written to name it where it is now; the words after ``|`` and the ``#part`` stay, a plain name stays a plain
+name where it still finds the file (otherwise the link takes its path), and code is left alone: a link in a code
+fence or in inline code is not a link. The **Rename** dialog says what it would do before you do it (*Rewrites 7
+links across 4 notes*), and the toast after it counts what it did. It is the same step as the rename: **Undo** (or
+:kbd:`Ctrl Z` in Files) moves the file back and puts every link back with it. A sealed note can't be written, so
+its links keep the old name and show as *not written yet*; the toast says how many.
+
+**Move to trash** leaves the links as they are: they name nothing until the file comes back (Undo, or the trash),
+and then they find it again.
+
+**Renamed outside Malachite** (in a file manager, a terminal or another app): the links that still name the file by
+its old name are left as they are, and show as *not written yet*. Once the hub's history knows the rename, the
+file's menu in Files and the ⋯ of a link to it offer **Rewrite links to this note**, with how many links in how
+many notes it would rewrite; it rewrites them to name the file where it is, as one step that Undo takes back.
 
 Simplicial flows in a note
 --------------------------
