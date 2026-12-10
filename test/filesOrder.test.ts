@@ -1,12 +1,14 @@
 // Files in contents order (malachite#378), in the page: the tree as the hub's toctrees order it, a dashed row for a
 // line to no note and its fixes (each an edit of the index note, with Undo), the Contents card's fixes, a drop between
 // rows moving a line, a file dropped onto a folder taking its line along, Rename…'s prompt, and the sort key's By
-// name. Needs the built page and a Chrome, as previewTabs.test.ts.
+// name. Needs the built page and a Chrome, as previewTabs.test.ts. By name is a settings write (`paperboat settings set`):
+// the stand-in CLI takes it, so the pick stays without a paperboat installed (CI has none; a write that fails reverts it).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { standInCli } from "./standIn.ts";
 
 const toc = (title: string, lines: string[]) =>
   `# ${title}\n\n\`\`\`toctree\n${lines.map((l) => `[[${l}]]`).join("\n")}\n\`\`\`\n`;
@@ -36,7 +38,7 @@ test("Files in contents order: the order, a dashed row's fixes with Undo, the ca
   }
   const at = (f: string) => path.join(hub, f);
   const read = (f: string) => fs.readFileSync(at(f), "utf8");
-  const { browser, url, close } = await startApp(hub, { tmp });
+  const { browser, url, close } = await startApp(hub, { tmp, bin: standInCli(tmp) });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
     const errors: string[] = [];
@@ -117,6 +119,8 @@ test("Files in contents order: the order, a dashed row's fixes with Undo, the ca
     // By name: no dashed rows, folders then files
     await page.getByRole("button", { name: /^Order/ }).click();
     await page.getByRole("menuitemcheckbox", { name: "By name" }).click();
+    // the pick written (the stand-in's settings.json), so it stays: a write that failed would put contents order back
+    await waitForFile(path.join(tmp, "home", "settings.json"), (t) => t.includes('"malachite.files.order":"name"'));
     // the first row a folder: the tree is drawn by name
     await page.waitForFunction(
       () => document.querySelector('[role="tree"][aria-label="Hub"] .file-row .nm')?.textContent === "getting-started",
