@@ -596,3 +596,21 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .template-look { margin: 0; padding: 8px 12px; background: var(--surface-sunken); border-radius: var(--radius-md); font: var(--size-3xs)/1.5 var(--font-mono); color: var(--text-muted); white-space: pre; overflow: auto; max-height: 9.5em; }
 .template-picker .dialog-foot { font-size: var(--size-xs); }
 
+
+/* Restore's diff (Side.tsx, RestoreDialog): the dialog, the files a folder or hub version changes, the kit's DiffView under them */
+.restore-diff-dialog { width: min(860px, 92vw); }
+.restore-diff-dialog .dialog-head h2 { overflow-wrap: anywhere; }
+.restore-diff-files { list-style: none; margin: 0; padding: 0; max-height: 26vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-ground); }
+.restore-diff-files li + li { border-top: 1px solid var(--line); }
+.restore-diff-files button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: baseline; width: 100%; padding: 5px 10px; font: var(--size-2xs) var(--font-mono); cursor: pointer; }
+.restore-diff-files button:hover { background: var(--surface-sunken); }
+.restore-diff-files button.on { background: var(--surface-raised); box-shadow: inset 2px 0 0 var(--accent); }
+.restore-diff-files button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.restore-diff-files .rd-path { overflow-wrap: anywhere; }
+.restore-diff-files .rd-status { color: var(--text-muted); }
+.restore-diff-files .rd-count .add { color: var(--diff-add-ink); }
+.restore-diff-files .rd-count .del { color: var(--diff-del-ink); }
+.restore-diff-file { margin: 0; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere; }
+.restore-diff { flex: none; max-height: 50vh; overflow: auto; }
+.restore-diff-quiet { margin: 0; padding: var(--space-4); text-align: center; font-size: var(--size-2xs); color: var(--text-muted); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-ground); }
+.restore-diff-note { margin: 0; font-size: var(--size-xs); color: var(--text-muted); }

@@ -215,6 +215,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const notes = useToasts();
   const opener = useOpening(); // a hub on its way: Start, the well and Open a hub say so
   const { toasts, show, dismiss, fail, copy } = notes;
+  // A version now, whatever the idle time left pending (the server says whether anything had): when a note that was
+  // typed in is left for another, and on an explicit save. Never in the way: a hub that keeps no versions says nothing.
+  const checkpoint = useCallback(() => void api.checkpointHistory().catch(() => {}), []);
+  const typedIn = useRef(new Set<string>()); // the files typed in since their last version
   // what is typed and not yet saved (useDraft.ts): saved 700 ms after the last key, on Ctrl S, and before what needs it
   const { draft, dirty, saved, flush, typed, dropDraft } = useDraft({
     locked: () => lockedRef.current,
@@ -226,6 +230,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         ); // the note as saved (properties, cells)
     },
     onTyped: (path, text, first) => {
+      typedIn.current.add(path);
       if (first) keep(path); // the first key in this file keeps a preview, even while another file's draft still saves
       if (extOf(path) === "md") {
         // the properties table follows the front matter: redrawn only when it changes
@@ -384,6 +389,28 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     const pg = new URLSearchParams(location.search).get("page");
     if (pg === "graph" || pg === "views" || pg === "log") setPage(pg);
   }, []);
+  // another note shows: the one that was typed in gets its version, once what was typed in it is saved (hubLoad.ts)
+  const left = useRef(current);
+  useEffect(() => {
+    const was = left.current;
+    left.current = current;
+    if (was && was !== current && typedIn.current.delete(was)) void flush.current().then(checkpoint);
+  }, [current, flush, checkpoint]);
+  // Ctrl S, wherever the key is heard (the editor's own key, the window's Save): the save comes first, then the version
+  useEffect(() => {
+    const save = (e: KeyboardEvent) => {
+      if (e.repeat || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "s") return;
+      setTimeout(() => {
+        const p = currentRef.current;
+        void flush.current().then(() => {
+          if (p) typedIn.current.delete(p);
+          checkpoint();
+        });
+      }, 0);
+    };
+    addEventListener("keydown", save, true);
+    return () => removeEventListener("keydown", save, true);
+  }, [flush, checkpoint]);
 
   // links resolve by path and name only: the same function while only what is in files changes (a save), so a
   // note's rendering stays as it is
@@ -639,7 +666,12 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     wsRef,
   });
 
-  const { commands, exampleFooter, searchItems, shot } = useWindowCommands({
+  const {
+    commands: registered,
+    exampleFooter,
+    searchItems: listed,
+    shot,
+  } = useWindowCommands({
     actions,
     allFiles,
     blocksApi,
@@ -691,6 +723,27 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     undoWords,
     ws,
   });
+  // The Save command makes a version too, as Ctrl S does: after the save it asks for one. The menu bar and Settings
+  // read `commands`; Ctrl K's search has the same command among its items.
+  const saveWithVersion = useCallback(
+    (run: () => void) => {
+      run();
+      const p = currentRef.current;
+      void flush.current().then(() => {
+        if (p) typedIn.current.delete(p);
+        checkpoint();
+      });
+    },
+    [flush, checkpoint],
+  );
+  const commands = useMemo(
+    () => registered.map((c) => (c.id === "file.save" ? { ...c, run: () => saveWithVersion(c.run) } : c)),
+    [registered, saveWithVersion],
+  );
+  const searchItems = useCallback(
+    () => listed().map((i) => (i.id === "c:file.save" ? { ...i, run: () => saveWithVersion(i.run) } : i)),
+    [listed, saveWithVersion],
+  );
   const { describe, fileTree } = useFileTree({
     actions,
     contentsOrder: treeRows.ghosts !== NO_GHOSTS,
