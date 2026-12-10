@@ -139,6 +139,20 @@ parts share a label, use the part's id. A name the file doesn't have lists the o
 
 A file Malachite can't read says why, in the words Simplicial uses when it opens it.
 
+Diagrams
+--------
+
+A diagram is a picture file, ``.diagram.svg``, that Malachite draws on: boxes, decisions, labels and the arrows
+between them. Embedded in a note (``![loop](diagrams/loop.diagram.svg)``) it is a figure; **Edit**, or a double
+click, opens the canvas in place, and the file opened on its own is the canvas too. The tools: **Select**
+(:kbd:`V`), **Box** (:kbd:`R`), **Decision** (:kbd:`D`), **Arrow** (:kbd:`A`) and **Label** (:kbd:`T`). An arrow
+starts at a shape's port dot and snaps to the nearest shape; a double click types in a shape; a shape moves on an
+8 px grid and snaps to the other shapes' edges and centres. Drag over the empty canvas, or Shift click, to select
+several, then align or spread them; :kbd:`Del` removes, :kbd:`Ctrl Z` and :kbd:`Ctrl Shift Z` undo and redo.
+
+From 0.5.0 the selection looks as on every Paperboat app's canvas: a selected shape or arrow has a thin accent
+outline, the frame you drag shows only while you drag, and no box is drawn round a selection once the drag ends.
+
 A hub's contents: the toctree block
 -----------------------------------
 
@@ -186,6 +200,8 @@ rows do: **Change the line** (to a renamed note, or **Make it [[reference/index]
 Files in contents order
 ~~~~~~~~~~~~~~~~~~~~~~~
 
+.. help-id:: malachite.dialog.toc-line malachite.dialog.rename-from-toc
+
 The Files tree follows the hub's contents, the same walk the reader makes: the start note first
 (``index.md``, or the reader's ``start``, :doc:`hubs`), then each note where its toctree line stands, a chapter's
 notes in its own toctree's order. The tree still shows file names, and a file stays in its folder: a folder sits
@@ -207,8 +223,6 @@ Important files and All files both keep the order.
 (a renamed note) or **Change the line to [[reference/index]]** (a folder's index note), **Remove the line**, and
 **Show the line** (opens the index note). Each fix edits the index note's toctree and is one step: its toast has
 **Undo**, which puts the text back unless the note changed since.
-
-.. help-id:: malachite.dialog.toc-line malachite.dialog.rename-from-toc
 
 **Renames, both ways.** Renaming a note a toctree lists (**Rename…** in Files) asks to change its line too, so the
 contents keep it. Editing a toctree line in its Contents card from a note's name to a name no note has asks, as the
