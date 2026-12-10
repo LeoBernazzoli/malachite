@@ -117,11 +117,12 @@ test("Files in contents order: the order, a dashed row's fixes with Undo, the ca
     // By name: no dashed rows, folders then files
     await page.getByRole("button", { name: /^Order/ }).click();
     await page.getByRole("menuitemcheckbox", { name: "By name" }).click();
-    await tree
-      .locator(".file-row.ghost")
-      .first()
-      .waitFor({ state: "detached", timeout: 5000 })
-      .catch(() => {});
+    // the first row a folder: the tree is drawn by name
+    await page.waitForFunction(
+      () => document.querySelector('[role="tree"][aria-label="Hub"] .file-row .nm')?.textContent === "getting-started",
+      undefined,
+      { timeout: 8000 },
+    );
     assert.equal(await tree.locator(".file-row.ghost").count(), 0);
     assert.deepEqual((await rows()).slice(0, 3), ["getting-started", "index.md", "install.md"]);
     assert.deepEqual(errors, []);
