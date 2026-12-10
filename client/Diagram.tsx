@@ -37,7 +37,9 @@ import {
   align,
   distribute,
   fromSvg,
+  heightFor,
   route,
+  textWidth,
   wrap,
   type Diagram,
   type Kind,
@@ -86,41 +88,92 @@ const fromFlow = (nodes: SN[], edges: AE[]): Diagram => ({
   arrows: edges.map((e) => ({ from: e.source, to: e.target, text: e.data?.text ?? "" })),
 });
 
-/** What a shape or an arrow needs from the surface: which one is being typed in, and how its text is set. */
+/** What a shape or an arrow needs from the surface: which one is being typed in, how its text is set as it is
+ *  typed, and how it is set for good. */
 const Edit = createContext<{
   editing: string | null;
   set: (id: string, text: string | null) => void;
+  live: (id: string, text: string) => void;
   ro: boolean;
   arrow: boolean;
-}>({ editing: null, set: () => {}, ro: true, arrow: false });
+}>({ editing: null, set: () => {}, live: () => {}, ro: true, arrow: false });
 
-function TextInput({ value, onDone }: { value: string; onDone: (t: string | null) => void }) {
+/** The text of a shape or an arrow, in a box that grows with it. A shape's text is written over several lines:
+ *  Enter is a new line, and Ctrl Enter (or Escape, or the click away) ends the edit; an arrow's label is one line,
+ *  as before, and Enter ends it. */
+function TextInput({
+  value,
+  onDone,
+  onLive,
+  width,
+}: {
+  value: string;
+  onDone: (t: string | null) => void;
+  onLive?: (t: string) => void;
+  width?: number;
+}) {
+  const [text, setText] = useState(value),
+    ended = useRef(false),
+    box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
+  const end = (t: string | null) => {
+    if (ended.current) return;
+    ended.current = true;
+    onDone(t);
+  };
   return (
-    <input
+    <textarea
+      ref={box}
       className="dg-in nodrag"
+      rows={1}
       autoFocus
-      defaultValue={value}
+      value={text}
       aria-label="Text"
+      style={{
+        width,
+        lineHeight: "15px",
+        resize: "none",
+        overflow: "hidden",
+        wordBreak: "break-word",
+      }}
+      onChange={(e) => {
+        setText(e.currentTarget.value);
+        onLive?.(e.currentTarget.value);
+      }}
       onFocus={(e) => e.currentTarget.select()}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Enter") onDone(e.currentTarget.value);
-        if (e.key === "Escape") onDone(null);
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          end(e.currentTarget.value);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          end(e.currentTarget.value);
+        } else if (e.key === "Enter" && !onLive) {
+          e.preventDefault();
+          end(e.currentTarget.value);
+        }
+        // a plain Enter in a shape's text: a new line
       }}
-      onBlur={(e) => onDone(e.currentTarget.value)}
+      onBlur={(e) => end(e.currentTarget.value)}
     />
   );
 }
 
 function ShapeNode({ id, data, width = 120, height = 44, selected }: NodeProps<SN>) {
-  const { editing, set, ro, arrow } = useContext(Edit),
+  const { editing, set, live, ro, arrow } = useContext(Edit),
     w = width,
     h = height,
     measure = useUpdateNodeInternals();
   useEffect(() => {
     measure(id);
-  }, [arrow, id, measure]); // the Arrow tool's handle came or went: React Flow measures it
-  const lines = wrap(data.text, data.kind === "dec" ? w * 0.74 : w);
+  }, [arrow, h, id, measure, w]); // the Arrow tool's handle came or went, or the shape grew: React Flow measures it
+  const lines = wrap(data.text, textWidth(data.kind, w));
   return (
     <div className={`dg-n ${data.kind}${selected ? " sel" : ""}`} style={{ width: w, height: h }}>
       <svg width={w} height={h} aria-hidden="true">
@@ -138,7 +191,12 @@ function ShapeNode({ id, data, width = 120, height = 44, selected }: NodeProps<S
         )}
       </svg>
       {editing === id ? (
-        <TextInput value={data.text} onDone={(t) => set(id, t)} />
+        <TextInput
+          value={data.text}
+          width={Math.max(40, textWidth(data.kind, w) - 2)}
+          onLive={(t) => live(id, t)}
+          onDone={(t) => set(id, t)}
+        />
       ) : (
         <div className="dg-t">
           {lines.map((l, k) => (
@@ -233,17 +291,34 @@ function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel, 
   const { undo, redo, canUndo, canRedo } = useUndo(nodes, edges, setNodes, setEdges, path, !readOnly, states);
   const sel = nodes.filter((n) => n.selected).map((n) => n.id);
   const box = useRef<HTMLDivElement>(null);
+  const fresh = useRef(new Set<string>()); // the shapes made since the drawing opened, and still empty
   useEffect(() => {
     box.current?.scrollIntoView?.({ block: "nearest" });
   }, []); // opened under a line or on a figure: in sight
 
+  /** A shape with new text: its height follows the text, so the shape grows (and shrinks back) as it is written. */
+  const written = (n: SN, text: string): SN => ({
+    ...n,
+    data: { ...n.data, text },
+    height: heightFor(n.data.kind, text, n.width ?? SIZE[n.data.kind][0]),
+  });
+  /** The text as it is typed: the shape grows while it is written, before the text is set for good. */
+  const live = (id: string, text: string) => {
+    setNodes((ns) => ns.map((n) => (n.id === id ? written(n, text) : n)));
+  };
   const set = (id: string, text: string | null) => {
     setEditing(null);
     if (text === null) {
       setNodes((ns) => ns.filter((n) => n.id !== id || n.data.text));
       return;
     } // Esc on a new, empty shape: gone
-    setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, text } } : n)));
+    if (text === "" && fresh.current.has(id)) {
+      fresh.current.delete(id); // a new shape left empty: gone
+      setNodes((ns) => ns.filter((n) => n.id !== id));
+      return;
+    }
+    fresh.current.delete(id);
+    setNodes((ns) => ns.map((n) => (n.id === id ? written(n, text) : n)));
     setEdges((es) => es.map((e) => (e.id === id ? { ...e, data: { text } } : e)));
   };
   /** The diagram changed as a whole (align, distribute): its positions back on the nodes, the selection kept. */
@@ -268,12 +343,15 @@ function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel, 
         type: "shape",
         position: { x: snap(at.x - w / 2), y: snap(at.y - h / 2) },
         width: w,
-        height: h,
+        height: heightFor(kind, text, w),
         selected: true,
         data: { kind, text },
       },
     ]);
-    if (!text) setEditing(id);
+    if (!text) {
+      fresh.current.add(id);
+      setEditing(id);
+    }
     setTool("select");
     return id;
   };
@@ -353,7 +431,8 @@ function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel, 
 
   const finish = () => onDone(fromFlow(nodes, edges));
   const keys = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement).tagName === "INPUT") return;
+    const tag = (e.target as HTMLElement).tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return; // the text being written: the canvas's keys are not its own
     if (readOnly) {
       if (e.key === "Escape" && onCancel) {
         e.preventDefault();
@@ -404,7 +483,8 @@ function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel, 
       role="group"
       aria-label={`Diagram ${path}`}
       onPointerDown={(e) => {
-        if (!(e.target as HTMLElement).closest("input, button")) e.currentTarget.focus({ preventScroll: true });
+        if (!(e.target as HTMLElement).closest("input, textarea, button"))
+          e.currentTarget.focus({ preventScroll: true });
       }}
     >
       <div className="dg-head">
@@ -530,7 +610,7 @@ function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel, 
             </marker>
           </defs>
         </svg>
-        <Edit.Provider value={{ editing, set, ro: readOnly, arrow: tool === "arrow" }}>
+        <Edit.Provider value={{ editing, set, live, ro: readOnly, arrow: tool === "arrow" }}>
           <ReactFlow<SN, AE>
             nodes={nodes}
             edges={edges}

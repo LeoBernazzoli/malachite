@@ -150,6 +150,10 @@ starts at a shape's port dot and snaps to the nearest shape; a double click type
 8 px grid and snaps to the other shapes' edges and centres. Drag over the empty canvas, or Shift click, to select
 several, then align or spread them; :kbd:`Del` removes, :kbd:`Ctrl Z` and :kbd:`Ctrl Shift Z` undo and redo.
 
+A shape's text may be several lines: :kbd:`Enter` is a new line, and :kbd:`Ctrl Enter` (:kbd:`Cmd Enter` on a Mac),
+:kbd:`Esc` or the click away ends the writing. The shape grows with its lines and is its own height again when
+they are gone, in the canvas and in the file.
+
 From 0.5.0 the selection looks as on every Paperboat app's canvas: a selected shape or arrow has a thin accent
 outline, the frame you drag shows only while you drag, and no box is drawn round a selection once the drag ends.
 

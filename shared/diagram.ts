@@ -29,6 +29,13 @@ function bounds(shapes: readonly Shape[]) {
 
 export const SIZE: Record<Kind, [number, number]> = { box: [120, 44], dec: [128, 72], label: [110, 28] };
 export const GRID = 8;
+/** A line of text, as the picture and the canvas draw it (the picture's <tspan> dy, the canvas's line-height). */
+const LINE = 15;
+/** A decision's text may use this share of its width: a diamond narrows towards its top and bottom, so its text
+ *  has to stay in the middle band to fit inside it. */
+const DEC_TEXT = 0.62;
+/** The room above and below a shape's text. */
+const TEXT_PAD: Record<Kind, number> = { box: 12, dec: 0, label: 4 };
 /** How far a shape may be from the origin, and how long a side; beyond that a file's numbers are clamped. */
 const MAX = 100_000,
   LONG = 4_000;
@@ -77,19 +84,39 @@ export function route(a: Shape, b: Shape): { d: string; mid: [number, number]; a
   };
 }
 
-/** A shape's text in lines that fit its width (about 7 px a character at 13 px). */
+/** A shape's text in lines that fit its width (about 7 px a character at 13 px): a newline in the text is a line of
+ *  its own (an empty one stays empty), and each line wraps to the width. */
 export function wrap(s: string, w: number): string[] {
   const max = Math.max(4, Math.floor((w - 14) / 7)),
     out: string[] = [];
-  let line = "";
-  for (const word of s.split(/\s+/).filter(Boolean)) {
-    if (line && `${line} ${word}`.length > max) {
-      out.push(line);
-      line = word;
-    } else line = line ? `${line} ${word}` : word;
+  for (const part of s.split("\n")) {
+    let line = "";
+    for (const word of part.split(/\s+/).filter(Boolean)) {
+      if (line && `${line} ${word}`.length > max) {
+        out.push(line);
+        line = word;
+      } else line = line ? `${line} ${word}` : word;
+    }
+    out.push(line);
   }
-  out.push(line);
   return out;
+}
+
+/** The width a shape's text may use: a decision's is narrower, so that its text stays inside the diamond. */
+export function textWidth(kind: Kind, w: number): number {
+  return kind === "dec" ? Math.round(w * DEC_TEXT) : w;
+}
+
+/** The height a shape needs for its text: its lines with room around them, on the grid, and never less than the
+ *  kind's own height. A decision's text sits in a diamond, which narrows towards its top and bottom: the text has
+ *  to fit in the diamond's middle band, so a decision grows faster than a box. */
+export function heightFor(kind: Kind, text: string, w: number): number {
+  const block = wrap(text, textWidth(kind, w)).length * LINE;
+  const need =
+    kind === "dec"
+      ? block / (1 - DEC_TEXT) + GRID // the text's band in the diamond, with a grid's room to spare
+      : block + 2 * TEXT_PAD[kind];
+  return Math.max(SIZE[kind][1], Math.ceil(need / GRID) * GRID);
 }
 
 const STYLE = `<style>
@@ -102,17 +129,19 @@ text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 @media (prefers-color-scheme: dark){.s{fill:#1e2422;stroke:#a3b1ac}.w{stroke:#8e9c97}.ah{fill:#8e9c97}text{fill:#e4ebe8}.wl{fill:#a3b1ac}}
 </style>`;
 
-/** The diagram as its file: the picture and its metadata. */
+/** The diagram as its file: the picture and its metadata. A shape's height follows its text, so a shape with more
+ *  lines is drawn taller (and its file says so). */
 export function toSvg(d: Diagram): string {
-  const by = new Map(d.shapes.map((n) => [n.id, n]));
-  const bx = bounds(d.shapes),
+  const shapes = d.shapes.map((n) => ({ ...n, h: heightFor(n.kind, n.text, n.w) }));
+  const by = new Map(shapes.map((n) => [n.id, n]));
+  const bx = bounds(shapes),
     x0 = bx.L - PAD,
     y0 = bx.T - PAD,
     w = bx.R + PAD - x0,
     h = bx.B + PAD - y0;
   const meta = [
     `{"malachite-diagram":1,"shapes":[`,
-    d.shapes.map((n) => json({ id: n.id, kind: n.kind, x: n.x, y: n.y, w: n.w, h: n.h, text: n.text })).join(",\n"),
+    shapes.map((n) => json({ id: n.id, kind: n.kind, x: n.x, y: n.y, w: n.w, h: n.h, text: n.text })).join(",\n"),
     `],"arrows":[`,
     d.arrows.map((a) => json({ from: a.from, to: a.to, text: a.text })).join(",\n"),
     `]}`,
@@ -133,11 +162,11 @@ export function toSvg(d: Diagram): string {
       return `<g><path class="w" d="${rt.d}" marker-end="url(#ah)"/>${label}</g>\n`;
     })
     .join("");
-  const shapes = d.shapes
+  const drawn = shapes
     .map((n) => {
       const cx = n.x + n.w / 2,
         cy = n.y + n.h / 2,
-        lines = wrap(n.text, n.kind === "dec" ? n.w * 0.74 : n.w);
+        lines = wrap(n.text, textWidth(n.kind, n.w));
       const sh =
         n.kind === "dec"
           ? `<path class="s" d="M${cx} ${n.y}L${n.x + n.w} ${cy}L${cx} ${n.y + n.h}L${n.x} ${cy}Z"/>`
@@ -154,7 +183,7 @@ ${STYLE}
 ${meta}
 </metadata>
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 1 9 5 0 9z"/></marker></defs>
-${arrows}${shapes}</svg>
+${arrows}${drawn}</svg>
 `;
 }
 
@@ -180,14 +209,16 @@ export function fromSvg(svg: string): Diagram | null {
       .filter((n) => typeof n.id === "string" && !ids.has(n.id) && ids.add(n.id))
       .map((n): Shape => {
         const kind = kinds.includes(n.kind as Kind) ? (n.kind as Kind) : "box";
+        const w = num(n.w, SIZE[kind][0], 8, LONG),
+          t = text(n.text);
         return {
           id: n.id!,
           kind,
           x: num(n.x, 0, -MAX, MAX),
           y: num(n.y, 0, -MAX, MAX),
-          w: num(n.w, SIZE[kind][0], 8, LONG),
-          h: num(n.h, SIZE[kind][1], 8, LONG),
-          text: text(n.text),
+          w,
+          h: heightFor(kind, t, w), // the height follows the text, as it is written
+          text: t,
         };
       });
     const seen = new Set<string>();
@@ -267,14 +298,15 @@ export function fromMermaid(src: string): Diagram | null {
     const old = shapes.get(id);
     if (!old || text !== undefined) {
       const kind: Kind = m[3] !== undefined ? "dec" : "box";
+      const t = (text ?? old?.text ?? id).trim();
       shapes.set(id, {
         id,
         kind,
         x: 0,
         y: 0,
         w: SIZE[kind][0],
-        h: SIZE[kind][1],
-        text: (text ?? old?.text ?? id).trim(),
+        h: heightFor(kind, t, SIZE[kind][0]),
+        text: t,
       });
     }
     return id;

@@ -121,8 +121,8 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await surf.getByRole("button", { name: /^Box/ }).click();
     const check = (await surf.locator(".dg-n", { hasText: "Check" }).boundingBox())!;
     await page.mouse.click(check.x + check.width / 2 + 37, check.y + 140); // under Check, a little off its centre
-    await surf.locator("input.dg-in").fill("Retune");
-    await page.keyboard.press("Enter");
+    await surf.locator("textarea.dg-in").fill("Retune");
+    await page.keyboard.press("Control+Enter");
     const node = (t: string) => surf.locator(".dg-n", { hasText: t });
     await node("Retune").waitFor();
     // from Check's bottom port to Retune: the drop near it snaps
@@ -203,6 +203,46 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await again.getByRole("button", { name: /^Done/ }).click();
     await fig.locator("img").waitFor();
     assert.equal(read(svg1), file, "reopened and saved: the same bytes");
+
+    // a shape with several lines: Enter is a new line, the shape grows as it is written, and it is its own
+    // height again when the line is gone; Ctrl Enter ends the edit
+    await fig.getByRole("button", { name: "Edit" }).click();
+    const lines = page.locator(".pm-embed .dg-surf");
+    await lines.getByText("4 shapes · 4 arrows").waitFor();
+    const plan = lines.locator(".dg-n").first();
+    await plan.dblclick();
+    const typing = lines.locator("textarea.dg-in");
+    await typing.waitFor();
+    const before = (await plan.boundingBox())!;
+    await typing.fill("Line one");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Line two");
+    await page.waitForTimeout(200);
+    const grown = (await plan.boundingBox())!;
+    assert.ok(grown.height > before.height + 8, `the shape grew: ${grown.height} from ${before.height}`);
+    const bottom = (await plan.locator(".dg-port.react-flow__handle-bottom").boundingBox())!;
+    assert.ok(
+      Math.abs(bottom.y + bottom.height / 2 - (grown.y + grown.height)) < 3,
+      "the bottom port follows the shape",
+    );
+    for (let i = 0; i < 9; i++) await page.keyboard.press("Backspace"); // the line and its text
+    await page.waitForTimeout(200);
+    const back = (await plan.boundingBox())!;
+    assert.ok(Math.abs(back.height - before.height) < 2, `the shape shrank back: ${back.height}`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Line two");
+    await page.waitForTimeout(200);
+    await page.keyboard.press("Control+Enter");
+    await page.waitForTimeout(200);
+    const taller = (await plan.boundingBox())!;
+    assert.ok(taller.height > before.height + 8, "the shape is taller");
+    await lines.getByRole("button", { name: /^Done/ }).click();
+    await page.getByText("Saved notes/diagrams/tank-1.diagram.svg").last().waitFor();
+    await waitFor(() => fromSvg(read(svg1))?.shapes[0]?.text === "Line one\nLine two", "the lines saved");
+    const lines2 = fromSvg(read(svg1))!;
+    assert.equal(lines2.shapes[0].h, 56, "the shape saved taller");
+    assert.equal(toSvg(lines2), read(svg1), "saved and read again, byte for byte");
+    await fig.locator("img").waitFor();
 
     // the file as any viewer draws it, outside Malachite: an <img> of its bytes, light and dark
     const bare = await (await browser.newContext()).newPage();
