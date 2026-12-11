@@ -26,6 +26,21 @@ themselves never show. A second backtick ends the span and the text after that i
 Three backticks (\`\`\`) at the start of an empty line make a code block, a snippet with its language in the
 field above it.
 
+**To-dos.** From 0.5.1, typing ``- [ ]``, ``- [x]`` or ``- [X]`` at the start of a line, and a space after it,
+makes a to-do; so do ``[ ]``, ``[x]`` and ``[X]`` (in a list, the box opens in that item). The box is drawn as a
+check box, and a click on it ticks it or unticks it. The file stays plain Markdown: the to-do reads
+``- [ ] milk`` anywhere Markdown is read. The ``/`` menu, typed at a line's start, finds the to-do by
+``checkbox`` or ``task``.
+
+**Tab stays in the note.** From 0.5.1, :kbd:`Tab` and :kbd:`Shift-Tab` no longer take the focus out of the note:
+in a paragraph, or in the first item of a list, they do nothing else, and the caret stays where it is. A list's
+item still nests with :kbd:`Tab` and lifts with :kbd:`Shift-Tab`, and in a table :kbd:`Tab` goes to the next cell
+(:kbd:`Shift-Tab` to the one before).
+
+**Backspace in an empty item.** From 0.5.1, :kbd:`Backspace` in an empty list item takes the item away and puts
+the caret at the end of the line before it, so the next :kbd:`Backspace` edits that line instead of bringing the
+empty item back. A list that would leave the note with nothing is lifted to a plain line instead.
+
 Undo and redo
 -------------
 
