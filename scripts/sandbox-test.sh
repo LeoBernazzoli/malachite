@@ -7,7 +7,7 @@ uid=$(id -u)
 # your home from the user database, as sandbox.sh takes it: run in a sandbox (npm test), HOME is the sandbox's
 me=$(getent passwd "$uid" 2>/dev/null | cut -d: -f6) || true
 me=${me:-$HOME}
-t=$(mktemp -d)
+t=$(cd "$(mktemp -d)" && pwd -P)  # resolved, as sandbox.sh shows the sandbox: macOS's /var is /private/var (paperboat#419)
 bare=(env -i "HOME=$me" "PATH=$PATH" "XDG_CACHE_HOME=$t/cache")  # no sandbox, as a fresh shell has it
 cleanup() {
   for p in "$t"/run.*; do [ -f "$p" ] && kill "$(cat "$p")" 2>/dev/null || true; done  # podman info's pause process
