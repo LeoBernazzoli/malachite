@@ -1,10 +1,39 @@
 // An embed in place: a line that is only ![[file]] or ![alt](path) is drawn whole by the
 // app: a diagram (its surface opens in place to edit), a flow card, a note's section, a run card,
 // media; a draft (a new diagram from '/') is the drawing surface until Done writes the file.
+import type { MenuEntry } from "@paperboatlab/ui";
 import type { Node } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
+import { linkMenu } from "../blockLinks.ts";
 import { schema } from "./noteDocument.ts";
+
+/** Where a link's or embed's ⋯ and its right-click menu are drawn (the editor's React tree: BlockEditor), and what
+ *  they offer (the page's `linkMenu`). A note that can't change has neither. */
+export type LinkActs = {
+  /** The ⋯ in `el`; its entries are made when its menu opens. */
+  mount: (el: HTMLElement, get: () => MenuEntry[], title: string, embed: boolean) => void;
+  unmount: (el: HTMLElement) => void;
+  /** The same menu at the pointer (a right-click). */
+  open: (get: () => MenuEntry[], point: { x: number; y: number }, title: string, embed: boolean) => void;
+};
+
+/** An embed's ⋯ at its corner and its menu at a right-click, in `dom` (a block or one drawn in its line). `get`:
+ *  what its menu offers, or nothing when the embed has no actions. */
+function embedActs(dom: HTMLElement, acts: LinkActs | undefined, get: () => MenuEntry[], title: string) {
+  if (!acts) return () => {};
+  const key = document.createElement("span");
+  key.className = "pm-eacts";
+  dom.append(key);
+  acts.mount(key, get, title, true);
+  dom.addEventListener("contextmenu", (e) => {
+    if (!get().length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    acts.open(get, { x: e.clientX, y: e.clientY }, title, true);
+  });
+  return () => acts.unmount(key);
+}
 
 /** `accept`: a new media embed's kind ("image", "video", "audio"), what its picker offers; never written. */
 export type EmbedAttrs = {
@@ -36,7 +65,9 @@ export class EmbedView implements NodeView {
   view: EditorView;
   getPos: () => number | undefined;
   slots?: EmbedSlots;
-  constructor(node: Node, view: EditorView, getPos: () => number | undefined, slots?: EmbedSlots) {
+  /** Takes the ⋯ out again (the editor's React tree drew it). */
+  private unkey?: () => void;
+  constructor(node: Node, view: EditorView, getPos: () => number | undefined, slots?: EmbedSlots, acts?: LinkActs) {
     this.node = node;
     this.view = view;
     this.getPos = getPos;
@@ -45,6 +76,17 @@ export class EmbedView implements NodeView {
     this.dom.className = "pm-embed";
     this.dom.contentEditable = "false";
     this.mount();
+    // the ⋯ at its corner and the same menu at a right-click (malachite#327): a `![[…]]` embed, never a draft
+    this.unkey = embedActs(
+      this.dom,
+      acts,
+      () => {
+        const a = this.node.attrs as EmbedAttrs;
+        if (!this.view.editable || !a.wiki || a.draft || !a.target.trim()) return [];
+        return linkMenu({ target: a.target, embed: true, edit: () => this.slots?.pick?.(this.dom, this.slot()) });
+      },
+      (node.attrs.target as string).trim(),
+    );
     if (this.picking()) setTimeout(() => this.slots?.pick?.(this.dom, this.slot()));
     // a click on an embed (not on what is in it: a button, a link, a player, the caption, a diagram) picks another
     this.dom.addEventListener("click", (e) => {
@@ -110,6 +152,7 @@ export class EmbedView implements NodeView {
   }
   destroy() {
     this.slots?.unmount(this.dom);
+    this.unkey?.();
   }
 }
 
@@ -133,10 +176,19 @@ export function insertEmbed(view: EditorView, attrs: Partial<EmbedAttrs>) {
 export function inlineMedia(
   slots: EmbedSlots | undefined,
   e: { wiki: boolean; target: string; alt: string },
+  acts?: LinkActs,
+  editable = false,
 ): NodeView {
   const dom = document.createElement("span");
   dom.className = "pm-inline-embed";
   dom.contentEditable = "false";
+  // a picture, a video or a sound written as `![[pic.png]]`: its ⋯ offers Open, Rename…, Copy link, Move to trash
+  const unkey = embedActs(
+    dom,
+    acts,
+    () => (e.wiki && editable ? linkMenu({ target: e.target, embed: true }) : []),
+    e.target,
+  );
   slots?.mount(dom, {
     wiki: e.wiki,
     target: e.target,
@@ -149,5 +201,13 @@ export function inlineMedia(
     remove: () => {},
     inline: true,
   });
-  return { dom, stopEvent: () => true, ignoreMutation: () => true, destroy: () => slots?.unmount(dom) };
+  return {
+    dom,
+    stopEvent: () => true,
+    ignoreMutation: () => true,
+    destroy: () => {
+      slots?.unmount(dom);
+      unkey();
+    },
+  };
 }

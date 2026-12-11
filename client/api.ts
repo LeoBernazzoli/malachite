@@ -17,17 +17,21 @@ import type {
   Entry,
   Item,
   Lang,
+  LinkImpact,
+  LinksRewritten,
   Made,
   Output,
   Props,
   ReaderConf,
   ReaderKey,
   Run,
+  StaleLinks,
   StationInfo,
   Trashed,
+  VersionDiffResponse,
 } from "../shared/types.ts";
 
-export type { Cell, Entry, Item, Lang, Made, Output, Props, Run, Trashed };
+export type { Cell, Entry, Item, Lang, Made, Output, Props, Run, StaleLinks, Trashed };
 /** A hub's packages as it opens (server/hubPackages.ts's Opened). */
 export type HubPackages = {
   hub: string;
@@ -209,6 +213,13 @@ export const api = {
     call<{ ok: boolean; example?: boolean; versions: Version[] }>("GET", `/api/versions?path=${q(p)}`),
   restoreVersion: (id: string, p: string) =>
     call<{ id: string | null }>("POST", "/api/versions/restore", { id, path: p }),
+  /** What a version would bring back, against the files now: the changed files, and one file's text on both sides.
+   *  A file, a folder or (no path) the whole hub. */
+  versionDiff: (id: string, p?: string) =>
+    call<VersionDiffResponse>("GET", `/api/version-diff?id=${q(id)}${p ? `&path=${q(p)}` : ""}`),
+  /** A version now, whatever the idle time left pending (the note switch, an explicit save): its id, or null when
+   *  nothing had changed. */
+  checkpointHistory: () => call<{ id: string | null }>("POST", "/api/versions/checkpoint", {}),
   about: () => call<{ format: number; paperboat: string | null }>("GET", "/api/about"),
   tree: () => call<Entry[]>("GET", "/api/tree"),
   index: () => call<Item[]>("GET", "/api/index"),
@@ -227,13 +238,22 @@ export const api = {
   createFrom: (dir: string, title: string, template: { name: string; file: string }) =>
     call<{ path: string; expect?: Stamp }>("POST", "/api/note", { dir, title, template }),
   folder: (p: string) => call<{ path: string; expect?: Stamp }>("POST", "/api/folder", { path: p }),
-  /** `expect` and `undone`: undo in Files (fileOps). What the move carried (a note's diagrams) comes back. */
+  /** `expect` and `undone`: undo in Files (fileOps). What the move carried (a note's diagrams) and the links it
+   *  rewrote (`links`: what named the file now names it where it is) come back. */
   move: (from: string, to: string, expect?: Stamp, undone = false) =>
     call<{
       expect: Stamp;
       changed: boolean;
       carried: { moved: { from: string; to: string }[]; copied: { path: string }[] };
+      links: LinksRewritten;
     }>("POST", "/api/move", { from, to, expect, undone }),
+  /** What renaming `path` would rewrite now, and the links that still name it by an old name (renamed outside
+   *  Malachite); without one, the latter for the whole hub. */
+  linkImpact: (p?: string) => call<LinkImpact>("GET", `/api/link-impact${p ? `?path=${q(p)}` : ""}`),
+  /** Rewrite links to this note: the file is at `to`, and links that still name `from` are written to name `to`.
+   *  `undo` takes that back. */
+  rewriteLinks: (from: string, to: string, undo = false) =>
+    call<{ links: LinksRewritten }>("POST", "/api/rewrite-links", { from, to, undo }),
   /** `prune`: folders made for it, removed after it while empty (undo of a linked file's create). */
   trash: (p: string, expect?: Stamp, prune: string[] = [], undone = false) =>
     call<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect, prune, undone }),

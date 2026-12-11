@@ -35,6 +35,18 @@ export type Item = {
   labels?: string[]; // a .diagram.svg's: the text of its shapes and arrows
 };
 
+/** What a rename or move rewrote: the notes whose `[[…]]`, `![[…]]` and toctree links now name the file where it
+ *  is, how many links that was, and the sealed notes left as they are (their links still name the old place). */
+export type LinksRewritten = { notes: string[]; links: number; sealed: string[] };
+
+/** Links that still name a file by a name it had before it was renamed outside Malachite: `path` is where the file
+ *  is now, `from` the old path, and how many links in how many notes `POST /api/rewrite-links` would rewrite. */
+export type StaleLinks = { path: string; from: string; links: number; notes: number };
+
+/** `GET /api/link-impact`: what renaming `path` would rewrite now (nothing without one), and the stale links that
+ *  name it by an old name (for the whole hub without a path). */
+export type LinkImpact = { links: number; notes: number; sealed: string[]; stale: StaleLinks[] };
+
 /** A cell of a note. `file`: a run card, a `.jl` or `.py` file the note embeds (`![[models/step.jl]]`): its code is
  *  the file's, `mtime` when the file last changed; `big`: its size, when it is too big to run in a note (no code then). */
 export type Cell = {
@@ -85,7 +97,7 @@ export type StationInfo = {
 export type Made = { name: string; version: string; folder: string; shown: string };
 
 /** A key of `.malachite/reader.toml`, how Malachite reader shows the hub. */
-export type ReaderKey = "title" | "icon" | "start" | "other_pages";
+export type ReaderKey = "title" | "icon" | "start" | "other_pages" | "margin";
 /** The hub's reader settings (`GET /api/reader/conf`, server/readerConf.ts). */
 export type ReaderConf = {
   /** The bar's name: the hub's own, else "Malachite reader". */
@@ -98,8 +110,29 @@ export type ReaderConf = {
   start: string;
   /** The notes in no toctree: listed apart under Other pages, or hidden. */
   other_pages: "listed" | "hidden";
+  /** The note column's margin (malachite#397): "zen", "normal" (the default) or "fill"; anything else reads as
+   *  "normal". */
+  margin: "zen" | "normal" | "fill";
   /** Each key as reader.toml writes it, "" when it isn't there: Settings › Hub › Reader's rows. */
   written: Record<ReaderKey, string>;
   /** A key that reads as its default, and why (the pane says so). */
   wrong: Partial<Record<ReaderKey, Said>>;
+};
+
+/** A file that differs between a version and the hub's files now, with its lines added and removed (0 and 0 when
+ *  it is not text). */
+export type VersionDiffFile = {
+  path: string;
+  status: "added" | "modified" | "deleted";
+  added: number;
+  removed: number;
+};
+/** `GET /api/version-diff`: what changed since a version, and the text of one changed file on both sides (null:
+ *  not there, or not text). With a folder or no path, the first changed file that is text. */
+export type VersionDiffResponse = {
+  id: string;
+  path: string;
+  before: string | null;
+  after: string | null;
+  files: VersionDiffFile[];
 };

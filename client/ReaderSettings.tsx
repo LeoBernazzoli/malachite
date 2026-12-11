@@ -1,7 +1,9 @@
-// Settings › Hub › Reader: how Malachite reader shows the hub, `.malachite/reader.toml` (server/readerConf.ts). Four
-// rows: Title, Icon (a picture of the hub's), Start (a note) and Other pages (Listed or Hidden); a key that reads as its
-// default says why under its row. An example shows them read-only.
+// Settings › Hub › Reader: how Malachite reader shows the hub, `.malachite/reader.toml` (server/readerConf.ts). Five
+// rows: Title, Icon (a picture of the hub's), Start (a note), Other pages (Listed or Hidden) and Margin (Zen, Normal or
+// Fill, the same presets as Settings › Malachite › Margin); a key that reads as its default says why under its row.
+// An example shows them read-only.
 import { Icon, Segmented, Select, SettingRow, SettingsSection, type SelectOption } from "@paperboatlab/ui";
+import { READER_MARGINS } from "@paperboatlab/ui/reader";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
 import type { Entry, ReaderConf, ReaderKey } from "../shared/types.ts";
@@ -112,6 +114,18 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
             { value: "listed", label: "Listed" },
             { value: "hidden", label: "Hidden" },
           ]}
+        />
+      </SettingRow>
+      <SettingRow
+        label="Margin"
+        hint={hint("The note column: a narrow, calm one, today's, or one that takes the pane", "margin")}
+      >
+        <Segmented
+          label="Margin"
+          readOnly={readOnly}
+          value={conf.margin}
+          onChange={(v) => set("margin", v)}
+          options={READER_MARGINS.map((m) => ({ value: m.value, label: m.label }))}
         />
       </SettingRow>
     </SettingsSection>

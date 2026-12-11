@@ -42,6 +42,10 @@ The window
   that isn't a note opens it in a new tab.
 - **On this page**, at the right: the page's headings, the one being read in ink; a click scrolls to
   it.
+- **The margin**: from 0.5.1, the width of the page's column: **Zen** (a narrow, calm column), **Normal** (today's)
+  or **Fill** (the column takes the pane). Settings › Hub › Reader › Margin sets it, and the hub keeps it in
+  ``.malachite/reader.toml`` (``margin = "zen"``, ``"normal"`` or ``"fill"``); a hub that names none, or anything
+  else, reads as Normal. The text keeps 24 px beside it, and 8 px on a narrow page.
 
 **Search** (Ctrl K, or the Search key) finds pages by their titles and headings, then by the words in
 them.
@@ -56,7 +60,8 @@ In a hub, **Ctrl K › Export hub as a site…** writes the hub as a folder of p
 shows, from any path. The first time, it asks for the folder (outside the hub); the next export of this
 hub on this computer goes to the same folder, replacing the last one. Its toast says how many pages it
 wrote and where, with **Open in browser** (Malachite shows the last export at ``/site/``, read-only, as a
-static server would) and **Show folder**. ``paperboat hub site <hub> <folder>`` does the same without a
+static server would) and **Show folder**. In 0.5.0, Open in browser shows the pages as they read without script, with
+no reader drawn over them (`paperboat-ui#347 <https://github.com/paperboatlab/paperboat-ui/issues/347>`_). ``paperboat hub site <hub> <folder>`` does the same without a
 window, for a release build or a docs site. The folder holds:
 
 .. code-block:: text
@@ -133,7 +138,12 @@ an error (the export is written all the same). ``--json`` gives them as ``proble
 ``level``, ``kind``, ``note``, ``line`` when known, and ``message``. It fails on:
 
 - a link or an embed that names no file of the hub (``[[placing]]``, ``![[rig.png]]``, ``[text](ports.md)``,
-  ``![](images/rig.png)``); a link's ``#heading`` is not checked;
+  ``![](images/rig.png)``), and a link to a heading the page hasn't (``[plot](guides/plot.md#plotting)``). A heading's
+  id is its words in lower case, each run of other characters one ``-``: "Read-only projects: examples (pb#85)" is
+  ``#read-only-projects-examples-pb-85``, where GitHub writes ``…-pb85``; a second heading of the same words is
+  ``-2``; only ``##`` and ``###`` headings have one. A wikilink's heading (``[[guides/plot#Plotting]]``) is not
+  checked, and the export links the page without it
+  (`malachite#385 <https://github.com/paperboatlab/malachite/issues/385>`_);
 - the contents: a toctree line naming no note, a note in two toctrees, an index listing one of its own
   parents, no start note;
 - a help id of the hub's ``export/help-ids.json`` (the app's committed ``docs/export/``) that no page
@@ -324,8 +334,9 @@ On a website
 
 A hub exported as a site (Ctrl K › Export hub as a site) is a folder of pages that read without script, and its
 ``reader.js`` draws the reader over them: the contents, search, the narrow fit, and moving between pages without a
-reload. To show the reader inside a page of your own website, load ``reader.js`` from the export's folder and put a
-``<malachite-reader>`` element where it goes:
+reload. The hub's Margin (The window, above) is written into each page, so the exported pages have the same column
+without script as with it. To show the reader inside a page of your own website, load ``reader.js`` from the export's
+folder and put a ``<malachite-reader>`` element where it goes:
 
 .. code-block:: html
 

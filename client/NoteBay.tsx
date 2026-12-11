@@ -74,6 +74,8 @@ export type NoteBayProps = {
   noteExt: Extension[];
   noteKeys: KeyBinding[];
   noteMenu: (at?: number | null) => MenuEntry[];
+  /** The note column's width (Settings › Malachite › Margin, client/App.tsx): 580px, 760px or 100%. */
+  noteDocMax: string;
   noteSize: { size: number; bigger: () => void; smaller: () => void; usual: () => void };
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
   own: (p?: string | null) => boolean;
@@ -164,6 +166,7 @@ export function NoteBay(o: NoteBayProps) {
     noteExt,
     noteKeys,
     noteMenu,
+    noteDocMax,
     noteSize,
     openApp,
     own,
@@ -195,7 +198,7 @@ export function NoteBay(o: NoteBayProps) {
         aria-label="Note"
         data-help={HELP.note}
         data-focus
-        style={{ "--note-scale": noteSize.size } as React.CSSProperties}
+        style={{ "--note-scale": noteSize.size, "--note-doc-max": noteDocMax } as React.CSSProperties}
       >
         <EditorTabs
           label="Open notes"

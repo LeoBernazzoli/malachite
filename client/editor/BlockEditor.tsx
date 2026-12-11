@@ -1,7 +1,18 @@
 // The one-mode editor: a note drawn as it reads and edited in place, no Markdown syntax showing.
 // ProseMirror over the document of noteDocument.ts: every change is the note's text again (`serialize`), untouched
 // blocks byte for byte. Blocks Malachite can't draw yet are `raw`, a quiet card kept as written.
-import { Search, loadMath, mathHtml, mathLoaded, pageZoom, useDismiss, type SearchItem } from "@paperboatlab/ui";
+import {
+  ActionKey,
+  ActionMenu,
+  Search,
+  loadMath,
+  mathHtml,
+  mathLoaded,
+  pageZoom,
+  useDismiss,
+  type MenuEntry,
+  type SearchItem,
+} from "@paperboatlab/ui";
 import { DOMSerializer, type Node } from "prosemirror-model";
 import { closeHistory, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import {
@@ -44,7 +55,8 @@ import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./tableB
 import type { TableOptions } from "../SourceTableBar.tsx";
 import { Handles, blockEscape, blockKeys, blockSelection, overlayEscape } from "./handles.tsx";
 import { mediaOf } from "../files.tsx";
-import { EmbedView, inlineMedia, insertEmbed, type EmbedSlot, type EmbedSlots } from "./embedBlock.ts";
+import { EmbedView, inlineMedia, insertEmbed, type EmbedSlot, type EmbedSlots, type LinkActs } from "./embedBlock.ts";
+import { linkMenu } from "../blockLinks.ts";
 import { TocView, isToc, tocKey, tocKeys, tocPlugin, type TocLook } from "./toctreeBlock.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
@@ -343,6 +355,7 @@ function litView(
   getPos: () => number | undefined,
   act?: InlineActs,
   embeds?: EmbedSlots,
+  acts?: LinkActs,
 ): NodeView {
   const src = node.attrs.src as string,
     kind = node.attrs.kind as string;
@@ -399,35 +412,61 @@ function litView(
     const m = /^(!?)\[\[([^\]|#]*)(#[^\]|]*)?(?:\|([^\]]*))?\]\]$/.exec(src);
     // a picture, a video or a sound embedded mid-sentence: drawn in its line (a note or a file embedded so: its link)
     if (m?.[1] && embeds && mediaOf(m[2].trim()))
-      return inlineMedia(embeds, { wiki: true, target: m[2].trim(), alt: (m[4] ?? "").trim() });
+      return inlineMedia(embeds, { wiki: true, target: m[2].trim(), alt: (m[4] ?? "").trim() }, acts, view.editable);
     el.className = m?.[1] ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
     el.textContent = litWords(src, kind);
-    if (!m || m[1] || !act) return { dom: el };
+    if (!m || !act) return { dom: el };
+    const embed = !!m[1],
+      target = m[2].trim();
     // a click follows the link; Alt-click or the pen on hover edits it in the picker
-    const edit = (e: MouseEvent) => {
+    const pick = () => {
       const p = at();
-      e.preventDefault();
-      e.stopPropagation();
       if (p !== undefined) act.link(p);
     };
+    const edit = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      pick();
+    };
+    // the ⋯ on hover, and the same menu at a right-click (malachite#327); never in a note that can't change
+    const key = document.createElement("span");
+    key.className = "pm-lacts";
+    // an embed in a line is only its link: no picker opens under a word in a sentence
+    const get = () => linkMenu({ target, embed, edit: embed ? undefined : pick });
     if (view.editable) {
-      const pen = document.createElement("button");
-      pen.type = "button";
-      pen.className = "pm-lpen";
-      pen.setAttribute("aria-label", "Edit link");
-      pen.textContent = "✎";
-      pen.onmousedown = edit;
-      el.append(pen);
+      if (!embed) {
+        const pen = document.createElement("button");
+        pen.type = "button";
+        pen.className = "pm-lpen";
+        pen.setAttribute("aria-label", "Edit link");
+        pen.textContent = "✎";
+        pen.onmousedown = edit;
+        el.append(pen);
+      }
+      el.append(key);
+      acts?.mount(key, get, target, embed);
+      el.oncontextmenu = (e) => {
+        if (!acts) return;
+        e.preventDefault();
+        e.stopPropagation();
+        acts.open(get, { x: e.clientX, y: e.clientY }, target, embed);
+      };
     }
     el.onmousedown = (e) => {
-      if (e.button !== 0 || (e.target as Element).closest(".pm-lpen")) return;
+      if (e.button !== 0 || embed || (e.target as Element).closest(".pm-lpen, .pm-lacts")) return;
       if (e.altKey && view.editable) edit(e);
       else {
         e.preventDefault();
-        act.follow(m[2].trim(), (m[3] ?? "").slice(1).trim());
+        act.follow(target, (m[3] ?? "").slice(1).trim());
       }
     };
-    return { dom: el, stopEvent: (e) => e.type === "mousedown" };
+    return {
+      dom: el,
+      // the ⋯ is the app's (its presses and its keys); an embed's link takes the caret as any word does
+      stopEvent: (e) => !!(e.target as Element).closest?.(".pm-lacts") || (e.type === "mousedown" && !embed),
+      ignoreMutation: () => true, // the ⋯ is drawn in it by React
+      destroy: () => acts?.unmount(key),
+    };
   }
   if (kind === "escape") el.textContent = src.slice(1);
   else {
@@ -436,8 +475,15 @@ function litView(
   }
   return { dom: el };
 }
-const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs, toc?: () => TocLook | undefined) => ({
-  lit: (node: Node, view: EditorView, getPos: () => number | undefined) => litView(node, view, getPos, act, embeds),
+const views = (
+  cells?: CellSlots,
+  embeds?: EmbedSlots,
+  act?: InlineActs,
+  toc?: () => TocLook | undefined,
+  acts?: LinkActs,
+) => ({
+  lit: (node: Node, view: EditorView, getPos: () => number | undefined) =>
+    litView(node, view, getPos, act, embeds, acts),
   // a Markdown picture mid-sentence (![alt](path)): the file drawn there, from the hub
   image: (node: Node) =>
     inlineMedia(embeds, { wiki: false, target: node.attrs.src as string, alt: (node.attrs.alt as string) ?? "" }),
@@ -459,7 +505,8 @@ const views = (cells?: CellSlots, embeds?: EmbedSlots, act?: InlineActs, toc?: (
       : new SnippetView(node, view, getPos, cells),
   table: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
     new GridView(node, view, getPos, decorations),
-  embed: (node: Node, view: EditorView, getPos: () => number | undefined) => new EmbedView(node, view, getPos, embeds),
+  embed: (node: Node, view: EditorView, getPos: () => number | undefined) =>
+    new EmbedView(node, view, getPos, embeds, acts),
 });
 
 /** The note's text, edited in one mode. `onChange` gets the whole text again after every change. */
@@ -577,8 +624,21 @@ export function BlockEditor({
     if (say) setGridSay(say);
   }, [say]);
   const kindsRef = useRef<BlockKind[]>([]); // what '/' offers now: the Note menu's Insert … makes one by its id
+  // the backticks typed one after another at the caret: '```' at the start of an empty paragraph is a code block
+  const ticks = useRef(0);
   const choosing = useRef(false); // a Create on its way: the picker has closed, the block waits for the file
   const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
+  // the ⋯ on each link and embed, drawn by this tree in the element its node view made (malachite#327), and the
+  // menu a right-click opened at the pointer
+  const [linkSlots, setLinkSlots] = useState<
+    { id: number; el: HTMLElement; get: () => MenuEntry[]; title: string; embed: boolean }[]
+  >([]);
+  const [ctx, setCtx] = useState<{
+    get: () => MenuEntry[];
+    point: { x: number; y: number };
+    title: string;
+    embed: boolean;
+  } | null>(null);
   const [slots, setSlots] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const host = useRef<HTMLDivElement>(null),
     change = useRef(onChange),
@@ -631,6 +691,13 @@ export function BlockEditor({
     ];
     // the history kept for this note: this mount's plugins over the kept state (prosemirror-history's field carries
     // over by its key); a note changed on disk meanwhile comes in as one more step
+    let linkId = 0;
+    const acts: LinkActs = {
+      mount: (el, get, title, embed) =>
+        setLinkSlots((l) => [...l.filter((x) => x.el !== el), { id: linkId++, el, get, title, embed }]),
+      unmount: (el) => setLinkSlots((l) => l.filter((x) => x.el !== el)),
+      open: (get, point, title, embed) => setCtx({ get, point, title, embed }),
+    };
     let state = kept
       ? kept.data.state.reconfigure({ plugins: mounted })
       : EditorState.create({ doc: parse(text), plugins: mounted });
@@ -671,6 +738,7 @@ export function BlockEditor({
           follow: (t, part, wiki) => act.current.follow(t, part, wiki),
         },
         () => tocRef.current,
+        acts,
       ),
       // a long note (hundreds of blocks) draws only what is on screen (app.css .pm-long)
       attributes: (st) => ({
@@ -679,8 +747,14 @@ export function BlockEditor({
         role: "textbox",
         "aria-multiline": "true",
       }),
-      handleTextInput(v, from, _to, text) {
+      // a key that isn't a character ends a run of backticks (a fence is typed one after another)
+      handleKeyDown(_v, e) {
+        if (e.key.length !== 1) ticks.current = 0;
+        return false;
+      },
+      handleTextInput(v, from, to, text) {
         if (readOnly) return false;
+        if (text !== "`") ticks.current = 0; // a run of backticks ends
         // at the gap cursor: a line there, the text typed in it ('/', '$' and '[[' as on any line); on a block an
         // arrow selected (an embed, a diagram): a line after it, never in its place (QA 0.4.0 N2)
         const sel = v.state.selection,
@@ -689,19 +763,51 @@ export function BlockEditor({
           if (block) from = sel.to;
           const tr = v.state.tr.insert(from, schema.nodes.paragraph.create());
           v.dispatch(tr.setSelection(TextSelection.create(tr.doc, ++from)));
-          if (!"/$[".includes(text)) {
+          if (!"/$[`".includes(text)) {
             v.dispatch(v.state.tr.insertText(text).scrollIntoView());
             return true;
           }
         }
-        if (!"/$[".includes(text)) return false;
+        if (!"/$[`".includes(text)) return false;
         const $from = v.state.doc.resolve(from),
           before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
-        if (
-          $from.parent.type.spec.code ||
-          v.state.storedMarks?.some((m) => m.type.spec.code) ||
-          $from.marks().some((m) => m.type.spec.code)
-        )
+        // '`': an inline code span (the code mark), as the '$' and the '[[' are: the text typed after the first
+        // backtick is code, the second one ends it and the text after that is plain again
+        if (text === "`") {
+          if ($from.parent.type.spec.code) return false; // in a snippet: as typed
+          if (/\\$/.test(before)) return false; // an escaped one: as typed
+          const codeType = schema.marks.code,
+            code = codeType.create(),
+            after = $from.nodeAfter,
+            // the marks the text typed here gets: the ones stored by the opening backtick, else the ones at the caret
+            activeMarks = v.state.storedMarks ?? $from.marks(),
+            // in a code span, at its end (not in the middle of one: that backtick is the text's)
+            inCode =
+              activeMarks.some((m) => m.type === codeType) && !(after && after.marks.some((m) => m.type === codeType));
+          // '```' at the start of an empty paragraph: a code block, as the '/' menu's Code block makes one
+          // (the second backtick closed an empty span: this third one is the fence's)
+          if (!$from.parent.content.size && ticks.current === 2) {
+            ticks.current = 0;
+            insertSnippet(v, "");
+            return true;
+          }
+          if (inCode) {
+            // the span ends: the text after it is plain again; on an empty line that was its second backtick
+            ticks.current = !$from.parent.content.size && ticks.current === 1 ? 2 : 0;
+            v.dispatch(v.state.tr.removeStoredMark(code));
+            return true;
+          }
+          ticks.current = !$from.parent.content.size ? ticks.current + 1 : 1;
+          // the opening one: the text typed after it is code (a selection: it becomes the code span)
+          if (!v.state.selection.empty) {
+            const tr = v.state.tr.addMark(from, to, code);
+            v.dispatch(tr.setSelection(TextSelection.create(tr.doc, to)).removeStoredMark(code));
+            return true;
+          }
+          v.dispatch(v.state.tr.addStoredMark(code));
+          return true;
+        }
+        if ($from.parent.type.spec.code || (v.state.storedMarks ?? $from.marks()).some((m) => m.type.spec.code))
           return false; // in code or an equation: as typed
         // '$' (not escaped, not a second one): the formula's popover, the '$' not typed
         if (text === "$") {
@@ -755,6 +861,7 @@ export function BlockEditor({
           v.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos ?? null,
         ),
       dispatchTransaction(tr) {
+        if (tr.selectionSet) ticks.current = 0; // the caret moved: a run of backticks ends
         const was = view.state.doc,
           next = view.state.apply(tr);
         view.updateState(next);
@@ -969,6 +1076,35 @@ export function BlockEditor({
           host.current!,
         )}
       {slots.map((s) => cells && createPortal(cells.render(s.lang, s.code), s.el, `cell-${slots.indexOf(s)}`))}
+      {linkSlots.map((s) => {
+        const entries = s.get();
+        return entries.length
+          ? createPortal(
+              <ActionKey
+                entries={entries}
+                title={s.title}
+                label={s.embed ? "Embed actions" : "Link actions"}
+                className="pm-lkey"
+                onOpenChange={(open) => s.el.classList.toggle("open", open)} // stays while its menu is open
+              />,
+              s.el,
+              String(s.id),
+            )
+          : null;
+      })}
+      {ctx && (
+        <ActionMenu
+          open
+          onClose={() => {
+            setCtx(null);
+            viewRef.current?.focus();
+          }}
+          entries={ctx.get()}
+          point={ctx.point}
+          title={ctx.title}
+          aria-label={ctx.embed ? "Embed actions" : "Link actions"}
+        />
+      )}
       {embedSlots.map((s, i) => embeds && createPortal(embeds.render(s.e), s.el, `embed-${i}`))}
       {pick && (
         <Search

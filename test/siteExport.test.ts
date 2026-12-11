@@ -67,15 +67,28 @@ test("POST /api/reader/export: the folder remembered, the next export there; /si
     assert.equal(r.body.pages, 6);
     assert.equal(r.body.folder, out);
     assert.ok(fs.existsSync(path.join(out, "stations/wiring.html")));
+    // the page's column without script: Normal, the 24 px gutter, and 8 px beside the text on a narrow screen
+    const normal = fs.readFileSync(path.join(out, "index.html"), "utf8");
+    assert.match(
+      normal,
+      /\.doc\.reader-doc\{--reader-doc-max:760px;--reader-doc-pad-x:24px;max-width:var\(--reader-doc-max,760px\);padding:22px var\(--reader-doc-pad-x,24px\) 60px\}/,
+    );
+    assert.match(normal, /@media \(max-width:520px\)\{\.doc\.reader-doc\{padding-left:8px;padding-right:8px\}\}/);
     // remembered beside the hub's history, outside the hub
     assert.equal((await call("GET", "/api/reader/export")).body.folder, out);
     assert.ok(fs.existsSync(path.join(home, "hubs", "h_siteroute", "site.json")));
     assert.ok(!fs.readdirSync(path.join(hub, ".malachite")).includes("site.json"));
 
-    // the next export, with no folder, goes to the same one
+    // the next export, with no folder, goes to the same one: the hub's Margin (reader.toml) sets the column
     fs.writeFileSync(path.join(hub, "stations/wiring.md"), "# Wiring a station\n\nRewired.\n");
+    fs.writeFileSync(path.join(hub, ".malachite", "reader.toml"), 'margin = "zen"\n');
     assert.equal((await call("POST", "/api/reader/export", {})).status, 200);
-    assert.match(fs.readFileSync(path.join(out, "stations/wiring.html"), "utf8"), /Rewired/);
+    const zen = fs.readFileSync(path.join(out, "stations/wiring.html"), "utf8");
+    assert.match(zen, /Rewired/);
+    assert.match(zen, /\.doc\.reader-doc\{--reader-doc-max:580px;--reader-doc-pad-x:24px;/);
+    assert.match(zen, /@media \(max-width:520px\)\{\.doc\.reader-doc\{padding-left:8px;padding-right:8px\}\}/);
+    // and the export's contents.json carries it, for <malachite-reader> in a shadow root
+    assert.equal(JSON.parse(fs.readFileSync(path.join(out, "reader/contents.json"), "utf8")).margin, "zen");
 
     // /site/: the export as a static server shows it, read-only
     const start = await fetch(`${base}/site/`);

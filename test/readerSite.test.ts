@@ -383,6 +383,51 @@ test("a hub exported by the site export: the reader over its pages, its contents
   assert.deepEqual(failures(page), []);
 });
 
+test("a hub exported with a Margin: the column's width and gutter, under reader.js, without script and in the element", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const { hub, index, sessions } = hubOf("margins", "h_sitemargins", {
+    ".malachite/reader.toml": 'margin = "zen"\n',
+    "index.md": "# Rig guide\n\nRead this first.\n",
+  });
+  await exportSite({ hub, index, sessions }, path.join(dir, "margins-export"), fileURLToPath(SITE));
+  const look = (page: Page) =>
+    page.locator(".reader-doc").evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.maxWidth, s.paddingLeft, s.paddingRight];
+    });
+
+  // the page as written, read without script: the 580 px column, 24 px beside it; on a phone, 8 px
+  const off = await (
+    await browser.newContext({ viewport: { width: 1200, height: 800 }, javaScriptEnabled: false })
+  ).newPage();
+  await off.goto(`${url}margins-export/index.html`);
+  await off.getByRole("heading", { name: "Rig guide", level: 1 }).waitFor();
+  assert.deepEqual(await look(off), ["580px", "24px", "24px"]);
+  await off.setViewportSize({ width: 420, height: 800 });
+  assert.deepEqual(await look(off), ["580px", "8px", "8px"]);
+
+  // reader.js over the page keeps them
+  const on = await opened(1400, 900);
+  await on.goto(`${url}margins-export/index.html`);
+  await on.getByRole("navigation", { name: "Contents" }).waitFor({ timeout: 15_000 });
+  assert.deepEqual(await look(on), ["580px", "24px", "24px"]);
+
+  // <malachite-reader> on a page of its own: the hub's Margin (contents.json) reaches the note in its shadow root,
+  // where the exported page's own style can't
+  fs.writeFileSync(
+    path.join(dir, "margins.html"),
+    `<!doctype html><html><head><meta charset="utf-8"><title>Host</title>
+<script type="module" src="/margins-export/reader.js"></script></head><body style="margin:0">
+<malachite-reader id="m" src="/margins-export/" style="height:100vh"></malachite-reader></body></html>`,
+  );
+  await on.goto(`${url}margins.html`);
+  await on.locator("#m .reader-doc").getByRole("heading", { name: "Rig guide", level: 1 }).waitFor({ timeout: 15_000 });
+  assert.deepEqual(await look(on), ["580px", "24px", "24px"]);
+  assert.deepEqual(failures(on), []);
+});
+
 /** A hub of `notes` at `dir/<name>`, opened as the site export opens it. */
 function hubOf(name: string, id: string, notes: Record<string, string>) {
   const root = makeHub(path.join(dir, name), { id, name });

@@ -168,6 +168,14 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     assert.ok(await card(one, "fit.py").locator(".out.prev").getByText("fit_one").isVisible());
     await shoot(one, "error");
 
+    // the embed's own ⋯ (malachite#327) is not stacked on the card's: its menu is at a right-click
+    const embed = one.locator(".pm-embed", { has: card(one, "fit.py") });
+    await embed.hover();
+    assert.equal(await embed.getByRole("button", { name: "Embed actions" }).count(), 0);
+    await embed.click({ button: "right" });
+    await one.getByRole("menu", { name: "Embed actions" }).waitFor();
+    await one.keyboard.press("Escape");
+
     // the menu: Clear output forgets every run, the good one too; Copy path, Rerun, Open are there
     await card(one, "fit.py").getByRole("button", { name: "fit.py actions" }).click();
     for (const name of [/^Open/, /^Copy path/, /^Rerun/]) await one.getByRole("menuitem", { name }).waitFor();

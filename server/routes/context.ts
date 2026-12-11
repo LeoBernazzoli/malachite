@@ -2,7 +2,7 @@
 // `serve` (server/main.ts) checks Host and Origin, reads the body, finds the handler and turns what it returns or
 // throws into the response.
 import type http from "node:http";
-import type { History } from "../history.ts";
+import type { FlushHistory, History } from "../history.ts";
 import type { Example, Hub } from "../hub.ts";
 import type { Index } from "../noteIndex.ts";
 import type { Sessions } from "../sessions.ts";
@@ -14,6 +14,8 @@ export type Workspace = { kind: "hub"; root: string; name: string; hub: string; 
 export type Open = {
   hub: Hub;
   history: History;
+  /** The idle version timer, committed now: a version id, or null when nothing changed. */
+  flushHistory: FlushHistory;
   index: Index;
   sessions: Sessions;
   saveSoon: () => void;

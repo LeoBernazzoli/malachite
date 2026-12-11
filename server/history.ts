@@ -7,10 +7,18 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { machine, type Hub } from "./hub.ts";
+import { HubError, machine, type Hub } from "./hub.ts";
 import { paperboatHome } from "./knownHubs.ts";
+import { say } from "../shared/messages.ts";
+import type { VersionDiffFile } from "../shared/types.ts";
 
 export type Version = { id: string; time: string; author: string; what: string };
+/** What the server's idle version timer offers the routes (server/main.ts): a version now, whatever it had pending;
+ *  its id, or null when nothing had changed. */
+export type FlushHistory = () => string | null;
+
+/** No version's file is shown as text when it is bigger than this (a diff of it is of no use, and it would be read whole). */
+export const TEXT_MAX = 16 << 20;
 
 export { machine };
 
@@ -40,9 +48,12 @@ export class History {
   }
 
   private git(...args: string[]): string {
+    return this.run(args).toString("utf8");
+  }
+  /** One Git command in the hub's history, as bytes; `env` adds to its environment (a second index, say). */
+  private run(args: string[], env?: NodeJS.ProcessEnv): Buffer {
     return execFileSync("git", args, {
       cwd: this.hub.root,
-      encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 1 << 30, // a status of 30 000 new files is past the default 1 MiB
       env: {
@@ -53,6 +64,7 @@ export class History {
         GIT_AUTHOR_EMAIL: `${this.hub.author}@${machine()}`,
         GIT_COMMITTER_NAME: "Malachite",
         GIT_COMMITTER_EMAIL: `malachite@${machine()}`,
+        ...env,
       },
     });
   }
@@ -169,6 +181,85 @@ export class History {
   }
   private renamesAt?: { head: string; limit: number; renames: ReadonlyMap<string, string> };
 
+  /** A file's text as it was in a version: null when it was not in that version (added since, or a folder's
+   *  path), or when it is not text (a picture, a big export). A path out of the hub is refused. */
+  async show(id: string, rel: string): Promise<string | null> {
+    const p = this.check(id, rel);
+    if (!this.ok) throw new HubError(say("malachite.msg.bad-request", { why: "this hub keeps no versions" }), 409);
+    const object = `${id}:${p}`;
+    try {
+      if (Number(this.git("cat-file", "-s", object)) > TEXT_MAX) return null;
+      return asText(this.run(["cat-file", "blob", object]));
+    } catch {
+      return null; // not in that version
+    }
+  }
+
+  /** Whether `rel` is a file in a version (false: not there, or a folder). */
+  async isFileAt(id: string, rel: string): Promise<boolean> {
+    const p = this.check(id, rel);
+    if (!this.ok) return false;
+    try {
+      return this.git("cat-file", "-t", `${id}:${p}`).trim() === "blob";
+    } catch {
+      return false;
+    }
+  }
+
+  /** What changed in the hub since a version, by the files on disk now: one file, a folder, or the whole hub. Each
+   *  file that differs, with its lines added and removed; what `save()` would not version is not here. A binary file
+   *  counts 0 and 0. Nothing changed: none. */
+  async diffSummary(id: string, rel?: string): Promise<VersionDiffFile[]> {
+    const under = this.check(id, rel || undefined);
+    if (!this.ok) throw new HubError(say("malachite.msg.bad-request", { why: "this hub keeps no versions" }), 409);
+    // the files on disk as `save()` would take them, in an index of their own (the hub's own is never touched)
+    const index = path.join(this.gitDir, `diff-${process.pid}-${++this.diffCount}.index`),
+      env = { GIT_INDEX_FILE: index, GIT_LITERAL_PATHSPECS: "1" };
+    try {
+      const own = path.join(this.gitDir, "index");
+      if (fs.existsSync(own)) fs.copyFileSync(own, index);
+      else this.run(["read-tree", id], env);
+      this.run(["add", "-A"], env);
+      const stale = this.run(["ls-files", "-z", "-c", "-i", "--exclude-standard"], env)
+        .toString("utf8")
+        .split("\0")
+        .filter(Boolean);
+      if (stale.length) this.run(["rm", "-q", "--cached", "--", ...stale], env);
+      const diff = (format: string) =>
+        this.run(["diff", "--cached", "--no-renames", "-z", format, id, "--", under], env).toString("utf8");
+      // "M<TAB>path<TAB>A<TAB>path…" and "added<TAB>removed<TAB>path…", each path ended by a NUL
+      const names = diff("--name-status").split("\0").filter(Boolean),
+        state = new Map<string, string>();
+      for (let i = 0; i + 1 < names.length; i += 2) state.set(names[i + 1], names[i]);
+      return diff("--numstat")
+        .split("\0")
+        .filter(Boolean)
+        .map((line) => {
+          // "added<TAB>removed<TAB>path" (a binary file: "-<TAB>-")
+          const [added, removed, ...rest] = line.split("\t"),
+            p = rest.join("\t"),
+            s = state.get(p);
+          return {
+            path: p,
+            status: s === "A" ? "added" : s === "D" ? "deleted" : "modified",
+            added: Number(added) || 0,
+            removed: Number(removed) || 0,
+          };
+        });
+    } finally {
+      fs.rmSync(index, { force: true });
+      fs.rmSync(`${index}.lock`, { force: true });
+    }
+  }
+  private diffCount = 0;
+
+  /** A version's id and a path inside the hub, or a refusal (400). Returns the path as Git knows it; no path at
+   *  all is the whole hub ("."). */
+  private check(id: string, rel?: string): string {
+    if (!/^[0-9a-f]{7,40}$/.test(id)) throw new HubError(say("malachite.msg.bad-request", { why: `no version ${id}` }));
+    return rel === undefined ? "." : inside(rel);
+  }
+
   /** A file or folder (or the whole hub) as it was in a version; the current one stays a version too. */
   restore(id: string, rel = ""): string | null {
     this.hub.writable(...(rel ? [rel] : []));
@@ -234,4 +325,19 @@ export function describe(status: string[]): string {
   const kinds = new Set(items.map((i) => i.v)),
     names = items.slice(0, 3).map((i) => i.p.split(" -> ").pop()!.split("/").pop());
   return `${kinds.size === 1 ? items[0].v : "Changed"} ${items.length} files: ${names.join(", ")}${items.length > 3 ? ", …" : ""}`;
+}
+
+/** A hub-relative path as Git knows it (no leading slash, no `.` or `..` step left), or a refusal when it leaves
+ *  the hub. The hub itself is "." */
+export function inside(rel: string): string {
+  if (typeof rel !== "string" || !rel || rel.includes("\0")) throw new HubError(say("malachite.msg.bad-path"));
+  const norm = path.posix.normalize(rel.replace(/^\/+/, ""));
+  if (norm === ".." || norm.startsWith("../")) throw new HubError(say("malachite.msg.outside-hub"));
+  return norm;
+}
+
+/** Bytes as text, or null when they are not text: a NUL in the first bytes (as Git sees a binary file), or too big. */
+export function asText(bytes: Buffer): string | null {
+  if (bytes.length > TEXT_MAX || bytes.subarray(0, 8000).includes(0)) return null;
+  return bytes.toString("utf8");
 }

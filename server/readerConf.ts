@@ -1,4 +1,4 @@
-// How Malachite reader shows a hub: `.malachite/reader.toml`, four optional keys (title, icon, start, other_pages),
+// How Malachite reader shows a hub: `.malachite/reader.toml`, five keys (title, icon, start, other_pages, margin),
 // set from Settings › Hub › Reader or `paperboat hub config`, never by hand. A hub without the file reads with the
 // defaults; a key that is wrong reads as its default, and `wrong` says why (the pane shows it). Read and changed with
 // the TOML subset hubToml.ts uses: top-level `key = "value"` lines, each changed in its place, so the rest of the file
@@ -10,16 +10,29 @@ import { valueEnd } from "./hubToml.ts";
 import { say } from "../shared/messages.ts";
 import type { ReaderConf, ReaderKey } from "../shared/types.ts";
 
-export const READER_KEYS: readonly ReaderKey[] = ["title", "icon", "start", "other_pages"];
+export const READER_KEYS: readonly ReaderKey[] = ["title", "icon", "start", "other_pages", "margin"];
 /** Each key's default, as the file would write it ("" is no value: the reader's own title, Malachite's mark). */
 export const READER_DEFAULTS: Record<ReaderKey, string> = {
   title: "",
   icon: "",
   start: "index.md",
   other_pages: "listed",
+  margin: "normal",
 };
 export const READER_TITLE = "Malachite reader";
 const OTHER_PAGES = ["listed", "hidden"];
+const MARGINS: readonly ReaderConf["margin"][] = ["zen", "normal", "fill"];
+/** The margin presets, as the kit's `READER_MARGINS` (`@paperboatlab/ui/reader`) gives them: the column's width and
+ *  the gutter beside it. The server can't import the kit's reader (its TypeScript is for the page's bundle), so the
+ *  three presets are named here; the page's settings (`malachite.margin`) and the Reader's prop use the kit's. */
+export const READER_MARGINS: Record<ReaderConf["margin"], { max: string; padX: string }> = {
+  zen: { max: "580px", padX: "24px" },
+  normal: { max: "760px", padX: "24px" },
+  fill: { max: "100%", padX: "24px" },
+};
+/** The margin a value stands for (malachite#397): the preset it names, or the default (`normal`) for anything else. */
+export const readerMargin = (value: unknown): ReaderConf["margin"] =>
+  MARGINS.includes(value as ReaderConf["margin"]) ? (value as ReaderConf["margin"]) : "normal";
 const PICTURE = /\.(png|jpe?g|gif|webp|svg)$/i;
 const HEAD = "# How Malachite reader shows this hub. Set from Settings › Hub › Reader or `paperboat hub config`.";
 
@@ -182,6 +195,7 @@ export function readerConf(hub: Hub, notes: string[]): ReaderConf {
     icon,
     start,
     other_pages: other as ReaderConf["other_pages"],
+    margin: readerMargin(written.margin),
     written,
     wrong,
   };
@@ -209,6 +223,7 @@ export function setReader(hub: Hub, key: string, value: string) {
   if (k === "other_pages" && !OTHER_PAGES.includes(v || "listed"))
     throw new HubError(say("malachite.msg.reader-other-pages", { value: v }));
   if (k === "other_pages" && !v) v = READER_DEFAULTS.other_pages;
+  if (k === "margin") v = readerMargin(v); // Zen, Normal or Fill: anything else is the default (and leaves the file)
   if (k === "start" && !v) v = READER_DEFAULTS.start;
   if ((k === "icon" || k === "start") && v) v = hub.rel(hub.resolve(v)); // in the hub, as a hub path
   const file = readerFile(hub.root);

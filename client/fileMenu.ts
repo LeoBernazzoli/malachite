@@ -3,6 +3,7 @@
 // with why: run there (Open in), or not installed yet. No entry: the tree's empty space (new things at the root).
 import { type MenuEntry, type MenuItem, webPageItem } from "@paperboatlab/ui";
 import type { FileEntry } from "@paperboatlab/ui/files";
+import type { StaleLinks } from "./api.ts";
 import { ownerOf, extOf } from "./files.tsx";
 import { MAKE_ITEM } from "./makeWords.ts";
 
@@ -25,6 +26,10 @@ export type FileActions = {
   makePackage: (p: string) => void;
   /** Open in <app>: the kit's item for the installed app that opens it (openInItem), or null. */
   openIn: (p: string) => MenuItem | null;
+  /** The links that still name this file by an old name (renamed outside Malachite): what Rewrite links rewrites. */
+  staleLinks?: (p: string) => StaleLinks[];
+  /** Rewrite links to this note: those that still name it by an old name now name it where it is; one step of undo. */
+  rewriteLinks?: (p: string) => void;
   /** Why nothing in the hub can change (an example where it is: copy it to change it), or undefined. */
   locked?: string;
 };
@@ -93,6 +98,20 @@ export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false):
   // a package of it: notes become templates; the dialog greys what nothing takes
   items.push("-", { id: "make", label: MAKE_ITEM, icon: "package", run: () => a.makePackage(e.path), ...ro });
   items.push("-", { id: "rename", label: "Rename…", shortcut: "F2", run: () => a.rename(e.path), ...ro });
+  // renamed outside Malachite: the links that still name it by an old name, rewritten here (malachite#327)
+  const stale = dir ? [] : (a.staleLinks?.(e.path) ?? []);
+  if (stale.length) {
+    const links = stale.reduce((n, x) => n + x.links, 0),
+      notes = stale.reduce((n, x) => n + x.notes, 0);
+    items.push({
+      id: "rewrite",
+      label: "Rewrite links to this note",
+      icon: "references",
+      meta: `${links} in ${notes}`,
+      run: () => a.rewriteLinks?.(e.path),
+      ...ro,
+    });
+  }
   items.push("-");
   if (!dir)
     items.push({ id: "link", label: `Copy link  [[${name}]]`, icon: "copy", run: () => a.copy(`[[${name}]]`, "Link") });

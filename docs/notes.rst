@@ -16,6 +16,31 @@ A note opens in Blocks: drawn as it reads and edited in place, with no Markdown 
 source** (also in :kbd:`Ctrl K`) shows its Markdown as text, and **Back to the note** returns to Blocks. Settings ›
 Malachite › Notes says so.
 
+**Inline code.** Type a backtick (\`) and the text after it is code, as the file writes it; the backticks
+themselves never show. A second backtick ends the span and the text after that is plain again.
+
+.. code-block:: markdown
+
+   The level is `code` here.
+
+Three backticks (\`\`\`) at the start of an empty line make a code block, a snippet with its language in the
+field above it.
+
+**To-dos.** From 0.5.1, typing ``- [ ]``, ``- [x]`` or ``- [X]`` at the start of a line, and a space after it,
+makes a to-do; so do ``[ ]``, ``[x]`` and ``[X]`` (in a list, the box opens in that item). The box is drawn as a
+check box, and a click on it ticks it or unticks it. The file stays plain Markdown: the to-do reads
+``- [ ] milk`` anywhere Markdown is read. The ``/`` menu, typed at a line's start, finds the to-do by
+``checkbox`` or ``task``.
+
+**Tab stays in the note.** From 0.5.1, :kbd:`Tab` and :kbd:`Shift-Tab` no longer take the focus out of the note:
+in a paragraph, or in the first item of a list, they do nothing else, and the caret stays where it is. A list's
+item still nests with :kbd:`Tab` and lifts with :kbd:`Shift-Tab`, and in a table :kbd:`Tab` goes to the next cell
+(:kbd:`Shift-Tab` to the one before).
+
+**Backspace in an empty item.** From 0.5.1, :kbd:`Backspace` in an empty list item takes the item away and puts
+the caret at the end of the line before it, so the next :kbd:`Backspace` edits that line instead of bringing the
+empty item back. A list that would leave the note with nothing is lifted to a plain line instead.
+
 Undo and redo
 -------------
 
@@ -38,7 +63,7 @@ a file is saved before it moves or goes to the trash, so it goes with it. Undo c
 something there is in the way, say a new file with the old name, it says so and changes nothing; the step stays, to
 try again. A step whose file is gone is dropped. A file brought back from the trash by Undo opens again in its tabs.
 A new file undone goes to the trash, never away for good, with a warning when it had changed since. A note's
-diagrams that moved with it go back with it.
+diagrams that moved with it go back with it, and so do the links a rename or move rewrote (below).
 
 The trash
 ~~~~~~~~~
@@ -119,6 +144,38 @@ In Blocks, a click on an embed (not on a key or a link in it) opens the picker u
 it embeds now comes first, under *Embedded now*, so :kbd:`Enter` keeps it; another pick is one step, which
 :kbd:`Ctrl Z` takes back.
 
+Actions on a link
+~~~~~~~~~~~~~~~~~
+
+In Blocks, hovering a ``[[link]]`` or an ``![[embed]]`` shows a ⋯ beside it; a right-click opens the same menu at
+the pointer.
+
+- A link to a note or a file: **Open note** (or **Open file**), **Rename…**, **Copy link** ``[[name]]``, **Edit
+  link** (the ``[[`` picker) and **Move to trash**.
+- A link to what isn't written yet: **Create & open**, **Edit link** and **Copy link**.
+- An embed: **Open**, **Rename…**, **Copy link** ``![[name]]``, **Edit embed** (the picker under it) and **Move to
+  trash**.
+
+A note that can't change (sealed, or in an example) shows neither the ⋯ nor the menu, and neither does Malachite
+reader or an exported site.
+
+**A rename or a move rewrites the links that named the file** (from 0.5.1), wherever it was started from: Files, a
+drag in the tree or a link's menu. Every ``[[link]]``, ``![[embed]]`` and ``toctree`` line in the hub that found the
+file is written to name it where it is now; the words after ``|`` and the ``#part`` stay, a plain name stays a plain
+name where it still finds the file (otherwise the link takes its path), and code is left alone: a link in a code
+fence or in inline code is not a link. The **Rename** dialog says what it would do before you do it (*Rewrites 7
+links across 4 notes*), and the toast after it counts what it did. It is the same step as the rename: **Undo** (or
+:kbd:`Ctrl Z` in Files) moves the file back and puts every link back with it. A sealed note can't be written, so
+its links keep the old name and show as *not written yet*; the toast says how many.
+
+**Move to trash** leaves the links as they are: they name nothing until the file comes back (Undo, or the trash),
+and then they find it again.
+
+**Renamed outside Malachite** (in a file manager, a terminal or another app): the links that still name the file by
+its old name are left as they are, and show as *not written yet*. Once the hub's history knows the rename, the
+file's menu in Files and the ⋯ of a link to it offer **Rewrite links to this note**, with how many links in how
+many notes it would rewrite; it rewrites them to name the file where it is, as one step that Undo takes back.
+
 Simplicial flows in a note
 --------------------------
 
@@ -138,6 +195,24 @@ parts share a label, use the part's id. A name the file doesn't have lists the o
 ``[[flows/mix.psf#Shake & Chill]]``, stays a link: it reads *flows/mix.psf › Shake & Chill* and opens the file.
 
 A file Malachite can't read says why, in the words Simplicial uses when it opens it.
+
+Diagrams
+--------
+
+A diagram is a picture file, ``.diagram.svg``, that Malachite draws on: boxes, decisions, labels and the arrows
+between them. Embedded in a note (``![loop](diagrams/loop.diagram.svg)``) it is a figure; **Edit**, or a double
+click, opens the canvas in place, and the file opened on its own is the canvas too. The tools: **Select**
+(:kbd:`V`), **Box** (:kbd:`R`), **Decision** (:kbd:`D`), **Arrow** (:kbd:`A`) and **Label** (:kbd:`T`). An arrow
+starts at a shape's port dot and snaps to the nearest shape; a double click types in a shape; a shape moves on an
+8 px grid and snaps to the other shapes' edges and centres. Drag over the empty canvas, or Shift click, to select
+several, then align or spread them; :kbd:`Del` removes, :kbd:`Ctrl Z` and :kbd:`Ctrl Shift Z` undo and redo.
+
+A shape's text may be several lines: :kbd:`Enter` is a new line, and :kbd:`Ctrl Enter` (:kbd:`Cmd Enter` on a Mac),
+:kbd:`Esc` or the click away ends the writing. The shape grows with its lines and is its own height again when
+they are gone, in the canvas and in the file.
+
+From 0.5.0 the selection looks as on every Paperboat app's canvas: a selected shape or arrow has a thin accent
+outline, the frame you drag shows only while you drag, and no box is drawn round a selection once the drag ends.
 
 A hub's contents: the toctree block
 -----------------------------------
@@ -186,6 +261,8 @@ rows do: **Change the line** (to a renamed note, or **Make it [[reference/index]
 Files in contents order
 ~~~~~~~~~~~~~~~~~~~~~~~
 
+.. help-id:: malachite.dialog.toc-line malachite.dialog.rename-from-toc
+
 The Files tree follows the hub's contents, the same walk the reader makes: the start note first
 (``index.md``, or the reader's ``start``, :doc:`hubs`), then each note where its toctree line stands, a chapter's
 notes in its own toctree's order. The tree still shows file names, and a file stays in its folder: a folder sits
@@ -207,8 +284,6 @@ Important files and All files both keep the order.
 (a renamed note) or **Change the line to [[reference/index]]** (a folder's index note), **Remove the line**, and
 **Show the line** (opens the index note). Each fix edits the index note's toctree and is one step: its toast has
 **Undo**, which puts the text back unless the note changed since.
-
-.. help-id:: malachite.dialog.toc-line malachite.dialog.rename-from-toc
 
 **Renames, both ways.** Renaming a note a toctree lists (**Rename…** in Files) asks to change its line too, so the
 contents keep it. Editing a toctree line in its Contents card from a note's name to a name no note has asks, as the
@@ -335,6 +410,14 @@ The − and + at the foot of a note make its text smaller or bigger, from 80 % t
 Edit source alike; a click on the size puts it back to 100 %. The keys are :kbd:`Ctrl =` (or Ctrl with the plus key),
 :kbd:`Ctrl -` and :kbd:`Ctrl 0`. Only the note's text changes: the rest of the window keeps its size.
 The size is kept in ``settings.json`` (``malachite.noteSize``), so every window has it.
+
+Margin
+------
+
+From 0.5.1, **Settings › Malachite › Margin** sets the width of the note's column: **Zen** (a narrow, calm column),
+**Normal** (today's column) or **Fill** (the column takes the pane). It changes the column only: the text's size is
+the one Text size, above, gives. The choice is kept in ``settings.json`` (``malachite.margin``), so every window has
+it, and Malachite reader has the same three presets for each hub (Settings › Hub › Reader › Margin, :doc:`reader`).
 
 Views
 -----

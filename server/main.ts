@@ -42,11 +42,21 @@ const IN_HUB = new Map(
   }),
 );
 const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk image
+/** How long the files stay still before an idle version: a burst of edits is one version, not one per keystroke. */
+const HISTORY_IDLE_MS = 120_000;
 
 export type { Workspace };
 
-/** `ask`: a plain folder the page offers to make a hub (NotAHub) instead of making it one unasked. */
-export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new Control(), ask?: string) {
+/** `ask`: a plain folder the page offers to make a hub (NotAHub) instead of making it one unasked. `historyIdleMs`:
+ *  how long the hub's files must be still before the idle version (two minutes; the tests take less, so they need
+ *  not wait). */
+export function serve(
+  hubDir: string | null,
+  port = DEFAULT_PORT,
+  control = new Control(),
+  ask?: string,
+  { historyIdleMs = HISTORY_IDLE_MS }: { historyIdleMs?: number } = {},
+) {
   const clients = new Set<http.ServerResponse>();
   const emit = (e: Record<string, unknown>) => {
     const s = `data: ${JSON.stringify(e)}\n\n`;
@@ -94,20 +104,31 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         console.error(`malachite: history: ${(e as Error).message}`);
       }
     };
+    // one version, now: whatever changed since the last one (null when nothing did)
+    const commit = () => {
+      try {
+        const id = history.save();
+        if (id && !packTimer)
+          packTimer = setTimeout(() => {
+            packTimer = undefined;
+            pack();
+          }, 5 * 60_000).unref();
+        return id;
+      } catch (e) {
+        console.error(`malachite: history: ${(e as Error).message}`);
+        return null;
+      }
+    };
     const saveSoon = () => {
-      // a version a few seconds after the last change; the bundle every few minutes
+      // a version once the files have been still for a while; the bundle every few minutes after that
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        try {
-          if (history.save() && !packTimer)
-            packTimer = setTimeout(() => {
-              packTimer = undefined;
-              pack();
-            }, 5 * 60_000).unref();
-        } catch (e) {
-          console.error(`malachite: history: ${(e as Error).message}`);
-        }
-      }, 3000).unref(); // never what keeps the process up: closing saves and packs anyway
+      saveTimer = setTimeout(commit, historyIdleMs).unref(); // never what keeps the process up: closing saves anyway
+    };
+    /** A version now, not when the idle time is over: what the timer had pending is committed, not dropped. */
+    const flushHistory = () => {
+      clearTimeout(saveTimer);
+      saveTimer = undefined;
+      return commit();
     };
     // what was trashed longer ago than the hub's keep leaves (Settings › Hub › Keep history)
     try {
@@ -152,7 +173,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         /* gone */
       }
     };
-    return { hub, history, index, sessions, saveSoon, holdSave: () => clearTimeout(saveTimer), close };
+    return { hub, history, index, sessions, saveSoon, holdSave: () => clearTimeout(saveTimer), flushHistory, close };
   };
 
   let cur: Open | null = null;

@@ -1,13 +1,12 @@
 // The notes page's right panel: the open note's links, its versions (Restore) and its place in the graph.
 import { Panel, type usePanelFit } from "@paperboatlab/ui";
-import { baseName } from "@paperboatlab/ui/workspace";
-import type { Dispatch, SetStateAction } from "react";
-import { api, type Item, type Links, type NoteData } from "./api.ts";
+import { useState, type Dispatch, type SetStateAction } from "react";
+import { createPortal } from "react-dom";
+import { api, type Item, type Links, type NoteData, type Version } from "./api.ts";
 import { createPath } from "./create.ts";
 import { HubGraph, type Link } from "./Graph.tsx";
 import { HELP } from "./help.ts";
-import { LinksCard } from "./Side.tsx";
-import { useDialogs } from "./state/context.tsx";
+import { LinksCard, RestoreDialog } from "./Side.tsx";
 import { LINKS_W } from "./widths.ts";
 
 export type LinksPanelProps = {
@@ -46,7 +45,21 @@ export function LinksPanel(o: LinksPanelProps) {
     setRestored,
     t,
   } = o;
-  const { setAsk } = useDialogs();
+  // the version Restore was asked for, and what it would bring back (the note, or "" for the whole hub)
+  const [restore, setRestore] = useState<{ v: Version; path: string } | null>(null);
+  /** The restore is done and brought back these files: the note shown is read again when it is one of them, as it
+   *  was before; a note that stayed as it is keeps what is typed in it. */
+  const restored = (files: string[]) => {
+    if (!current || !files.includes(current)) return reload();
+    api.note(current).then((n) => {
+      setNote(n);
+      setFront(null);
+      dropDraft();
+      setRestored((k) => k + 1);
+      reload();
+      api.links(current).then(setLinks, () => {});
+    }, fail);
+  };
   return (
     <Panel help={HELP.links} name="Links" side="right" {...fit.panel("r")} icon="references" width={LINKS_W}>
       <LinksCard
@@ -54,33 +67,26 @@ export function LinksPanel(o: LinksPanelProps) {
         self={current ?? ""}
         onOpen={glance}
         onCreate={(n) => onLink(createPath(n, true, current ?? ""), true)}
-        onRestore={(v) =>
-          current &&
-          setAsk({
-            help: HELP["restore-version"],
-            title: `Restore ${baseName(current)} as it was ${v.time.slice(0, 16).replace("T", " ")}?`,
-            note: "The current version stays in its versions; you can come back to it.",
-            ok: "Restore",
-            run: () =>
-              api
-                .restoreVersion(v.id, current)
-                .then(() => api.note(current))
-                .then((n) => {
-                  setNote(n);
-                  setFront(null);
-                  dropDraft();
-                  setRestored((k) => k + 1);
-                  reload();
-                  api.links(current).then(setLinks, () => {});
-                }, fail),
-          })
-        }
+        onRestore={(v, path) => setRestore({ v, path })}
         graph={
           current && t === "md" ? (
             <HubGraph focus={current} links={allLinks} items={items} local onOpen={glance} />
           ) : undefined
         }
       />
+      {/* over the page, not inside the panel: a panel that hides or scrolls takes what is in it along */}
+      {restore &&
+        createPortal(
+          <RestoreDialog
+            key={`${restore.v.id}:${restore.path}`}
+            version={restore.v}
+            path={restore.path}
+            onClose={() => setRestore(null)}
+            onRestored={restored}
+            fail={fail}
+          />,
+          document.body,
+        )}
     </Panel>
   );
 }

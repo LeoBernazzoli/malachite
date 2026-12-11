@@ -3,7 +3,7 @@
 // /api/settings and /api/raw, also GETs), and follows the hub live through the server's events. Search (Ctrl K) goes
 // over the pages' titles, headings and words; a link to a page moves within the reader, one to another file opens it.
 import { Search, useScale, useTheme, type Scale, type Theme } from "@paperboatlab/ui";
-import { Reader, type ReaderHeading } from "@paperboatlab/ui/reader";
+import { normalizeReaderMargin, Reader, type ReaderHeading, type ReaderMargin } from "@paperboatlab/ui/reader";
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { bookContents, type BookContents, type SearchPage } from "../../shared/reader/book.ts";
 import type { Contents } from "../../shared/reader/contents.ts";
@@ -11,7 +11,7 @@ import type { ReaderConf } from "../../shared/types.ts";
 import { HELP } from "../help.ts";
 import { inTextItems, searchItems } from "./search.ts";
 
-type Book = BookContents & { hub: string };
+type Book = BookContents & { hub: string; margin: ReaderMargin };
 type Page = { id: string; path: string; title: string; html: string; headings: ReaderHeading[] };
 
 const get = async <T,>(url: string): Promise<T> => {
@@ -72,6 +72,8 @@ export function ReaderApp() {
             other: conf.other_pages,
           }),
           hub: hub.name,
+          // the hub's reader.toml says the column's margin (malachite#397); "normal" when it names none
+          margin: normalizeReaderMargin(conf.margin),
         }),
       (e) => setFailed(String(e.message)),
     );
@@ -158,6 +160,7 @@ export function ReaderApp() {
         headings={page?.id === shown ? page.headings : []}
         onSearch={() => setSearching(true)}
         help={HELP.reader}
+        margin={book.margin}
       >
         {failed ? (
           <p className="reader-failed" role="alert">
